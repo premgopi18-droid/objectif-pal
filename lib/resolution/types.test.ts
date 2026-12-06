@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sanitizePageCount } from "./types";
+import { parseRetryAfter, sanitizePageCount } from "./types";
 
 /**
  * Le zéro du monde réel (#154, vu en prod) : « 0 pages » d'une source n'est
@@ -17,5 +17,15 @@ describe("sanitizePageCount", () => {
     expect(sanitizePageCount(12.5)).toBeNull();
     expect(sanitizePageCount(null)).toBeNull();
     expect(sanitizePageCount(undefined)).toBeNull();
+  });
+});
+
+describe("parseRetryAfter (#361)", () => {
+  it("des secondes, une date HTTP, ou rien", () => {
+    expect(parseRetryAfter("30")).toBe(30_000);
+    expect(parseRetryAfter("Wed, 21 Oct 2026 07:28:30 GMT", Date.parse("Wed, 21 Oct 2026 07:28:00 GMT"))).toBe(30_000);
+    expect(parseRetryAfter("Wed, 21 Oct 2026 07:28:00 GMT", Date.parse("Wed, 21 Oct 2026 07:29:00 GMT"))).toBe(0);
+    expect(parseRetryAfter(null)).toBeNull();
+    expect(parseRetryAfter("bientôt")).toBeNull();
   });
 });

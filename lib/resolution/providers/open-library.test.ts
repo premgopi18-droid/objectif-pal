@@ -122,3 +122,17 @@ describe("searchEditionCovers — une œuvre en échec ne fait pas tomber les au
     await expect(allGone.searchEditionCovers({ title: "T", author: null })).rejects.toBeInstanceOf(ProviderUnavailableError);
   });
 });
+
+describe("OpenLibrary — la date de l'édition par ISBN (#361)", () => {
+  it("lit publish_date en forme libre", async () => {
+    const provider = createOpenLibraryProvider((async () => jsonResponse({ publish_date: "Sep 23, 2015" })) as unknown as typeof fetch);
+    expect(await provider.findPublishedDateByIsbn("9782809450415")).toBe("2015-09-23");
+  });
+
+  it("ISBN inconnu (404) : null ; 429 : panne typée avec son statut", async () => {
+    const at = (status: number) => createOpenLibraryProvider((async () => jsonResponse({}, status)) as unknown as typeof fetch);
+    expect(await at(404).findPublishedDateByIsbn("9782809450415")).toBeNull();
+    await expect(at(429).findPublishedDateByIsbn("9782809450415")).rejects.toBeInstanceOf(ProviderUnavailableError);
+    await expect(at(429).findPublishedDateByIsbn("9782809450415")).rejects.toMatchObject({ status: 429 });
+  });
+});

@@ -10,7 +10,8 @@
  * part — réédition, intégrale, collector — et au livre sans code-barres.
  */
 
-import { OUTBOUND_USER_AGENT, PROVIDER_REQUEST_TIMEOUT_MILLISECONDS, ProviderUnavailableError } from "@/lib/resolution/types";
+import { normalizeFreeTextDate, withoutFillerFirstDay } from "@/lib/books/published-date";
+import { OUTBOUND_USER_AGENT, PROVIDER_REQUEST_TIMEOUT_MILLISECONDS, HTTP_TOO_MANY_REQUESTS, ProviderUnavailableError, unavailableFromResponse } from "@/lib/resolution/types";
 
 const OPEN_LIBRARY_COVER_ENDPOINT = "https://covers.openlibrary.org/b/isbn";
 const OPEN_LIBRARY_COVER_BY_ID_ENDPOINT = "https://covers.openlibrary.org/b/id";
@@ -50,14 +51,33 @@ export function createOpenLibraryProvider(fetchImplementation: typeof fetch = fe
       signal: AbortSignal.timeout(PROVIDER_REQUEST_TIMEOUT_MILLISECONDS),
     });
     // Panne ≠ absence (#175) : throttle/5xx = source indisponible, pas un verdict.
-    if (response.status === 429 || response.status >= 500) {
-      throw new ProviderUnavailableError("OpenLibrary", `HTTP ${response.status}`);
+    if (response.status === HTTP_TOO_MANY_REQUESTS || response.status >= 500) {
+      throw unavailableFromResponse("OpenLibrary", response);
     }
     if (!response.ok) throw new Error(`OpenLibrary : HTTP ${response.status}`);
     return (await response.json()) as T;
   }
 
   return {
+    /**
+     * La date de publication d'une édition par ISBN (#361), ISO partiel, ou
+     * null. `publish_date` est en forme libre (« Sep 23, 2015 ») : lue par
+     * `normalizeFreeTextDate`, qui ne fabrique jamais de mois. Un ISBN
+     * inconnu = 404 franc (la redirection vers `/books/…` est suivie).
+     */
+    async findPublishedDateByIsbn(isbn: string): Promise<string | null> {
+      const response = await fetchImplementation(`${OPEN_LIBRARY_API}/isbn/${isbn}.json`, {
+        headers: { "User-Agent": OUTBOUND_USER_AGENT },
+        signal: AbortSignal.timeout(PROVIDER_REQUEST_TIMEOUT_MILLISECONDS),
+      });
+      if (response.status === 404) return null;
+      if (response.status === HTTP_TOO_MANY_REQUESTS || response.status >= 500) throw unavailableFromResponse("OpenLibrary", response);
+      if (!response.ok) throw new Error(`OpenLibrary : HTTP ${response.status}`);
+      const edition = (await response.json()) as { publish_date?: unknown };
+      // Un 1er y est le plus souvent un remplissage (review #362) : il ne vaut que le mois.
+      return withoutFillerFirstDay(normalizeFreeTextDate(edition.publish_date));
+    },
+
     /**
      * L'URL de couverture pour un ISBN, ou null. `?default=false` transforme
      * l'absence en 404 franc (sinon OpenLibrary rend un GIF 1×1 « blank » —

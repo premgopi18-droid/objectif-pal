@@ -22,7 +22,7 @@
  */
 
 import { normalizePartialDate } from "@/lib/books/published-date";
-import { OUTBOUND_USER_AGENT, PROVIDER_REQUEST_TIMEOUT_MILLISECONDS } from "@/lib/resolution/types";
+import { OUTBOUND_USER_AGENT, PROVIDER_REQUEST_TIMEOUT_MILLISECONDS, HTTP_TOO_MANY_REQUESTS, unavailableFromResponse } from "@/lib/resolution/types";
 import { parseVolumeNumber } from "@/lib/resolution/volume-number";
 
 const BNF_SRU_ENDPOINT = "https://catalogue.bnf.fr/api/SRU";
@@ -276,6 +276,8 @@ export function createBnfProvider(fetchImplementation: typeof fetch = fetch) {
         headers: { "User-Agent": OUTBOUND_USER_AGENT },
         signal: AbortSignal.timeout(PROVIDER_REQUEST_TIMEOUT_MILLISECONDS),
       });
+      // Panne ≠ absence (#175) ; un 429 typé se rattrape en attendant dans un script (#361).
+      if (response.status === HTTP_TOO_MANY_REQUESTS || response.status >= 500) throw unavailableFromResponse("BnF", response);
       if (!response.ok) throw new Error(`BnF SRU : HTTP ${response.status}`);
       return parseBnfResponse(await response.text());
     },

@@ -6,7 +6,7 @@
  */
 
 import { consumeGlobalQuota } from "@/lib/resolution/global-quota";
-import { PROVIDER_REQUEST_TIMEOUT_MILLISECONDS, ProviderUnavailableError } from "@/lib/resolution/types";
+import { PROVIDER_REQUEST_TIMEOUT_MILLISECONDS, HTTP_TOO_MANY_REQUESTS, ProviderUnavailableError, unavailableFromResponse } from "@/lib/resolution/types";
 
 const GOOGLE_BOOKS_ENDPOINT = "https://www.googleapis.com/books/v1/volumes";
 
@@ -55,8 +55,8 @@ export function createGoogleBooksProvider(
       });
       // Panne ≠ absence (#175) : throttle ou erreur serveur = source
       // indisponible, pas un verdict sur le livre.
-      if (response.status === 429 || response.status >= 500) {
-        throw new ProviderUnavailableError("Google Books", `HTTP ${response.status}`);
+      if (response.status === HTTP_TOO_MANY_REQUESTS || response.status >= 500) {
+        throw unavailableFromResponse("Google Books", response);
       }
       if (!response.ok) throw new Error(`Google Books : HTTP ${response.status}`);
 

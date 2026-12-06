@@ -55,8 +55,8 @@ function fakeDeps(overrides: {
     },
     bnf: { resolveIsbn: vi.fn(async () => null), searchSeriesFloors: vi.fn(async () => new Map()), ...overrides.bnf },
     googleBooks: { resolveIsbn: vi.fn(async () => null), ...overrides.googleBooks },
-    openLibrary: { findCoverByIsbn: vi.fn(async () => null), searchEditionCovers: vi.fn(async () => []), ...overrides.openLibrary },
-    inventaire: { findCoverByIsbn: vi.fn(async () => null), ...overrides.inventaire },
+    openLibrary: { findCoverByIsbn: vi.fn(async () => null), searchEditionCovers: vi.fn(async () => []), findPublishedDateByIsbn: vi.fn(async () => null), ...overrides.openLibrary },
+    inventaire: { findCoverByIsbn: vi.fn(async () => null), findPublishedDateByIsbn: vi.fn(async () => null), ...overrides.inventaire },
     bnfCovers: { findCoverByIsbn: vi.fn(async () => null), ...overrides.bnfCovers },
     epagine: { findCoverByIsbn: vi.fn(async () => null), ...overrides.epagine },
     metron: {
@@ -134,6 +134,7 @@ describe("la cascade ISBN (GCD → BnF → Google Books)", () => {
         findIssueByGcdId: vi.fn(async () => ({
           metronId: 99,
           storeDate: null,
+          coverDate: null,
           issueName: null,
           seriesName: "House of X",
           number: "1",
@@ -451,6 +452,7 @@ describe("la cascade UPC (GCD exact → préfixe → Metron)", () => {
         findIssueByGcdId: vi.fn(async () => ({
           metronId: 5,
           storeDate: null,
+          coverDate: null,
           issueName: "Nightwing (2016) #123",
           seriesName: "Nightwing",
           number: "123",
@@ -557,6 +559,7 @@ describe("la cascade UPC (GCD exact → préfixe → Metron)", () => {
         findIssueByUpc: vi.fn(async () => ({
           metronId: 321,
           storeDate: null,
+          coverDate: null,
           issueName: "It's In Your Skin (2025) #1",
           seriesName: "It's In Your Skin",
           number: "1",
@@ -587,6 +590,7 @@ describe("la cascade UPC (GCD exact → préfixe → Metron)", () => {
         findIssueByUpc: vi.fn(async () => ({
           metronId: 77,
           storeDate: null,
+          coverDate: null,
           issueName: "Absolute Batman (2024) #1",
           seriesName: "Absolute Batman",
           number: "1",
@@ -761,6 +765,7 @@ describe("la re-résolution de couverture pour la réparation des liens cassés 
         findIssueByUpc: vi.fn(async () => ({
           metronId: 99,
           storeDate: null,
+          coverDate: null,
           issueName: null,
           seriesName: "Nightwing",
           number: "123",
@@ -968,6 +973,7 @@ describe("la variante scannée (#276)", () => {
     const findIssueByGcdId = vi.fn(async () => ({
       metronId: 5,
       storeDate: null,
+      coverDate: null,
       issueName: "Nightwing (2016) #123",
       seriesName: "Nightwing",
       number: "123",
@@ -1065,7 +1071,7 @@ describe("la date de parution à travers la cascade (#357)", () => {
       },
       metron: {
         findIssueByGcdId: vi.fn(async () => ({
-          metronId: 99, storeDate: "2019-10-16", issueName: null, seriesName: "House of X", number: "1",
+          metronId: 99, storeDate: "2019-10-16", coverDate: null, issueName: null, seriesName: "House of X", number: "1",
           coverUrl: "https://static.metron.cloud/cover.jpg", seriesType: "Omnibus", mainCoverUrl: null, variants: [],
           matchedVariantUpc: null, publisher: "Marvel", pageCount: 1096,
         })),

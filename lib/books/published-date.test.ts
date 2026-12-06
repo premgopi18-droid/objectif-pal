@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   PUBLISHED_DATE_PATTERN,
   formatPublishedDate,
+  normalizeFreeTextDate,
+  extendsPublishedDate,
+  truncateToMonth,
+  withoutFillerFirstDay,
   normalizePartialDate,
+  publishedDatePrecision,
   parsePublishedDateInput,
   pickPublishedDate,
   publishedDateRowLabel,
@@ -173,5 +178,112 @@ describe("publishedDateRowLabel — la phrase entière vit dans la copy (§4.18)
   it("date connue ou inconnue", () => {
     expect(publishedDateRowLabel("2023")).toBe("Parution : 2023");
     expect(publishedDateRowLabel(null)).toBe("Date de parution inconnue");
+  });
+});
+
+describe("normalizeFreeTextDate — la forme libre d'OpenLibrary (#361)", () => {
+  it("les formes anglaises mesurées", () => {
+    expect(normalizeFreeTextDate("Sep 23, 2015")).toBe("2015-09-23");
+    expect(normalizeFreeTextDate("Jul 15, 2013")).toBe("2013-07-15");
+    expect(normalizeFreeTextDate("23 September 2015")).toBe("2015-09-23");
+    expect(normalizeFreeTextDate("September 2015")).toBe("2015-09");
+    expect(normalizeFreeTextDate("Sept. 2015")).toBe("2015-09");
+  });
+
+  it("les formes françaises", () => {
+    expect(normalizeFreeTextDate("1er juillet 2013")).toBe("2013-07-01");
+    expect(normalizeFreeTextDate("février 2020")).toBe("2020-02");
+    expect(normalizeFreeTextDate("3 août 2021")).toBe("2021-08-03");
+  });
+
+  it("le numérique : jamais de mois inventé sur une forme ambiguë", () => {
+    expect(normalizeFreeTextDate("22/12/2007")).toBe("2007-12-22");
+    expect(normalizeFreeTextDate("12/22/2007")).toBe("2007-12-22");
+    expect(normalizeFreeTextDate("05/05/2015")).toBe("2015-05-05");
+    expect(normalizeFreeTextDate("03/04/2015")).toBe("2015");
+    expect(normalizeFreeTextDate("09/2015")).toBe("2015-09");
+  });
+
+  it("l'ISO et l'année seule passent tels quels", () => {
+    expect(normalizeFreeTextDate("2015-09-23")).toBe("2015-09-23");
+    expect(normalizeFreeTextDate("2013")).toBe("2013");
+    expect(normalizeFreeTextDate("[2015]")).toBe("2015");
+    expect(normalizeFreeTextDate("c2015")).toBe("2015");
+  });
+
+  it("une phrase qui n'est pas qu'une date ne donne que l'année", () => {
+    expect(normalizeFreeTextDate("Vol 2 Sep 2015")).toBe("2015");
+    expect(normalizeFreeTextDate("Spring 2015")).toBe("2015");
+  });
+
+  it("le reste : null, jamais une date fausse", () => {
+    expect(normalizeFreeTextDate("")).toBeNull();
+    expect(normalizeFreeTextDate("n.d.")).toBeNull();
+    expect(normalizeFreeTextDate(2015)).toBeNull();
+  });
+});
+
+describe("publishedDatePrecision", () => {
+  it("0 sans date, 1 année, 2 mois, 3 jour", () => {
+    expect(publishedDatePrecision(null)).toBe(0);
+    expect(publishedDatePrecision("2015")).toBe(1);
+    expect(publishedDatePrecision("2015-09")).toBe(2);
+    expect(publishedDatePrecision("2015-09-23")).toBe(3);
+  });
+});
+
+describe("normalizeFreeTextDate — l'année en tête et l'heure (review #362)", () => {
+  it("année, mois, jour sans ambiguïté, séparateurs variés", () => {
+    expect(normalizeFreeTextDate("2015/09/23")).toBe("2015-09-23");
+    expect(normalizeFreeTextDate("2015.09.23")).toBe("2015-09-23");
+    expect(normalizeFreeTextDate("2015-9-5")).toBe("2015-09-05");
+    expect(normalizeFreeTextDate("2015/09")).toBe("2015-09");
+  });
+
+  it("une heure derrière ne fait pas perdre la date", () => {
+    expect(normalizeFreeTextDate("2015-09-23 10:00")).toBe("2015-09-23");
+    expect(normalizeFreeTextDate("2027-02-11T00:00:00+01:00")).toBe("2027-02-11");
+  });
+
+  it("un jour impossible garde le mois, un mois impossible garde l'année", () => {
+    expect(normalizeFreeTextDate("31/04/2015")).toBe("2015-04");
+    expect(normalizeFreeTextDate("2015-13-02")).toBe("2015");
+  });
+});
+
+describe("withoutFillerFirstDay et truncateToMonth (review #362)", () => {
+  it("un 1er de remplissage ne vaut que le mois ; l'epoch Unix ne vaut rien", () => {
+    expect(withoutFillerFirstDay("1989-10-01")).toBe("1989-10");
+    expect(withoutFillerFirstDay("2015-09-23")).toBe("2015-09-23");
+    expect(withoutFillerFirstDay("2015")).toBe("2015");
+    expect(withoutFillerFirstDay("1970-01-01")).toBeNull();
+    expect(withoutFillerFirstDay(null)).toBeNull();
+  });
+
+  it("la cover_date Metron, toujours au 1er, ramenée au mois", () => {
+    expect(truncateToMonth("2022-11-01")).toBe("2022-11");
+    expect(truncateToMonth("2022")).toBe("2022");
+    expect(truncateToMonth(null)).toBeNull();
+  });
+
+  it("extendsPublishedDate : égale ou prolonge", () => {
+    expect(extendsPublishedDate("2019-10-16", "2019-10")).toBe(true);
+    expect(extendsPublishedDate("2019-10", "2019-10")).toBe(true);
+    expect(extendsPublishedDate("2019-12-01", "2019-10")).toBe(false);
+    expect(extendsPublishedDate("2019-1", "2019-10")).toBe(false);
+  });
+});
+
+describe("refinePublishedDate — une mise en vente ne cède qu'à ce qui la prolonge (review #362)", () => {
+  it("un jour d'un AUTRE mois venu d'une source ouverte ne remplace pas une mise en vente au mois", () => {
+    expect(refinePublishedDate({ date: "2019-10", isSaleDate: true }, { date: "2019-12-01", isSaleDate: false })).toEqual({ date: "2019-10", isSaleDate: true });
+  });
+
+  it("un jour qui la prolonge, si", () => {
+    expect(refinePublishedDate({ date: "2019-10", isSaleDate: true }, { date: "2019-10-16", isSaleDate: false })).toEqual({ date: "2019-10-16", isSaleDate: false });
+  });
+
+  it("une autre mise en vente (Metron contre GCD) reste en concurrence à la précision", () => {
+    expect(refinePublishedDate({ date: "2019-10", isSaleDate: true }, { date: "2019-11-06", isSaleDate: true })).toEqual({ date: "2019-11-06", isSaleDate: true });
   });
 });

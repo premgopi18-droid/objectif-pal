@@ -107,3 +107,38 @@ describe("resizedInventaireVariant", () => {
     expect(resizedInventaireVariant("pas-une-url")).toBeNull();
   });
 });
+
+describe("Inventaire — la date de l'édition (#361)", () => {
+  const editionResponse = (claims: Record<string, unknown[]>) =>
+    new Response(JSON.stringify({ entities: { "isbn:9782382880302": { claims, image: { url: "/img/entities/abc" } } } }), { status: 200 });
+
+  it("lit wdt:P577 et la normalise en ISO partiel", async () => {
+    const provider = createInventaireProvider((async () => editionResponse({ "wdt:P577": ["2021-06-09"] })) as unknown as typeof fetch);
+    expect(await provider.findPublishedDateByIsbn("9782382880302")).toBe("2021-06-09");
+  });
+
+  it("sans date : null", async () => {
+    const provider = createInventaireProvider((async () => editionResponse({})) as unknown as typeof fetch);
+    expect(await provider.findPublishedDateByIsbn("9782382880302")).toBeNull();
+  });
+
+  it("UNE requête pour l'image et la date du même ISBN", async () => {
+    const fetchSpy = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes("/api/") ? editionResponse({ "wdt:P577": ["2021"] }) : headResponse(),
+    );
+    const provider = createInventaireProvider(fetchSpy as unknown as typeof fetch);
+    await provider.findCoverByIsbn("9782382880302");
+    await provider.findPublishedDateByIsbn("9782382880302");
+    expect(fetchSpy.mock.calls.filter(([url]) => String(url).includes("/api/"))).toHaveLength(1);
+  });
+
+  it("un 429 est une panne typée (statut lisible), et n'est pas retenu : l'appel suivant retente", async () => {
+    let calls = 0;
+    const provider = createInventaireProvider((async () => {
+      calls += 1;
+      return calls === 1 ? new Response("", { status: 429, headers: { "Retry-After": "7" } }) : editionResponse({ "wdt:P577": ["2021-06"] });
+    }) as unknown as typeof fetch);
+    await expect(provider.findPublishedDateByIsbn("9782382880302")).rejects.toMatchObject({ status: 429, retryAfterMs: 7000 });
+    expect(await provider.findPublishedDateByIsbn("9782382880302")).toBe("2021-06");
+  });
+});

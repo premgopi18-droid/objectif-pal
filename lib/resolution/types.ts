@@ -186,12 +186,46 @@ export type CacheEntry = {
  * d'habitude, mais se souvient qu'elle est DÉGRADÉE : un « introuvable » sans
  * verdict complet n'écrit jamais de cache négatif (#176), et le log distinct
  * rend l'épuisement visible (#181).
+ *
+ * `status` porte le statut HTTP quand la source a répondu (#361) : un script
+ * de masse distingue ainsi un 429 de débit — on attend, on reprend — d'un
+ * quota global épuisé chez nous, qui ne se rattrape pas en attendant. Décidé
+ * sur le statut typé, jamais sur le texte du message (review #286).
  */
 export class ProviderUnavailableError extends Error {
-  constructor(provider: string, reason: string) {
+  readonly status: number | null;
+  /** L'attente demandée par la source (`Retry-After`), en millisecondes, si elle l'a dite. */
+  readonly retryAfterMs: number | null;
+
+  constructor(provider: string, reason: string, details: { status?: number; retryAfterMs?: number | null } = {}) {
     super(`${provider} indisponible : ${reason}`);
     this.name = "ProviderUnavailableError";
+    this.status = details.status ?? null;
+    this.retryAfterMs = details.retryAfterMs ?? null;
   }
+}
+
+/** Le statut HTTP de refus pour excès de débit. */
+export const HTTP_TOO_MANY_REQUESTS = 429;
+
+/**
+ * La panne d'une réponse HTTP 429/5xx, avec son statut et son `Retry-After`
+ * (en secondes ou en date HTTP, RFC 9110) — `null` quand l'en-tête manque
+ * ou ne se lit pas.
+ */
+export function unavailableFromResponse(provider: string, response: Response): ProviderUnavailableError {
+  return new ProviderUnavailableError(provider, `HTTP ${response.status}`, {
+    status: response.status,
+    retryAfterMs: parseRetryAfter(response.headers.get("retry-after")),
+  });
+}
+
+export function parseRetryAfter(header: string | null, nowMs: number = Date.now()): number | null {
+  if (header === null || header.trim() === "") return null;
+  const text = header.trim();
+  if (/^\d+$/.test(text)) return Number(text) * 1000;
+  const dateMs = Date.parse(text);
+  return Number.isNaN(dateMs) ? null : Math.max(0, dateMs - nowMs);
 }
 
 /** TTL du cache négatif : un introuvable retente après 7 jours (#176). */
