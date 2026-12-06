@@ -2,19 +2,24 @@
  * Extrait du dump GCD la table de correspondance `barcode → issue`, en CSV prêt pour Supabase.
  *
  * On ne garde que ce qui sert à identifier un bouquin scanné :
- *   - les issues QUI ONT un code-barres (423 907 sur 2,58 M) ;
+ *   - les issues QUI ONT un code-barres ou un ISBN (584 222 lignes pour le dump du 01/12/2026) ;
  *   - les séries et éditeurs correspondants, pour l'affichage.
  *
- * Le dump sort ses tables par ordre alphabétique (gcd_issue AVANT gcd_series), donc on
- * bufferise les issues retenues en mémoire (~420 k lignes, quelques dizaines de Mo) et on
- * n'écrit qu'à la fin, une fois les séries connues.
+ * Les issues sont lues AVANT les séries (ordre alphabétique du dump MySQL, ordre de
+ * `COLUMNS` pour SQLite) : on bufferise les issues retenues en mémoire et on n'écrit
+ * qu'à la fin, une fois les séries connues.
  *
  * DEUX FORMATS de dump (06/12/2026) : GCD distribue désormais une base SQLite (`.db`,
  * 7,4 Go pour le dump du 01/12/2026) en plus du dump MySQL (`.sql`). Mêmes tables, mêmes
  * colonnes (mesuré) : seule la LECTURE change — `node:sqlite` pour le `.db`, le parseur
- * d'INSERT en flux pour le `.sql`. Les deux passent par les MÊMES fonctions de tri
- * (`handlePublisher`, `handleSeries`, `handleIssue`), qui lisent les champs en texte
- * (`NULL` SQL comme SQLite → chaîne vide ou « NULL », traités pareil).
+ * d'INSERT en flux pour le `.sql` —, et le format se reconnaît à l'EN-TÊTE du fichier,
+ * pas à son extension. Les deux passent par les MÊMES fonctions de tri (`handlePublisher`,
+ * `handleSeries`, `handleIssue`), qui lisent les champs en texte : un NULL vaut « NULL »
+ * et seuls les champs passés par `isNullField` le traitent comme vide.
+ *
+ * Les colonnes lues sont DÉCLARÉES (`COLUMNS`) : une colonne absente du dump (renommée,
+ * retirée) fait échouer l'export au lieu de produire des « NULL » ou des `false` en
+ * silence — un `is_current` tout à faux clôturerait les séries du référentiel (review #359).
  *
  * Usage :
  *   node scripts/gcd-export.mjs "C:/Users/premg/Downloads/current/2026-12-01.db"
@@ -38,18 +43,39 @@
  * Licence : données GCD en CC BY-SA 4.0 → l'app DOIT créditer la Grand Comics Database.
  */
 
-import { createReadStream, createWriteStream } from "node:fs";
+import { closeSync, createReadStream, createWriteStream, openSync, readSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { createInterface } from "node:readline";
 
 const dumpPath = process.argv[2];
 if (!dumpPath) {
-  console.error('Usage : node scripts/gcd-export.mjs "<chemin vers le .sql>"');
+  console.error('Usage : node scripts/gcd-export.mjs "<chemin vers le .db ou le .sql>"');
   process.exit(1);
 }
 
 const OUTPUT_DIRECTORY = new URL("../data/", import.meta.url);
-const TRACKED_TABLES = new Set(["gcd_issue", "gcd_series", "gcd_publisher"]);
+/** Les colonnes lues, par table — dans l'ordre de lecture (les issues avant les séries). */
+const COLUMNS = {
+  gcd_issue: [
+    "id", "deleted", "series_id", "number", "title", "barcode", "isbn", "valid_isbn",
+    "page_count", "key_date", "on_sale_date", "on_sale_date_uncertain",
+  ],
+  gcd_series: [
+    "id", "name", "format", "year_began", "year_ended", "publisher_id", "language_id",
+    "is_current", "issue_count", "last_issue_id",
+  ],
+  gcd_publisher: ["id", "name"],
+};
+const TRACKED_TABLES = new Set(Object.keys(COLUMNS));
+
+/** L'accès à une ligne par nom de colonne, refusé pour une colonne non déclarée. */
+function rowReader(table, read) {
+  const declared = new Set(COLUMNS[table]);
+  return (name) => {
+    if (!declared.has(name)) throw new Error(`${table}.${name} : colonne lue mais non déclarée dans COLUMNS`);
+    return read(name);
+  };
+}
 
 /** Découpe les valeurs d'un INSERT MySQL en lignes de champs. */
 function* parseRows(values) {
@@ -111,7 +137,9 @@ function* parseRows(values) {
 }
 
 const toCsvField = (value) => {
-  const text = String(value ?? "").replace(/\r?\n/g, " ").trim();
+  // SQLite rend les caractères bruts (le `.sql` les échappait) : un \r isolé casserait
+  // le COPY, un NUL l'encodage.
+  const text = String(value ?? "").replace(/[\r\n\0]+/g, " ").trim();
   return /[",;]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 
@@ -219,8 +247,10 @@ async function readMysqlDump(path) {
     if (!insertMatch || !TRACKED_TABLES.has(insertMatch[1])) continue;
     const table = insertMatch[1];
     const columns = columnsByTable.get(table) ?? [];
+    const missing = COLUMNS[table].filter((name) => !columns.includes(name));
+    if (missing.length > 0) throw new Error(`${table} : colonnes absentes du dump — ${missing.join(", ")}`);
     for (const row of parseRows(line.slice(insertMatch[0].length))) {
-      HANDLERS[table]((name) => row[columns.indexOf(name)]);
+      HANDLERS[table](rowReader(table, (name) => row[columns.indexOf(name)]));
     }
   }
 }
@@ -233,17 +263,43 @@ async function readMysqlDump(path) {
 async function readSqliteDump(path) {
   const { DatabaseSync } = await import("node:sqlite");
   const database = new DatabaseSync(path, { readOnly: true });
-  for (const table of TRACKED_TABLES) {
-    for (const row of database.prepare(`select * from ${table}`).iterate()) {
-      HANDLERS[table]((name) => (row[name] === null || row[name] === undefined ? "NULL" : String(row[name])));
+  try {
+    for (const table of TRACKED_TABLES) {
+      // Colonnes explicites : une colonne disparue lève « no such column ».
+      const statement = database.prepare(`select ${COLUMNS[table].join(", ")} from ${table}`);
+      for (const row of statement.iterate()) {
+        HANDLERS[table](rowReader(table, (name) => (row[name] === null ? "NULL" : String(row[name]))));
+      }
     }
+  } finally {
+    database.close();
   }
-  database.close();
+}
+
+/** Une base SQLite commence par ces 16 octets, quelle que soit son extension. */
+const SQLITE_HEADER = "SQLite format 3\0";
+
+function isSqliteFile(path) {
+  const descriptor = openSync(path, "r");
+  try {
+    const header = Buffer.alloc(SQLITE_HEADER.length);
+    readSync(descriptor, header, 0, header.length, 0);
+    return header.toString("latin1") === SQLITE_HEADER;
+  } finally {
+    closeSync(descriptor);
+  }
 }
 
 console.log("Lecture du dump…");
-if (dumpPath.toLowerCase().endsWith(".db")) await readSqliteDump(dumpPath);
+if (isSqliteFile(dumpPath)) await readSqliteDump(dumpPath);
 else await readMysqlDump(dumpPath);
+
+if (issues.length === 0) {
+  // Un fichier illisible (binaire passé au parseur MySQL, dump tronqué) ne doit pas
+  // écraser data/ avec des CSV vides.
+  console.error("Aucune issue retenue : ce fichier n'est pas un dump GCD lisible. data/ n'est pas touché.");
+  process.exit(1);
+}
 
 console.log(`\n${issues.length.toLocaleString("fr-FR")} lignes barcode retenues. Écriture des CSV…`);
 
