@@ -29,11 +29,12 @@ import {
   type LibraryStatus,
 } from "@/lib/library/derive-library";
 import { SortSelect } from "@/components/ui/sort-select";
-import { ENTRY_SORT_LABELS } from "@/lib/sort/entry-sort";
+import { ENTRY_SORT_LABELS, isPublicationSort } from "@/lib/sort/entry-sort";
+import { PublishedDateMeta } from "@/components/ui/published-date-meta";
 import type { ComponentProps } from "react";
 
 /** Les tris de l'inventaire (#217) — « Activité récente » = l'ancien « Récents » (#146). */
-const LIBRARY_SORT_OPTIONS = (["ajout", "ajout-ancien", "activite", "titre", "titre-inverse"] as const).map(
+const LIBRARY_SORT_OPTIONS = (["ajout", "ajout-ancien", "activite", "titre", "titre-inverse", "parution", "parution-ancienne"] as const).map(
   (value) => ({ value, label: ENTRY_SORT_LABELS[value] }),
 );
 
@@ -231,7 +232,15 @@ export function LibraryView({ entries: serverEntries, focusBookId = null }: Libr
                   title={entry.title}
                   coverUrl={entry.coverUrl}
                   bookId={entry.bookId}
-                  meta={formatBookSubtitle(entry.seriesName, entry.issueNumber, CATEGORY_LABELS[entry.category])}
+                  meta={
+                    <>
+                      <div className="truncate">
+                        {formatBookSubtitle(entry.seriesName, entry.issueNumber, CATEGORY_LABELS[entry.category])}
+                      </div>
+                      {/* Trié par parution (#357) : la date explique l'ordre. */}
+                      {isPublicationSort(sortOrder) && <PublishedDateMeta date={entry.publishedDate} />}
+                    </>
+                  }
                   action={<Badge state={badge.state}>{badge.label}</Badge>}
                   // La vignette est la porte du choix (#275) : un tap, la feuille.
                   onCoverPress={() => setCoverSheetBookId(entry.bookId)}

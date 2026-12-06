@@ -59,6 +59,18 @@ export type ResolvedBook = {
   authors: string | null;
   publisher: string | null;
   pageCount: number | null;
+  /**
+   * La date de parution de l'ÉDITION (#357), en ISO partiel (`2023`,
+   * `2023-10`, `2023-10-18`) — la plus précise que les sources aient
+   * donnée (`pickPublishedDate`), `null` si aucune n'en connaît.
+   */
+  publishedDate: string | null;
+  /**
+   * Vrai quand `publishedDate` est une date de MISE EN VENTE (GCD `on_sale_date`,
+   * Metron `store_date`) : à précision égale, Google Books ne la remplace pas
+   * (review #358). Absent = une autre origine (couverture GCD, BnF, Google).
+   */
+  publishedDateIsSaleDate?: boolean;
   coverUrl: string | null;
   /** Proposée, JAMAIS imposée — corrigeable en un tap (specs §5.5). */
   suggestedCategory: BookCategory;
@@ -141,6 +153,12 @@ export type CacheEntry = {
   coverUrl: string | null;
   source: MetadataSource;
   sourceId: string | null;
+  /**
+   * La date de parution (#357) — absente (`undefined`) quand l'écriture ne
+   * doit pas y toucher (saisie manuelle : le formulaire ne la demande pas),
+   * même règle que `seriesRef`.
+   */
+  publishedDate?: string | null;
   /**
    * La série chez la source (#290) — absente (`undefined`) quand l'écriture
    * ne doit pas y toucher (repair, saisie manuelle), `null` quand la

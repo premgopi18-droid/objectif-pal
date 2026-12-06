@@ -31,6 +31,7 @@ const UPC_BOOK = { barcodeType: "upc" as const, barcode: "76194139422000421", is
 
 const metronIssue = (overrides: Partial<MetronIssue> = {}): MetronIssue => ({
   metronId: 1,
+  storeDate: null,
   issueName: null,
   seriesName: "Absolute Green Arrow",
   number: "4",

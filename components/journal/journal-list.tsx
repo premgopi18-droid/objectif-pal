@@ -43,7 +43,8 @@ import {
   type JournalSort,
 } from "./journal-url";
 import { SortSelect } from "@/components/ui/sort-select";
-import { ENTRY_SORT_LABELS } from "@/lib/sort/entry-sort";
+import { ENTRY_SORT_LABELS, isPublicationSort } from "@/lib/sort/entry-sort";
+import { PublishedDateMeta } from "@/components/ui/published-date-meta";
 
 /**
  * Le délai avant d'envoyer la recherche au serveur (#222) : assez long pour ne
@@ -60,6 +61,8 @@ const JOURNAL_SORT_OPTIONS: { value: JournalSort; label: string }[] = [
   { value: "ajout-ancien", label: ENTRY_SORT_LABELS["ajout-ancien"] },
   { value: "titre", label: ENTRY_SORT_LABELS.titre },
   { value: "titre-inverse", label: ENTRY_SORT_LABELS["titre-inverse"] },
+  { value: "parution", label: ENTRY_SORT_LABELS.parution },
+  { value: "parution-ancienne", label: ENTRY_SORT_LABELS["parution-ancienne"] },
 ];
 
 /**
@@ -98,6 +101,8 @@ export type JournalEntry = {
     category: BookCategory;
     coverUrl: string | null;
     pageCount: number | null;
+    /** La date de parution de l'édition (#357), ISO partiel. */
+    publishedDate: string | null;
   };
 };
 
@@ -414,6 +419,7 @@ export function JournalList({
                     onToast={setToastMessage}
                     onEditCategory={setEditingCategory}
                     onEditCover={setCoverSheetBook}
+                    showPublishedDate={isPublicationSort(sort)}
                   />
                 </Fragment>
               );
@@ -468,6 +474,7 @@ function JournalItem({
   onToast,
   onEditCategory,
   onEditCover,
+  showPublishedDate,
 }: {
   entry: JournalEntry;
   run: RunGesture;
@@ -479,6 +486,8 @@ function JournalItem({
   onEditCategory: (target: { bookId: string; category: BookCategory }) => void;
   /** Le tap sur la vignette ouvre la feuille « Changer la couverture » (#275). */
   onEditCover: (book: CoverSheetBook) => void;
+  /** Trié par parution (#357) : la date explique l'ordre, la ligne l'affiche. */
+  showPublishedDate: boolean;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const badge = STATUS_BADGES[entry.status];
@@ -502,6 +511,7 @@ function JournalItem({
               <span className="tabular-nums">{readingDatesLabel(entry)}</span>
               {entry.rating !== null && <Stars rating={entry.rating} />}
             </div>
+            {showPublishedDate && <PublishedDateMeta date={entry.book.publishedDate} />}
           </>
         }
         action={

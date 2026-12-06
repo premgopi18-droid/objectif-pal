@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { createBnfProvider, floorsBySeriesId, parseBnfResponse, parseBnfSearchPage } from "./bnf";
+import { createBnfProvider, floorsBySeriesId, parseBnfResponse, parseBnfSearchPage, publicationDateFromCodedData } from "./bnf";
 
 /**
  * Des notices RÉELLES (capturées le 13/09/2026 en `unimarcXchange`), jamais
@@ -25,6 +25,7 @@ describe("le parsing des notices BnF (SRU UNIMARC)", () => {
       authors: "Eiichirō Oda", // 700 seulement : le traducteur (702) n'est pas un auteur
       publisher: "Glénat",
       pageCount: 224,
+      publishedDate: "2013",
     });
   });
 
@@ -52,6 +53,7 @@ describe("le parsing des notices BnF (SRU UNIMARC)", () => {
       authors: "Alex Chauvel",
       publisher: "Dargaud", // 214, la zone moderne, avant 210
       pageCount: 90,
+      publishedDate: "2023",
     });
   });
 
@@ -98,6 +100,7 @@ describe("le parsing des notices BnF (SRU UNIMARC)", () => {
       authors: "Christophe Bec, Vincent Powell, Jérôme Alvarez", // 700 puis les 701, dans l'ordre de la notice
       publisher: "Soleil",
       pageCount: 56,
+      publishedDate: "2023",
     });
   });
 
@@ -110,6 +113,7 @@ describe("le parsing des notices BnF (SRU UNIMARC)", () => {
       authors: "Stephen King",
       publisher: "le Livre de poche",
       pageCount: 399,
+      publishedDate: "2016",
     });
   });
 
@@ -210,5 +214,51 @@ describe("le plancher VF par édition (#299) — une page de recherche réelle (
     const url = String((fetchImplementation.mock.calls[0] as unknown[])[0]);
     expect(url).toContain(encodeURIComponent('bib.title all "Death note"'));
     expect(url).not.toContain("bib.author");
+  });
+});
+
+describe("la date de publication codée (100 $a, #357)", () => {
+  it.each([
+    ["20230302d2023    m  y0frey50      ba", "2023"], // monographie : l'année
+    ["20230302j20231018m  y0frey50      ba", "2023-10-18"], // date détaillée : la date 2 porte MMJJ
+    ["20230302j2023    m  y0frey50      ba", "2023"], // détaillée mais MMJJ absent : l'année
+    ["20230302f19uu    m  y0frey50      ba", null], // incertaine : on n'invente rien
+    ["20230302a2001    m  y0frey50      ba", null], // périodique : la date 1 n'est pas celle du tome
+    ["20230302c2001    m  y0frey50      ba", null], // ressource continue au statut inconnu (review #358)
+    ["20230302d", null], // tronquée
+  ])("%s → %s", (codedData, expected) => {
+    expect(publicationDateFromCodedData(codedData)).toBe(expected);
+  });
+
+  it("absente : rien", () => {
+    expect(publicationDateFromCodedData(null)).toBeNull();
+  });
+});
+
+describe("la date dans parseBnfResponse — le repli 214/210 $d (review #358)", () => {
+  /** Une notice minimale : un titre, et les zones de date voulues. */
+  const notice = (fields: string) =>
+    `<srw:searchRetrieveResponse><srw:numberOfRecords>1</srw:numberOfRecords><srw:records><srw:record><srw:recordData><mxc:record>
+      <mxc:datafield tag="200"><mxc:subfield code="a">Titre</mxc:subfield></mxc:datafield>${fields}
+    </mxc:record></srw:recordData></srw:record></srw:records></srw:searchRetrieveResponse>`;
+  const zone = (tag: string, code: string, value: string) =>
+    `<mxc:datafield tag="${tag}"><mxc:subfield code="${code}">${value}</mxc:subfield></mxc:datafield>`;
+
+  it("sans zone 100, le 214 $d donne l'année", () => {
+    expect(parseBnfResponse(notice(zone("214", "d", "DL 2019")))?.publishedDate).toBe("2019");
+  });
+
+  it("sans zone 100 ni 214, le 210 $d", () => {
+    expect(parseBnfResponse(notice(zone("210", "d", "cop. 2017")))?.publishedDate).toBe("2017");
+  });
+
+  it("une date INCONNUE au 100 (type u) retombe sur le dépôt légal du 214 — mesuré : 39 notices sur 158", () => {
+    const fields = zone("100", "a", "20260619u        m  y0frey50        ") + zone("214", "d", "DL 2026");
+    expect(parseBnfResponse(notice(fields))?.publishedDate).toBe("2026");
+  });
+
+  it("une zone 100 qui ÉCARTE sa date (périodique) n'est pas contournée par le 214", () => {
+    const fields = zone("100", "a", "20230302a2001    m  y0frey50      ba") + zone("214", "d", "2001");
+    expect(parseBnfResponse(notice(fields))?.publishedDate).toBeNull();
   });
 });

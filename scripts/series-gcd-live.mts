@@ -101,6 +101,7 @@ const issueRows = (issue: GcdLiveIssue, seriesId: number): IssueInsert[] => {
     number: issue.number,
     title: issue.title,
     key_date: issue.keyDate,
+    on_sale_date: issue.onSaleDate,
     isbn: issue.isbn,
     page_count: issue.pageCount,
     barcode: null,

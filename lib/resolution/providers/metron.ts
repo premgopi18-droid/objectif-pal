@@ -48,6 +48,8 @@ export type MetronIssue = {
   seriesType: string | null;
   publisher: string | null;
   pageCount: number | null;
+  /** La date en boutique (#357) — `store_date` du détail, au jour ; la `cover_date` (~2 mois plus tard) n'est pas une sortie. */
+  storeDate: string | null;
 };
 
 type MetronListItem = { id: number; issue?: string; number?: string; image?: string | null };
@@ -56,6 +58,7 @@ type MetronDetail = {
   number?: string;
   image?: string | null;
   page?: number | null;
+  store_date?: string | null;
   publisher?: { name?: string };
   series?: { name?: string; series_type?: { name?: string } };
   variants?: { name?: string; upc?: string | null; image?: string | null }[];
@@ -127,6 +130,7 @@ export function createMetronProvider(
       seriesType: detail.series?.series_type?.name ?? null,
       publisher: detail.publisher?.name ?? null,
       pageCount: detail.page ?? null,
+      storeDate: detail.store_date ?? null,
     };
   }
 

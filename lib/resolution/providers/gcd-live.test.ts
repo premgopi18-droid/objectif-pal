@@ -67,6 +67,7 @@ describe("parseGcdIssue — le fascicule normalisé comme l'export", () => {
       number: "2",
       title: "Le fils du démon",
       keyDate: "2026-04-10",
+      onSaleDate: "2026-04-10",
       isbn: "9791026824091",
       barcodes: ["9791026824091"],
       pageCount: 232,

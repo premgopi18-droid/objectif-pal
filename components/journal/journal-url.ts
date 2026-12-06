@@ -25,11 +25,30 @@ export const NO_JOURNAL_FILTERS: JournalFilters = { status: "all", category: "al
  * rangé) ; les autres sont des vues alternatives, sans séparateurs de mois
  * (ils n'ont de sens que dans l'ordre activité).
  */
-export type JournalSort = "activite" | "lecture" | "note" | "ajout" | "ajout-ancien" | "titre" | "titre-inverse";
+export type JournalSort =
+  | "activite"
+  | "lecture"
+  | "note"
+  | "ajout"
+  | "ajout-ancien"
+  | "titre"
+  | "titre-inverse"
+  | "parution"
+  | "parution-ancienne";
 
 export const DEFAULT_JOURNAL_SORT: JournalSort = "activite";
 
-const JOURNAL_SORTS: JournalSort[] = ["activite", "lecture", "note", "ajout", "ajout-ancien", "titre", "titre-inverse"];
+const JOURNAL_SORTS: JournalSort[] = [
+  "activite",
+  "lecture",
+  "note",
+  "ajout",
+  "ajout-ancien",
+  "titre",
+  "titre-inverse",
+  "parution",
+  "parution-ancienne",
+];
 
 /** searchParams → tri sûr (valeur inconnue = défaut). */
 export function parseJournalSort(searchParams: RawSearchParams): JournalSort {

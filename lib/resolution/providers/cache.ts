@@ -1,3 +1,4 @@
+import { normalizePartialDate } from "@/lib/books/published-date";
 import { isSeriesExternalSource, sanitizePageCount, type CacheEntry } from "@/lib/resolution/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -37,6 +38,7 @@ export function createCacheProvider(client = createAdminClient()) {
         coverUrl: row.cover_url,
         source: row.source,
         sourceId: row.source_id,
+        publishedDate: row.published_date,
         seriesRef:
           isSeriesExternalSource(row.series_external_source) && row.series_external_id
             ? { source: row.series_external_source, id: row.series_external_id }
@@ -63,6 +65,10 @@ export function createCacheProvider(client = createAdminClient()) {
           // touche pas aux colonnes absentes — un repair ou une saisie manuelle
           // ne doit pas effacer le tampon existant.
           ...(entry.coverCheckedAt !== undefined ? { cover_checked_at: entry.coverCheckedAt } : {}),
+          // La date de parution (#357) — même règle d'absence ; re-normalisée
+          // en écriture : la colonne a un CHECK, une valeur hors motif ferait
+          // échouer TOUT l'upsert (et le cache de la résolution avec).
+          ...(entry.publishedDate !== undefined ? { published_date: normalizePartialDate(entry.publishedDate) } : {}),
           // Provenance des saisies manuelles (#179) — même règle d'absence.
           ...(entry.createdBy !== undefined ? { created_by: entry.createdBy } : {}),
           // La série chez la source (#290) — même règle d'absence ; les deux
@@ -86,6 +92,21 @@ export function createCacheProvider(client = createAdminClient()) {
         .update({ cover_checked_at: new Date().toISOString() })
         .eq("barcode", barcode);
       if (error) throw new Error(`barcode_cache stampCoverChecked : ${error.message}`);
+    },
+
+    /**
+     * Pose la date de parution SEULE (#357, review #358) — jamais dans l'upsert
+     * de l'entrée lue avant les appels réseau, qui écraserait une couverture
+     * posée entre-temps. En COMPARE-AND-SWAP : la ligne ne change que si sa
+     * date vaut encore `expected` (celle que l'appelant a lue et jugée) — une
+     * écriture concurrente gagne, rien n'est contredit à l'aveugle.
+     */
+    async setPublishedDate(barcode: string, date: string, expected: string | null): Promise<void> {
+      const normalized = normalizePartialDate(date);
+      if (normalized === null) return;
+      const query = client.from("barcode_cache").update({ published_date: normalized }).eq("barcode", barcode);
+      const { error } = await (expected === null ? query.is("published_date", null) : query.eq("published_date", expected));
+      if (error) throw new Error(`barcode_cache setPublishedDate : ${error.message}`);
     },
 
     /** Le cache NÉGATIF (#176) : le dernier « aucune base ne connaît ce code ». */

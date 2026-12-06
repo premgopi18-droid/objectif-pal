@@ -26,7 +26,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ bar
     return Response.json({ error: LOOKUP_RATE_LIMIT_MESSAGE }, { status: 429 });
   }
   const { barcode } = await params;
-  const coverUrl =
-    (await resolveDeferredCover(barcode, createDefaultDeps())) ?? (await findContributionCover(session.supabase, barcode));
-  return Response.json({ coverUrl });
+  const deferred = await resolveDeferredCover(barcode, createDefaultDeps());
+  const coverUrl = deferred.coverUrl ?? (await findContributionCover(session.supabase, barcode));
+  // La date affinée au passage (#357) : la feuille encore ouverte la reprend.
+  return Response.json({ coverUrl, publishedDate: deferred.publishedDate });
 }

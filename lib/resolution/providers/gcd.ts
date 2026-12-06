@@ -18,6 +18,14 @@ export type GcdIssue = {
   pageCount: number | null;
   isbn: string | null;
   title: string | null;
+  /**
+   * Les deux dates du dump, BRUTES (#357) — `2025-05-00` possible, la
+   * normalisation est l'affaire de `pickPublishedDate`. `onSaleDate` est la
+   * mise en vente (vide si GCD la dit incertaine), `keyDate` une clé de tri
+   * souvent calée sur la date de couverture.
+   */
+  onSaleDate: string | null;
+  keyDate: string | null;
 };
 
 export type GcdSeries = {
@@ -31,7 +39,7 @@ export type GcdSeries = {
 /** La ligne telle que la sélectionne ISSUE_COLUMNS — dérivée du schéma généré. */
 type IssueRow = Pick<
   Database["public"]["Tables"]["gcd_issues"]["Row"],
-  "gcd_id" | "barcode" | "series_id" | "number" | "page_count" | "isbn" | "title"
+  "gcd_id" | "barcode" | "series_id" | "number" | "page_count" | "isbn" | "title" | "on_sale_date" | "key_date"
 >;
 
 /** Jamais attribué par GCD (ses ids commencent à 1) : la recherche de série rend « inconnue ». */
@@ -48,9 +56,11 @@ const toIssue = (row: IssueRow): GcdIssue => ({
   pageCount: row.page_count === null ? null : Math.round(Number(row.page_count)),
   isbn: row.isbn,
   title: row.title,
+  onSaleDate: row.on_sale_date,
+  keyDate: row.key_date,
 });
 
-const ISSUE_COLUMNS = "gcd_id, barcode, series_id, number, page_count, isbn, title";
+const ISSUE_COLUMNS = "gcd_id, barcode, series_id, number, page_count, isbn, title, on_sale_date, key_date";
 
 export type GcdProvider = ReturnType<typeof createGcdProvider>;
 

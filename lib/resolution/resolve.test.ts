@@ -17,6 +17,8 @@ const gcdIssue = (overrides: Partial<GcdIssue> = {}): GcdIssue => ({
   pageCount: 32,
   isbn: null,
   title: null,
+  onSaleDate: null,
+  keyDate: null,
   ...overrides,
 });
 
@@ -68,6 +70,7 @@ function fakeDeps(overrides: {
       get: vi.fn(async () => null),
       set: vi.fn(async () => {}),
       stampCoverChecked: vi.fn(async () => {}),
+      setPublishedDate: vi.fn(async () => {}),
       getMiss: vi.fn(async () => null),
       setMiss: vi.fn(async () => {}),
       ...overrides.cache,
@@ -130,6 +133,7 @@ describe("la cascade ISBN (GCD → BnF → Google Books)", () => {
       metron: {
         findIssueByGcdId: vi.fn(async () => ({
           metronId: 99,
+          storeDate: null,
           issueName: null,
           seriesName: "House of X",
           number: "1",
@@ -181,6 +185,7 @@ describe("la cascade ISBN (GCD → BnF → Google Books)", () => {
           coverUrl: null,
           categories: ["Fiction"],
           volumeId: "martian",
+          publishedDate: null,
         })),
       },
     });
@@ -201,6 +206,7 @@ describe("la cascade ISBN (GCD → BnF → Google Books)", () => {
           seriesName: "Père & fils",
           issueNumber: "4",
           bnfSeriesId: "12345678",
+          publishedDate: null,
           authors: "Tagawa, Mi",
           publisher: "Ki-oon",
           pageCount: 206,
@@ -215,6 +221,7 @@ describe("la cascade ISBN (GCD → BnF → Google Books)", () => {
           coverUrl: "https://books.google.com/cover.jpg",
           categories: null,
           volumeId: "abc",
+          publishedDate: null,
         })),
       },
     });
@@ -243,6 +250,7 @@ describe("la cascade ISBN (GCD → BnF → Google Books)", () => {
           seriesName: "Radiant",
           issueNumber: "1",
           bnfSeriesId: null,
+          publishedDate: null,
           authors: "Tony Valente",
           publisher: "Ankama",
           pageCount: 176,
@@ -263,7 +271,7 @@ describe("la cascade ISBN (GCD → BnF → Google Books)", () => {
 
   it("OpenLibrary muet : Inventaire prend le relais, et les crans suivants ne sont pas appelés", async () => {
     const deps = fakeDeps({
-      bnf: { resolveIsbn: vi.fn(async () => ({ title: "Un roman", seriesName: null, issueNumber: null, bnfSeriesId: null, authors: null, publisher: null, pageCount: null })) },
+      bnf: { resolveIsbn: vi.fn(async () => ({ title: "Un roman", seriesName: null, issueNumber: null, bnfSeriesId: null, authors: null, publisher: null, pageCount: null, publishedDate: null })) },
       inventaire: { findCoverByIsbn: vi.fn(async () => "https://inventaire.io/img/entities/def") },
     });
     const result = await resolveScannedCode("9782070360024", deps);
@@ -278,7 +286,7 @@ describe("la cascade ISBN (GCD → BnF → Google Books)", () => {
     // fiche Google Books sans image, ISBN inconnu d'OpenLibrary, d'Inventaire
     // et du Service Couvertures BnF — seul le CDN des libraires l'a.
     const deps = fakeDeps({
-      bnf: { resolveIsbn: vi.fn(async () => ({ title: "Batman", seriesName: null, issueNumber: null, bnfSeriesId: null, authors: "Scott Snyder", publisher: "Urban comics", pageCount: 176 })) },
+      bnf: { resolveIsbn: vi.fn(async () => ({ title: "Batman", seriesName: null, issueNumber: null, bnfSeriesId: null, authors: "Scott Snyder", publisher: "Urban comics", pageCount: 176, publishedDate: null })) },
       epagine: { findCoverByIsbn: vi.fn(async () => "https://images.epagine.fr/963/9791026820963_1_75.jpg") },
     });
     const result = await resolveScannedCode("9791026820963", deps);
@@ -292,7 +300,7 @@ describe("la cascade ISBN (GCD → BnF → Google Books)", () => {
 
   it("BnF Couvertures comble avant epagine quand il a l'image", async () => {
     const deps = fakeDeps({
-      bnf: { resolveIsbn: vi.fn(async () => ({ title: "Un roman", seriesName: null, issueNumber: null, bnfSeriesId: null, authors: null, publisher: null, pageCount: null })) },
+      bnf: { resolveIsbn: vi.fn(async () => ({ title: "Un roman", seriesName: null, issueNumber: null, bnfSeriesId: null, authors: null, publisher: null, pageCount: null, publishedDate: null })) },
       bnfCovers: {
         findCoverByIsbn: vi.fn(
           async () =>
@@ -317,6 +325,7 @@ describe("la cascade ISBN (GCD → BnF → Google Books)", () => {
           coverUrl: "https://books.google.com/dune.jpg",
           categories: null,
           volumeId: "vol-1",
+          publishedDate: null,
         })),
       },
     });
@@ -353,6 +362,7 @@ describe("la cascade ISBN (GCD → BnF → Google Books)", () => {
           coverUrl: null,
           categories: ["Fiction"],
           volumeId: "martian",
+          publishedDate: null,
         })),
       },
     });
@@ -421,6 +431,7 @@ describe("la cascade ISBN (GCD → BnF → Google Books)", () => {
           coverUrl: null,
           categories: ["Fiction"],
           volumeId: "safety-net",
+          publishedDate: null,
         })),
       },
     });
@@ -439,6 +450,7 @@ describe("la cascade UPC (GCD exact → préfixe → Metron)", () => {
       metron: {
         findIssueByGcdId: vi.fn(async () => ({
           metronId: 5,
+          storeDate: null,
           issueName: "Nightwing (2016) #123",
           seriesName: "Nightwing",
           number: "123",
@@ -544,6 +556,7 @@ describe("la cascade UPC (GCD exact → préfixe → Metron)", () => {
       metron: {
         findIssueByUpc: vi.fn(async () => ({
           metronId: 321,
+          storeDate: null,
           issueName: "It's In Your Skin (2025) #1",
           seriesName: "It's In Your Skin",
           number: "1",
@@ -573,6 +586,7 @@ describe("la cascade UPC (GCD exact → préfixe → Metron)", () => {
       metron: {
         findIssueByUpc: vi.fn(async () => ({
           metronId: 77,
+          storeDate: null,
           issueName: "Absolute Batman (2024) #1",
           seriesName: "Absolute Batman",
           number: "1",
@@ -746,6 +760,7 @@ describe("la re-résolution de couverture pour la réparation des liens cassés 
       metron: {
         findIssueByUpc: vi.fn(async () => ({
           metronId: 99,
+          storeDate: null,
           issueName: null,
           seriesName: "Nightwing",
           number: "123",
@@ -952,6 +967,7 @@ describe("la variante scannée (#276)", () => {
   it("une VARIANTE scannée pose la couverture de la variante, pas la principale", async () => {
     const findIssueByGcdId = vi.fn(async () => ({
       metronId: 5,
+      storeDate: null,
       issueName: "Nightwing (2016) #123",
       seriesName: "Nightwing",
       number: "123",
@@ -1013,5 +1029,156 @@ describe("Comic Vine n'entre jamais dans la cascade (#279)", () => {
     await resolveScannedCode("76194134174312311", deps);
     await findReplacementCover({ barcodeType: "upc", isbn: null, barcode: "76194134174312311" }, deps);
     expect(findIssueCovers).not.toHaveBeenCalled();
+  });
+});
+
+describe("la date de parution à travers la cascade (#357)", () => {
+  it("GCD : la mise en vente l'emporte sur la clé de tri (≈ date de couverture)", async () => {
+    const deps = fakeDeps({
+      gcd: {
+        findIssuesByIsbn: vi.fn(async () => [gcdIssue({ isbn: "9781779527189", barcode: null, onSaleDate: "2025-05-30", keyDate: "2025-07-00" })]),
+        getSeriesByIds: vi.fn(async () => new Map([[42, gcdSeries({ languageId: 34 })]])),
+      },
+    });
+    const result = await resolveScannedCode("9781779527189", deps);
+    if (result.kind !== "resolved") throw new Error("attendu : resolved");
+    expect(result.book.publishedDate).toBe("2025-05-30");
+  });
+
+  it("GCD sans mise en vente : la clé de tri, à sa précision (les zéros tronquent)", async () => {
+    const deps = fakeDeps({
+      gcd: {
+        findIssuesByIsbn: vi.fn(async () => [gcdIssue({ isbn: "9781779527189", barcode: null, onSaleDate: null, keyDate: "1987-04-00" })]),
+        getSeriesByIds: vi.fn(async () => new Map([[42, gcdSeries({ languageId: 34 })]])),
+      },
+    });
+    const result = await resolveScannedCode("9781779527189", deps);
+    if (result.kind !== "resolved") throw new Error("attendu : resolved");
+    expect(result.book.publishedDate).toBe("1987-04");
+  });
+
+  it("VO : la date en boutique Metron précise un mois GCD, et part dans le cache", async () => {
+    const deps = fakeDeps({
+      gcd: {
+        findIssuesByIsbn: vi.fn(async () => [gcdIssue({ isbn: "9781302915704", gcdId: 7, onSaleDate: "2019-10-00" })]),
+        getSeriesByIds: vi.fn(async () => new Map([[42, gcdSeries({ name: "House of X", publisher: "Marvel" })]])),
+      },
+      metron: {
+        findIssueByGcdId: vi.fn(async () => ({
+          metronId: 99, storeDate: "2019-10-16", issueName: null, seriesName: "House of X", number: "1",
+          coverUrl: "https://static.metron.cloud/cover.jpg", seriesType: "Omnibus", mainCoverUrl: null, variants: [],
+          matchedVariantUpc: null, publisher: "Marvel", pageCount: 1096,
+        })),
+      },
+    });
+    const result = await resolveScannedCode("9781302915704", deps);
+    if (result.kind !== "resolved") throw new Error("attendu : resolved");
+    expect(result.book.publishedDate).toBe("2019-10-16");
+    expect(deps.cache.set).toHaveBeenCalledWith(expect.objectContaining({ publishedDate: "2019-10-16" }));
+  });
+
+  it("VF : l'année BnF est affinée par la fiche Google Books payée pour la couverture", async () => {
+    const deps = fakeDeps({
+      bnf: { resolveIsbn: vi.fn(async () => ({ title: "Antinéa", seriesName: "Abaddon", issueNumber: "2", bnfSeriesId: null, authors: null, publisher: "Soleil", pageCount: 56, publishedDate: "2023" })) },
+      googleBooks: {
+        resolveIsbn: vi.fn(async () => ({
+          title: "Antinéa", authors: null, publisher: "Soleil", pageCount: 56, coverUrl: "https://books.google.com/a.jpg",
+          categories: null, volumeId: "a", publishedDate: "2023-10-18",
+        })),
+      },
+    });
+    const result = await resolveScannedCode("9782302093744", deps);
+    if (result.kind !== "resolved") throw new Error("attendu : resolved");
+    expect(result.book.publishedDate).toBe("2023-10-18");
+    expect(deps.cache.set).toHaveBeenCalledWith(expect.objectContaining({ publishedDate: "2023-10-18" }));
+  });
+
+  it("VF : une date Google d'une autre édition ne remplace pas le dépôt légal", async () => {
+    const deps = fakeDeps({
+      bnf: { resolveIsbn: vi.fn(async () => ({ title: "Joyland", seriesName: null, issueNumber: null, bnfSeriesId: null, authors: null, publisher: "Le Livre de poche", pageCount: 399, publishedDate: "2016" })) },
+      googleBooks: {
+        resolveIsbn: vi.fn(async () => ({
+          title: "Joyland", authors: null, publisher: null, pageCount: null, coverUrl: null,
+          categories: null, volumeId: "j", publishedDate: "2013-06-04",
+        })),
+      },
+    });
+    const result = await resolveScannedCode("9782253183969", deps);
+    if (result.kind !== "resolved") throw new Error("attendu : resolved");
+    expect(result.book.publishedDate).toBe("2016");
+  });
+
+  it("le cache rend la date mémorisée, assainie", async () => {
+    const deps = fakeDeps({
+      cache: {
+        get: vi.fn(async () => ({
+          barcode: "9782302093744", title: "Antinéa", seriesName: null, issueNumber: null, authors: null, publisher: null,
+          pageCount: null, coverUrl: "https://books.google.com/a.jpg", source: "bnf" as const, sourceId: null, publishedDate: "2023-10-18",
+        })),
+      },
+    });
+    const result = await resolveScannedCode("9782302093744", deps);
+    if (result.kind !== "resolved") throw new Error("attendu : resolved");
+    expect(result.book.publishedDate).toBe("2023-10-18");
+  });
+});
+
+describe("la date de parution — l'origine compte (review #358)", () => {
+  const googleRecord = (publishedDate: string, coverUrl: string | null = null) => ({
+    title: "X", authors: null, publisher: null, pageCount: null, coverUrl, categories: null, volumeId: "v", publishedDate,
+  });
+  const gcdAt = (dates: { onSaleDate: string | null; keyDate: string | null }) => ({
+    findIssuesByIsbn: vi.fn(async () => [gcdIssue({ isbn: "9781779527189", barcode: null, ...dates })]),
+    getSeriesByIds: vi.fn(async () => new Map([[42, gcdSeries({ languageId: 34 })]])),
+  });
+
+  it("une date de COUVERTURE GCD au jour cède à Google à précision égale", async () => {
+    const deps = fakeDeps({
+      gcd: gcdAt({ onSaleDate: null, keyDate: "2021-06-14" }),
+      googleBooks: { resolveIsbn: vi.fn(async () => googleRecord("2021-04-20", "https://books.google.com/x.jpg")) },
+    });
+    const result = await resolveScannedCode("9781779527189", deps);
+    if (result.kind !== "resolved") throw new Error("attendu : resolved");
+    expect(result.book.publishedDate).toBe("2021-04-20");
+  });
+
+  it("une MISE EN VENTE GCD au jour ne cède pas à Google à précision égale", async () => {
+    const deps = fakeDeps({
+      gcd: gcdAt({ onSaleDate: "2021-04-14", keyDate: "2021-06-14" }),
+      googleBooks: { resolveIsbn: vi.fn(async () => googleRecord("2021-04-20", "https://books.google.com/x.jpg")) },
+    });
+    const result = await resolveScannedCode("9781779527189", deps);
+    if (result.kind !== "resolved") throw new Error("attendu : resolved");
+    expect(result.book.publishedDate).toBe("2021-04-14");
+  });
+
+  it("GCD affiné par la date seule (sans image) : mis en cache AVEC le tampon couverture", async () => {
+    const deps = fakeDeps({
+      gcd: gcdAt({ onSaleDate: null, keyDate: "2021-06" }),
+      googleBooks: { resolveIsbn: vi.fn(async () => googleRecord("2021-04-20")) },
+    });
+    const result = await resolveScannedCode("9781779527189", deps);
+    if (result.kind !== "resolved") throw new Error("attendu : resolved");
+    expect(result.book.publishedDate).toBe("2021-04-20");
+    expect(deps.cache.set).toHaveBeenCalledWith(
+      expect.objectContaining({ publishedDate: "2021-04-20", coverCheckedAt: expect.any(String) }),
+    );
+  });
+
+  it("cache sans image : la date affinée par Google n'est pas jetée — posée à part, en compare-and-swap", async () => {
+    const deps = fakeDeps({
+      cache: {
+        get: vi.fn(async () => ({
+          barcode: "9782302093744", title: "Antinéa", seriesName: null, issueNumber: null, authors: null, publisher: null,
+          pageCount: null, coverUrl: null, source: "bnf" as const, sourceId: null, publishedDate: "2023", coverCheckedAt: null,
+        })),
+      },
+      googleBooks: { resolveIsbn: vi.fn(async () => googleRecord("2023-10-18")) },
+    });
+    const result = await resolveScannedCode("9782302093744", deps);
+    if (result.kind !== "resolved") throw new Error("attendu : resolved");
+    expect(result.book.publishedDate).toBe("2023-10-18");
+    expect(deps.cache.setPublishedDate).toHaveBeenCalledWith("9782302093744", "2023-10-18", "2023");
+    expect(deps.cache.set).not.toHaveBeenCalled();
   });
 });

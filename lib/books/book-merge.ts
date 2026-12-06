@@ -1,3 +1,4 @@
+import { normalizePartialDate } from "@/lib/books/published-date";
 import type { Database } from "@/lib/supabase/database.types";
 import type { BookInput } from "@/lib/books/actions";
 
@@ -13,7 +14,7 @@ import type { BookInput } from "@/lib/books/actions";
 type Tables = Database["public"]["Tables"];
 type MergeableFields = Pick<
   Tables["books"]["Row"],
-  "series_name" | "series_id" | "issue_number" | "authors" | "publisher" | "page_count" | "isbn" | "cover_url"
+  "series_name" | "series_id" | "issue_number" | "authors" | "publisher" | "page_count" | "isbn" | "cover_url" | "published_date"
 >;
 type BookUpdatePayload = MergeableFields & {
   deleted_at: null;
@@ -45,5 +46,6 @@ export function mergeBookFieldsOnRescan(
     page_count: existing.page_count ?? input.pageCount,
     isbn: existing.isbn ?? input.isbn,
     cover_url: existing.cover_url ?? input.coverUrl,
+    published_date: existing.published_date ?? normalizePartialDate(input.publishedDate),
   };
 }

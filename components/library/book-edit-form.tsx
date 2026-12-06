@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { deriveCoverSheetState } from "@/lib/covers/sheet-state";
 import { updateBookDetails } from "@/lib/books/library-actions";
 import { NETWORK_ERROR_MESSAGE } from "@/lib/books/errors";
+import { publishedDateToInput, PUBLISHED_DATE_LABELS } from "@/lib/books/published-date";
 import type { SeriesAlignProposal } from "@/lib/books/series-align";
 import type { LibraryEntry } from "@/lib/library/derive-library";
 import type { BookCategory } from "@/lib/scoring/types";
@@ -52,6 +53,7 @@ export function BookEditForm({
   const [authors, setAuthors] = useState(entry.authors ?? "");
   const [publisher, setPublisher] = useState(entry.publisher ?? "");
   const [pageCount, setPageCount] = useState(entry.pageCount === null ? "" : String(entry.pageCount));
+  const [publishedDate, setPublishedDate] = useState(publishedDateToInput(entry.publishedDate));
   const [category, setCategory] = useState<BookCategory>(entry.category);
   const [isPending, startTransition] = useTransition();
 
@@ -65,6 +67,7 @@ export function BookEditForm({
           authors,
           publisher,
           pageCount,
+          publishedDate,
           category,
         });
         if (!result.ok) {
@@ -137,16 +140,33 @@ export function BookEditForm({
         </label>
       </div>
 
-      <label className="flex w-32 flex-col gap-1.5 text-sm">
-        <span className="font-medium text-ink2">Pages</span>
-        <input
-          type="number"
-          min={1}
-          value={pageCount}
-          onChange={(event) => setPageCount(event.target.value)}
-          className={INPUT_CLASS}
-        />
-      </label>
+      <div className="flex gap-3">
+        <label className="flex w-24 flex-col gap-1.5 text-sm">
+          <span className="font-medium text-ink2">Pages</span>
+          <input
+            type="number"
+            min={1}
+            value={pageCount}
+            onChange={(event) => setPageCount(event.target.value)}
+            className={INPUT_CLASS}
+          />
+        </label>
+        {/* La date de parution (#357) — à la précision qu'on connaît : un
+            livre saisi à la main n'a qu'ici le moyen d'en recevoir une. */}
+        <label className="flex flex-1 flex-col gap-1.5 text-sm">
+          <span className="font-medium text-ink2">{PUBLISHED_DATE_LABELS.field}</span>
+          <input
+            placeholder={PUBLISHED_DATE_LABELS.fieldPlaceholder}
+            aria-describedby={`published-date-hint-${entry.bookId}`}
+            value={publishedDate}
+            onChange={(event) => setPublishedDate(event.target.value)}
+            className={INPUT_CLASS}
+          />
+          <span id={`published-date-hint-${entry.bookId}`} className="text-xs text-ink3">
+            {PUBLISHED_DATE_LABELS.fieldHint}
+          </span>
+        </label>
+      </div>
 
       <fieldset>
         <legend className="mb-2 text-sm font-medium text-ink2">Catégorie</legend>

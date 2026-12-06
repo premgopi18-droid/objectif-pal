@@ -32,6 +32,8 @@ export type LibraryBookRow = Pick<
 > & {
   /** Le verrou du choix de couverture (#275) — optionnel : les fixtures et les requêtes anciennes n'en ont pas. */
   cover_chosen_at?: string | null;
+  /** La date de parution (#357) — optionnelle pour la même raison. */
+  published_date?: string | null;
   /** La série du référentiel partagé (#291) — optionnel pour la même raison. */
   series_id?: string | null;
   // `finished_at` et `purchased_at` sont nécessaires au réducteur de pile
@@ -74,6 +76,8 @@ export type LibraryEntry = {
   authors: string | null;
   publisher: string | null;
   pageCount: number | null;
+  /** La date de parution de l'édition (#357), ISO partiel — trie la liste et s'édite (#100). */
+  publishedDate: string | null;
   /**
    * Un livre SANS code-barres ne peut pas être rescanné : l'édition est sa
    * seule voie de correction (#100). La vue s'en sert pour le dire.
@@ -167,6 +171,7 @@ export function deriveLibrary(rows: LibraryBookRow[]): LibraryEntry[] {
       authors: row.authors,
       publisher: row.publisher,
       pageCount: row.page_count,
+      publishedDate: row.published_date ?? null,
       hasBarcode: row.barcode_raw !== null,
       lastActivityAt,
     });
@@ -198,5 +203,6 @@ export function sortLibraryEntries(entries: LibraryEntry[], order: LibrarySortOr
     createdAt: (entry) => entry.createdAt,
     title: (entry) => entry.title,
     activityAt: (entry) => entry.lastActivityAt,
+    publishedDate: (entry) => entry.publishedDate,
   });
 }

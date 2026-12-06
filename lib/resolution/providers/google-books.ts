@@ -18,6 +18,8 @@ export type GoogleBooksRecord = {
   coverUrl: string | null;
   categories: string[] | null;
   volumeId: string;
+  /** `publishedDate` brut (#357) : `2021`, `2021-02`, `2021-02-04` ou même avec heure et fuseau (Gallimard). */
+  publishedDate: string | null;
 };
 
 type VolumeInfo = {
@@ -26,6 +28,7 @@ type VolumeInfo = {
   publisher?: string;
   pageCount?: number;
   categories?: string[];
+  publishedDate?: string;
   imageLinks?: { thumbnail?: string; smallThumbnail?: string };
 };
 
@@ -75,6 +78,7 @@ export function createGoogleBooksProvider(
         coverUrl: thumbnail ? thumbnail.replace(/^http:/, "https:") : null,
         categories: info.categories ?? null,
         volumeId: item.id,
+        publishedDate: info.publishedDate ?? null,
       };
     },
   };

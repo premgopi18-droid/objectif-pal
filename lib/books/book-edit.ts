@@ -1,4 +1,5 @@
 import { ALL_CATEGORIES, type BookCategory } from "@/lib/scoring/types";
+import { parsePublishedDateInput, PUBLISHED_DATE_LABELS } from "@/lib/books/published-date";
 
 /**
  * L'édition de fiche (issue #100) — la partie PURE : ce qu'on accepte, ce
@@ -26,6 +27,8 @@ export type BookEditInput = {
   publisher: string;
   /** Chaîne parce qu'elle vient d'un `<input type="number">` — « » = non renseigné. */
   pageCount: string;
+  /** La date de parution telle que tapée (#357) — « » = inconnue. */
+  publishedDate: string;
   category: BookCategory;
 };
 
@@ -37,6 +40,8 @@ export type BookEditPayload = {
   authors: string | null;
   publisher: string | null;
   page_count: number | null;
+  /** ISO partiel (`2023`, `2023-10`, `2023-10-18`) ou NULL — #357. */
+  published_date: string | null;
   category: BookCategory;
 };
 
@@ -83,6 +88,12 @@ export function prepareBookEdit(input: BookEditInput): BookEditResult {
     pageCount = parsed;
   }
 
+  // La date de parution (#357) : un livre saisi à la main n'en a aucune, et
+  // c'est ici seulement qu'on peut la lui donner. Une saisie illisible est
+  // refusée, jamais tronquée en silence.
+  const publishedDate = parsePublishedDateInput(input.publishedDate);
+  if (!publishedDate.ok) return { ok: false, error: PUBLISHED_DATE_LABELS.invalid };
+
   return {
     ok: true,
     payload: {
@@ -92,6 +103,7 @@ export function prepareBookEdit(input: BookEditInput): BookEditResult {
       authors: trimmedOrNull(input.authors),
       publisher: trimmedOrNull(input.publisher),
       page_count: pageCount,
+      published_date: publishedDate.value,
       category: input.category,
     },
   };

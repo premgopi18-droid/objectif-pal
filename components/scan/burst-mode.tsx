@@ -143,6 +143,7 @@ const resolvedToInput = (book: ResolvedBook, scannedCode: string | null): BookIn
   authors: book.authors,
   publisher: book.publisher,
   pageCount: book.pageCount,
+  publishedDate: book.publishedDate,
   coverUrl: book.coverUrl,
   category: book.suggestedCategory,
   barcodeRaw: scannedCode ?? book.barcode,

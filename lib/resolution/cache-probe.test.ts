@@ -28,6 +28,7 @@ function silentDeps(cache: Partial<ResolutionDeps["cache"]>): ResolutionDeps {
       get: vi.fn(async () => null),
       set: vi.fn(async () => {}),
       stampCoverChecked: vi.fn(async () => {}),
+      setPublishedDate: vi.fn(async () => {}),
       getMiss: vi.fn(async () => null),
       setMiss: vi.fn(async () => {}),
       ...cache,

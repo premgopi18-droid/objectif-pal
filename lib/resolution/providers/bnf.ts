@@ -14,11 +14,14 @@
  *   - 200 `$a` titre propre, `$e` complément, `$h` numéro de partie, `$i`
  *     titre de partie ;
  *   - 700/701 auteurs (`$a` nom, `$b` prénom), repli 200 `$f` ;
- *   - 214 puis 210 `$c` éditeur ; 215 `$a` pagination.
+ *   - 214 puis 210 `$c` éditeur ; 215 `$a` pagination ;
+ *   - 100 `$a` (données codées) la date de publication, repli 214/210 `$d`
+ *     (« DL 2023 ») — l'ANNÉE, rarement mieux (#357).
  * Le 225 (collection) est volontairement IGNORÉ : son `$v` est un numéro de
  * collection pour les romans (« Le livre de poche 34028 »), pas un tome.
  */
 
+import { normalizePartialDate } from "@/lib/books/published-date";
 import { OUTBOUND_USER_AGENT, PROVIDER_REQUEST_TIMEOUT_MILLISECONDS } from "@/lib/resolution/types";
 import { parseVolumeNumber } from "@/lib/resolution/volume-number";
 
@@ -33,7 +36,44 @@ export type BnfRecord = {
   authors: string | null;
   publisher: string | null;
   pageCount: number | null;
+  /** La date de publication (#357), en ISO partiel — presque toujours l'année seule. */
+  publishedDate: string | null;
 };
+
+/** Le type de date `j` du 100 $a : « date détaillée », la date 2 porte alors MMJJ. */
+const UNIMARC_DETAILED_DATE_TYPE = "j";
+/** Les types où la date 1 n'est PAS celle de cette publication (a/b/c/g : périodiques, f/u : incertaine ou inconnue). */
+const UNIMARC_UNUSABLE_DATE_TYPES = new Set(["a", "b", "c", "f", "g", "u"]);
+
+/** Les types PÉRIODIQUES (a/b/c/g) : leur 214/210 `$d` porte l'année de DÉBUT de la publication, pas celle du tome. */
+const UNIMARC_PERIODICAL_DATE_TYPES = new Set(["a", "b", "c", "g"]);
+
+/**
+ * La notice est-elle un périodique ? Alors le repli 214/210 `$d` n'est PAS
+ * tenté (review #358) : il réintroduirait l'année de début que le type de
+ * date venait d'écarter. Les types f/u (date incertaine ou inconnue) gardent
+ * leur repli — mesuré au dry-run du 06/12/2026 : 39 notices de type `u` sur
+ * 158 sans date portaient un « DL 2026 » bien réel en 214 `$d`.
+ */
+const isPeriodicalDateType = (codedData: string | null): boolean =>
+  codedData !== null && codedData.length > 8 && UNIMARC_PERIODICAL_DATE_TYPES.has(codedData[8]);
+
+/**
+ * La date de publication codée du 100 $a (UNIMARC) : position 8 le type de
+ * date, 9-12 la date 1 (l'année), 13-16 la date 2 — un MMJJ pour le type `j`.
+ * Mesuré sur les fixtures : `20230302d2023    m  y0frey50      ba` → `2023`.
+ */
+export function publicationDateFromCodedData(codedData: string | null): string | null {
+  if (!codedData || codedData.length < 13) return null;
+  const dateType = codedData[8];
+  if (UNIMARC_UNUSABLE_DATE_TYPES.has(dateType)) return null;
+  const year = codedData.slice(9, 13);
+  if (dateType === UNIMARC_DETAILED_DATE_TYPE) {
+    const monthDay = codedData.slice(13, 17);
+    if (/^\d{4}$/.test(monthDay)) return normalizePartialDate(`${year}-${monthDay.slice(0, 2)}-${monthDay.slice(2)}`);
+  }
+  return normalizePartialDate(year);
+}
 
 const decodeXmlEntities = (text: string): string =>
   text
@@ -153,6 +193,11 @@ export function parseBnfResponse(xml: string): BnfRecord | null {
 
   const publisher = subfield(fields.get("214")?.[0], "c") ?? subfield(fields.get("210")?.[0], "c");
   const pageMatch = subfield(fields.get("215")?.[0], "a")?.match(/(\d+)\]?\s*p\./) ?? null;
+  const codedData = subfield(fields.get("100")?.[0], "a");
+  const publishedDate = isPeriodicalDateType(codedData)
+    ? null
+    : (publicationDateFromCodedData(codedData) ??
+      normalizePartialDate(subfield(fields.get("214")?.[0], "d") ?? subfield(fields.get("210")?.[0], "d")));
 
   return {
     title,
@@ -162,6 +207,7 @@ export function parseBnfResponse(xml: string): BnfRecord | null {
     authors,
     publisher,
     pageCount: pageMatch ? Number(pageMatch[1]) : null,
+    publishedDate,
   };
 }
 

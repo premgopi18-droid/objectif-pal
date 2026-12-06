@@ -79,7 +79,7 @@ export async function syncMonthlyReports(
         closedMonths.map((month) => ({
           user_id: userId,
           month: `${month}-01`,
-          report: buildStoredMonthlyReport(month, facts) as unknown as Json,
+          report: buildStoredMonthlyReport(month, facts) as unknown as NonNullable<Json>,
           fact_version: currentVersion,
           computed_at: new Date().toISOString(),
         })),

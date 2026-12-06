@@ -25,7 +25,7 @@ type SessionSupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClien
 // bibliothèque » se dérive de la règle partagée (isInInventory), plus jamais
 // de la simple existence de la fiche — les deux notions ont divergé en #152.
 const LIBRARY_BOOK_COLUMNS =
-  "title, series_name, issue_number, authors, publisher, page_count, category, cover_url, barcode_raw, barcode_type, isbn, metadata_source, metadata_source_id, readings (status, finished_at, deleted_at), purchases (purchased_at, deleted_at), ownerships (owned_since, disposed_at, deleted_at)";
+  "title, series_name, issue_number, authors, publisher, page_count, published_date, category, cover_url, barcode_raw, barcode_type, isbn, metadata_source, metadata_source_id, readings (status, finished_at, deleted_at), purchases (purchased_at, deleted_at), ownerships (owned_since, disposed_at, deleted_at)";
 
 /**
  * Cherche le code scanné dans la bibliothèque de l'utilisateur. Un livre
@@ -89,6 +89,7 @@ export async function findBookInLibrary(
       authors: row.authors,
       publisher: row.publisher,
       pageCount: row.page_count,
+      publishedDate: row.published_date,
       coverUrl: row.cover_url,
       // La catégorie du livre : le choix (éventuellement corrigé) de
       // l'utilisateur — la meilleure suggestion possible.

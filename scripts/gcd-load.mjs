@@ -32,7 +32,7 @@
  * transaction, port 6543, coupe les COPY longs).
  */
 
-import { createReadStream, readFileSync } from "node:fs";
+import { closeSync, createReadStream, openSync, readFileSync, readSync } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import pg from "pg";
 import { from as copyFrom } from "pg-copy-streams";
@@ -54,7 +54,7 @@ const TABLES = [
   {
     name: "gcd_issues",
     csv: new URL("../data/gcd_issues.csv", import.meta.url),
-    columns: ["gcd_id", "barcode", "barcode_prefix", "series_id", "number", "page_count", "key_date", "isbn", "title"],
+    columns: ["gcd_id", "barcode", "barcode_prefix", "series_id", "number", "page_count", "key_date", "isbn", "title", "on_sale_date"],
     readPolicy: "gcd_issues_read",
   },
   {
@@ -64,6 +64,25 @@ const TABLES = [
     readPolicy: "gcd_series_read",
   },
 ];
+
+/**
+ * L'en-tête de chaque CSV doit être EXACTEMENT la liste des colonnes chargées
+ * (review #358) : un ancien export (avant `on_sale_date`, #357) échouerait au
+ * COPY avec un message opaque — on le dit avant de toucher à la base.
+ */
+for (const table of TABLES) {
+  const buffer = Buffer.alloc(4096);
+  const descriptor = openSync(table.csv, "r");
+  const bytesRead = readSync(descriptor, buffer, 0, buffer.length, 0);
+  closeSync(descriptor);
+  const header = buffer.toString("utf8", 0, bytesRead).split("\n")[0].replace(/\r$/, "");
+  if (header !== table.columns.join(",")) {
+    console.error(`${table.name} : en-tête CSV inattendu — régénère l'export (node scripts/gcd-export.mjs).`);
+    console.error(`  attendu : ${table.columns.join(",")}`);
+    console.error(`  trouvé  : ${header}`);
+    process.exit(1);
+  }
+}
 
 /** Sous ce ratio staging/prod, l'export est suspect : on ne bascule pas. */
 const MINIMUM_ROW_RATIO = 0.9;

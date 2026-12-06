@@ -32,6 +32,7 @@ function entry(overrides: {
       category: "bd",
       coverUrl: null,
       pageCount: null,
+      publishedDate: null,
     },
   };
 }
