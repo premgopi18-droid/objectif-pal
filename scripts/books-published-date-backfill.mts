@@ -198,7 +198,12 @@ for (const [isbn, rows] of booksByIsbn) {
     }
   }
 
-  for (const book of rows) sourcesByBook.set(book.id, shared);
+  // Les dates réseau (BnF, Google) valent pour l'ISBN ; les dates GCD restent
+  // celles de CHAQUE livre — deux livres d'un même ISBN peuvent pointer deux
+  // fascicules GCD différents (review #358).
+  for (const book of rows) {
+    sourcesByBook.set(book.id, { ...shared, ...sourcesByBook.get(book.id) });
+  }
 }
 
 // ── Plans et écriture ──────────────────────────────────────────────────────

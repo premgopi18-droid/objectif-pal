@@ -27,7 +27,11 @@ export type ScanInboxDraft = {
   authors: string | null;
   publisher: string | null;
   pageCount: number | null;
-  /** La date de parution trouvée au scan (#357) — portée jusqu'au livre, sans champ à remplir. */
+  /**
+   * La date de parution (#357), SI la capture la porte — aucune ne l'écrit
+   * aujourd'hui (la rafale ne stocke que série et éditeur d'un pick-issue) :
+   * lecture défensive, prête pour le jour où elle le fera.
+   */
   publishedDate: string | null;
   coverUrl: string | null;
   category: BookCategory | null;

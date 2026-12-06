@@ -1,4 +1,4 @@
-import { formatPublishedDate, PUBLISHED_DATE_LABELS } from "@/lib/books/published-date";
+import { publishedDateRowLabel } from "@/lib/books/published-date";
 
 /**
  * La date de parution sous une ligne de livre (#357, décision 5) — montrée
@@ -8,7 +8,7 @@ import { formatPublishedDate, PUBLISHED_DATE_LABELS } from "@/lib/books/publishe
 export function PublishedDateMeta({ date }: { date: string | null }) {
   return (
     <div className="mt-0.5 truncate text-ink3">
-      {date === null ? PUBLISHED_DATE_LABELS.rowUnknown : `${PUBLISHED_DATE_LABELS.rowPrefix} ${formatPublishedDate(date)}`}
+      {publishedDateRowLabel(date)}
     </div>
   );
 }

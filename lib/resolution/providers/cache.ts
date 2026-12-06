@@ -1,4 +1,4 @@
-import { normalizePartialDate } from "@/lib/books/published-date";
+import { normalizePartialDate, strictPrefixesOf } from "@/lib/books/published-date";
 import { isSeriesExternalSource, sanitizePageCount, type CacheEntry } from "@/lib/resolution/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -92,6 +92,23 @@ export function createCacheProvider(client = createAdminClient()) {
         .update({ cover_checked_at: new Date().toISOString() })
         .eq("barcode", barcode);
       if (error) throw new Error(`barcode_cache stampCoverChecked : ${error.message}`);
+    },
+
+    /**
+     * Pose la date de parution SEULE (#357, review #358) — jamais un upsert de
+     * l'entrée lue avant les appels réseau, qui écraserait une couverture
+     * posée entre-temps. Gardée : comble un vide ou PRÉCISE la date en place
+     * (`2025` → `2025-10-22`), ne contredit jamais une date déjà posée.
+     */
+    async setPublishedDate(barcode: string, date: string): Promise<void> {
+      const normalized = normalizePartialDate(date);
+      if (normalized === null) return;
+      const replaceable = strictPrefixesOf(normalized);
+      const query = client.from("barcode_cache").update({ published_date: normalized }).eq("barcode", barcode);
+      const { error } = await (replaceable.length === 0
+        ? query.is("published_date", null)
+        : query.or(`published_date.is.null,published_date.in.(${replaceable.join(",")})`));
+      if (error) throw new Error(`barcode_cache setPublishedDate : ${error.message}`);
     },
 
     /** Le cache NÉGATIF (#176) : le dernier « aucune base ne connaît ce code ». */

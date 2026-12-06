@@ -1,4 +1,6 @@
-import { normalizePartialDate, pickPublishedDate } from "@/lib/books/published-date";
+import { normalizePartialDate, pickPublishedDate, strictPrefixesOf } from "@/lib/books/published-date";
+
+export { strictPrefixesOf };
 
 /**
  * Le rattrapage des dates de parution (#357) — la partie PURE : quelle date
@@ -34,12 +36,6 @@ export function pickBackfillDate(sources: PublishedDateSources): string | null {
   const authority =
     normalizePartialDate(sources.gcdOnSaleDate) ?? normalizePartialDate(sources.gcdKeyDate) ?? normalizePartialDate(sources.bnfDate);
   return pickPublishedDate([sources.gcdOnSaleDate, sources.googleBooksDate, sources.gcdKeyDate, sources.bnfDate], authority);
-}
-
-/** Les préfixes STRICTS d'une date : `2023-10-18` → `2023`, `2023-10`. Ce qu'elle a le droit de remplacer. */
-export function strictPrefixesOf(date: string): string[] {
-  const parts = date.split("-");
-  return parts.slice(1).map((_, index) => parts.slice(0, index + 1).join("-"));
 }
 
 export type PublishedDateBackfillPlan =

@@ -70,6 +70,7 @@ function fakeDeps(overrides: {
       get: vi.fn(async () => null),
       set: vi.fn(async () => {}),
       stampCoverChecked: vi.fn(async () => {}),
+      setPublishedDate: vi.fn(async () => {}),
       getMiss: vi.fn(async () => null),
       setMiss: vi.fn(async () => {}),
       ...overrides.cache,

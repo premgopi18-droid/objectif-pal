@@ -760,8 +760,12 @@ export async function resolveDeferredCover(
   if (entry) {
     if (coverUrl) await attempt(() => deps.cache.set({ ...entry, coverUrl, publishedDate }));
     else {
-      // Pas d'image, mais une date plus fine : elle mérite le cache quand même.
-      if (publishedDate !== knownDate) await attempt(() => deps.cache.set({ ...entry, publishedDate }));
+      // Pas d'image, mais une date plus fine : elle mérite le cache quand même —
+      // en écriture de COLONNE (review #358) : l'entrée lue il y a quelques
+      // secondes ne doit pas écraser une couverture posée entre-temps.
+      if (publishedDate !== null && publishedDate !== knownDate) {
+        await attempt(() => deps.cache.setPublishedDate(key, publishedDate));
+      }
       if (isCleanVerdict) await attempt(() => deps.cache.stampCoverChecked(key));
     }
   } else if (miss && coverUrl && isCleanVerdict) {

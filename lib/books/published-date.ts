@@ -100,6 +100,17 @@ export function pickPublishedDate(
   return best;
 }
 
+/**
+ * Les préfixes STRICTS d'une date : `2023-10-18` → `2023`, `2023-10`. Ce
+ * qu'elle a le droit de REMPLACER sans rien contredire : une date qu'on
+ * précise (`2023` → `2023-10-18`) reste vraie. La garde de toute écriture
+ * automatique d'une date déjà posée (cache du scan, rattrapage).
+ */
+export function strictPrefixesOf(date: string): string[] {
+  const parts = date.split("-");
+  return parts.slice(1).map((_, index) => parts.slice(0, index + 1).join("-"));
+}
+
 /** Le refus d'une saisie — une CLÉ, jamais une phrase (§4.18) : le libellé vit côté UI. */
 export type PublishedDateInputError = "published_date_invalid";
 
@@ -156,7 +167,11 @@ export function formatPublishedDate(date: string): string {
 export const PUBLISHED_DATE_LABELS = {
   field: "Date de parution",
   fieldHint: "AAAA, MM/AAAA ou JJ/MM/AAAA — vide si inconnue",
-  rowPrefix: "Parution :",
   rowUnknown: "Date de parution inconnue",
   invalid: "Date de parution invalide — AAAA, MM/AAAA ou JJ/MM/AAAA.",
 } as const;
+
+/** La ligne sous un livre trié par parution — la phrase entière vit ici (§4.18), pas dans le composant. */
+export function publishedDateRowLabel(date: string | null): string {
+  return date === null ? PUBLISHED_DATE_LABELS.rowUnknown : `Parution : ${formatPublishedDate(date)}`;
+}
