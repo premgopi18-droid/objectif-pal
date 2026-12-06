@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { prepareBookEdit, type BookEditInput } from "./book-edit";
+import { PUBLISHED_DATE_LABELS } from "./published-date";
 
 /**
  * L'édition de fiche corrige des données qui **pèsent sur le score** (la
@@ -15,6 +16,7 @@ const input = (overrides: Partial<BookEditInput> = {}): BookEditInput => ({
   authors: "Joann Sfar",
   publisher: "Dargaud",
   pageCount: "152",
+  publishedDate: "03/2023",
   category: "bd",
   ...overrides,
 });
@@ -31,6 +33,7 @@ describe("prepareBookEdit — ce qu'on accepte", () => {
         authors: "Joann Sfar",
         publisher: "Dargaud",
         page_count: 152,
+        published_date: "2023-03",
         category: "bd",
       },
     });
@@ -77,5 +80,31 @@ describe("prepareBookEdit — ce qu'on refuse", () => {
 
   it("un nombre de pages qui n'est pas un nombre", () => {
     expect(prepareBookEdit(input({ pageCount: "beaucoup" })).ok).toBe(false);
+  });
+
+  it("une date de parution illisible ou impossible (#357) — refusée, jamais tronquée", () => {
+    for (const publishedDate of ["bientôt", "13/2023", "31/02/2023"]) {
+      expect(prepareBookEdit(input({ publishedDate })), `publishedDate=${publishedDate}`).toEqual({
+        ok: false,
+        error: PUBLISHED_DATE_LABELS.invalid,
+      });
+    }
+  });
+});
+
+describe("prepareBookEdit — la date de parution (#357)", () => {
+  it("vide = inconnue (NULL) : effacer une date est un choix légitime", () => {
+    const result = prepareBookEdit(input({ publishedDate: "  " }));
+    expect(result.ok && result.payload.published_date).toBeNull();
+  });
+
+  it("chaque précision se garde telle quelle", () => {
+    const dateOf = (publishedDate: string) => {
+      const result = prepareBookEdit(input({ publishedDate }));
+      return result.ok ? result.payload.published_date : "refusée";
+    };
+    expect(dateOf("2023")).toBe("2023");
+    expect(dateOf("3/2023")).toBe("2023-03");
+    expect(dateOf("18/10/2023")).toBe("2023-10-18");
   });
 });

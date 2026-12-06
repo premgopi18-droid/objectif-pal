@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { getSessionOrError, type createServerSupabaseClient } from "@/lib/supabase/server";
 import { planOwnedPastReading } from "@/lib/books/owned-past-reading-plan";
 import { isValidIsoDate } from "@/lib/dates";
+import { normalizePartialDate } from "@/lib/books/published-date";
 import { GENERIC_ERROR_MESSAGE } from "@/lib/books/errors";
 import { getReadingInProgressError } from "@/lib/books/reading-guards";
 import { mergeBookFieldsOnRescan } from "@/lib/books/book-merge";
@@ -59,6 +60,12 @@ export type BookInput = {
   metadataSourceId: string | null;
   /** La série chez la source (#290) — la colle du référentiel partagé (§4.17). Absente = inconnue. */
   seriesRef?: SeriesExternalRef | null;
+  /**
+   * La date de parution de l'édition (#357), ISO partiel. Absente = inconnue.
+   * Une métadonnée de source venue du client : ASSAINIE (`normalizePartialDate`),
+   * jamais un motif de refus — un geste ne doit pas échouer pour une date.
+   */
+  publishedDate?: string | null;
 };
 
 export type ScanActionResult =
@@ -142,7 +149,7 @@ async function findOrCreateBook(
     input.barcodeRaw
       ? supabase
           .from("books")
-          .select("id, deleted_at, series_name, series_id, issue_number, authors, publisher, page_count, isbn, cover_url")
+          .select("id, deleted_at, series_name, series_id, issue_number, authors, publisher, page_count, isbn, cover_url, published_date")
           .eq("user_id", userId)
           .eq("barcode_raw", input.barcodeRaw)
           .maybeSingle()
@@ -184,6 +191,7 @@ async function findOrCreateBook(
       authors: input.authors,
       publisher: input.publisher,
       page_count: input.pageCount,
+      published_date: normalizePartialDate(input.publishedDate),
       category: input.category,
       barcode_raw: input.barcodeRaw,
       barcode_type: input.barcodeType,

@@ -89,6 +89,11 @@ describe("parseJournalSort + round-trip (#217)", () => {
     expect(parseJournalSort({ tri: "pirate" })).toBe("activite");
   });
 
+  it("les deux tris par parution (#357) se lisent", () => {
+    expect(parseJournalSort({ tri: "parution" })).toBe("parution");
+    expect(parseJournalSort({ tri: "parution-ancienne" })).toBe("parution-ancienne");
+  });
+
   it("le défaut n'apparaît pas dans l'URL, les autres tris s'y écrivent et se relisent", () => {
     expect(journalSearchString(NO_JOURNAL_FILTERS, JOURNAL_PAGE_SIZE, "activite")).toBe("");
     const search = journalSearchString({ ...NO_JOURNAL_FILTERS, month: "2026-07" }, 100, "titre");

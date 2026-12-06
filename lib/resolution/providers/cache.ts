@@ -1,3 +1,4 @@
+import { normalizePartialDate } from "@/lib/books/published-date";
 import { isSeriesExternalSource, sanitizePageCount, type CacheEntry } from "@/lib/resolution/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -37,6 +38,7 @@ export function createCacheProvider(client = createAdminClient()) {
         coverUrl: row.cover_url,
         source: row.source,
         sourceId: row.source_id,
+        publishedDate: row.published_date,
         seriesRef:
           isSeriesExternalSource(row.series_external_source) && row.series_external_id
             ? { source: row.series_external_source, id: row.series_external_id }
@@ -63,6 +65,10 @@ export function createCacheProvider(client = createAdminClient()) {
           // touche pas aux colonnes absentes — un repair ou une saisie manuelle
           // ne doit pas effacer le tampon existant.
           ...(entry.coverCheckedAt !== undefined ? { cover_checked_at: entry.coverCheckedAt } : {}),
+          // La date de parution (#357) — même règle d'absence ; re-normalisée
+          // en écriture : la colonne a un CHECK, une valeur hors motif ferait
+          // échouer TOUT l'upsert (et le cache de la résolution avec).
+          ...(entry.publishedDate !== undefined ? { published_date: normalizePartialDate(entry.publishedDate) } : {}),
           // Provenance des saisies manuelles (#179) — même règle d'absence.
           ...(entry.createdBy !== undefined ? { created_by: entry.createdBy } : {}),
           // La série chez la source (#290) — même règle d'absence ; les deux

@@ -10,6 +10,7 @@ const book: ResolvedBook = {
   authors: null,
   publisher: null,
   pageCount: null,
+  publishedDate: null,
   coverUrl: null,
   suggestedCategory: "bd",
   source: "bnf",

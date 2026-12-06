@@ -20,11 +20,12 @@ import type { PalEntry } from "@/lib/pal/derive-pal";
 import type { IsoDate } from "@/lib/scoring/types";
 import { computePalHealth, isMonthEntry } from "@/lib/pal/health";
 import { matchesSearch } from "@/lib/search/entry-search";
-import { ENTRY_SORT_LABELS, sortEntriesBy, type EntrySortOption } from "@/lib/sort/entry-sort";
+import { ENTRY_SORT_LABELS, isPublicationSort, sortEntriesBy, type EntrySortOption } from "@/lib/sort/entry-sort";
+import { PublishedDateMeta } from "@/components/ui/published-date-meta";
 
 /** Les tris de la pile (#217) — pas d'« activité » ici : une pile n'a que des non-lus. */
 type PalSortOption = Exclude<EntrySortOption, "activite">;
-const PAL_SORT_OPTIONS = (["ajout", "ajout-ancien", "titre", "titre-inverse"] as const).map((value) => ({
+const PAL_SORT_OPTIONS = (["ajout", "ajout-ancien", "titre", "titre-inverse", "parution", "parution-ancienne"] as const).map((value) => ({
   value,
   label: ENTRY_SORT_LABELS[value],
 }));
@@ -134,6 +135,7 @@ export function PalView({
         {
           createdAt: (entry) => entry.createdAt,
           title: (entry) => entry.title,
+          publishedDate: (entry) => entry.publishedDate,
         },
       ),
     [entries, searchText, sortOption, isMonthFilterActive, currentMonth],
@@ -311,9 +313,13 @@ export function PalView({
             {sortedEntries.map((entry) => {
               const isSelected = selectedIds.has(entry.bookId);
               const subtitle = (
-                <div className="truncate">
-                  {formatBookSubtitle(entry.seriesName, entry.issueNumber, CATEGORY_LABELS[entry.category])}
-                </div>
+                <>
+                  <div className="truncate">
+                    {formatBookSubtitle(entry.seriesName, entry.issueNumber, CATEGORY_LABELS[entry.category])}
+                  </div>
+                  {/* Trié par parution (#357) : la date explique l'ordre. */}
+                  {isPublicationSort(sortOption) && <PublishedDateMeta date={entry.publishedDate} />}
+                </>
               );
               return (
               <li key={entry.bookId}>

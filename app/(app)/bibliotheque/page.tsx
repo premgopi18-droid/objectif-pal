@@ -81,7 +81,7 @@ export default async function BibliothequePage({
         // liste : ils alimentent le formulaire d'édition (#100), qui doit
         // ouvrir déjà rempli sans une requête de plus par livre.
         `id, title, series_name, series_id, issue_number, category, cover_url, cover_chosen_at, created_at,
-         authors, publisher, page_count, barcode_raw,
+         authors, publisher, page_count, published_date, barcode_raw,
          readings (status, started_at, finished_at, deleted_at),
          purchases (purchased_at, deleted_at),
          ownerships (owned_since, disposed_at, deleted_at)`,
@@ -126,7 +126,7 @@ export default async function BibliothequePage({
       // sujet, et c'est là qu'un filtre serveur « possédé » aura sa place.
       // `publisher` : pour que ces MÊMES lignes servent la dérivation des séries
       // (le vivier de la roulette) sans relire la table (fluidité #333, item 3).
-      `id, title, series_name, series_id, issue_number, category, cover_url, publisher, created_at, deleted_at,
+      `id, title, series_name, series_id, issue_number, category, cover_url, publisher, published_date, created_at, deleted_at,
        purchases (id, purchased_at, deleted_at),
        readings (status, started_at, finished_at, deleted_at),
        ownerships (id, owned_since, disposed_at, deleted_at)`,

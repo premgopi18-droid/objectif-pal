@@ -1,3 +1,4 @@
+import { normalizePartialDate, pickPublishedDate } from "@/lib/books/published-date";
 import { classifyScannedCode } from "./barcode-router";
 import {
   guessCategoryFromGoogleBooksCategories,
@@ -135,6 +136,7 @@ const fromCache = (entry: CacheEntry, barcodeType: "isbn" | "upc"): ResolvedBook
   authors: entry.authors,
   publisher: entry.publisher,
   pageCount: sanitizePageCount(entry.pageCount),
+  publishedDate: normalizePartialDate(entry.publishedDate),
   coverUrl: entry.coverUrl,
   // Le cache ne stocke pas de catégorie : on la re-devine (déterministe) —
   // et la correction de l'utilisateur fait foi de toute façon au moment de créer le livre.
@@ -167,6 +169,8 @@ function fromGcdIssue(issue: GcdIssue, series: GcdSeries | undefined, barcodeTyp
     authors: null, // le dump réduit ne porte pas les crédits
     publisher: series?.publisher ?? null,
     pageCount: sanitizePageCount(issue.pageCount),
+    // La mise en vente d'abord, la clé de tri (≈ date de couverture) à défaut (#357).
+    publishedDate: normalizePartialDate(issue.onSaleDate) ?? normalizePartialDate(issue.keyDate),
     coverUrl: null, // le dump n'a pas les couvertures (specs §5.4)
     suggestedCategory,
     source: "gcd",
@@ -202,11 +206,24 @@ async function enrichWithMetron(
     ...book,
     coverUrl: book.coverUrl ?? metronIssue.coverUrl,
     pageCount: sanitizePageCount(book.pageCount ?? metronIssue.pageCount),
+    // La date en boutique Metron, au jour ; GCD (déjà posée) borne l'année (#357).
+    publishedDate: pickPublishedDate([metronIssue.storeDate, book.publishedDate], book.publishedDate),
     suggestedCategory: guessCategoryFromMetronSeriesType(metronIssue.seriesType) ?? book.suggestedCategory,
   };
 }
 
-/** Enrichissement VF : la couverture Google Books, sans jamais bloquer. */
+/**
+ * Affine la date avec celle de Google Books (#357) : la fiche est déjà payée
+ * pour la couverture, sa date vient gratuitement. La date en place (BnF, GCD)
+ * est l'AUTORITÉ qui borne l'année. Rend le MÊME objet quand rien ne change —
+ * le contrat de `cacheEnrichedGcdBook`.
+ */
+function refineDateWithGoogleBooks(book: ResolvedBook, googlePublishedDate: string | null): ResolvedBook {
+  const publishedDate = pickPublishedDate([book.publishedDate, googlePublishedDate], book.publishedDate);
+  return publishedDate === book.publishedDate ? book : { ...book, publishedDate };
+}
+
+/** Enrichissement VF : la couverture Google Books (et sa date), sans jamais bloquer. */
 async function enrichCoverWithGoogleBooks(
   book: ResolvedBook,
   deps: ResolutionDeps,
@@ -218,7 +235,9 @@ async function enrichCoverWithGoogleBooks(
   // Budget épuisé : le livre est déjà identifié, on le rend sans l'habiller.
   if (isBudgetExhausted(startedAtMs)) return book;
   const record = await attempt(() => deps.googleBooks.resolveIsbn(isbn), health);
-  return record?.coverUrl ? { ...book, coverUrl: record.coverUrl } : book;
+  if (!record) return book;
+  const dated = refineDateWithGoogleBooks(book, record.publishedDate);
+  return record.coverUrl ? { ...dated, coverUrl: record.coverUrl } : dated;
 }
 
 /**
@@ -422,6 +441,8 @@ async function resolveIsbn(
       authors: bnfRecord.authors,
       publisher: bnfRecord.publisher,
       pageCount: sanitizePageCount(bnfRecord.pageCount),
+      // L'année du dépôt légal ; Google Books l'affinera au passage de la couverture.
+      publishedDate: bnfRecord.publishedDate,
       coverUrl: null, // le SRU ne porte pas d'image — la chaîne couverture ci-dessous s'en charge
       suggestedCategory: guessCategoryFromPublisher(bnfRecord.publisher) ?? "roman",
       source: "bnf",
@@ -459,6 +480,7 @@ async function resolveIsbn(
       authors: googleRecord.authors,
       publisher: googleRecord.publisher,
       pageCount: sanitizePageCount(googleRecord.pageCount),
+      publishedDate: normalizePartialDate(googleRecord.publishedDate),
       coverUrl,
       suggestedCategory:
         guessCategoryFromPublisher(googleRecord.publisher) ??
@@ -590,6 +612,7 @@ function fromMetronIssue(metronIssue: MetronIssue, raw: string): ResolvedBook {
     authors: null,
     publisher: metronIssue.publisher,
     pageCount: metronIssue.pageCount,
+    publishedDate: normalizePartialDate(metronIssue.storeDate),
     coverUrl: metronIssue.coverUrl,
     suggestedCategory: guessCategoryFromMetronSeriesType(metronIssue.seriesType) ?? "issue",
     source: "metron",
@@ -611,6 +634,7 @@ const toCacheEntry = (barcode: string, book: ResolvedBook, source: CacheEntry["s
   coverUrl: book.coverUrl,
   source,
   sourceId: book.sourceId,
+  publishedDate: book.publishedDate,
   seriesRef: book.seriesRef,
 });
 
@@ -704,31 +728,46 @@ export async function resolveScannedCode(
  * dont l'identité a déjà été rendue — puis le cache mis à jour comme si la
  * cascade avait tout fait d'un coup : l'entrée reçoit l'image (ou le tampon
  * « vérifié sans image » sur verdict propre, #176), le cache négatif reçoit
- * l'image de la saisie manuelle (#55). Un UPC n'est jamais différé : `null`.
+ * l'image de la saisie manuelle (#55). Un UPC n'est jamais différé.
+ *
+ * La fiche Google Books payée ici pour l'image porte aussi une date (#357) :
+ * elle AFFINE celle de la première phase (souvent l'année BnF seule) — dans
+ * le cache, et dans la réponse pour la feuille encore ouverte.
  */
-export async function resolveDeferredCover(input: string, deps: ResolutionDeps = createDefaultDeps()): Promise<string | null> {
+export type DeferredCoverResult = { coverUrl: string | null; publishedDate: string | null };
+
+export async function resolveDeferredCover(
+  input: string,
+  deps: ResolutionDeps = createDefaultDeps(),
+): Promise<DeferredCoverResult> {
   const code = classifyScannedCode(input);
-  if (code.type !== "isbn") return null;
+  if (code.type !== "isbn") return { coverUrl: null, publishedDate: null };
   const startedAtMs = Date.now();
   const health: CascadeHealth = { degraded: false };
   const key = code.ean13;
 
   const [entry, miss] = await Promise.all([attempt(() => deps.cache.get(key)), attempt(() => deps.cache.getMiss(key))]);
+  const knownDate = normalizePartialDate(entry?.publishedDate);
   // Un autre scan (ou un rescan) a pu combler entre-temps : gratuit.
-  if (entry?.coverUrl) return entry.coverUrl;
-  if (miss?.coverUrl) return miss.coverUrl;
+  if (entry?.coverUrl) return { coverUrl: entry.coverUrl, publishedDate: knownDate };
+  if (miss?.coverUrl) return { coverUrl: miss.coverUrl, publishedDate: null };
 
   const googleRecord = await attempt(() => deps.googleBooks.resolveIsbn(key), health);
   const coverUrl = googleRecord?.coverUrl ?? (await findFallbackCoverByIsbn(deps, key, startedAtMs, health));
+  const publishedDate = entry ? pickPublishedDate([knownDate, googleRecord?.publishedDate], knownDate) : null;
 
   const isCleanVerdict = !health.degraded && !isBudgetExhausted(startedAtMs);
   if (entry) {
-    if (coverUrl) await attempt(() => deps.cache.set({ ...entry, coverUrl }));
-    else if (isCleanVerdict) await attempt(() => deps.cache.stampCoverChecked(key));
+    if (coverUrl) await attempt(() => deps.cache.set({ ...entry, coverUrl, publishedDate }));
+    else {
+      // Pas d'image, mais une date plus fine : elle mérite le cache quand même.
+      if (publishedDate !== knownDate) await attempt(() => deps.cache.set({ ...entry, publishedDate }));
+      if (isCleanVerdict) await attempt(() => deps.cache.stampCoverChecked(key));
+    }
   } else if (miss && coverUrl && isCleanVerdict) {
     await attempt(() => deps.cache.setMiss(key, coverUrl));
   }
-  return coverUrl;
+  return { coverUrl, publishedDate };
 }
 
 /**

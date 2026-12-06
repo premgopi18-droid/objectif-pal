@@ -54,3 +54,35 @@ describe("sortEntriesBy", () => {
     expect(burst.map((entry) => entry.id)).toEqual(["b", "a"]); // l'entrée est intacte
   });
 });
+
+describe("sortEntriesBy — la date de parution (#357)", () => {
+  type Dated = Fixture & { publishedDate: string | null };
+  const dated: Dated[] = [
+    { id: "annee", createdAt: "2026-01-01T00:00:00Z", title: "B", publishedDate: "2023" },
+    { id: "jour", createdAt: "2026-01-02T00:00:00Z", title: "C", publishedDate: "2023-10-18" },
+    { id: "sans", createdAt: "2026-01-03T00:00:00Z", title: "A", publishedDate: null },
+    { id: "vieux", createdAt: "2026-01-04T00:00:00Z", title: "D", publishedDate: "1987-04" },
+    { id: "sans-2", createdAt: "2026-01-05T00:00:00Z", title: "Z", publishedDate: null },
+  ];
+  const withDate = { ...get, publishedDate: (entry: Dated) => entry.publishedDate };
+
+  it("« parution » : la plus récente d'abord, les sans-date en bas (par titre)", () => {
+    expect(sortEntriesBy(dated, "parution", withDate).map((entry) => entry.id)).toEqual(["jour", "annee", "vieux", "sans", "sans-2"]);
+  });
+
+  it("« parution-ancienne » : la plus ancienne d'abord, les sans-date TOUJOURS en bas", () => {
+    expect(sortEntriesBy(dated, "parution-ancienne", withDate).map((entry) => entry.id)).toEqual(["vieux", "annee", "jour", "sans", "sans-2"]);
+  });
+
+  it("à date égale, le titre départage", () => {
+    const twins: Dated[] = [
+      { id: "z", createdAt: "2026-01-01T00:00:00Z", title: "Zénith", publishedDate: "2024-05-02" },
+      { id: "a", createdAt: "2026-01-02T00:00:00Z", title: "Aube", publishedDate: "2024-05-02" },
+    ];
+    expect(sortEntriesBy(twins, "parution", withDate).map((entry) => entry.id)).toEqual(["a", "z"]);
+  });
+
+  it("une liste qui ne branche pas la date : tout le monde est « sans date », ordre alphabétique", () => {
+    expect(sortEntriesBy(entries, "parution", get).map((entry) => entry.title)).toEqual(["Astérix", "La Dernière Flamme", "Zola"]);
+  });
+});

@@ -38,7 +38,7 @@ export default async function JournalPage({
   let query = supabase
     .from("journal_entries")
     .select(
-      "id, status, started_at, finished_at, rating, comment, book_id, title, series_name, issue_number, category, cover_url, page_count",
+      "id, status, started_at, finished_at, rating, comment, book_id, title, series_name, issue_number, category, cover_url, page_count, published_date",
       { count: "exact" },
     );
   if (filters.status !== "all") query = query.eq("status", filters.status);
@@ -70,6 +70,12 @@ export default async function JournalPage({
         return query.order("title", { ascending: true });
       case "titre-inverse":
         return query.order("title", { ascending: false });
+      // La parution (#357) : sans-date en bas dans les DEUX sens ; à date égale
+      // (deux lectures d'un même livre, une même année), l'ordre alphabétique.
+      case "parution":
+        return query.order("published_date", { ascending: false, nullsFirst: false }).order("title", { ascending: true });
+      case "parution-ancienne":
+        return query.order("published_date", { ascending: true, nullsFirst: false }).order("title", { ascending: true });
       default: // « activite » — l'ordre #146, celui des séparateurs de mois
         return query
           .order("journal_rank", { ascending: true })
@@ -118,6 +124,7 @@ export default async function JournalPage({
       category: row.category as JournalEntry["book"]["category"],
       coverUrl: row.cover_url,
       pageCount: row.page_count,
+      publishedDate: row.published_date,
     },
   }));
 

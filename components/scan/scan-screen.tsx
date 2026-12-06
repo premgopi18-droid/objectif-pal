@@ -86,6 +86,7 @@ const manualInputToBook = (input: BookInput): ResolvedBook => ({
   authors: input.authors,
   publisher: input.publisher,
   pageCount: input.pageCount,
+  publishedDate: input.publishedDate ?? null,
   coverUrl: input.coverUrl,
   suggestedCategory: input.category,
   source: "manual",
@@ -149,14 +150,28 @@ export function ScanScreen({ pendingInboxCount = 0 }: { pendingInboxCount?: Prom
    */
   const fetchDeferredCover = useCallback(async (code: string, requestId: number) => {
     let coverUrl: string | null = null;
+    let publishedDate: string | null = null;
     try {
       const response = await fetch(`/api/lookup/${encodeURIComponent(code)}/cover`);
       // Un 429 (le quota partagé avec le lookup) ou un 5xx : pas d'image — la
       // feuille garde son placeholder, la photo (#33) reste le filet.
       if (!response.ok) return;
-      coverUrl = ((await response.json()) as { coverUrl: string | null }).coverUrl;
+      const payload = (await response.json()) as { coverUrl: string | null; publishedDate?: string | null };
+      coverUrl = payload.coverUrl;
+      publishedDate = payload.publishedDate ?? null;
     } catch {
       return; // réseau coupé : même repli
+    }
+    // La date affinée au passage (#357) : prise par la feuille encore ouverte
+    // sur CE code ; un livre déjà enregistré garde la sienne (le rattrapage
+    // `books:published-backfill` l'affinera).
+    if (publishedDate !== null && requestId === lookupIdRef.current) {
+      const refinedDate = publishedDate;
+      setState((previous) =>
+        previous.step === "sheet" && previous.scannedCode === code && previous.book.publishedDate !== refinedDate
+          ? { ...previous, book: { ...previous.book, publishedDate: refinedDate } }
+          : previous,
+      );
     }
     if (coverUrl === null) return;
     const resolvedCoverUrl = coverUrl;

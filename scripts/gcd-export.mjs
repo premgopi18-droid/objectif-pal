@@ -13,7 +13,8 @@
  *   node scripts/gcd-export.mjs "C:/Users/premg/Downloads/current/2026-07-01.sql"
  *
  * Produit dans data/ :
- *   gcd_issues.csv     gcd_id, barcode, barcode_prefix, series_id, number, page_count, key_date, isbn, title
+ *   gcd_issues.csv     gcd_id, barcode, barcode_prefix, series_id, number, page_count, key_date, isbn, title,
+ *                      on_sale_date
  *   gcd_series.csv     id, name, format, year_began, publisher_name, language_id,
  *                      is_current, year_ended, issue_count, last_number
  *
@@ -188,6 +189,10 @@ for await (const line of stream) {
       number: row[at("number")],
       pageCount: row[at("page_count")] === "NULL" ? "" : row[at("page_count")],
       keyDate: row[at("key_date")],
+      // La date de MISE EN VENTE (#357) — vide quand GCD la dit incertaine :
+      // une date douteuse ne doit pas trier un livre. Les zéros (« 2025-05-00 »)
+      // passent tels quels, la lecture côté app réduit la précision.
+      onSaleDate: row[at("on_sale_date_uncertain")] === "1" ? "" : (row[at("on_sale_date")] ?? "").trim(),
       isbn,
       title: row[at("title")],
     };
@@ -218,7 +223,7 @@ console.log(`\n${issues.length.toLocaleString("fr-FR")} lignes barcode retenues.
 await mkdir(OUTPUT_DIRECTORY, { recursive: true });
 
 const issuesFile = createWriteStream(new URL("gcd_issues.csv", OUTPUT_DIRECTORY));
-issuesFile.write("gcd_id,barcode,barcode_prefix,series_id,number,page_count,key_date,isbn,title\n");
+issuesFile.write("gcd_id,barcode,barcode_prefix,series_id,number,page_count,key_date,isbn,title,on_sale_date\n");
 
 // On ne garde que les séries réellement référencées par une issue code-barrée.
 const usedSeriesIds = new Set();
@@ -236,6 +241,7 @@ for (const issue of issues) {
       issue.keyDate,
       issue.isbn,
       issue.title,
+      issue.onSaleDate,
     ]),
   );
 }

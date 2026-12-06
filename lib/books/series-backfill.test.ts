@@ -10,6 +10,7 @@ const record = (overrides: Partial<BnfRecord> = {}): BnfRecord => ({
   authors: "Eiichirō Oda",
   publisher: "Glénat",
   pageCount: 224,
+  publishedDate: null,
   ...overrides,
 });
 

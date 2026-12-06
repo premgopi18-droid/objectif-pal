@@ -54,7 +54,7 @@ const TABLES = [
   {
     name: "gcd_issues",
     csv: new URL("../data/gcd_issues.csv", import.meta.url),
-    columns: ["gcd_id", "barcode", "barcode_prefix", "series_id", "number", "page_count", "key_date", "isbn", "title"],
+    columns: ["gcd_id", "barcode", "barcode_prefix", "series_id", "number", "page_count", "key_date", "isbn", "title", "on_sale_date"],
     readPolicy: "gcd_issues_read",
   },
   {

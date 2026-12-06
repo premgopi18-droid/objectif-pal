@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { createBnfProvider, floorsBySeriesId, parseBnfResponse, parseBnfSearchPage } from "./bnf";
+import { createBnfProvider, floorsBySeriesId, parseBnfResponse, parseBnfSearchPage, publicationDateFromCodedData } from "./bnf";
 
 /**
  * Des notices RÉELLES (capturées le 13/09/2026 en `unimarcXchange`), jamais
@@ -25,6 +25,7 @@ describe("le parsing des notices BnF (SRU UNIMARC)", () => {
       authors: "Eiichirō Oda", // 700 seulement : le traducteur (702) n'est pas un auteur
       publisher: "Glénat",
       pageCount: 224,
+      publishedDate: "2013",
     });
   });
 
@@ -52,6 +53,7 @@ describe("le parsing des notices BnF (SRU UNIMARC)", () => {
       authors: "Alex Chauvel",
       publisher: "Dargaud", // 214, la zone moderne, avant 210
       pageCount: 90,
+      publishedDate: "2023",
     });
   });
 
@@ -98,6 +100,7 @@ describe("le parsing des notices BnF (SRU UNIMARC)", () => {
       authors: "Christophe Bec, Vincent Powell, Jérôme Alvarez", // 700 puis les 701, dans l'ordre de la notice
       publisher: "Soleil",
       pageCount: 56,
+      publishedDate: "2023",
     });
   });
 
@@ -110,6 +113,7 @@ describe("le parsing des notices BnF (SRU UNIMARC)", () => {
       authors: "Stephen King",
       publisher: "le Livre de poche",
       pageCount: 399,
+      publishedDate: "2016",
     });
   });
 
@@ -210,5 +214,22 @@ describe("le plancher VF par édition (#299) — une page de recherche réelle (
     const url = String((fetchImplementation.mock.calls[0] as unknown[])[0]);
     expect(url).toContain(encodeURIComponent('bib.title all "Death note"'));
     expect(url).not.toContain("bib.author");
+  });
+});
+
+describe("la date de publication codée (100 $a, #357)", () => {
+  it.each([
+    ["20230302d2023    m  y0frey50      ba", "2023"], // monographie : l'année
+    ["20230302j20231018m  y0frey50      ba", "2023-10-18"], // date détaillée : la date 2 porte MMJJ
+    ["20230302j2023    m  y0frey50      ba", "2023"], // détaillée mais MMJJ absent : l'année
+    ["20230302f19uu    m  y0frey50      ba", null], // incertaine : on n'invente rien
+    ["20230302a2001    m  y0frey50      ba", null], // périodique : la date 1 n'est pas celle du tome
+    ["20230302d", null], // tronquée
+  ])("%s → %s", (codedData, expected) => {
+    expect(publicationDateFromCodedData(codedData)).toBe(expected);
+  });
+
+  it("absente : rien", () => {
+    expect(publicationDateFromCodedData(null)).toBeNull();
   });
 });

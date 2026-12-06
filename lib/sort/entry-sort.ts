@@ -13,9 +13,23 @@
  *  - les égalités se départagent par titre puis stabilité d'entrée : deux
  *    livres d'une même rafale (created_at quasi identiques) sortent en ordre
  *    lisible, pas en ordre d'insertion SQL.
+ *
+ * La date de parution (#357, décisions du 06/12/2026) :
+ *  - « parution » = la date de l'ÉDITION, ISO partiel (`2023`, `2023-10`,
+ *    `2023-10-18`) : le tri lexical est le bon ; dans une même année, une date
+ *    précise passe avant l'année seule en tri récent (assumé) ;
+ *  - un livre SANS date va en bas dans les DEUX sens — il n'appartient à
+ *    aucun moment (précédent : le tri « lecture » du Journal, `nullsFirst: false`).
  */
 
-export type EntrySortOption = "ajout" | "ajout-ancien" | "activite" | "titre" | "titre-inverse";
+export type EntrySortOption =
+  | "ajout"
+  | "ajout-ancien"
+  | "activite"
+  | "titre"
+  | "titre-inverse"
+  | "parution"
+  | "parution-ancienne";
 
 /** Les libellés du sélecteur — partagés pour que les trois pages parlent pareil. */
 export const ENTRY_SORT_LABELS: Record<EntrySortOption, string> = {
@@ -24,7 +38,12 @@ export const ENTRY_SORT_LABELS: Record<EntrySortOption, string> = {
   activite: "Activité récente",
   titre: "A → Z",
   "titre-inverse": "Z → A",
+  parution: "Parution récente",
+  "parution-ancienne": "Parution ancienne",
 };
+
+/** Vrai si l'option trie par date de parution — la ligne affiche alors la date (#357, décision 5). */
+export const isPublicationSort = (option: string): boolean => option === "parution" || option === "parution-ancienne";
 
 const byTitle = (left: string, right: string) => left.localeCompare(right, "fr");
 
@@ -36,16 +55,31 @@ export function sortEntriesBy<T>(
     title: (entry: T) => string;
     /** La dernière activité (#146 Biblio) — absente, « activite » retombe sur l'ajout. */
     activityAt?: (entry: T) => string;
+    /** La date de parution (#357) — absente de la liste, tout le monde est « sans date ». */
+    publishedDate?: (entry: T) => string | null;
   },
 ): T[] {
   const sorted = [...entries];
   const dateOf = option === "activite" && get.activityAt ? get.activityAt : get.createdAt;
+  const publishedDateOf = get.publishedDate ?? (() => null);
   sorted.sort((left, right) => {
     switch (option) {
       case "titre":
         return byTitle(get.title(left), get.title(right));
       case "titre-inverse":
         return byTitle(get.title(right), get.title(left));
+      case "parution":
+      case "parution-ancienne": {
+        const leftDate = publishedDateOf(left);
+        const rightDate = publishedDateOf(right);
+        // Sans date : en bas, quel que soit le sens.
+        if (leftDate === null || rightDate === null) {
+          if (leftDate !== rightDate) return leftDate === null ? 1 : -1;
+          return byTitle(get.title(left), get.title(right));
+        }
+        const byDate = option === "parution" ? rightDate.localeCompare(leftDate) : leftDate.localeCompare(rightDate);
+        return byDate || byTitle(get.title(left), get.title(right));
+      }
       case "ajout-ancien":
         return dateOf(left).localeCompare(dateOf(right)) || byTitle(get.title(left), get.title(right));
       default: // « ajout » et « activite » : la plus récente d'abord

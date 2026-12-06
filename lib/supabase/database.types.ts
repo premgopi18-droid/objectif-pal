@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.15"
   }
   public: {
     Tables: {
@@ -20,6 +20,7 @@ export type Database = {
           email: string
           note: string | null
         }
+        ComputedFields: never
         Insert: {
           added_at?: string
           email: string
@@ -41,6 +42,7 @@ export type Database = {
           created_by: string | null
           issue_number: string | null
           page_count: number | null
+          published_date: string | null
           publisher: string | null
           resolved_at: string
           series_external_id: string | null
@@ -50,6 +52,7 @@ export type Database = {
           source_id: string | null
           title: string | null
         }
+        ComputedFields: never
         Insert: {
           authors?: string | null
           barcode: string
@@ -58,6 +61,7 @@ export type Database = {
           created_by?: string | null
           issue_number?: string | null
           page_count?: number | null
+          published_date?: string | null
           publisher?: string | null
           resolved_at?: string
           series_external_id?: string | null
@@ -75,6 +79,7 @@ export type Database = {
           created_by?: string | null
           issue_number?: string | null
           page_count?: number | null
+          published_date?: string | null
           publisher?: string | null
           resolved_at?: string
           series_external_id?: string | null
@@ -100,6 +105,7 @@ export type Database = {
           cover_url: string | null
           last_checked_at: string
         }
+        ComputedFields: never
         Insert: {
           barcode: string
           cover_url?: string | null
@@ -130,12 +136,14 @@ export type Database = {
           metadata_source: Database["public"]["Enums"]["metadata_source"]
           metadata_source_id: string | null
           page_count: number | null
+          published_date: string | null
           publisher: string | null
           series_id: string | null
           series_name: string | null
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           authors?: string | null
           barcode_prefix?: string | null
@@ -153,6 +161,7 @@ export type Database = {
           metadata_source?: Database["public"]["Enums"]["metadata_source"]
           metadata_source_id?: string | null
           page_count?: number | null
+          published_date?: string | null
           publisher?: string | null
           series_id?: string | null
           series_name?: string | null
@@ -176,6 +185,7 @@ export type Database = {
           metadata_source?: Database["public"]["Enums"]["metadata_source"]
           metadata_source_id?: string | null
           page_count?: number | null
+          published_date?: string | null
           publisher?: string | null
           series_id?: string | null
           series_name?: string | null
@@ -209,6 +219,7 @@ export type Database = {
           source_cover_url: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           barcode: string
           cover_url: string
@@ -247,6 +258,7 @@ export type Database = {
           user_high: string
           user_low: string
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           created_at?: string
@@ -298,10 +310,12 @@ export type Database = {
           isbn: string | null
           key_date: string | null
           number: string | null
+          on_sale_date: string | null
           page_count: number | null
           series_id: number | null
           title: string | null
         }
+        ComputedFields: never
         Insert: {
           barcode?: string | null
           barcode_prefix?: string | null
@@ -310,6 +324,7 @@ export type Database = {
           isbn?: string | null
           key_date?: string | null
           number?: string | null
+          on_sale_date?: string | null
           page_count?: number | null
           series_id?: number | null
           title?: string | null
@@ -322,6 +337,7 @@ export type Database = {
           isbn?: string | null
           key_date?: string | null
           number?: string | null
+          on_sale_date?: string | null
           page_count?: number | null
           series_id?: number | null
           title?: string | null
@@ -342,6 +358,7 @@ export type Database = {
           year_began: number | null
           year_ended: number | null
         }
+        ComputedFields: never
         Insert: {
           format?: string | null
           id: number
@@ -376,6 +393,7 @@ export type Database = {
           kind: string
           window_started_at: string
         }
+        ComputedFields: never
         Insert: {
           action_count: number
           kind: string
@@ -395,6 +413,7 @@ export type Database = {
           user_id: string
           window_started_at: string
         }
+        ComputedFields: never
         Insert: {
           kind?: string
           lookup_count: number
@@ -424,6 +443,7 @@ export type Database = {
           month: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -456,6 +476,7 @@ export type Database = {
           reading_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           comment?: string | null
           created_at?: string
@@ -503,21 +524,22 @@ export type Database = {
           computed_at: string
           fact_version: number
           month: string
-          report: Json
+          report: NonNullable<Json>
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           computed_at?: string
           fact_version: number
           month: string
-          report: Json
+          report: NonNullable<Json>
           user_id: string
         }
         Update: {
           computed_at?: string
           fact_version?: number
           month?: string
-          report?: Json
+          report?: NonNullable<Json>
           user_id?: string
         }
         Relationships: [
@@ -536,6 +558,7 @@ export type Database = {
           revealed_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           month: string
           revealed_at?: string
@@ -563,6 +586,7 @@ export type Database = {
           objective_id: string
           target_count: number
         }
+        ComputedFields: never
         Insert: {
           category: Database["public"]["Enums"]["book_category"]
           id?: string
@@ -595,6 +619,7 @@ export type Database = {
           owned_since: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           book_id: string
           created_at?: string
@@ -645,6 +670,7 @@ export type Database = {
           display_name: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           circle_joined_at?: string | null
@@ -670,6 +696,7 @@ export type Database = {
           purchased_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           book_id: string
           created_at?: string
@@ -718,6 +745,7 @@ export type Database = {
           status: Database["public"]["Enums"]["reading_status"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: never
           occurred_at?: string | null
@@ -769,6 +797,7 @@ export type Database = {
           status: Database["public"]["Enums"]["reading_status"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           book_id: string
           comment?: string | null
@@ -833,6 +862,7 @@ export type Database = {
           status: Database["public"]["Enums"]["scan_inbox_status"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           barcode_raw?: string | null
           barcode_type?: string | null
@@ -895,6 +925,7 @@ export type Database = {
           name_normalized: string
           total_volumes: number | null
         }
+        ComputedFields: never
         Insert: {
           anilist_searched_at?: string | null
           category: Database["public"]["Enums"]["book_category"]
@@ -977,6 +1008,7 @@ export type Database = {
           total_volumes: number | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1034,6 +1066,7 @@ export type Database = {
           series_id: string
           source: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           external_id: string
@@ -1067,6 +1100,7 @@ export type Database = {
           user_id: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           user_id: string
           version?: number
@@ -1101,6 +1135,7 @@ export type Database = {
           journal_month: string | null
           journal_rank: number | null
           page_count: number | null
+          published_date: string | null
           rating: number | null
           search_text: string | null
           series_name: string | null
@@ -1109,6 +1144,7 @@ export type Database = {
           title: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "readings_user_id_fkey"
@@ -1123,7 +1159,10 @@ export type Database = {
     Functions: {
       consume_action_quota: { Args: { action_kind: string }; Returns: boolean }
       consume_global_quota: { Args: { action_kind: string }; Returns: boolean }
-      count_pending_friend_requests: { Args: never; Returns: number }
+      count_pending_friend_requests: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       declare_series_fact: {
         Args: {
           p_is_ongoing?: boolean
@@ -1158,7 +1197,7 @@ export type Database = {
         }[]
       }
       get_circle_monthly_picks: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           kind: Database["public"]["Enums"]["pick_kind"]
           month: string
@@ -1167,7 +1206,7 @@ export type Database = {
         }[]
       }
       get_circle_monthly_reports: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           computed_at: string
           month: string
@@ -1177,7 +1216,7 @@ export type Database = {
         }[]
       }
       get_circle_profiles: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           avatar_url: string
           display_name: string
@@ -1223,7 +1262,7 @@ export type Database = {
         }[]
       }
       sync_series_facts_from_gcd: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           confirmed: number
           declared_ongoing: number

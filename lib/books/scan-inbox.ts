@@ -1,6 +1,7 @@
 import { EAN13_LENGTH } from "@/lib/resolution/barcode-router";
 import type { Database } from "@/lib/supabase/database.types";
 import { isValidCategory } from "@/lib/books/book-edit";
+import { normalizePartialDate } from "@/lib/books/published-date";
 import type { BookCategory } from "@/lib/scoring/types";
 
 /**
@@ -26,6 +27,8 @@ export type ScanInboxDraft = {
   authors: string | null;
   publisher: string | null;
   pageCount: number | null;
+  /** La date de parution trouvée au scan (#357) — portée jusqu'au livre, sans champ à remplir. */
+  publishedDate: string | null;
   coverUrl: string | null;
   category: BookCategory | null;
   barcodeRaw: string | null;
@@ -78,6 +81,7 @@ export function toScanInboxDraft(item: ScanInboxItem): ScanInboxDraft {
     authors: text(metadata.authors),
     publisher: text(metadata.publisher),
     pageCount: positiveInteger(metadata.pageCount),
+    publishedDate: normalizePartialDate(text(metadata.publishedDate)),
     // La couverture de la ligne fait foi : c'est elle qu'on a montrée à
     // l'utilisateur au moment du scan (« image oui, infos non », ou sa photo).
     coverUrl: item.cover_url,

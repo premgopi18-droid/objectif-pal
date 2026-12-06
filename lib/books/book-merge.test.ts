@@ -37,6 +37,7 @@ const existingFull = {
   page_count: 100,
   isbn: "9789999999999",
   cover_url: "https://example.test/existing.jpg",
+  published_date: "2019-04",
 };
 
 const existingEmpty = {
@@ -48,6 +49,7 @@ const existingEmpty = {
   page_count: null,
   isbn: null,
   cover_url: null,
+  published_date: null,
 };
 
 describe("mergeBookFieldsOnRescan", () => {
@@ -108,5 +110,21 @@ describe("mergeBookFieldsOnRescan — le lien au référentiel de séries (#291)
 
   it("sans série résolue, rien ne bouge", () => {
     expect(mergeBookFieldsOnRescan(existingEmpty, input()).series_id).toBeNull();
+  });
+});
+
+describe("mergeBookFieldsOnRescan — la date de parution (#357)", () => {
+  it("comble une date absente, assainie au passage", () => {
+    expect(mergeBookFieldsOnRescan(existingEmpty, input({ publishedDate: "2023-10-18" })).published_date).toBe("2023-10-18");
+    expect(mergeBookFieldsOnRescan(existingEmpty, input({ publishedDate: "DL 2023" })).published_date).toBe("2023");
+  });
+
+  it("n'écrase jamais une date déjà là (peut-être corrigée à la main)", () => {
+    expect(mergeBookFieldsOnRescan(existingFull, input({ publishedDate: "2023-10-18" })).published_date).toBe("2019-04");
+  });
+
+  it("une date illisible ou absente ne pose rien", () => {
+    expect(mergeBookFieldsOnRescan(existingEmpty, input({ publishedDate: "n'importe quoi" })).published_date).toBeNull();
+    expect(mergeBookFieldsOnRescan(existingEmpty, input()).published_date).toBeNull();
   });
 });

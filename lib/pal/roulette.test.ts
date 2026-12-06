@@ -24,6 +24,7 @@ function entry(title: string, category: BookCategory, isInProgress = false): Pal
     enteredAt: "2026-09-01",
     entrySource: { kind: "purchase", purchaseId: `purchase-${title}` },
     isInProgress,
+    publishedDate: null,
   };
 }
 

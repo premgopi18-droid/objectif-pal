@@ -40,6 +40,8 @@ export type PalEntry = {
   coverUrl: string | null;
   /** La création de la FICHE (le moment du scan) — la clé du tri « ajout » (#217). */
   createdAt: string;
+  /** La date de parution de l'édition (#357), ISO partiel — la clé du tri « parution ». */
+  publishedDate: string | null;
   /** La date d'entrée en pile — `null` si elle est inconnue (« je possède » sans date, #101). */
   enteredAt: IsoDate | null;
   /**
@@ -345,6 +347,8 @@ export type PalBookRecord = Pick<
   ownerships?: Pick<Tables["ownerships"]["Row"], "id" | "owned_since" | "disposed_at" | "deleted_at">[] | null;
   /** La série du référentiel partagé (#291) — optionnel : les fixtures n'en ont pas. */
   series_id?: string | null;
+  /** La date de parution (#357) — optionnelle pour la même raison. */
+  published_date?: string | null;
 };
 
 /** Exactement ce que `PalView` consomme. */
@@ -428,6 +432,7 @@ export function derivePal(books: PalBookRecord[]): PalDerivation {
       category: book.category,
       coverUrl: book.cover_url,
       createdAt: book.created_at,
+      publishedDate: book.published_date ?? null,
       enteredAt: movement.entryDate,
       entrySource:
         movement.entryVia.kind === "purchase"

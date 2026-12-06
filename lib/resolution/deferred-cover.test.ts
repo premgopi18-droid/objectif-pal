@@ -50,6 +50,7 @@ const bnfRecord = {
   authors: "Ferri, Conrad",
   publisher: "Albert René",
   pageCount: 48,
+  publishedDate: "2025",
 };
 
 describe("resolveScannedCode avec deferCover — l'identité d'abord", () => {
@@ -101,14 +102,14 @@ describe("resolveDeferredCover — la seconde phase", () => {
       cache: { get: vi.fn(async () => entry) },
       openLibrary: { findCoverByIsbn: vi.fn(async () => "https://covers.openlibrary.org/b/id/1-L.jpg") },
     });
-    expect(await resolveDeferredCover(ISBN, d)).toBe("https://covers.openlibrary.org/b/id/1-L.jpg");
+    expect((await resolveDeferredCover(ISBN, d)).coverUrl).toBe("https://covers.openlibrary.org/b/id/1-L.jpg");
     expect(d.cache.set).toHaveBeenCalledWith(expect.objectContaining({ barcode: ISBN, coverUrl: "https://covers.openlibrary.org/b/id/1-L.jpg" }));
   });
 
   it("rien trouvé sur verdict propre : l'entrée est tamponnée « vérifiée sans image » (#176)", async () => {
     const entry = { barcode: ISBN, title: "X", seriesName: null, issueNumber: null, authors: null, publisher: null, pageCount: null, coverUrl: null, source: "bnf" as const, sourceId: null };
     const d = deps({ cache: { get: vi.fn(async () => entry) } });
-    expect(await resolveDeferredCover(ISBN, d)).toBeNull();
+    expect(await resolveDeferredCover(ISBN, d)).toEqual({ coverUrl: null, publishedDate: null });
     expect(d.cache.stampCoverChecked).toHaveBeenCalledWith(ISBN);
     expect(d.cache.set).not.toHaveBeenCalled();
   });
@@ -116,7 +117,7 @@ describe("resolveDeferredCover — la seconde phase", () => {
   it("déjà comblée entre-temps : rend l'image du cache sans appel externe", async () => {
     const entry = { barcode: ISBN, title: "X", seriesName: null, issueNumber: null, authors: null, publisher: null, pageCount: null, coverUrl: "https://books.google.com/c.jpg", source: "bnf" as const, sourceId: null };
     const d = deps({ cache: { get: vi.fn(async () => entry) } });
-    expect(await resolveDeferredCover(ISBN, d)).toBe("https://books.google.com/c.jpg");
+    expect((await resolveDeferredCover(ISBN, d)).coverUrl).toBe("https://books.google.com/c.jpg");
     expect(d.googleBooks.resolveIsbn).not.toHaveBeenCalled();
   });
 
@@ -125,13 +126,48 @@ describe("resolveDeferredCover — la seconde phase", () => {
       cache: { getMiss: vi.fn(async () => ({ lastCheckedAt: new Date().toISOString(), coverUrl: null })) },
       openLibrary: { findCoverByIsbn: vi.fn(async () => "https://covers.openlibrary.org/b/id/2-L.jpg") },
     });
-    expect(await resolveDeferredCover(ISBN, d)).toBe("https://covers.openlibrary.org/b/id/2-L.jpg");
+    expect(await resolveDeferredCover(ISBN, d)).toEqual({ coverUrl: "https://covers.openlibrary.org/b/id/2-L.jpg", publishedDate: null });
     expect(d.cache.setMiss).toHaveBeenCalledWith(ISBN, "https://covers.openlibrary.org/b/id/2-L.jpg");
   });
 
   it("un UPC n'est jamais différé : null, aucun appel", async () => {
     const d = deps();
-    expect(await resolveDeferredCover("76194134174312311", d)).toBeNull();
+    expect(await resolveDeferredCover("76194134174312311", d)).toEqual({ coverUrl: null, publishedDate: null });
     expect(d.cache.get).not.toHaveBeenCalled();
+  });
+});
+
+describe("resolveDeferredCover — la date affinée au passage (#357)", () => {
+  const bnfEntry = { barcode: ISBN, title: "X", seriesName: null, issueNumber: null, authors: null, publisher: null, pageCount: null, coverUrl: null, source: "bnf" as const, sourceId: null, publishedDate: "2025" };
+  const googleRecord = (publishedDate: string | null, coverUrl: string | null) => ({
+    title: "X", authors: null, publisher: null, pageCount: null, coverUrl, categories: null, volumeId: "v", publishedDate,
+  });
+
+  it("la fiche Google Books payée pour l'image précise l'année BnF — dans la réponse ET le cache", async () => {
+    const d = deps({
+      cache: { get: vi.fn(async () => bnfEntry) },
+      googleBooks: { resolveIsbn: vi.fn(async () => googleRecord("2025-10-22", "https://books.google.com/c.jpg")) },
+    });
+    expect(await resolveDeferredCover(ISBN, d)).toEqual({ coverUrl: "https://books.google.com/c.jpg", publishedDate: "2025-10-22" });
+    expect(d.cache.set).toHaveBeenCalledWith(expect.objectContaining({ coverUrl: "https://books.google.com/c.jpg", publishedDate: "2025-10-22" }));
+  });
+
+  it("sans image mais avec une date plus fine : le cache prend la date, et le tampon tombe quand même", async () => {
+    const d = deps({
+      cache: { get: vi.fn(async () => bnfEntry) },
+      googleBooks: { resolveIsbn: vi.fn(async () => googleRecord("2025-10-22", null)) },
+    });
+    expect(await resolveDeferredCover(ISBN, d)).toEqual({ coverUrl: null, publishedDate: "2025-10-22" });
+    expect(d.cache.set).toHaveBeenCalledWith(expect.objectContaining({ coverUrl: null, publishedDate: "2025-10-22" }));
+    expect(d.cache.stampCoverChecked).toHaveBeenCalledWith(ISBN);
+  });
+
+  it("une date Google d'une autre édition (années trop loin) ne remplace pas le dépôt légal", async () => {
+    const d = deps({
+      cache: { get: vi.fn(async () => bnfEntry) },
+      googleBooks: { resolveIsbn: vi.fn(async () => googleRecord("2009-03-01", null)) },
+    });
+    expect((await resolveDeferredCover(ISBN, d)).publishedDate).toBe("2025");
+    expect(d.cache.set).not.toHaveBeenCalled();
   });
 });

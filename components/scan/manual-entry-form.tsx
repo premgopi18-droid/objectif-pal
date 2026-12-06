@@ -33,6 +33,8 @@ export type ManualEntryInitialValues = {
   publisher?: string | null;
   pageCount?: number | null;
   category?: BookCategory | null;
+  /** La date de parution trouvée au scan (#357) : pas de champ ici, elle passe telle quelle au livre. */
+  publishedDate?: string | null;
 };
 
 type ManualEntryFormProps = {
@@ -89,6 +91,7 @@ export function ManualEntryForm({
       authors: authors.trim() || null,
       publisher: publisher.trim() || null,
       pageCount: pageCount.trim() ? Number(pageCount) : null,
+      publishedDate: initialValues?.publishedDate ?? null,
       coverUrl: suggestedCoverUrl,
       category,
       barcodeRaw: scannedCode,

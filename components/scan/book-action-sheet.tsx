@@ -104,6 +104,7 @@ export function BookActionSheet({
     authors: book.authors,
     publisher: book.publisher,
     pageCount: book.pageCount,
+    publishedDate: book.publishedDate,
     coverUrl: book.coverUrl,
     category,
     barcodeRaw: scannedCode ?? book.barcode,
