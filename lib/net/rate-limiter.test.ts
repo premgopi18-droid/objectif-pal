@@ -88,6 +88,28 @@ describe("createRateLimiter — le 429", () => {
   });
 });
 
+describe("createRateLimiter — statuts repris et compte des tentatives (review #362)", () => {
+  it("la BnF reprend ses 5xx passagers quand on le demande", async () => {
+    const clock = fakeClock();
+    const limiter = createRateLimiter({ minIntervalMs: 0, retryDelaysMs: [2000], retryStatuses: [429, 503], ...clock });
+    const operation = vi
+      .fn()
+      .mockRejectedValueOnce(new ProviderUnavailableError("BnF", "HTTP 503", { status: 503 }))
+      .mockResolvedValueOnce("ok");
+    expect(await limiter.run(operation)).toBe("ok");
+    expect(clock.sleeps).toEqual([2000]);
+  });
+
+  it("onAttempt compte chaque tentative, reprises comprises — un tick de quota chacune", async () => {
+    const clock = fakeClock();
+    let attempts = 0;
+    const limiter = createRateLimiter({ minIntervalMs: 0, retryDelaysMs: [1000, 1000], onAttempt: () => (attempts += 1), ...clock });
+    const operation = vi.fn().mockRejectedValueOnce(tooManyRequests()).mockRejectedValueOnce(tooManyRequests()).mockResolvedValueOnce("ok");
+    await limiter.run(operation);
+    expect(attempts).toBe(3);
+  });
+});
+
 describe("isRateLimitRefusal", () => {
   it("vrai sur un 429 typé seulement", () => {
     expect(isRateLimitRefusal(tooManyRequests())).toBe(true);

@@ -27,6 +27,7 @@ import {
   COVER_RECHECK_DAYS,
   GCD_UNNUMBERED_ISSUE_NUMBER,
   NOT_FOUND_RETRY_DAYS,
+  PROVIDER_REQUEST_TIMEOUT_MILLISECONDS,
   ProviderUnavailableError,
   isTimestampFresh,
   sanitizePageCount,
@@ -64,6 +65,15 @@ import {
 export const RESOLUTION_BUDGET_MILLISECONDS = 7_000;
 
 const isBudgetExhausted = (startedAtMs: number) => Date.now() - startedAtMs >= RESOLUTION_BUDGET_MILLISECONDS;
+
+/**
+ * Reste-t-il de quoi faire UN appel entier (jusqu'à son timeout) sans épuiser
+ * le budget ? La garde des appels FACULTATIFS (la date, #361) : lancés avec
+ * moins, ils feraient passer le budget et retireraient au verdict couverture
+ * son caractère propre — donc le tampon #176 (review #362).
+ */
+const hasBudgetForOneCall = (startedAtMs: number) =>
+  RESOLUTION_BUDGET_MILLISECONDS - (Date.now() - startedAtMs) > PROVIDER_REQUEST_TIMEOUT_MILLISECONDS;
 
 export type ResolutionDeps = {
   gcd: GcdProvider;
@@ -304,7 +314,7 @@ async function refineDateWithOpenSources(
   let dated = current;
   for (const provider of [deps.inventaire, deps.openLibrary]) {
     if (publishedDatePrecision(dated.date) >= MONTH_PRECISION) break;
-    if (isBudgetExhausted(startedAtMs)) break;
+    if (!hasBudgetForOneCall(startedAtMs)) break;
     const candidate = await attempt(() => provider.findPublishedDateByIsbn(isbn));
     dated = refinePublishedDate(dated, { date: candidate, isSaleDate: false });
   }
@@ -825,6 +835,9 @@ export async function resolveDeferredCover(
 
   const googleRecord = await attempt(() => deps.googleBooks.resolveIsbn(key), health);
   const coverUrl = googleRecord?.coverUrl ?? (await findFallbackCoverByIsbn(deps, key, startedAtMs, health));
+  // Le verdict de la COUVERTURE est figé avant la date (review #362) : la
+  // précision de la date ne doit jamais coûter le tampon « vérifiée sans image ».
+  const isCleanVerdict = !health.degraded && !isBudgetExhausted(startedAtMs);
   const publishedDate = entry
     ? (
         await refineDateWithOpenSources(
@@ -836,7 +849,6 @@ export async function resolveDeferredCover(
       ).date
     : null;
 
-  const isCleanVerdict = !health.degraded && !isBudgetExhausted(startedAtMs);
   if (entry) {
     // La date ne voyage JAMAIS dans l'upsert de l'entrée lue avant les appels
     // (review #358) : elle part à part, en compare-and-swap sur la valeur lue.

@@ -1558,9 +1558,9 @@ texte libre BnF (`DL 2023`, `cop. 2019` → l'année).
 | **Metron `store_date`** | La sortie en boutique (VO) | jour |
 | **Google Books `publishedDate`** | La date de l'édition (VF et VO) — parfois celle d'une AUTRE édition sous le même ISBN | jour, souvent (au mois ou mieux pour 80 % des ISBN interrogés, mesuré le 06/12/2026) |
 | **Inventaire.io** `wdt:P577` (#361) | La date de publication de l'**édition** — communauté francophone, bon sur la VF récente | jour, souvent ; parfois l'année |
-| **OpenLibrary** `publish_date` (#361) | La date de l'édition, en **forme libre** (« Sep 23, 2015 ») — lue par `normalizeFreeTextDate` | variable |
+| **OpenLibrary** `publish_date` (#361) | La date de l'édition, en **forme libre** (« Sep 23, 2015 ») — lue par `normalizeFreeTextDate` ; un **1er** y est un remplissage (31 % des jours mesurés, contre ~3 % attendus) : il ne vaut que le mois, et `1970-01-01` rien | variable |
 | **GCD `key_date`** | La date de **couverture** — en retard sur la sortie réelle ; **jamais en concurrence avec `on_sale_date`**, même plus précise | mois, au jour pour 26 % (mesuré) |
-| **Metron `cover_date`** (#361) | La date de **couverture** d'un fascicule Metron — repli quand `store_date` manque, comme la `key_date` GCD ; jamais une mise en vente | mois |
+| **Metron `cover_date`** (#361) | La date de **couverture** d'un fascicule Metron — repli quand `store_date` manque, comme la `key_date` GCD ; jamais une mise en vente. Servie **toujours au 1er** (`2022-11-01`) : ramenée au mois | mois |
 | **BnF** (UNIMARC 100 `$a`, sinon 214/210 `$d`) | Le **dépôt légal** — l'autorité VF ; un 100 de périodique n'est pas contourné par le 214/210 (son `$d` est l'année de début) ; une date 100 inconnue retombe sur le 214/210 | année (le jour quand la notice le code, type `j`) |
 
 **Le choix** (`pickPublishedDate`) : **la plus précise gagne** ; à précision égale, l'ordre du tableau. Au scan,
@@ -1580,7 +1580,9 @@ elle ne tombe sur le bon mois que dans **31 %** des cas (±1 mois : 63 %) : c'es
 parution. Même règle à la lecture d'OpenLibrary : un « 03/04/2015 » (3 avril ou 4 mars ?) ne rend que l'année ; un
 chiffre n'est lu comme jour que s'il ne peut pas être un mois. Inventaire et OpenLibrary **précisent seulement**,
 comme Google Books : l'autorité borne l'année (One Piece 21 : OpenLibrary dit juillet 2013, le dépôt légal 2014 —
-écartée). Ce qu'aucune source ne date se complète à la main dans la fiche (le rattrapage dit combien il en reste).
+écartée). **Une mise en vente ne cède qu'à une date qui la PROLONGE** (review #362) : `2019-10` → `2019-10-16`, jamais
+`2019-12-01` d'une autre source — seule une autre mise en vente (Metron contre GCD) la concurrence à la précision.
+Ce qu'aucune source ne date se complète à la main dans la fiche (le rattrapage dit combien il en reste).
 
 **Le scan à deux temps** (`deferCover`, l'essentiel du scan unitaire VF) : la BnF répond d'abord (l'année) ; la
 phase couverture (`/api/lookup/[barcode]/cover`) interroge Google Books de toute façon et **précise la date au
@@ -1588,7 +1590,10 @@ passage** — fusionnée dans la feuille si elle est encore ouverte sur ce code,
 enregistré** depuis ce code (`adoptResolvedPublishedDate`, comme la couverture tardive). Si le mois manque
 encore après Google, **Inventaire puis OpenLibrary** sont interrogés (#361) — dans le budget du scan, sans jamais
 le bloquer, et sans rendre « dégradé » le verdict couverture s'ils échouent ; Inventaire partage sa requête avec
-la chaîne couverture (une seule par ISBN). Même affinage dans la cascade non différée. Toute écriture de date
+la chaîne couverture (une seule par ISBN). Même affinage dans la cascade non différée. **La date ne coûte jamais le
+verdict couverture** (review #362) : un appel de date ne part que s'il reste au budget de quoi faire un appel
+entier (son timeout), et le verdict « vérifiée sans image » est figé avant — sans ça, une date lente faisait
+passer les 7 s et privait le livre de son tampon #176. Toute écriture de date
 dans `barcode_cache` ou sur un livre hors du formulaire est un **compare-and-swap** sur la valeur lue
 (`cache.setPublishedDate`) — jamais dans l'upsert d'une entrée lue avant les appels réseau, qui écraserait une
 couverture posée entre-temps.
@@ -1602,7 +1607,13 @@ par appel). **Le débit est contrôlé, source par source** (#361, consigne de P
 on fait des scripts ») : `lib/net/rate-limiter.ts` impose un écart minimal entre deux appels (`RATE_LIMITS` :
 Google, Inventaire, OpenLibrary 1 s ; BnF 250 ms ; Metron 5 s) et, sur un **429**, attend puis reprend
 (`Retry-After` respecté) ; une source qui reste indisponible est laissée de côté pour le run, les autres
-continuent. Le 06/12/2026, sans ce contrôle, Google coupait en 429 après 100 à 180 appels enchaînés. Les réponses
+continuent (la BnF reprend aussi ses 5xx passagers). Le 06/12/2026, sans ce contrôle, Google coupait en 429 après
+100 à 180 appels enchaînés. Le plafond Google compte les **tentatives**, reprises comprises — chacune consomme un
+tick du quota partagé. **Sans réponse de la BnF, un ISBN attend le run suivant** (review #362) : sans l'autorité
+qui borne l'année, une date OpenLibrary d'une autre édition passerait. La mémoire est sauvegardée tous les 25
+ISBN, et un run où une source est restée indisponible sort en erreur. **Mesuré au dry-run du 06/12/2026** (avant
+les règles de la review) : **636 → 323 livres sous le mois** sur 1 690 — fascicules 99 % datés (Metron), comics
+98 %, BD et manga 97 %, roman 95 %. Les réponses
 sont **mémorisées** (`data/published-date-backfill-answers.json`, gitignoré ; `--refresh` les oublie —
 obligatoire après un changement d'un parseur de date, la mémoire stocke des dates parsées) : un ISBN n'est
 interrogé qu'une fois, relancer le lendemain reprend vraiment. **Règle d'écriture** : **combler** un vide,

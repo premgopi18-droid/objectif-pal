@@ -51,7 +51,7 @@
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { MONTH_PRECISION, normalizePartialDate } from "@/lib/books/published-date";
+import { DAY_PRECISION, MONTH_PRECISION, normalizePartialDate, publishedDatePrecision as precisionOf } from "@/lib/books/published-date";
 import {
   machineValuesOf,
   pickBackfillDate,
@@ -81,7 +81,10 @@ if (!Number.isInteger(GOOGLE_MAX_CALLS) || GOOGLE_MAX_CALLS < 0) throw new Error
 const BATCH_SIZE = 200;
 /** Le plafond de lignes d'une réponse PostgREST : l'atteindre = réponse peut-être tronquée. */
 const POSTGREST_MAX_ROWS = 1000;
-const DAY_PRECISION = 3;
+/** La mémoire est sauvegardée tous les N ISBN : un Ctrl-C ne perd pas des heures d'appels payés (review #362). */
+const ANSWERS_SAVE_EVERY = 25;
+/** Les 5xx passagers de la BnF, repris comme un 429 (review #362) : l'autorité ne se lâche pas au premier 503. */
+const BNF_RETRY_STATUSES = [429, 500, 502, 503, 504] as const;
 
 type NetworkSource = "bnf" | "inventaire" | "openLibrary" | "google" | "metron";
 
@@ -92,15 +95,20 @@ type NetworkSource = "bnf" | "inventaire" | "openLibrary" | "google" | "metron";
  * OpenLibrary demande environ un appel par seconde ; Metron a 15 à 20 req/min
  * pour TOUT le compte, scans compris — on en prend 12.
  */
-const RATE_LIMITS: Record<NetworkSource, { minIntervalMs: number; retryDelaysMs: readonly number[] }> = {
-  bnf: { minIntervalMs: 250, retryDelaysMs: [2_000, 5_000, 15_000] },
+const RATE_LIMITS: Record<NetworkSource, { minIntervalMs: number; retryDelaysMs: readonly number[]; retryStatuses?: readonly number[] }> = {
+  bnf: { minIntervalMs: 250, retryDelaysMs: [2_000, 5_000, 15_000], retryStatuses: BNF_RETRY_STATUSES },
   inventaire: { minIntervalMs: 1_000, retryDelaysMs: [10_000, 30_000] },
   openLibrary: { minIntervalMs: 1_000, retryDelaysMs: [10_000, 30_000] },
   google: { minIntervalMs: 1_000, retryDelaysMs: [10_000, 30_000, 60_000] },
   metron: { minIntervalMs: 5_000, retryDelaysMs: [60_000] },
 };
+/** Les TENTATIVES par source, reprises comprises : chacune consomme un tick de quota (review #362). */
+const attemptsBySource: Record<NetworkSource, number> = { bnf: 0, inventaire: 0, openLibrary: 0, google: 0, metron: 0 };
 const limiters = Object.fromEntries(
-  Object.entries(RATE_LIMITS).map(([source, limits]) => [source, createRateLimiter(limits)]),
+  (Object.entries(RATE_LIMITS) as [NetworkSource, (typeof RATE_LIMITS)[NetworkSource]][]).map(([source, limits]) => [
+    source,
+    createRateLimiter({ ...limits, onAttempt: () => (attemptsBySource[source] += 1) }),
+  ]),
 ) as Record<NetworkSource, ReturnType<typeof createRateLimiter>>;
 const ANSWERS_FILE = new URL("../data/published-date-backfill-answers.json", import.meta.url);
 
@@ -135,7 +143,6 @@ type NetworkAnswers = {
   metronCover?: string | null;
 };
 
-const precisionOf = (date: string | null) => (date === null ? 0 : date.split("-").length);
 
 function loadAnswers(): Map<string, NetworkAnswers> {
   if (refresh || !existsSync(ANSWERS_FILE)) return new Map();
@@ -251,11 +258,15 @@ const networkSourcesOf = (known: NetworkAnswers): PublishedDateSources => ({
 });
 
 const answers = loadAnswers();
-const callsBySource: Record<NetworkSource, number> = { bnf: 0, inventaire: 0, openLibrary: 0, google: 0, metron: 0 };
 // Une source qui reste indisponible après ses reprises (quota épuisé, 429 qui
-// dure, 5xx) est laissée de côté pour ce run — les autres continuent.
+// dure, 5xx) est laissée de côté pour ce run — les autres continuent. Une
+// source ÉCARTÉE d'office (plafond, pas de clé) n'est pas une panne.
 const stoppedSources = new Set<NetworkSource>();
+const unavailableSources = new Set<NetworkSource>();
 if (GOOGLE_MAX_CALLS === 0 || !process.env.GOOGLE_BOOKS_API_KEY) stoppedSources.add("google");
+// Sans identifiants, Metron rend `null` sans erreur : un « ne sait pas »
+// mémorisé à tort, jamais retenté (review #362). On ne l'appelle pas du tout.
+if (!process.env.METRON_USERNAME || !process.env.METRON_PASSWORD) stoppedSources.add("metron");
 let networkErrors = 0;
 
 /**
@@ -265,12 +276,12 @@ let networkErrors = 0;
  */
 async function ask(source: NetworkSource, label: string, call: () => Promise<string | null>): Promise<string | null | undefined> {
   if (stoppedSources.has(source)) return undefined;
-  callsBySource[source] += 1;
   try {
     return await limiters[source].run(call);
   } catch (error) {
     if (error instanceof ProviderUnavailableError) {
       stoppedSources.add(source);
+      unavailableSources.add(source);
       console.log(`  ${source} indisponible (${error.message}) — on continue sans pour ce run.`);
     } else {
       networkErrors += 1;
@@ -289,6 +300,7 @@ const booksByIsbn = groupBy(
   books.filter((book) => book.isbn !== null),
   (book) => book.isbn as string,
 );
+let isbnsSinceSave = 0;
 for (const [isbn, rows] of booksByIsbn) {
   // Seuls les livres que leur propre GCD ne date pas, et pas déjà au jour, justifient un appel.
   const needy = rows.filter((book) => !hasOwnGcdDate(book) && precisionOf(book.published_date) < DAY_PRECISION);
@@ -298,6 +310,10 @@ for (const [isbn, rows] of booksByIsbn) {
 
   // La BnF d'abord : l'autorité VF, gratuite.
   if (known.bnf === undefined) remember(known, "bnf", await ask("bnf", isbn, async () => (await bnf.resolveIsbn(isbn))?.publishedDate ?? null));
+  // Sans réponse de la BnF, pas d'AUTORITÉ pour borner l'année (review #362) :
+  // une date OpenLibrary d'une autre édition passerait. On n'interroge rien
+  // d'autre pour cet ISBN, et ses livres ne s'écrivent pas — au run suivant.
+  if (known.bnf === undefined) continue;
 
   // Puis, tant que le MOIS manque (l'objectif de #361, le jour est un bonus) :
   // les sources ouvertes, gratuites — et Google Books en dernier, parce que
@@ -309,7 +325,7 @@ for (const [isbn, rows] of booksByIsbn) {
     remember(known, "openLibrary", await ask("openLibrary", isbn, () => openLibrary.findPublishedDateByIsbn(isbn)));
   }
   if (known.google === undefined && isBelowMonth() && !stoppedSources.has("google")) {
-    if (callsBySource.google >= GOOGLE_MAX_CALLS) {
+    if (attemptsBySource.google >= GOOGLE_MAX_CALLS) {
       stoppedSources.add("google");
       console.log(`  Google Books : plafond du run atteint (${GOOGLE_MAX_CALLS}) — relancer demain pour la suite.`);
     } else {
@@ -317,6 +333,11 @@ for (const [isbn, rows] of booksByIsbn) {
     }
   }
   answers.set(isbn, known);
+  isbnsSinceSave += 1;
+  if (isbnsSinceSave >= ANSWERS_SAVE_EVERY) {
+    saveAnswers(answers);
+    isbnsSinceSave = 0;
+  }
 }
 
 // Les fascicules résolus chez Metron, sans ISBN ni GCD : le détail porte la
@@ -349,7 +370,9 @@ saveAnswers(answers);
 
 /** Les sources d'UN livre : SON fascicule GCD (jamais celui d'un autre livre), et les réponses réseau de son ISBN ou de son fascicule Metron. */
 const sourcesOf = (book: BookRow): PublishedDateSources => {
-  const byIsbn = book.isbn === null ? {} : (answers.get(book.isbn) ?? {});
+  const isbnAnswers = book.isbn === null ? {} : (answers.get(book.isbn) ?? {});
+  // Une BnF sans réponse = pas d'autorité : les réponses de cet ISBN attendent le run suivant (review #362).
+  const byIsbn = isbnAnswers.bnf === undefined ? {} : isbnAnswers;
   const byMetron = book.metadata_source === "metron" && book.metadata_source_id ? (answers.get(metronAnswerKey(book.metadata_source_id)) ?? {}) : {};
   return { ...networkSourcesOf({ ...byIsbn, ...byMetron }), ...gcdByBook.get(book.id) };
 };
@@ -431,7 +454,7 @@ console.log(`  aucune source ne sait : ${outcomes["no-date"]}`);
 if (apply) console.log(`  écrits : ${written} · bloqués par une édition concurrente : ${blockedByConcurrentEdit}`);
 console.log(`  cache partagé : ${cacheWrites} ${apply ? "lignes écrites" : "lignes à écrire"}`);
 console.log(
-  `  appels — BnF : ${callsBySource.bnf} · Inventaire : ${callsBySource.inventaire} · OpenLibrary : ${callsBySource.openLibrary} · Google Books : ${callsBySource.google} · Metron : ${callsBySource.metron} (réponses mémorisées : ${answers.size})`,
+  `  tentatives (reprises comprises) — BnF : ${attemptsBySource.bnf} · Inventaire : ${attemptsBySource.inventaire} · OpenLibrary : ${attemptsBySource.openLibrary} · Google Books : ${attemptsBySource.google} · Metron : ${attemptsBySource.metron} (réponses mémorisées : ${answers.size})`,
 );
 console.log(`  erreurs réseau : ${networkErrors} · erreurs d'écriture : ${writeErrors}`);
 
@@ -455,4 +478,5 @@ console.log("\nPar compte (user_id abrégé) :");
 for (const [userId, count] of writtenByUser) console.log(`  ${userId.slice(0, 8)}… : ${count}`);
 console.log(apply ? "\nÉcrit." : "\nDry-run : rien n'a été écrit en base. Relancer avec --apply pour écrire.");
 // Idempotent : relancer ne fait que combler ce qui reste.
-if (networkErrors + writeErrors > 0) process.exit(1);
+if (unavailableSources.size > 0) console.log(`\n⚠️ Sources indisponibles pendant le run : ${[...unavailableSources].join(", ")} — relancer plus tard.`);
+if (networkErrors + writeErrors > 0 || unavailableSources.size > 0) process.exit(1);

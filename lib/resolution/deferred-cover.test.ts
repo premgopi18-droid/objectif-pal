@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GcdSeries } from "./providers/gcd";
 import { resolveDeferredCover, resolveScannedCode, type ResolutionDeps } from "./resolve";
 
@@ -224,6 +224,46 @@ describe("resolveDeferredCover — les sources ouvertes précisent au mois (#361
       inventaire: { findPublishedDateByIsbn: vi.fn(async () => { throw new Error("HTTP 500"); }) },
     });
     expect((await resolveDeferredCover(ISBN, d)).publishedDate).toBe("2025");
+    expect(d.cache.stampCoverChecked).toHaveBeenCalledWith(ISBN);
+  });
+});
+
+describe("resolveDeferredCover — la date ne coûte jamais le verdict couverture (review #362)", () => {
+  const bnfEntry = { barcode: ISBN, title: "X", seriesName: null, issueNumber: null, authors: null, publisher: null, pageCount: null, coverUrl: null, source: "bnf" as const, sourceId: null, publishedDate: "2025" };
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("budget trop entamé pour un appel entier : aucune source de date, et le tampon « vérifiée sans image » tombe", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const d = deps({
+      cache: { get: vi.fn(async () => bnfEntry) },
+      // La chaîne couverture a mangé 4 s des 7 : il en reste 3, moins qu'un timeout (4 s).
+      googleBooks: {
+        resolveIsbn: vi.fn(async () => {
+          vi.setSystemTime(Date.now() + 4_000);
+          return null;
+        }),
+      },
+    });
+    expect((await resolveDeferredCover(ISBN, d)).publishedDate).toBe("2025");
+    expect(d.inventaire.findPublishedDateByIsbn).not.toHaveBeenCalled();
+    expect(d.openLibrary.findPublishedDateByIsbn).not.toHaveBeenCalled();
+    expect(d.cache.stampCoverChecked).toHaveBeenCalledWith(ISBN);
+  });
+
+  it("une source de date lente qui passe le budget ne retire pas le tampon : le verdict est figé avant", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const d = deps({
+      cache: { get: vi.fn(async () => bnfEntry) },
+      inventaire: {
+        findPublishedDateByIsbn: vi.fn(async () => {
+          vi.setSystemTime(Date.now() + 8_000);
+          return null;
+        }),
+      },
+    });
+    await resolveDeferredCover(ISBN, d);
     expect(d.cache.stampCoverChecked).toHaveBeenCalledWith(ISBN);
   });
 });

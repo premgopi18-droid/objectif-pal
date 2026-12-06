@@ -124,3 +124,13 @@ describe("findIssueById — un tick au lieu de trois (audit #274)", () => {
     expect(calls[0]).toContain("upc=123%26page_size%3D1000");
   });
 });
+
+describe("Metron — les dates du détail (#361, review #362)", () => {
+  it("store_date telle quelle ; cover_date (toujours au 1er) ramenée au mois", async () => {
+    const fetchImplementation = (async () =>
+      jsonResponse({ id: 7, number: "1", store_date: "2019-10-16", cover_date: "2019-12-01", variants: [] })) as unknown as typeof fetch;
+    const provider = createMetronProvider(credentials, fetchImplementation, async () => true);
+    const issue = await provider.findIssueById(7);
+    expect(issue).toMatchObject({ storeDate: "2019-10-16", coverDate: "2019-12" });
+  });
+});

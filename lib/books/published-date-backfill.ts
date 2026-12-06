@@ -1,4 +1,11 @@
-import { normalizePartialDate, pickPublishedDate, strictPrefixesOf } from "@/lib/books/published-date";
+import {
+  extendsPublishedDate,
+  normalizePartialDate,
+  pickPublishedDate,
+  strictPrefixesOf,
+  truncateToMonth,
+  withoutFillerFirstDay,
+} from "@/lib/books/published-date";
 
 export { strictPrefixesOf };
 
@@ -49,20 +56,28 @@ export type PublishedDateSources = {
  * avec une mise en vente (review #358) : même au jour, elle n'est pas la
  * sortie — 26 % des `key_date` du dump sont au jour.
  */
-export function pickBackfillDate(sources: PublishedDateSources): string | null {
+export function pickBackfillDate(rawSources: PublishedDateSources): string | null {
+  const sources = withSourceRules(rawSources);
   const onSaleDate = normalizePartialDate(sources.gcdOnSaleDate);
   const metronStoreDate = normalizePartialDate(sources.metronStoreDate);
   const saleDate = onSaleDate ?? metronStoreDate;
   const keyDate = saleDate === null ? normalizePartialDate(sources.gcdKeyDate) : null;
   const metronCoverDate = saleDate === null ? normalizePartialDate(sources.metronCoverDate) : null;
   const authority = saleDate ?? keyDate ?? metronCoverDate ?? normalizePartialDate(sources.bnfDate);
+  // Une mise en vente connue ne cède qu'à une date qui la PROLONGE (review
+  // #362) : un jour d'un autre mois, venu d'une autre source, est une autre
+  // édition ou un remplissage — pas une précision.
+  const extendingSale = (date: string | null | undefined) => {
+    const normalized = normalizePartialDate(date);
+    return saleDate === null || (normalized !== null && extendsPublishedDate(normalized, saleDate)) ? normalized : null;
+  };
   return pickPublishedDate(
     [
       onSaleDate,
       metronStoreDate,
-      sources.googleBooksDate,
-      sources.inventaireDate,
-      sources.openLibraryDate,
+      extendingSale(sources.googleBooksDate),
+      extendingSale(sources.inventaireDate),
+      extendingSale(sources.openLibraryDate),
       keyDate,
       metronCoverDate,
       sources.bnfDate,
@@ -72,8 +87,13 @@ export function pickBackfillDate(sources: PublishedDateSources): string | null {
 }
 
 /** Les valeurs qu'une MACHINE a pu écrire pour ce livre : tout ce que ses sources donnent, normalisé. */
-export function machineValuesOf(sources: PublishedDateSources): string[] {
+export function machineValuesOf(rawSources: PublishedDateSources): string[] {
+  // Les formes BRUTES comptent aussi : une écriture faite avant une règle de
+  // source (un « 1er » de remplissage) reste reconnue, donc remplaçable.
+  const sources = withSourceRules(rawSources);
   const values = [
+    rawSources.openLibraryDate,
+    rawSources.metronCoverDate,
     sources.gcdOnSaleDate,
     sources.gcdKeyDate,
     sources.metronStoreDate,
@@ -84,6 +104,20 @@ export function machineValuesOf(sources: PublishedDateSources): string[] {
     sources.bnfDate,
   ].map(normalizePartialDate);
   return [...new Set(values.filter((value): value is string => value !== null))];
+}
+
+/**
+ * Les règles propres à chaque source (review #362), appliquées AUSSI aux
+ * réponses déjà mémorisées : la `cover_date` Metron est toujours au 1er
+ * (son jour n'existe pas) ; un 1er OpenLibrary est un remplissage (31 % de
+ * ses jours mesurés), et l'epoch Unix une valeur bidon.
+ */
+function withSourceRules(sources: PublishedDateSources): PublishedDateSources {
+  return {
+    ...sources,
+    openLibraryDate: withoutFillerFirstDay(sources.openLibraryDate ?? null),
+    metronCoverDate: truncateToMonth(sources.metronCoverDate ?? null),
+  };
 }
 
 export type PublishedDateBackfillPlan =

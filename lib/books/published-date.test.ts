@@ -3,6 +3,9 @@ import {
   PUBLISHED_DATE_PATTERN,
   formatPublishedDate,
   normalizeFreeTextDate,
+  extendsPublishedDate,
+  truncateToMonth,
+  withoutFillerFirstDay,
   normalizePartialDate,
   publishedDatePrecision,
   parsePublishedDateInput,
@@ -226,5 +229,61 @@ describe("publishedDatePrecision", () => {
     expect(publishedDatePrecision("2015")).toBe(1);
     expect(publishedDatePrecision("2015-09")).toBe(2);
     expect(publishedDatePrecision("2015-09-23")).toBe(3);
+  });
+});
+
+describe("normalizeFreeTextDate — l'année en tête et l'heure (review #362)", () => {
+  it("année, mois, jour sans ambiguïté, séparateurs variés", () => {
+    expect(normalizeFreeTextDate("2015/09/23")).toBe("2015-09-23");
+    expect(normalizeFreeTextDate("2015.09.23")).toBe("2015-09-23");
+    expect(normalizeFreeTextDate("2015-9-5")).toBe("2015-09-05");
+    expect(normalizeFreeTextDate("2015/09")).toBe("2015-09");
+  });
+
+  it("une heure derrière ne fait pas perdre la date", () => {
+    expect(normalizeFreeTextDate("2015-09-23 10:00")).toBe("2015-09-23");
+    expect(normalizeFreeTextDate("2027-02-11T00:00:00+01:00")).toBe("2027-02-11");
+  });
+
+  it("un jour impossible garde le mois, un mois impossible garde l'année", () => {
+    expect(normalizeFreeTextDate("31/04/2015")).toBe("2015-04");
+    expect(normalizeFreeTextDate("2015-13-02")).toBe("2015");
+  });
+});
+
+describe("withoutFillerFirstDay et truncateToMonth (review #362)", () => {
+  it("un 1er de remplissage ne vaut que le mois ; l'epoch Unix ne vaut rien", () => {
+    expect(withoutFillerFirstDay("1989-10-01")).toBe("1989-10");
+    expect(withoutFillerFirstDay("2015-09-23")).toBe("2015-09-23");
+    expect(withoutFillerFirstDay("2015")).toBe("2015");
+    expect(withoutFillerFirstDay("1970-01-01")).toBeNull();
+    expect(withoutFillerFirstDay(null)).toBeNull();
+  });
+
+  it("la cover_date Metron, toujours au 1er, ramenée au mois", () => {
+    expect(truncateToMonth("2022-11-01")).toBe("2022-11");
+    expect(truncateToMonth("2022")).toBe("2022");
+    expect(truncateToMonth(null)).toBeNull();
+  });
+
+  it("extendsPublishedDate : égale ou prolonge", () => {
+    expect(extendsPublishedDate("2019-10-16", "2019-10")).toBe(true);
+    expect(extendsPublishedDate("2019-10", "2019-10")).toBe(true);
+    expect(extendsPublishedDate("2019-12-01", "2019-10")).toBe(false);
+    expect(extendsPublishedDate("2019-1", "2019-10")).toBe(false);
+  });
+});
+
+describe("refinePublishedDate — une mise en vente ne cède qu'à ce qui la prolonge (review #362)", () => {
+  it("un jour d'un AUTRE mois venu d'une source ouverte ne remplace pas une mise en vente au mois", () => {
+    expect(refinePublishedDate({ date: "2019-10", isSaleDate: true }, { date: "2019-12-01", isSaleDate: false })).toEqual({ date: "2019-10", isSaleDate: true });
+  });
+
+  it("un jour qui la prolonge, si", () => {
+    expect(refinePublishedDate({ date: "2019-10", isSaleDate: true }, { date: "2019-10-16", isSaleDate: false })).toEqual({ date: "2019-10-16", isSaleDate: false });
+  });
+
+  it("une autre mise en vente (Metron contre GCD) reste en concurrence à la précision", () => {
+    expect(refinePublishedDate({ date: "2019-10", isSaleDate: true }, { date: "2019-11-06", isSaleDate: true })).toEqual({ date: "2019-11-06", isSaleDate: true });
   });
 });

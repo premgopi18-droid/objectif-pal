@@ -10,8 +10,8 @@
  * part — réédition, intégrale, collector — et au livre sans code-barres.
  */
 
-import { normalizeFreeTextDate } from "@/lib/books/published-date";
-import { OUTBOUND_USER_AGENT, PROVIDER_REQUEST_TIMEOUT_MILLISECONDS, ProviderUnavailableError, unavailableFromResponse } from "@/lib/resolution/types";
+import { normalizeFreeTextDate, withoutFillerFirstDay } from "@/lib/books/published-date";
+import { OUTBOUND_USER_AGENT, PROVIDER_REQUEST_TIMEOUT_MILLISECONDS, HTTP_TOO_MANY_REQUESTS, ProviderUnavailableError, unavailableFromResponse } from "@/lib/resolution/types";
 
 const OPEN_LIBRARY_COVER_ENDPOINT = "https://covers.openlibrary.org/b/isbn";
 const OPEN_LIBRARY_COVER_BY_ID_ENDPOINT = "https://covers.openlibrary.org/b/id";
@@ -51,7 +51,7 @@ export function createOpenLibraryProvider(fetchImplementation: typeof fetch = fe
       signal: AbortSignal.timeout(PROVIDER_REQUEST_TIMEOUT_MILLISECONDS),
     });
     // Panne ≠ absence (#175) : throttle/5xx = source indisponible, pas un verdict.
-    if (response.status === 429 || response.status >= 500) {
+    if (response.status === HTTP_TOO_MANY_REQUESTS || response.status >= 500) {
       throw unavailableFromResponse("OpenLibrary", response);
     }
     if (!response.ok) throw new Error(`OpenLibrary : HTTP ${response.status}`);
@@ -71,10 +71,11 @@ export function createOpenLibraryProvider(fetchImplementation: typeof fetch = fe
         signal: AbortSignal.timeout(PROVIDER_REQUEST_TIMEOUT_MILLISECONDS),
       });
       if (response.status === 404) return null;
-      if (response.status === 429 || response.status >= 500) throw unavailableFromResponse("OpenLibrary", response);
+      if (response.status === HTTP_TOO_MANY_REQUESTS || response.status >= 500) throw unavailableFromResponse("OpenLibrary", response);
       if (!response.ok) throw new Error(`OpenLibrary : HTTP ${response.status}`);
       const edition = (await response.json()) as { publish_date?: unknown };
-      return normalizeFreeTextDate(edition.publish_date);
+      // Un 1er y est le plus souvent un remplissage (review #362) : il ne vaut que le mois.
+      return withoutFillerFirstDay(normalizeFreeTextDate(edition.publish_date));
     },
 
     /**

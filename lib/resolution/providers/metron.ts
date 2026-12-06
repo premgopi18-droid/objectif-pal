@@ -1,6 +1,7 @@
 import { normalizeUpcForMetron } from "@/lib/resolution/barcode-router";
 import { consumeGlobalQuota } from "@/lib/resolution/global-quota";
-import { OUTBOUND_USER_AGENT, PROVIDER_REQUEST_TIMEOUT_MILLISECONDS, ProviderUnavailableError, unavailableFromResponse } from "@/lib/resolution/types";
+import { truncateToMonth } from "@/lib/books/published-date";
+import { OUTBOUND_USER_AGENT, PROVIDER_REQUEST_TIMEOUT_MILLISECONDS, HTTP_TOO_MANY_REQUESTS, ProviderUnavailableError, unavailableFromResponse } from "@/lib/resolution/types";
 
 /**
  * Le provider Metron — enrichit la VO : couverture + `series_type` (le signal
@@ -53,7 +54,8 @@ export type MetronIssue = {
   /**
    * La date de COUVERTURE (#361) — en avance de ~2 mois sur la sortie, comme la
    * `key_date` GCD : jamais une mise en vente, seulement un repli quand
-   * `store_date` manque, pour ne pas laisser un fascicule sans date.
+   * `store_date` manque, pour ne pas laisser un fascicule sans date. Au MOIS :
+   * Metron la sert toujours au 1er (`2022-11-01`), un jour qui n'existe pas.
    */
   coverDate: string | null;
 };
@@ -99,7 +101,7 @@ export function createMetronProvider(
     });
     // Panne ≠ absence (#175) : throttle/5xx = compte indisponible, pas un
     // verdict — et le compte de service partagé ne doit JAMAIS être martelé.
-    if (response.status === 429 || response.status >= 500) {
+    if (response.status === HTTP_TOO_MANY_REQUESTS || response.status >= 500) {
       throw unavailableFromResponse("Metron", response);
     }
     if (!response.ok) throw new MetronHttpError(response.status);
@@ -138,7 +140,8 @@ export function createMetronProvider(
       publisher: detail.publisher?.name ?? null,
       pageCount: detail.page ?? null,
       storeDate: detail.store_date ?? null,
-      coverDate: detail.cover_date ?? null,
+      // Toujours au 1er chez Metron (review #362) : le jour n'existe pas, on garde le mois.
+      coverDate: truncateToMonth(detail.cover_date ?? null),
     };
   }
 

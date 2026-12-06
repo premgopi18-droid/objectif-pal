@@ -9,7 +9,7 @@
 
 import { INTERNALIZED_COVER_MAX_DIMENSION } from "@/lib/books/cover-photo";
 import { normalizePartialDate } from "@/lib/books/published-date";
-import { OUTBOUND_USER_AGENT, PROVIDER_REQUEST_TIMEOUT_MILLISECONDS, unavailableFromResponse } from "@/lib/resolution/types";
+import { OUTBOUND_USER_AGENT, PROVIDER_REQUEST_TIMEOUT_MILLISECONDS, HTTP_TOO_MANY_REQUESTS, unavailableFromResponse } from "@/lib/resolution/types";
 
 const INVENTAIRE_ORIGIN = "https://inventaire.io";
 
@@ -67,7 +67,7 @@ export function createInventaireProvider(fetchImplementation: typeof fetch = fet
     // pas une panne — la cascade continue sans bruit.
     if (response.status === 400 || response.status === 404) return null;
     // Panne ≠ absence (#175) : un 429 se rattrape en attendant (#361).
-    if (response.status === 429 || response.status >= 500) throw unavailableFromResponse("Inventaire", response);
+    if (response.status === HTTP_TOO_MANY_REQUESTS || response.status >= 500) throw unavailableFromResponse("Inventaire", response);
     if (!response.ok) throw new Error(`Inventaire : HTTP ${response.status}`);
     const payload = (await response.json()) as { entities?: Record<string, EditionEntity> };
     return Object.values(payload.entities ?? {})[0] ?? null;

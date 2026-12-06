@@ -19,6 +19,8 @@ const MAX_PLAUSIBLE_YEAR = 2199;
 
 const isPlausibleYear = (year: number) => year >= MIN_PLAUSIBLE_YEAR && year <= MAX_PLAUSIBLE_YEAR;
 
+const MONTHS_PER_YEAR = 12;
+
 /** Vrai si (année, mois, jour) désigne un jour qui existe — le 31/02 n'en est pas un. */
 function isRealDay(year: number, month: number, day: number): boolean {
   const date = new Date(Date.UTC(year, month - 1, day));
@@ -30,7 +32,7 @@ function toPartialDate(year: number, month: number | null, day: number | null): 
   if (!isPlausibleYear(year)) return null;
   const yearPart = String(year);
   if (month === null || month === 0) return yearPart;
-  if (month < 1 || month > 12) return yearPart;
+  if (month < 1 || month > MONTHS_PER_YEAR) return yearPart;
   const monthPart = `${yearPart}-${String(month).padStart(2, "0")}`;
   if (day === null || day === 0) return monthPart;
   return isRealDay(year, month, day) ? `${monthPart}-${String(day).padStart(2, "0")}` : monthPart;
@@ -87,38 +89,45 @@ const SOURCE_MONTH_NAMES: Readonly<Record<string, number>> = {
   dec: 12, december: 12, decembre: 12,
 };
 
-const MAX_MONTH = 12;
-
 /**
  * Une date en FORME LIBRE (OpenLibrary `publish_date`, #361) → ISO partiel,
  * ou `null`. Les formes mesurées : « Sep 23, 2015 », « 23 September 2015 »,
- * « September 2015 », « 1er juillet 2013 », « 22/12/2007 », « 2015 », l'ISO.
+ * « September 2015 », « 1er juillet 2013 », « 22/12/2007 », « 2015/09/23 »,
+ * « 2015 », l'ISO (avec ou sans heure).
  *
  * On n'invente JAMAIS un mois (décision 2 de #361) : un « 03/04/2015 » peut
  * être le 3 avril (français) comme le 4 mars (américain) — l'ambiguïté rend
  * l'année seule. Le chiffre n'est lu comme jour que s'il ne peut pas être un
- * mois (> 12), ou si les deux lectures donnent la même date.
+ * mois (> 12), ou si les deux lectures donnent la même date. L'année en tête
+ * (`2015/09/23`, `2015-9-5`) n'est pas ambiguë : toujours année, mois, jour.
  */
 export function normalizeFreeTextDate(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const text = raw.trim();
   if (text === "") return null;
-  if (/^\d{4}-\d{2}/.test(text)) return normalizePartialDate(text);
 
-  const numeric = text.match(/^(?:(\d{1,2})[/.-])?(\d{1,2})[/.-](\d{4})$/);
-  if (numeric) {
-    const year = Number(numeric[3]);
-    const second = Number(numeric[2]);
-    if (numeric[1] === undefined) return toPartialDate(year, second <= MAX_MONTH ? second : null, null);
-    const first = Number(numeric[1]);
-    if (first === second || (first > MAX_MONTH && second <= MAX_MONTH)) return toPartialDate(year, second, first);
-    if (second > MAX_MONTH && first <= MAX_MONTH) return toPartialDate(year, first, second);
+  // L'année en tête, une heure éventuelle derrière (« 2015-09-23 10:00 », « …T00:00:00+01:00 »).
+  const yearFirst = text.match(/^(\d{4})[/.-](\d{1,2})(?:[/.-](\d{1,2}))?(?:[ T].*)?$/);
+  if (yearFirst) {
+    const year = Number(yearFirst[1]);
+    if (year === 0) return null;
+    return toPartialDate(year, Number(yearFirst[2]), yearFirst[3] === undefined ? null : Number(yearFirst[3]));
+  }
+
+  const dayOrMonthFirst = text.match(/^(?:(\d{1,2})[/.-])?(\d{1,2})[/.-](\d{4})$/);
+  if (dayOrMonthFirst) {
+    const year = Number(dayOrMonthFirst[3]);
+    const second = Number(dayOrMonthFirst[2]);
+    if (dayOrMonthFirst[1] === undefined) return toPartialDate(year, second <= MONTHS_PER_YEAR ? second : null, null);
+    const first = Number(dayOrMonthFirst[1]);
+    if (first === second || (first > MONTHS_PER_YEAR && second <= MONTHS_PER_YEAR)) return toPartialDate(year, second, first);
+    if (second > MONTHS_PER_YEAR && first <= MONTHS_PER_YEAR) return toPartialDate(year, first, second);
     return toPartialDate(year, null, null);
   }
 
   const words = text
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .split(/[\s,]+/)
     .map((word) => word.replace(/\.$/, ""))
@@ -134,6 +143,32 @@ export function normalizeFreeTextDate(raw: unknown): string | null {
   }
   // Le reste : l'année seule, comme pour la BnF.
   return normalizePartialDate(text);
+}
+
+/** La valeur bidon de certaines données (l'epoch Unix) : jamais une date de parution. */
+const UNIX_EPOCH_DATE = "1970-01-01";
+/** La longueur d'un ISO partiel au mois (`2015-09`). */
+const MONTH_DATE_LENGTH = 7;
+/** La précision « jour ». */
+export const DAY_PRECISION = 3;
+
+/**
+ * Le « 1er » de REMPLISSAGE (review #362) : une source qui ne connaît que le
+ * mois écrit souvent le 01 — 31 % des jours OpenLibrary mesurés tombent le 1er
+ * (101 sur 324), contre ~3 % attendus. Un 1er venu d'une telle source ne vaut
+ * que le mois ; l'epoch Unix (`1970-01-01`, valeur bidon des données) ne vaut
+ * rien. L'objectif de #361 est le mois : on ne perd rien d'utile.
+ */
+export function withoutFillerFirstDay(date: string | null): string | null {
+  const normalized = normalizePartialDate(date);
+  if (normalized === null || normalized === UNIX_EPOCH_DATE) return null;
+  return precisionOf(normalized) === DAY_PRECISION && normalized.endsWith("-01") ? normalized.slice(0, MONTH_DATE_LENGTH) : normalized;
+}
+
+/** Une date ramenée au mois au plus : la `cover_date` Metron est TOUJOURS au 1er (review #362), son jour n'existe pas. */
+export function truncateToMonth(date: string | null): string | null {
+  const normalized = normalizePartialDate(date);
+  return normalized === null ? null : normalized.slice(0, MONTH_DATE_LENGTH);
 }
 
 /** La précision d'une date déjà normalisée : 1 = année, 2 = mois, 3 = jour. */
@@ -158,8 +193,6 @@ export function publishedDatePrecision(date: string | null | undefined): number 
  * édition (review #358 : la tolérance « ±1 an » laissait passer onze mois).
  */
 const YEAR_BOUNDARY_WINDOW_MONTHS = 3;
-const MONTHS_PER_YEAR = 12;
-
 /** La candidate est-elle compatible avec l'année de l'autorité ? */
 function isWithinAuthorityYear(date: string, authorityYear: number): boolean {
   const year = Number(date.slice(0, 4));
@@ -211,12 +244,18 @@ export function strictPrefixesOf(date: string): string[] {
 /** Une date et son origine : une date de MISE EN VENTE (GCD `on_sale_date`, Metron `store_date`) ou une autre. */
 export type DatedValue = { date: string | null; isSaleDate: boolean };
 
+/** `date` vaut `base` ou la PROLONGE (`2019-10` → `2019-10-16`) — elle ne contredit rien. */
+export function extendsPublishedDate(date: string, base: string): boolean {
+  return date === base || date.startsWith(`${base}-`);
+}
+
 /**
  * Affine la date en place avec celle d'une autre source, au scan (review
  * #358). La précision gagne ; à précision ÉGALE, une date de mise en vente en
  * place ne cède jamais, et sinon la candidate passe devant — le tableau §5.6
  * classe Metron et Google Books au-dessus de la date de couverture GCD et du
- * dépôt légal BnF. La date en place est l'autorité qui borne l'année.
+ * dépôt légal BnF. La date en place est l'autorité qui borne l'année ; une
+ * MISE EN VENTE en place ne cède qu'à une date qui la prolonge (review #362).
  */
 export function refinePublishedDate(current: DatedValue, candidate: DatedValue): DatedValue {
   const currentDate = normalizePartialDate(current.date);
@@ -224,6 +263,12 @@ export function refinePublishedDate(current: DatedValue, candidate: DatedValue):
   if (candidateDate === null) return { date: currentDate, isSaleDate: currentDate !== null && current.isSaleDate };
   if (currentDate === null) return { date: candidateDate, isSaleDate: candidate.isSaleDate };
   if (!isWithinAuthorityYear(candidateDate, Number(currentDate.slice(0, 4)))) return { date: currentDate, isSaleDate: current.isSaleDate };
+  // Une mise en vente ne cède qu'à une date qui la PROLONGE (review #362) :
+  // `2019-10` → `2019-10-16`, jamais `2019-12-01` d'une autre source. Seule
+  // une autre mise en vente (Metron contre GCD) la concurrence vraiment.
+  if (current.isSaleDate && !candidate.isSaleDate && !extendsPublishedDate(candidateDate, currentDate)) {
+    return { date: currentDate, isSaleDate: true };
+  }
   const byPrecision = precisionOf(candidateDate) - precisionOf(currentDate);
   const candidateWins = byPrecision > 0 || (byPrecision === 0 && !current.isSaleDate);
   return candidateWins ? { date: candidateDate, isSaleDate: candidate.isSaleDate } : { date: currentDate, isSaleDate: current.isSaleDate };

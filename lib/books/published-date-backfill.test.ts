@@ -122,8 +122,9 @@ describe("pickBackfillDate — les sources de #361 (Inventaire, OpenLibrary, Met
   });
 
   it("Metron : la mise en vente d'abord, la date de couverture en repli seulement", () => {
-    expect(pickBackfillDate({ metronStoreDate: "2019-10-16", metronCoverDate: "2019-12" })).toBe("2019-10-16");
-    expect(pickBackfillDate({ metronCoverDate: "2019-12" })).toBe("2019-12");
+    expect(pickBackfillDate({ metronStoreDate: "2019-10-16", metronCoverDate: "2019-12-01" })).toBe("2019-10-16");
+    // La forme RÉELLE de Metron : toujours au 1er — ramenée au mois (review #362).
+    expect(pickBackfillDate({ metronCoverDate: "2019-12-01" })).toBe("2019-12");
   });
 
   it("une date de couverture Metron ne concurrence jamais une mise en vente GCD", () => {
@@ -138,5 +139,26 @@ describe("pickBackfillDate — les sources de #361 (Inventaire, OpenLibrary, Met
       outcome: "replace",
       date: "2013-07-03",
     });
+  });
+});
+
+describe("pickBackfillDate — les corrections de la review #362", () => {
+  it("la cover_date Metron (au 1er) ne bat plus une vraie date au mois", () => {
+    expect(pickBackfillDate({ googleBooksDate: "2019-10", metronCoverDate: "2019-12-01" })).toBe("2019-10");
+  });
+
+  it("un 1er OpenLibrary ne vaut que le mois, même lu depuis la mémoire ; l'epoch est ignorée", () => {
+    expect(pickBackfillDate({ bnfDate: "2013", openLibraryDate: "2013-07-01" })).toBe("2013-07");
+    expect(pickBackfillDate({ bnfDate: "2013", openLibraryDate: "1970-01-01" })).toBe("2013");
+  });
+
+  it("une mise en vente au mois ne cède qu'à ce qui la prolonge", () => {
+    expect(pickBackfillDate({ gcdOnSaleDate: "2019-10-00", openLibraryDate: "2019-12-23" })).toBe("2019-10");
+    expect(pickBackfillDate({ gcdOnSaleDate: "2019-10-00", googleBooksDate: "2019-10-16" })).toBe("2019-10-16");
+  });
+
+  it("une écriture brute d'avant la règle (un 1er OpenLibrary) reste reconnue comme machine, donc remplaçable", () => {
+    const sources = { bnfDate: "2013", openLibraryDate: "2013-07-01", googleBooksDate: "2013-07-03" };
+    expect(planPublishedDateBackfill("2013-07-01", pickBackfillDate(sources), machineValuesOf(sources))).toEqual({ outcome: "replace", date: "2013-07-03" });
   });
 });
