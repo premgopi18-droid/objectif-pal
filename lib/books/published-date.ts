@@ -66,8 +66,87 @@ export function normalizePartialDate(raw: unknown): string | null {
   return null;
 }
 
+/**
+ * Les noms de mois tels que les SOURCES les écrivent (#361) — OpenLibrary en
+ * anglais (« Sep 23, 2015 »), ses contributeurs francophones en français
+ * (« juillet 2013 »). C'est de la LECTURE de données, pas de l'affichage :
+ * §4.18 ne s'applique pas ici. Clés sans accents ni point final.
+ */
+const SOURCE_MONTH_NAMES: Readonly<Record<string, number>> = {
+  jan: 1, january: 1, janv: 1, janvier: 1,
+  feb: 2, february: 2, fev: 2, fevr: 2, fevrier: 2,
+  mar: 3, march: 3, mars: 3,
+  apr: 4, april: 4, avr: 4, avril: 4,
+  may: 5, mai: 5,
+  jun: 6, june: 6, juin: 6,
+  jul: 7, july: 7, juil: 7, juillet: 7,
+  aug: 8, august: 8, aout: 8,
+  sep: 9, sept: 9, september: 9, septembre: 9,
+  oct: 10, october: 10, octobre: 10,
+  nov: 11, november: 11, novembre: 11,
+  dec: 12, december: 12, decembre: 12,
+};
+
+const MAX_MONTH = 12;
+
+/**
+ * Une date en FORME LIBRE (OpenLibrary `publish_date`, #361) → ISO partiel,
+ * ou `null`. Les formes mesurées : « Sep 23, 2015 », « 23 September 2015 »,
+ * « September 2015 », « 1er juillet 2013 », « 22/12/2007 », « 2015 », l'ISO.
+ *
+ * On n'invente JAMAIS un mois (décision 2 de #361) : un « 03/04/2015 » peut
+ * être le 3 avril (français) comme le 4 mars (américain) — l'ambiguïté rend
+ * l'année seule. Le chiffre n'est lu comme jour que s'il ne peut pas être un
+ * mois (> 12), ou si les deux lectures donnent la même date.
+ */
+export function normalizeFreeTextDate(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const text = raw.trim();
+  if (text === "") return null;
+  if (/^\d{4}-\d{2}/.test(text)) return normalizePartialDate(text);
+
+  const numeric = text.match(/^(?:(\d{1,2})[/.-])?(\d{1,2})[/.-](\d{4})$/);
+  if (numeric) {
+    const year = Number(numeric[3]);
+    const second = Number(numeric[2]);
+    if (numeric[1] === undefined) return toPartialDate(year, second <= MAX_MONTH ? second : null, null);
+    const first = Number(numeric[1]);
+    if (first === second || (first > MAX_MONTH && second <= MAX_MONTH)) return toPartialDate(year, second, first);
+    if (second > MAX_MONTH && first <= MAX_MONTH) return toPartialDate(year, first, second);
+    return toPartialDate(year, null, null);
+  }
+
+  const words = text
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .split(/[\s,]+/)
+    .map((word) => word.replace(/\.$/, ""))
+    .filter((word) => word !== "");
+  const months = words.map((word) => SOURCE_MONTH_NAMES[word]).filter((month) => month !== undefined);
+  const years = words.filter((word) => /^\d{4}$/.test(word)).map(Number);
+  const days = words.map((word) => word.match(/^(\d{1,2})(?:er|st|nd|rd|th)?$/)?.[1]).filter((day) => day !== undefined);
+  // Que des mots de date (« Vol 2 Sep 2015 » ne donne pas le 2 septembre), un
+  // seul mois, une seule année, au plus un jour.
+  const isOnlyDateWords = months.length + years.length + days.length === words.length;
+  if (isOnlyDateWords && months.length === 1 && years.length === 1 && days.length <= 1) {
+    return toPartialDate(years[0], months[0], days.length === 1 ? Number(days[0]) : null);
+  }
+  // Le reste : l'année seule, comme pour la BnF.
+  return normalizePartialDate(text);
+}
+
 /** La précision d'une date déjà normalisée : 1 = année, 2 = mois, 3 = jour. */
 const precisionOf = (date: string) => date.split("-").length;
+
+/** La précision « mois » — l'objectif de #361 pour tous les livres. */
+export const MONTH_PRECISION = 2;
+
+/** La précision d'une date (`null` = 0) : 1 = année, 2 = mois, 3 = jour. */
+export function publishedDatePrecision(date: string | null | undefined): number {
+  const normalized = normalizePartialDate(date);
+  return normalized === null ? 0 : precisionOf(normalized);
+}
 
 /**
  * La fenêtre, en mois, autour du changement d'année où une candidate peut

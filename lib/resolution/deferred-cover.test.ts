@@ -12,6 +12,7 @@ function deps(overrides: {
   bnf?: Partial<ResolutionDeps["bnf"]>;
   googleBooks?: Partial<ResolutionDeps["googleBooks"]>;
   openLibrary?: Partial<ResolutionDeps["openLibrary"]>;
+  inventaire?: Partial<ResolutionDeps["inventaire"]>;
   cache?: Partial<ResolutionDeps["cache"]>;
 } = {}): ResolutionDeps {
   return {
@@ -24,8 +25,8 @@ function deps(overrides: {
     },
     bnf: { resolveIsbn: vi.fn(async () => null), searchSeriesFloors: vi.fn(async () => new Map()), ...overrides.bnf },
     googleBooks: { resolveIsbn: vi.fn(async () => null), ...overrides.googleBooks },
-    openLibrary: { findCoverByIsbn: vi.fn(async () => null), searchEditionCovers: vi.fn(async () => []), ...overrides.openLibrary },
-    inventaire: { findCoverByIsbn: vi.fn(async () => null) },
+    openLibrary: { findCoverByIsbn: vi.fn(async () => null), searchEditionCovers: vi.fn(async () => []), findPublishedDateByIsbn: vi.fn(async () => null), ...overrides.openLibrary },
+    inventaire: { findCoverByIsbn: vi.fn(async () => null), findPublishedDateByIsbn: vi.fn(async () => null), ...overrides.inventaire },
     bnfCovers: { findCoverByIsbn: vi.fn(async () => null) },
     epagine: { findCoverByIsbn: vi.fn(async () => null) },
     metron: { findIssueByGcdId: vi.fn(async () => null), findIssueByUpc: vi.fn(async () => null), findIssueById: vi.fn(async () => null) },
@@ -175,5 +176,54 @@ describe("resolveDeferredCover — la date affinée au passage (#357)", () => {
     expect((await resolveDeferredCover(ISBN, d)).publishedDate).toBe("2025");
     expect(d.cache.set).not.toHaveBeenCalled();
     expect(d.cache.setPublishedDate).not.toHaveBeenCalled();
+  });
+});
+
+describe("resolveDeferredCover — les sources ouvertes précisent au mois (#361)", () => {
+  const bnfEntry = { barcode: ISBN, title: "X", seriesName: null, issueNumber: null, authors: null, publisher: null, pageCount: null, coverUrl: null, source: "bnf" as const, sourceId: null, publishedDate: "2025" };
+  const googleYearOnly = { title: "X", authors: null, publisher: null, pageCount: null, coverUrl: null, categories: null, volumeId: "v", publishedDate: "2025" };
+
+  it("Google ne donne que l'année : Inventaire précise — dans la réponse ET le cache ; OpenLibrary n'est pas appelé", async () => {
+    const d = deps({
+      cache: { get: vi.fn(async () => bnfEntry) },
+      googleBooks: { resolveIsbn: vi.fn(async () => googleYearOnly) },
+      inventaire: { findPublishedDateByIsbn: vi.fn(async () => "2025-03-12") },
+    });
+    expect((await resolveDeferredCover(ISBN, d)).publishedDate).toBe("2025-03-12");
+    expect(d.cache.setPublishedDate).toHaveBeenCalledWith(ISBN, "2025-03-12", "2025");
+    expect(d.openLibrary.findPublishedDateByIsbn).not.toHaveBeenCalled();
+  });
+
+  it("Inventaire muet : OpenLibrary prend le relais", async () => {
+    const d = deps({ cache: { get: vi.fn(async () => bnfEntry) }, openLibrary: { findPublishedDateByIsbn: vi.fn(async () => "2025-09") } });
+    expect((await resolveDeferredCover(ISBN, d)).publishedDate).toBe("2025-09");
+  });
+
+  it("une date d'une autre année (hors fenêtre) est écartée, la source suivante joue", async () => {
+    const d = deps({
+      cache: { get: vi.fn(async () => bnfEntry) },
+      inventaire: { findPublishedDateByIsbn: vi.fn(async () => "2013-07-03") },
+      openLibrary: { findPublishedDateByIsbn: vi.fn(async () => "2025-11-05") },
+    });
+    expect((await resolveDeferredCover(ISBN, d)).publishedDate).toBe("2025-11-05");
+  });
+
+  it("déjà au mois grâce à Google : aucune source ouverte interrogée", async () => {
+    const d = deps({
+      cache: { get: vi.fn(async () => bnfEntry) },
+      googleBooks: { resolveIsbn: vi.fn(async () => ({ ...googleYearOnly, publishedDate: "2025-10-22" })) },
+    });
+    expect((await resolveDeferredCover(ISBN, d)).publishedDate).toBe("2025-10-22");
+    expect(d.inventaire.findPublishedDateByIsbn).not.toHaveBeenCalled();
+    expect(d.openLibrary.findPublishedDateByIsbn).not.toHaveBeenCalled();
+  });
+
+  it("une panne des sources de date ne rend pas le verdict couverture « dégradé » : le tampon tombe", async () => {
+    const d = deps({
+      cache: { get: vi.fn(async () => bnfEntry) },
+      inventaire: { findPublishedDateByIsbn: vi.fn(async () => { throw new Error("HTTP 500"); }) },
+    });
+    expect((await resolveDeferredCover(ISBN, d)).publishedDate).toBe("2025");
+    expect(d.cache.stampCoverChecked).toHaveBeenCalledWith(ISBN);
   });
 });

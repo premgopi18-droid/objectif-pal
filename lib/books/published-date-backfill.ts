@@ -28,28 +28,61 @@ export type PublishedDateSources = {
   gcdKeyDate?: string | null;
   /** Google Books `publishedDate` — souvent au jour près. */
   googleBooksDate?: string | null;
+  /** Inventaire.io — `wdt:P577` de l'édition (#361), souvent au jour sur la VF récente. */
+  inventaireDate?: string | null;
+  /** OpenLibrary — `publish_date` de l'édition (#361), lu sans jamais fabriquer de mois. */
+  openLibraryDate?: string | null;
+  /** Metron `store_date` — la mise en vente d'un fascicule résolu chez eux (#361). */
+  metronStoreDate?: string | null;
+  /** Metron `cover_date` — la date de couverture, repli comme la `key_date` GCD (#361). */
+  metronCoverDate?: string | null;
   /** BnF — le dépôt légal, l'autorité VF (l'année le plus souvent). */
   bnfDate?: string | null;
 };
 
 /**
  * La date retenue — même préférence que la cascade du scan (`resolve.ts`) :
- * GCD mise en vente → Google Books → GCD date de couverture → BnF, la plus
- * précise gagnant ; l'autorité (GCD pour la VO, la BnF pour la VF) borne
- * l'année. La date de couverture n'entre JAMAIS en concurrence avec la mise
- * en vente (review #358) : même au jour, elle n'est pas la sortie — 26 % des
- * `key_date` du dump sont au jour.
+ * mise en vente (GCD, puis Metron) → Google Books → Inventaire → OpenLibrary
+ * → date de couverture (GCD, puis Metron) → BnF, la plus précise gagnant ;
+ * l'autorité (la mise en vente, sinon la couverture, sinon le dépôt légal
+ * BnF) borne l'année. Une date de couverture n'entre JAMAIS en concurrence
+ * avec une mise en vente (review #358) : même au jour, elle n'est pas la
+ * sortie — 26 % des `key_date` du dump sont au jour.
  */
 export function pickBackfillDate(sources: PublishedDateSources): string | null {
   const onSaleDate = normalizePartialDate(sources.gcdOnSaleDate);
-  const keyDate = onSaleDate === null ? normalizePartialDate(sources.gcdKeyDate) : null;
-  const authority = onSaleDate ?? keyDate ?? normalizePartialDate(sources.bnfDate);
-  return pickPublishedDate([onSaleDate, sources.googleBooksDate, keyDate, sources.bnfDate], authority);
+  const metronStoreDate = normalizePartialDate(sources.metronStoreDate);
+  const saleDate = onSaleDate ?? metronStoreDate;
+  const keyDate = saleDate === null ? normalizePartialDate(sources.gcdKeyDate) : null;
+  const metronCoverDate = saleDate === null ? normalizePartialDate(sources.metronCoverDate) : null;
+  const authority = saleDate ?? keyDate ?? metronCoverDate ?? normalizePartialDate(sources.bnfDate);
+  return pickPublishedDate(
+    [
+      onSaleDate,
+      metronStoreDate,
+      sources.googleBooksDate,
+      sources.inventaireDate,
+      sources.openLibraryDate,
+      keyDate,
+      metronCoverDate,
+      sources.bnfDate,
+    ],
+    authority,
+  );
 }
 
 /** Les valeurs qu'une MACHINE a pu écrire pour ce livre : tout ce que ses sources donnent, normalisé. */
 export function machineValuesOf(sources: PublishedDateSources): string[] {
-  const values = [sources.gcdOnSaleDate, sources.gcdKeyDate, sources.googleBooksDate, sources.bnfDate].map(normalizePartialDate);
+  const values = [
+    sources.gcdOnSaleDate,
+    sources.gcdKeyDate,
+    sources.metronStoreDate,
+    sources.metronCoverDate,
+    sources.googleBooksDate,
+    sources.inventaireDate,
+    sources.openLibraryDate,
+    sources.bnfDate,
+  ].map(normalizePartialDate);
   return [...new Set(values.filter((value): value is string => value !== null))];
 }
 

@@ -105,3 +105,38 @@ describe("planPublishedDateBackfill — l'ordre des runs est indifférent (revie
     expect(reloadLast).toBe(reloadFirst);
   });
 });
+
+describe("pickBackfillDate — les sources de #361 (Inventaire, OpenLibrary, Metron)", () => {
+  it("Inventaire précise l'année BnF au jour (le cas One Piece, Glénat 2013)", () => {
+    expect(pickBackfillDate({ bnfDate: "2013", inventaireDate: "2013-07-15" })).toBe("2013-07-15");
+  });
+
+  it("à précision égale, Google passe devant Inventaire, qui passe devant OpenLibrary", () => {
+    expect(pickBackfillDate({ bnfDate: "2013", googleBooksDate: "2013-07-03", inventaireDate: "2013-07-15" })).toBe("2013-07-03");
+    expect(pickBackfillDate({ bnfDate: "2021", inventaireDate: "2021-09", openLibraryDate: "2021-08" })).toBe("2021-09");
+  });
+
+  it("une date OpenLibrary d'une autre année que le dépôt légal est écartée (One Piece 21 : 2013-07 contre DL 2014)", () => {
+    expect(pickBackfillDate({ bnfDate: "2014", openLibraryDate: "2013-07-15" })).toBe("2014");
+    expect(pickBackfillDate({ bnfDate: "2014", googleBooksDate: "2014-01-03", openLibraryDate: "2013-07-15" })).toBe("2014-01-03");
+  });
+
+  it("Metron : la mise en vente d'abord, la date de couverture en repli seulement", () => {
+    expect(pickBackfillDate({ metronStoreDate: "2019-10-16", metronCoverDate: "2019-12" })).toBe("2019-10-16");
+    expect(pickBackfillDate({ metronCoverDate: "2019-12" })).toBe("2019-12");
+  });
+
+  it("une date de couverture Metron ne concurrence jamais une mise en vente GCD", () => {
+    expect(pickBackfillDate({ gcdOnSaleDate: "2019-10", metronCoverDate: "2019-12-01" })).toBe("2019-10");
+  });
+
+  it("machineValuesOf reconnaît les écritures de ces sources (elles restent remplaçables)", () => {
+    expect(machineValuesOf({ inventaireDate: "2013-07-15", openLibraryDate: "2013-07", metronCoverDate: "2019-12" })).toEqual(
+      expect.arrayContaining(["2013-07-15", "2013-07", "2019-12"]),
+    );
+    expect(planPublishedDateBackfill("2013-07-15", "2013-07-03", machineValuesOf({ inventaireDate: "2013-07-15" }))).toEqual({
+      outcome: "replace",
+      date: "2013-07-03",
+    });
+  });
+});

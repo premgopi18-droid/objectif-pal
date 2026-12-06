@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   PUBLISHED_DATE_PATTERN,
   formatPublishedDate,
+  normalizeFreeTextDate,
   normalizePartialDate,
+  publishedDatePrecision,
   parsePublishedDateInput,
   pickPublishedDate,
   publishedDateRowLabel,
@@ -173,5 +175,56 @@ describe("publishedDateRowLabel — la phrase entière vit dans la copy (§4.18)
   it("date connue ou inconnue", () => {
     expect(publishedDateRowLabel("2023")).toBe("Parution : 2023");
     expect(publishedDateRowLabel(null)).toBe("Date de parution inconnue");
+  });
+});
+
+describe("normalizeFreeTextDate — la forme libre d'OpenLibrary (#361)", () => {
+  it("les formes anglaises mesurées", () => {
+    expect(normalizeFreeTextDate("Sep 23, 2015")).toBe("2015-09-23");
+    expect(normalizeFreeTextDate("Jul 15, 2013")).toBe("2013-07-15");
+    expect(normalizeFreeTextDate("23 September 2015")).toBe("2015-09-23");
+    expect(normalizeFreeTextDate("September 2015")).toBe("2015-09");
+    expect(normalizeFreeTextDate("Sept. 2015")).toBe("2015-09");
+  });
+
+  it("les formes françaises", () => {
+    expect(normalizeFreeTextDate("1er juillet 2013")).toBe("2013-07-01");
+    expect(normalizeFreeTextDate("février 2020")).toBe("2020-02");
+    expect(normalizeFreeTextDate("3 août 2021")).toBe("2021-08-03");
+  });
+
+  it("le numérique : jamais de mois inventé sur une forme ambiguë", () => {
+    expect(normalizeFreeTextDate("22/12/2007")).toBe("2007-12-22");
+    expect(normalizeFreeTextDate("12/22/2007")).toBe("2007-12-22");
+    expect(normalizeFreeTextDate("05/05/2015")).toBe("2015-05-05");
+    expect(normalizeFreeTextDate("03/04/2015")).toBe("2015");
+    expect(normalizeFreeTextDate("09/2015")).toBe("2015-09");
+  });
+
+  it("l'ISO et l'année seule passent tels quels", () => {
+    expect(normalizeFreeTextDate("2015-09-23")).toBe("2015-09-23");
+    expect(normalizeFreeTextDate("2013")).toBe("2013");
+    expect(normalizeFreeTextDate("[2015]")).toBe("2015");
+    expect(normalizeFreeTextDate("c2015")).toBe("2015");
+  });
+
+  it("une phrase qui n'est pas qu'une date ne donne que l'année", () => {
+    expect(normalizeFreeTextDate("Vol 2 Sep 2015")).toBe("2015");
+    expect(normalizeFreeTextDate("Spring 2015")).toBe("2015");
+  });
+
+  it("le reste : null, jamais une date fausse", () => {
+    expect(normalizeFreeTextDate("")).toBeNull();
+    expect(normalizeFreeTextDate("n.d.")).toBeNull();
+    expect(normalizeFreeTextDate(2015)).toBeNull();
+  });
+});
+
+describe("publishedDatePrecision", () => {
+  it("0 sans date, 1 année, 2 mois, 3 jour", () => {
+    expect(publishedDatePrecision(null)).toBe(0);
+    expect(publishedDatePrecision("2015")).toBe(1);
+    expect(publishedDatePrecision("2015-09")).toBe(2);
+    expect(publishedDatePrecision("2015-09-23")).toBe(3);
   });
 });

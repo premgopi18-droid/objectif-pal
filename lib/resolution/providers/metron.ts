@@ -1,6 +1,6 @@
 import { normalizeUpcForMetron } from "@/lib/resolution/barcode-router";
 import { consumeGlobalQuota } from "@/lib/resolution/global-quota";
-import { OUTBOUND_USER_AGENT, PROVIDER_REQUEST_TIMEOUT_MILLISECONDS, ProviderUnavailableError } from "@/lib/resolution/types";
+import { OUTBOUND_USER_AGENT, PROVIDER_REQUEST_TIMEOUT_MILLISECONDS, ProviderUnavailableError, unavailableFromResponse } from "@/lib/resolution/types";
 
 /**
  * Le provider Metron — enrichit la VO : couverture + `series_type` (le signal
@@ -50,6 +50,12 @@ export type MetronIssue = {
   pageCount: number | null;
   /** La date en boutique (#357) — `store_date` du détail, au jour ; la `cover_date` (~2 mois plus tard) n'est pas une sortie. */
   storeDate: string | null;
+  /**
+   * La date de COUVERTURE (#361) — en avance de ~2 mois sur la sortie, comme la
+   * `key_date` GCD : jamais une mise en vente, seulement un repli quand
+   * `store_date` manque, pour ne pas laisser un fascicule sans date.
+   */
+  coverDate: string | null;
 };
 
 type MetronListItem = { id: number; issue?: string; number?: string; image?: string | null };
@@ -59,6 +65,7 @@ type MetronDetail = {
   image?: string | null;
   page?: number | null;
   store_date?: string | null;
+  cover_date?: string | null;
   publisher?: { name?: string };
   series?: { name?: string; series_type?: { name?: string } };
   variants?: { name?: string; upc?: string | null; image?: string | null }[];
@@ -93,7 +100,7 @@ export function createMetronProvider(
     // Panne ≠ absence (#175) : throttle/5xx = compte indisponible, pas un
     // verdict — et le compte de service partagé ne doit JAMAIS être martelé.
     if (response.status === 429 || response.status >= 500) {
-      throw new ProviderUnavailableError("Metron", `HTTP ${response.status}`);
+      throw unavailableFromResponse("Metron", response);
     }
     if (!response.ok) throw new MetronHttpError(response.status);
     return (await response.json()) as T;
@@ -131,6 +138,7 @@ export function createMetronProvider(
       publisher: detail.publisher?.name ?? null,
       pageCount: detail.page ?? null,
       storeDate: detail.store_date ?? null,
+      coverDate: detail.cover_date ?? null,
     };
   }
 
