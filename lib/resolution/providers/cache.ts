@@ -1,4 +1,4 @@
-import { normalizePartialDate, strictPrefixesOf } from "@/lib/books/published-date";
+import { normalizePartialDate } from "@/lib/books/published-date";
 import { isSeriesExternalSource, sanitizePageCount, type CacheEntry } from "@/lib/resolution/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -95,19 +95,17 @@ export function createCacheProvider(client = createAdminClient()) {
     },
 
     /**
-     * Pose la date de parution SEULE (#357, review #358) — jamais un upsert de
-     * l'entrée lue avant les appels réseau, qui écraserait une couverture
-     * posée entre-temps. Gardée : comble un vide ou PRÉCISE la date en place
-     * (`2025` → `2025-10-22`), ne contredit jamais une date déjà posée.
+     * Pose la date de parution SEULE (#357, review #358) — jamais dans l'upsert
+     * de l'entrée lue avant les appels réseau, qui écraserait une couverture
+     * posée entre-temps. En COMPARE-AND-SWAP : la ligne ne change que si sa
+     * date vaut encore `expected` (celle que l'appelant a lue et jugée) — une
+     * écriture concurrente gagne, rien n'est contredit à l'aveugle.
      */
-    async setPublishedDate(barcode: string, date: string): Promise<void> {
+    async setPublishedDate(barcode: string, date: string, expected: string | null): Promise<void> {
       const normalized = normalizePartialDate(date);
       if (normalized === null) return;
-      const replaceable = strictPrefixesOf(normalized);
       const query = client.from("barcode_cache").update({ published_date: normalized }).eq("barcode", barcode);
-      const { error } = await (replaceable.length === 0
-        ? query.is("published_date", null)
-        : query.or(`published_date.is.null,published_date.in.(${replaceable.join(",")})`));
+      const { error } = await (expected === null ? query.is("published_date", null) : query.eq("published_date", expected));
       if (error) throw new Error(`barcode_cache setPublishedDate : ${error.message}`);
     },
 

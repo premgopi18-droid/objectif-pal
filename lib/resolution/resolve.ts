@@ -1,4 +1,4 @@
-import { normalizePartialDate, pickPublishedDate } from "@/lib/books/published-date";
+import { normalizePartialDate, refinePublishedDate } from "@/lib/books/published-date";
 import { classifyScannedCode } from "./barcode-router";
 import {
   guessCategoryFromGoogleBooksCategories,
@@ -137,6 +137,10 @@ const fromCache = (entry: CacheEntry, barcodeType: "isbn" | "upc"): ResolvedBook
   publisher: entry.publisher,
   pageCount: sanitizePageCount(entry.pageCount),
   publishedDate: normalizePartialDate(entry.publishedDate),
+  // Le cache ne dit pas l'origine de sa date : venue de GCD ou Metron, on la
+  // traite en date de mise en vente (prudent — Google ne la remplace alors
+  // qu'en étant PLUS précis).
+  publishedDateIsSaleDate: isSaleDateSource(entry.source),
   coverUrl: entry.coverUrl,
   // Le cache ne stocke pas de catégorie : on la re-devine (déterministe) —
   // et la correction de l'utilisateur fait foi de toute façon au moment de créer le livre.
@@ -169,8 +173,10 @@ function fromGcdIssue(issue: GcdIssue, series: GcdSeries | undefined, barcodeTyp
     authors: null, // le dump réduit ne porte pas les crédits
     publisher: series?.publisher ?? null,
     pageCount: sanitizePageCount(issue.pageCount),
-    // La mise en vente d'abord, la clé de tri (≈ date de couverture) à défaut (#357).
+    // La mise en vente d'abord, la clé de tri (≈ date de couverture) à défaut
+    // (#357) — jamais en concurrence : même au jour, la couverture n'est pas la sortie.
     publishedDate: normalizePartialDate(issue.onSaleDate) ?? normalizePartialDate(issue.keyDate),
+    publishedDateIsSaleDate: normalizePartialDate(issue.onSaleDate) !== null,
     coverUrl: null, // le dump n'a pas les couvertures (specs §5.4)
     suggestedCategory,
     source: "gcd",
@@ -202,25 +208,37 @@ async function enrichWithMetron(
   }, health);
   if (!metronIssue) return book;
 
+  // La date en boutique Metron ; la mise en vente GCD, si c'est elle qui est en place, ne cède pas (#357).
+  const dated = refinePublishedDate(
+    { date: book.publishedDate, isSaleDate: book.publishedDateIsSaleDate === true },
+    { date: metronIssue.storeDate, isSaleDate: true },
+  );
   return {
     ...book,
     coverUrl: book.coverUrl ?? metronIssue.coverUrl,
     pageCount: sanitizePageCount(book.pageCount ?? metronIssue.pageCount),
-    // La date en boutique Metron, au jour ; GCD (déjà posée) borne l'année (#357).
-    publishedDate: pickPublishedDate([metronIssue.storeDate, book.publishedDate], book.publishedDate),
+    publishedDate: dated.date,
+    publishedDateIsSaleDate: dated.isSaleDate,
     suggestedCategory: guessCategoryFromMetronSeriesType(metronIssue.seriesType) ?? book.suggestedCategory,
   };
 }
 
+/** Les sources dont la date en cache est (au mieux) une date de mise en vente. */
+const isSaleDateSource = (source: CacheEntry["source"]): boolean => source === "gcd" || source === "metron";
+
 /**
  * Affine la date avec celle de Google Books (#357) : la fiche est déjà payée
  * pour la couverture, sa date vient gratuitement. La date en place (BnF, GCD)
- * est l'AUTORITÉ qui borne l'année. Rend le MÊME objet quand rien ne change —
- * le contrat de `cacheEnrichedGcdBook`.
+ * est l'AUTORITÉ qui borne l'année ; une mise en vente ne cède qu'à plus
+ * précis (review #358). Rend le MÊME objet quand rien ne change — le contrat
+ * de `cacheEnrichedGcdBook`.
  */
 function refineDateWithGoogleBooks(book: ResolvedBook, googlePublishedDate: string | null): ResolvedBook {
-  const publishedDate = pickPublishedDate([book.publishedDate, googlePublishedDate], book.publishedDate);
-  return publishedDate === book.publishedDate ? book : { ...book, publishedDate };
+  const dated = refinePublishedDate(
+    { date: book.publishedDate, isSaleDate: book.publishedDateIsSaleDate === true },
+    { date: googlePublishedDate, isSaleDate: false },
+  );
+  return dated.date === book.publishedDate ? book : { ...book, publishedDate: dated.date, publishedDateIsSaleDate: dated.isSaleDate };
 }
 
 /** Enrichissement VF : la couverture Google Books (et sa date), sans jamais bloquer. */
@@ -300,8 +318,14 @@ async function cacheEnrichedGcdBook(
   deps: ResolutionDeps,
   options: { health?: CascadeHealth; startedAtMs?: number; stampWhenCleanlyBare?: boolean } = {},
 ): Promise<void> {
+  const { health, startedAtMs, stampWhenCleanlyBare = false } = options;
+  const isCleanlyBare =
+    stampWhenCleanlyBare && !health?.degraded && !(startedAtMs !== undefined && isBudgetExhausted(startedAtMs));
   if (enriched !== book) {
-    await attempt(() => deps.cache.set(toCacheEntry(cacheKey, enriched, "gcd")));
+    // Enrichi SANS image (une date affinée seule, review #358) : le tampon
+    // part avec, sinon la chaîne couverture repartirait au scan suivant.
+    const coverCheckedAt = !enriched.coverUrl && isCleanlyBare ? new Date().toISOString() : undefined;
+    await attempt(() => deps.cache.set({ ...toCacheEntry(cacheKey, enriched, "gcd"), coverCheckedAt }));
     return;
   }
   // Rien rapporté. Un raté TRANSITOIRE (panne, budget) ne fige rien — on
@@ -315,9 +339,7 @@ async function cacheEnrichedGcdBook(
   // des dumps GCD futurs (avant, la ligne se relisait fraîche en base à chaque
   // scan). Sortie propre le jour venu : les entrées portent source='gcd' +
   // source_id — le script de refresh du dump peut les invalider en une requête.
-  const { health, startedAtMs, stampWhenCleanlyBare = false } = options;
-  if (!stampWhenCleanlyBare) return;
-  if (health?.degraded || (startedAtMs !== undefined && isBudgetExhausted(startedAtMs))) return;
+  if (!isCleanlyBare) return;
   await attempt(() =>
     deps.cache.set({ ...toCacheEntry(cacheKey, book, "gcd"), coverCheckedAt: new Date().toISOString() }),
   );
@@ -383,11 +405,18 @@ async function resolveIsbn(
     // Mais pas à CHAQUE scan (#176) : un verdict propre « rien » tient
     // COVER_RECHECK_DAYS — sinon un hit sans couverture coûtait 6 appels.
     if (!book.coverUrl && !isTimestampFresh(cached.coverCheckedAt, COVER_RECHECK_DAYS)) {
+      const cachedDate = book.publishedDate;
       book = await enrichCoverForIsbn(book, deps, ean13, startedAtMs, health);
       if (book.coverUrl) {
-        await attempt(() => deps.cache.set(toCacheEntry(ean13, book, cached.source)));
+        // La date passe à part, gardée (review #358) — jamais dans l'upsert.
+        await attempt(() => deps.cache.set({ ...toCacheEntry(ean13, book, cached.source), publishedDate: undefined }));
       } else if (!health.degraded && !isBudgetExhausted(startedAtMs)) {
         await attempt(() => deps.cache.stampCoverChecked(ean13));
+      }
+      // La date affinée par Google au passage n'est pas jetée, image ou pas.
+      const refinedDate = book.publishedDate;
+      if (refinedDate !== null && refinedDate !== cachedDate) {
+        await attempt(() => deps.cache.setPublishedDate(ean13, refinedDate, cachedDate));
       }
     }
     return { kind: "resolved", book };
@@ -613,6 +642,7 @@ function fromMetronIssue(metronIssue: MetronIssue, raw: string): ResolvedBook {
     publisher: metronIssue.publisher,
     pageCount: metronIssue.pageCount,
     publishedDate: normalizePartialDate(metronIssue.storeDate),
+    publishedDateIsSaleDate: normalizePartialDate(metronIssue.storeDate) !== null,
     coverUrl: metronIssue.coverUrl,
     suggestedCategory: guessCategoryFromMetronSeriesType(metronIssue.seriesType) ?? "issue",
     source: "metron",
@@ -748,25 +778,25 @@ export async function resolveDeferredCover(
 
   const [entry, miss] = await Promise.all([attempt(() => deps.cache.get(key)), attempt(() => deps.cache.getMiss(key))]);
   const knownDate = normalizePartialDate(entry?.publishedDate);
+  const knownDateIsSaleDate = entry !== null && isSaleDateSource(entry.source);
   // Un autre scan (ou un rescan) a pu combler entre-temps : gratuit.
   if (entry?.coverUrl) return { coverUrl: entry.coverUrl, publishedDate: knownDate };
   if (miss?.coverUrl) return { coverUrl: miss.coverUrl, publishedDate: null };
 
   const googleRecord = await attempt(() => deps.googleBooks.resolveIsbn(key), health);
   const coverUrl = googleRecord?.coverUrl ?? (await findFallbackCoverByIsbn(deps, key, startedAtMs, health));
-  const publishedDate = entry ? pickPublishedDate([knownDate, googleRecord?.publishedDate], knownDate) : null;
+  const publishedDate = entry
+    ? refinePublishedDate({ date: knownDate, isSaleDate: knownDateIsSaleDate }, { date: googleRecord?.publishedDate ?? null, isSaleDate: false }).date
+    : null;
 
   const isCleanVerdict = !health.degraded && !isBudgetExhausted(startedAtMs);
   if (entry) {
-    if (coverUrl) await attempt(() => deps.cache.set({ ...entry, coverUrl, publishedDate }));
-    else {
-      // Pas d'image, mais une date plus fine : elle mérite le cache quand même —
-      // en écriture de COLONNE (review #358) : l'entrée lue il y a quelques
-      // secondes ne doit pas écraser une couverture posée entre-temps.
-      if (publishedDate !== null && publishedDate !== knownDate) {
-        await attempt(() => deps.cache.setPublishedDate(key, publishedDate));
-      }
-      if (isCleanVerdict) await attempt(() => deps.cache.stampCoverChecked(key));
+    // La date ne voyage JAMAIS dans l'upsert de l'entrée lue avant les appels
+    // (review #358) : elle part à part, en compare-and-swap sur la valeur lue.
+    if (coverUrl) await attempt(() => deps.cache.set({ ...entry, coverUrl, publishedDate: undefined }));
+    else if (isCleanVerdict) await attempt(() => deps.cache.stampCoverChecked(key));
+    if (publishedDate !== null && publishedDate !== knownDate) {
+      await attempt(() => deps.cache.setPublishedDate(key, publishedDate, knownDate));
     }
   } else if (miss && coverUrl && isCleanVerdict) {
     await attempt(() => deps.cache.setMiss(key, coverUrl));

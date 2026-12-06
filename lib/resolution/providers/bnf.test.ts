@@ -224,6 +224,7 @@ describe("la date de publication codée (100 $a, #357)", () => {
     ["20230302j2023    m  y0frey50      ba", "2023"], // détaillée mais MMJJ absent : l'année
     ["20230302f19uu    m  y0frey50      ba", null], // incertaine : on n'invente rien
     ["20230302a2001    m  y0frey50      ba", null], // périodique : la date 1 n'est pas celle du tome
+    ["20230302c2001    m  y0frey50      ba", null], // ressource continue au statut inconnu (review #358)
     ["20230302d", null], // tronquée
   ])("%s → %s", (codedData, expected) => {
     expect(publicationDateFromCodedData(codedData)).toBe(expected);
@@ -231,5 +232,33 @@ describe("la date de publication codée (100 $a, #357)", () => {
 
   it("absente : rien", () => {
     expect(publicationDateFromCodedData(null)).toBeNull();
+  });
+});
+
+describe("la date dans parseBnfResponse — le repli 214/210 $d (review #358)", () => {
+  /** Une notice minimale : un titre, et les zones de date voulues. */
+  const notice = (fields: string) =>
+    `<srw:searchRetrieveResponse><srw:numberOfRecords>1</srw:numberOfRecords><srw:records><srw:record><srw:recordData><mxc:record>
+      <mxc:datafield tag="200"><mxc:subfield code="a">Titre</mxc:subfield></mxc:datafield>${fields}
+    </mxc:record></srw:recordData></srw:record></srw:records></srw:searchRetrieveResponse>`;
+  const zone = (tag: string, code: string, value: string) =>
+    `<mxc:datafield tag="${tag}"><mxc:subfield code="${code}">${value}</mxc:subfield></mxc:datafield>`;
+
+  it("sans zone 100, le 214 $d donne l'année", () => {
+    expect(parseBnfResponse(notice(zone("214", "d", "DL 2019")))?.publishedDate).toBe("2019");
+  });
+
+  it("sans zone 100 ni 214, le 210 $d", () => {
+    expect(parseBnfResponse(notice(zone("210", "d", "cop. 2017")))?.publishedDate).toBe("2017");
+  });
+
+  it("une date INCONNUE au 100 (type u) retombe sur le dépôt légal du 214 — mesuré : 39 notices sur 158", () => {
+    const fields = zone("100", "a", "20260619u        m  y0frey50        ") + zone("214", "d", "DL 2026");
+    expect(parseBnfResponse(notice(fields))?.publishedDate).toBe("2026");
+  });
+
+  it("une zone 100 qui ÉCARTE sa date (périodique) n'est pas contournée par le 214", () => {
+    const fields = zone("100", "a", "20230302a2001    m  y0frey50      ba") + zone("214", "d", "2001");
+    expect(parseBnfResponse(notice(fields))?.publishedDate).toBeNull();
   });
 });

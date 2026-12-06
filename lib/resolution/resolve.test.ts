@@ -1122,3 +1122,63 @@ describe("la date de parution à travers la cascade (#357)", () => {
     expect(result.book.publishedDate).toBe("2023-10-18");
   });
 });
+
+describe("la date de parution — l'origine compte (review #358)", () => {
+  const googleRecord = (publishedDate: string, coverUrl: string | null = null) => ({
+    title: "X", authors: null, publisher: null, pageCount: null, coverUrl, categories: null, volumeId: "v", publishedDate,
+  });
+  const gcdAt = (dates: { onSaleDate: string | null; keyDate: string | null }) => ({
+    findIssuesByIsbn: vi.fn(async () => [gcdIssue({ isbn: "9781779527189", barcode: null, ...dates })]),
+    getSeriesByIds: vi.fn(async () => new Map([[42, gcdSeries({ languageId: 34 })]])),
+  });
+
+  it("une date de COUVERTURE GCD au jour cède à Google à précision égale", async () => {
+    const deps = fakeDeps({
+      gcd: gcdAt({ onSaleDate: null, keyDate: "2021-06-14" }),
+      googleBooks: { resolveIsbn: vi.fn(async () => googleRecord("2021-04-20", "https://books.google.com/x.jpg")) },
+    });
+    const result = await resolveScannedCode("9781779527189", deps);
+    if (result.kind !== "resolved") throw new Error("attendu : resolved");
+    expect(result.book.publishedDate).toBe("2021-04-20");
+  });
+
+  it("une MISE EN VENTE GCD au jour ne cède pas à Google à précision égale", async () => {
+    const deps = fakeDeps({
+      gcd: gcdAt({ onSaleDate: "2021-04-14", keyDate: "2021-06-14" }),
+      googleBooks: { resolveIsbn: vi.fn(async () => googleRecord("2021-04-20", "https://books.google.com/x.jpg")) },
+    });
+    const result = await resolveScannedCode("9781779527189", deps);
+    if (result.kind !== "resolved") throw new Error("attendu : resolved");
+    expect(result.book.publishedDate).toBe("2021-04-14");
+  });
+
+  it("GCD affiné par la date seule (sans image) : mis en cache AVEC le tampon couverture", async () => {
+    const deps = fakeDeps({
+      gcd: gcdAt({ onSaleDate: null, keyDate: "2021-06" }),
+      googleBooks: { resolveIsbn: vi.fn(async () => googleRecord("2021-04-20")) },
+    });
+    const result = await resolveScannedCode("9781779527189", deps);
+    if (result.kind !== "resolved") throw new Error("attendu : resolved");
+    expect(result.book.publishedDate).toBe("2021-04-20");
+    expect(deps.cache.set).toHaveBeenCalledWith(
+      expect.objectContaining({ publishedDate: "2021-04-20", coverCheckedAt: expect.any(String) }),
+    );
+  });
+
+  it("cache sans image : la date affinée par Google n'est pas jetée — posée à part, en compare-and-swap", async () => {
+    const deps = fakeDeps({
+      cache: {
+        get: vi.fn(async () => ({
+          barcode: "9782302093744", title: "Antinéa", seriesName: null, issueNumber: null, authors: null, publisher: null,
+          pageCount: null, coverUrl: null, source: "bnf" as const, sourceId: null, publishedDate: "2023", coverCheckedAt: null,
+        })),
+      },
+      googleBooks: { resolveIsbn: vi.fn(async () => googleRecord("2023-10-18")) },
+    });
+    const result = await resolveScannedCode("9782302093744", deps);
+    if (result.kind !== "resolved") throw new Error("attendu : resolved");
+    expect(result.book.publishedDate).toBe("2023-10-18");
+    expect(deps.cache.setPublishedDate).toHaveBeenCalledWith("9782302093744", "2023-10-18", "2023");
+    expect(deps.cache.set).not.toHaveBeenCalled();
+  });
+});

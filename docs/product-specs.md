@@ -1544,6 +1544,60 @@ La catégorie est **proposée**, jamais imposée. Ordre des signaux, du plus fia
 **Point faible connu et assumé** : pour la **VF**, on n'a que des indices (éditeur, pages, langue). Ça se
 trompera parfois. **C'est pour ça que la correction en un tap n'est pas une option mais une exigence.**
 
+### 5.6 La date de parution — celle de l'édition (#357, décisions du 06/12/2026)
+
+Stockée en **ISO partiel** (`books.published_date` : `2023`, `2023-10` ou `2023-10-18`, CHECK en base) : **jamais
+de « 1er janvier » fabriqué**, une année seule reste une année seule. Tout passe par `normalizePartialDate`
+(`lib/books/published-date.ts`), qui lit les formes réelles mesurées — ISO, ISO avec heure et fuseau (Google
+Books chez Gallimard : le jour ÉCRIT est gardé), zéros GCD (`2025-05-00` → `2025-05`, `0000-00-00` → rien),
+texte libre BnF (`DL 2023`, `cop. 2019` → l'année).
+
+| Source | Ce qu'elle donne | Précision |
+|---|---|---|
+| **GCD `on_sale_date`** | La **mise en vente** (comics VO) — ignorée si GCD la marque incertaine | jour, souvent |
+| **Metron `store_date`** | La sortie en boutique (VO) | jour |
+| **Google Books `publishedDate`** | La date de l'édition (VF et VO) — parfois celle d'une AUTRE édition sous le même ISBN | jour, souvent |
+| **GCD `key_date`** | La date de **couverture** — en retard sur la sortie réelle ; **jamais en concurrence avec `on_sale_date`**, même plus précise | mois, au jour pour 26 % (mesuré) |
+| **BnF** (UNIMARC 100 `$a`, sinon 214/210 `$d`) | Le **dépôt légal** — l'autorité VF ; un 100 de périodique n'est pas contourné par le 214/210 (son `$d` est l'année de début) ; une date 100 inconnue retombe sur le 214/210 | année (le jour quand la notice le code, type `j`) |
+
+**Le choix** (`pickPublishedDate`) : **la plus précise gagne** ; à précision égale, l'ordre du tableau. Au scan,
+l'affinage (`refinePublishedDate`) sait d'où vient la date en place : une **mise en vente** (GCD `on_sale_date`,
+Metron) ne cède qu'à **plus précis** ; une date de couverture ou un dépôt légal cède à précision égale
+(`ResolvedBook.publishedDateIsSaleDate` ; une date lue dans le cache depuis GCD ou Metron est traitée en mise en
+vente, par prudence). **L'autorité borne l'année** — GCD pour la VO, la BnF pour la VF : une candidate d'une
+AUTRE année n'est gardée qu'à **trois mois du changement d'année** (année−1 d'octobre à décembre, année+1 de
+janvier à mars), et jamais en année seule. La fenêtre, pas « ±1 an » (review #358 : onze mois d'écart passaient) :
+le dépôt légal se fait au plus tard à la mise en vente — « DL 2022 » pour une sortie au `2023-01-05` —, et une
+date de couverture a deux ou trois mois d'avance sur la boutique.
+
+**Le scan à deux temps** (`deferCover`, l'essentiel du scan unitaire VF) : la BnF répond d'abord (l'année) ; la
+phase couverture (`/api/lookup/[barcode]/cover`) interroge Google Books de toute façon et **précise la date au
+passage** — fusionnée dans la feuille si elle est encore ouverte sur ce code, et **adoptée par le livre déjà
+enregistré** depuis ce code (`adoptResolvedPublishedDate`, comme la couverture tardive). Toute écriture de date
+dans `barcode_cache` ou sur un livre hors du formulaire est un **compare-and-swap** sur la valeur lue
+(`cache.setPublishedDate`) — jamais dans l'upsert d'une entrée lue avant les appels réseau, qui écraserait une
+couverture posée entre-temps.
+
+**Le rattrapage** (`npm run books:published-backfill`, dry-run par défaut, `--apply` pour écrire) : GCD chez nous
+(par `gcd_id`, ISBN ou code — match **unique** seulement, chaque livre avec SON fascicule), puis la BnF (polie,
+relances sur 429), puis Google Books **sous le quota global partagé et un plafond par run** (`--google-max`, 300).
+Les réponses BnF et Google sont **mémorisées** (`data/published-date-backfill-answers.json`, gitignoré ;
+`--refresh` les oublie — obligatoire après un changement des parseurs, la mémoire stocke des dates parsées) : un ISBN n'est interrogé qu'une fois, relancer le lendemain reprend vraiment. Metron
+n'est pas appelé (15 req/min partagées ; GCD couvre la VO). **Règle d'écriture** : **combler** un vide,
+**préciser** une date que la nouvelle prolonge (`2023` → `2023-10-18`), **remplacer** une date qu'une machine a
+posée — reconnue parce qu'elle vaut exactement ce qu'une source donne —, et **ne jamais contredire** une date
+qu'aucune source ne donne (saisie à la main). Chaque écriture est un compare-and-swap sur la valeur lue ; même
+planificateur sur `barcode_cache` (clé : l'EAN-13 pour un ISBN). `published_date` ne périme aucun bilan
+(absente du trigger des versions de faits). **Mesuré au dry-run du 06/12/2026, sans
+Google** : 1 506 livres datés sur 1 690 (89 %) — BD 93 %, comics 94 %, manga 95 %, roman 75 %, fascicules 76 %.
+
+⚠️ `gcd_issues.on_sale_date` n'est rempli qu'après un `npm run gcd:load` sur un export régénéré
+(`scripts/gcd-export.mjs` l'exporte désormais ; `gcd:load` refuse un CSV à l'ancien en-tête) ; avant, GCD ne
+donne que sa date de couverture. Entre deux rechargements, `series:gcd-live` insère les fascicules nouveaux AVEC
+leur `on_sale_date` (l'API la sert, sans drapeau « incertaine »). **L'ordre des runs est indifférent** : une date de
+couverture écrite avant le rechargement est une écriture machine, remplacée au run suivant (review #358) ;
+recharger d'abord épargne seulement des appels Google.
+
 ---
 
 ## 6. Les données GCD — mesuré, pas supposé
@@ -1599,45 +1653,6 @@ une seule série** (81,7 % si on raisonne en issues). Les 6 % ambigus sont **str
 recyclent un code fourre-tout pour les promos, le Free Comic Book Day, les one-shots (`Rick and Morty
 Presents: …` = 22 séries sous un code), les collections scolaires. **Les séries régulières ont un préfixe
 propre.**
-### 5.6 La date de parution — celle de l'édition (#357, décisions du 06/12/2026)
-
-Stockée en **ISO partiel** (`books.published_date` : `2023`, `2023-10` ou `2023-10-18`, CHECK en base) : **jamais
-de « 1er janvier » fabriqué**, une année seule reste une année seule. Tout passe par `normalizePartialDate`
-(`lib/books/published-date.ts`), qui lit les formes réelles mesurées — ISO, ISO avec heure et fuseau (Google
-Books chez Gallimard : le jour ÉCRIT est gardé), zéros GCD (`2025-05-00` → `2025-05`, `0000-00-00` → rien),
-texte libre BnF (`DL 2023`, `cop. 2019` → l'année).
-
-| Source | Ce qu'elle donne | Précision |
-|---|---|---|
-| **GCD `on_sale_date`** | La **mise en vente** (comics VO) — ignorée si GCD la marque incertaine | jour, souvent |
-| **Metron `store_date`** | La sortie en boutique (VO) | jour |
-| **Google Books `publishedDate`** | La date de l'édition (VF et VO) — parfois celle d'une AUTRE édition sous le même ISBN | jour, souvent |
-| **GCD `key_date`** | La date de **couverture** — en retard sur la sortie réelle | mois |
-| **BnF** (UNIMARC 100 `$a`, sinon 214/210 `$d`) | Le **dépôt légal** — l'autorité VF | année (le jour quand la notice le code, type `j`) |
-
-**Le choix** (`pickPublishedDate`) : **la plus précise gagne** ; à précision égale, l'ordre du tableau.
-**L'autorité borne l'année** — GCD pour la VO, la BnF pour la VF : une candidate à **plus d'un an** d'elle est
-écartée (Google Books décrivant une autre édition). La tolérance d'un an, pas zéro : le dépôt légal se fait au
-plus tard à la mise en vente — un livre déposé fin décembre et sorti en janvier porte « DL 2022 » et `2023-01-05`.
-
-**Le scan à deux temps** (`deferCover`, l'essentiel du scan unitaire VF) : la BnF répond d'abord (l'année) ; la
-phase couverture (`/api/lookup/[barcode]/cover`) interroge Google Books de toute façon et **précise la date au
-passage** — écrite dans `barcode_cache`, et fusionnée dans la feuille si elle est encore ouverte sur ce code. Un
-livre enregistré avant ce retour garde l'année ; le rattrapage le précisera.
-
-**Le rattrapage** (`npm run books:published-backfill`, dry-run par défaut, `--apply` pour écrire) : GCD chez nous
-(par `gcd_id`, ISBN ou code — match **unique** seulement), puis la BnF (polie, relances sur 429), puis Google Books
-**sous le quota global partagé et un plafond par run** (`--google-max`, 300) — relancer le lendemain reprend.
-Metron n'est pas appelé (15 req/min partagées ; GCD couvre la VO). **Règle d'écriture : combler un vide ou
-PRÉCISER une date que la nouvelle prolonge** (`2023` → `2023-10-18`) — jamais contredire une date en base,
-peut-être saisie à la main ; la garde est rejouée dans le UPDATE. Même règle sur `barcode_cache`. `published_date`
-ne périme aucun bilan (absente du trigger des versions de faits). **Mesuré au dry-run du 06/12/2026, sans
-Google** : 1 501 livres datés sur 1 690 (89 %) — BD 93 %, comics 94 %, manga 95 %, roman 75 %, fascicules 76 %.
-
-⚠️ `gcd_issues.on_sale_date` n'est rempli qu'après un `npm run gcd:load` sur un export régénéré
-(`scripts/gcd-export.mjs` l'exporte désormais) ; avant, GCD ne donne que sa date de couverture. L'ordre des
-runs est indifférent (la précision ne fait que monter), mais recharger d'abord épargne des appels Google.
-
 
 ### Import et rafraîchissement
 
@@ -1720,6 +1735,7 @@ RLS activée **partout**, `user_id` sur **chaque** table utilisateur.
 | `isbn` | Si applicable |
 | `cover_url` | Couverture distante (Metron / Google Books) **ou** chemin Supabase Storage si photo |
 | `cover_chosen_at` | **Nul = automatique, daté = choisie** par l'utilisateur (#275) : aucun automatisme ne la remplace tant qu'elle s'affiche (§5.4) |
+| `published_date` | Date de parution de l'**édition** (#357), **ISO partiel** `AAAA` / `AAAA-MM` / `AAAA-MM-JJ` (CHECK) ou NULL — §5.6. Le rescan et la fusion (`merge_books`) comblent, n'écrasent pas |
 | `metadata_source` | `gcd` / `bnf` / `google_books` / `metron` / `manual` |
 | `metadata_source_id` | L'identifiant chez la source (dont le **`gcd_id`**) — permet de re-résoudre plus tard |
 
@@ -1775,7 +1791,6 @@ comportement voulu (on ne peut pas dédupliquer ce qui n'a pas de code).
 
 **`ownerships`** — la **possession déclarée** (§4.13), indépendante de l'achat.
 
-| `published_date` | Date de parution de l'**édition** (#357), **ISO partiel** `AAAA` / `AAAA-MM` / `AAAA-MM-JJ` (CHECK) ou NULL — §5.6. Le rescan et la fusion (`merge_books`) comblent, n'écrasent pas |
 | Colonne | Rôle |
 |---|---|
 | `user_id`, `book_id` | |

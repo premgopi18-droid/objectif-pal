@@ -45,6 +45,11 @@ export type GcdLiveIssue = {
   number: string | null;
   title: string | null;
   keyDate: string | null;
+  /**
+   * La date de MISE EN VENTE (#357, review #358) — celle que le scan préfère.
+   * L'API ne sert pas le drapeau « incertaine » du dump : prise telle quelle.
+   */
+  onSaleDate: string | null;
   /** Chiffres et X seulement — l'ISBN de GCD porte des tirets. */
   isbn: string | null;
   /** Un fascicule peut porter plusieurs codes (variantes) : une ligne par code chez nous. */
@@ -125,6 +130,7 @@ export function parseGcdIssue(json: unknown): GcdLiveIssue | null {
     number: stringOrNull(json.number),
     title: stringOrNull(json.title),
     keyDate: stringOrNull(json.key_date),
+    onSaleDate: stringOrNull(json.on_sale_date),
     isbn: isbn === "" ? null : isbn,
     barcodes,
     pageCount,

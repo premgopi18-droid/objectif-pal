@@ -13,7 +13,7 @@ import {
   type BookInput,
   type ScanActionResult,
 } from "@/lib/books/actions";
-import { adoptResolvedCover } from "@/lib/books/cover-adopt-actions";
+import { adoptResolvedCover, adoptResolvedPublishedDate } from "@/lib/books/cover-adopt-actions";
 import { Toast } from "@/components/ui/toast";
 import { FUTURE_DATE_MESSAGE, NETWORK_ERROR_MESSAGE } from "@/lib/books/errors";
 import { localToday } from "@/lib/dates";
@@ -113,7 +113,7 @@ export function ScanScreen({ pendingInboxCount = 0 }: { pendingInboxCount?: Prom
    * seconde phase (#345) peut arriver après le retour au viseur, voire après un
    * NOUVEAU scan — elle est adoptée par code, pas par requête.
    */
-  const savedBooksRef = useRef(new Map<string, { bookId: string; coverUrl: string | null }>());
+  const savedBooksRef = useRef(new Map<string, { bookId: string; coverUrl: string | null; publishedDate: string | null }>());
 
   // Une session de rafale interrompue par une navigation (aller compléter la
   // boîte de finition) REPREND toute seule (#131) — en effet, pas dans
@@ -139,6 +139,8 @@ export function ScanScreen({ pendingInboxCount = 0 }: { pendingInboxCount?: Prom
    * chaque nouveau lookup.
    */
   const deferredCoverRef = useRef<{ code: string; coverUrl: string } | null>(null);
+  /** La date affinée par la seconde phase (#357) — même rôle que `deferredCoverRef`, pour un enregistrement en vol. */
+  const deferredDateRef = useRef<{ code: string; publishedDate: string } | null>(null);
 
   /**
    * La SECONDE phase du scan (#332, item 3) : l'identité est affichée, l'image
@@ -163,15 +165,24 @@ export function ScanScreen({ pendingInboxCount = 0 }: { pendingInboxCount?: Prom
       return; // réseau coupé : même repli
     }
     // La date affinée au passage (#357) : prise par la feuille encore ouverte
-    // sur CE code ; un livre déjà enregistré garde la sienne (le rattrapage
-    // `books:published-backfill` l'affinera).
-    if (publishedDate !== null && requestId === lookupIdRef.current) {
+    // sur CE code, et ADOPTÉE par le livre déjà enregistré depuis ce code
+    // (review #358 — comme la couverture), en compare-and-swap sur la date
+    // qu'il a reçue à l'enregistrement.
+    if (publishedDate !== null) {
       const refinedDate = publishedDate;
-      setState((previous) =>
-        previous.step === "sheet" && previous.scannedCode === code && previous.book.publishedDate !== refinedDate
-          ? { ...previous, book: { ...previous.book, publishedDate: refinedDate } }
-          : previous,
-      );
+      deferredDateRef.current = { code, publishedDate: refinedDate };
+      const savedBook = savedBooksRef.current.get(code);
+      if (savedBook && savedBook.publishedDate !== refinedDate) {
+        void adoptResolvedPublishedDate(savedBook.bookId, refinedDate, savedBook.publishedDate);
+        savedBook.publishedDate = refinedDate;
+      }
+      if (requestId === lookupIdRef.current) {
+        setState((previous) =>
+          previous.step === "sheet" && previous.scannedCode === code && previous.book.publishedDate !== refinedDate
+            ? { ...previous, book: { ...previous.book, publishedDate: refinedDate } }
+            : previous,
+        );
+      }
     }
     if (coverUrl === null) return;
     const resolvedCoverUrl = coverUrl;
@@ -199,6 +210,7 @@ export function ScanScreen({ pendingInboxCount = 0 }: { pendingInboxCount?: Prom
   const lookup = useCallback(async (code: string) => {
     const requestId = ++lookupIdRef.current;
     deferredCoverRef.current = null;
+    deferredDateRef.current = null;
     setState({ step: "loading", code });
     try {
       // `?defer=cover` (#332 item 3) : l'identité d'abord, l'image ensuite.
@@ -342,7 +354,17 @@ export function ScanScreen({ pendingInboxCount = 0 }: { pendingInboxCount?: Prom
     const coverUrl = input.coverUrl ?? lateCoverUrl;
     // Par CODE (review #346) : deux livres enregistrés vite l'un après l'autre
     // reçoivent chacun leur image, même arrivée après le scan suivant.
-    if (input.barcodeRaw !== null) savedBooksRef.current.set(input.barcodeRaw, { bookId: result.bookId, coverUrl });
+    // La date arrivée PENDANT l'enregistrement (review #358) : même rattrapage.
+    const lateDate = deferredDateRef.current;
+    const savedDate = input.publishedDate ?? null;
+    const publishedDate =
+      lateDate && lateDate.code === input.barcodeRaw && lateDate.publishedDate !== savedDate ? lateDate.publishedDate : savedDate;
+    if (publishedDate !== savedDate && publishedDate !== null) {
+      void adoptResolvedPublishedDate(result.bookId, publishedDate, savedDate);
+    }
+    if (input.barcodeRaw !== null) {
+      savedBooksRef.current.set(input.barcodeRaw, { bookId: result.bookId, coverUrl, publishedDate });
+    }
 
     const detail = result.isRereading
       ? "Tu l'avais déjà terminé — relecture !"

@@ -156,7 +156,7 @@ export function BookEditForm({
         <label className="flex flex-1 flex-col gap-1.5 text-sm">
           <span className="font-medium text-ink2">{PUBLISHED_DATE_LABELS.field}</span>
           <input
-            placeholder="JJ/MM/AAAA"
+            placeholder={PUBLISHED_DATE_LABELS.fieldPlaceholder}
             aria-describedby={`published-date-hint-${entry.bookId}`}
             value={publishedDate}
             onChange={(event) => setPublishedDate(event.target.value)}

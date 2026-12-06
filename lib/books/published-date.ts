@@ -44,8 +44,10 @@ function toPartialDate(year: number, month: number | null, day: number | null): 
  *  - zéros GCD (`2025-05-00`, `1987-00-00`, `0000-00-00`) — précision réduite ;
  *  - texte libre BnF (`DL 2023`, `cop. 2019`, `[2019]`, `impr. 2018`) — l'année seule.
  */
-export function normalizePartialDate(raw: string | null | undefined): string | null {
-  if (raw === null || raw === undefined) return null;
+export function normalizePartialDate(raw: unknown): string | null {
+  // Le type est vérifié, pas supposé (review #358) : une server action reçoit
+  // ce que le client envoie, et une date illisible ne doit jamais faire échouer.
+  if (typeof raw !== "string") return null;
   const text = raw.trim();
   if (text === "") return null;
 
@@ -68,21 +70,37 @@ export function normalizePartialDate(raw: string | null | undefined): string | n
 const precisionOf = (date: string) => date.split("-").length;
 
 /**
- * L'écart d'années toléré face à l'autorité : le dépôt légal se fait « au plus
+ * La fenêtre, en mois, autour du changement d'année où une candidate peut
+ * porter une AUTRE année que l'autorité : le dépôt légal se fait « au plus
  * tard » à la mise en vente — un livre déposé fin décembre et sorti début
- * janvier porte « DL 2022 » chez la BnF et `2023-01-05` chez Google Books.
- * Au-delà d'un an, ce n'est plus la même édition.
+ * janvier porte « DL 2022 » chez la BnF et `2023-01-05` chez Google Books ;
+ * une date de couverture GCD (`key_date`) a deux ou trois mois d'avance sur
+ * la sortie en boutique. Ailleurs dans l'année, une autre année = une autre
+ * édition (review #358 : la tolérance « ±1 an » laissait passer onze mois).
  */
-const AUTHORITY_YEAR_TOLERANCE = 1;
+const YEAR_BOUNDARY_WINDOW_MONTHS = 3;
+const MONTHS_PER_YEAR = 12;
+
+/** La candidate est-elle compatible avec l'année de l'autorité ? */
+function isWithinAuthorityYear(date: string, authorityYear: number): boolean {
+  const year = Number(date.slice(0, 4));
+  if (year === authorityYear) return true;
+  // Une année seule différente ne dit pas de quel côté de la frontière elle tombe : écartée.
+  if (precisionOf(date) < 2) return false;
+  const month = Number(date.slice(5, 7));
+  if (year === authorityYear - 1) return month > MONTHS_PER_YEAR - YEAR_BOUNDARY_WINDOW_MONTHS;
+  if (year === authorityYear + 1) return month <= YEAR_BOUNDARY_WINDOW_MONTHS;
+  return false;
+}
 
 /**
  * Choisit LA date d'un livre parmi les candidates de ses sources (décision 2
  * de #357) : la plus PRÉCISE gagne ; à précision égale, la première dans
  * l'ordre de préférence fourni. Quand une source d'AUTORITÉ est connue (GCD
  * pour la VO, BnF — le dépôt légal — pour la VF), elle borne l'ANNÉE : une
- * candidate à plus d'un an d'elle est écartée (Google Books peut décrire une
- * autre édition sous le même ISBN). L'autorité elle-même reste candidate, en
- * dernier.
+ * candidate d'une autre année n'est gardée qu'à trois mois du changement
+ * d'année (Google Books peut décrire une autre édition sous le même ISBN).
+ * L'autorité elle-même reste candidate, en dernier.
  */
 export function pickPublishedDate(
   candidates: readonly (string | null | undefined)[],
@@ -94,7 +112,7 @@ export function pickPublishedDate(
   for (const candidate of [...candidates, normalizedAuthority]) {
     const date = normalizePartialDate(candidate);
     if (date === null) continue;
-    if (authorityYear !== null && Math.abs(Number(date.slice(0, 4)) - authorityYear) > AUTHORITY_YEAR_TOLERANCE) continue;
+    if (authorityYear !== null && !isWithinAuthorityYear(date, authorityYear)) continue;
     if (best === null || precisionOf(date) > precisionOf(best)) best = date;
   }
   return best;
@@ -109,6 +127,27 @@ export function pickPublishedDate(
 export function strictPrefixesOf(date: string): string[] {
   const parts = date.split("-");
   return parts.slice(1).map((_, index) => parts.slice(0, index + 1).join("-"));
+}
+
+/** Une date et son origine : une date de MISE EN VENTE (GCD `on_sale_date`, Metron `store_date`) ou une autre. */
+export type DatedValue = { date: string | null; isSaleDate: boolean };
+
+/**
+ * Affine la date en place avec celle d'une autre source, au scan (review
+ * #358). La précision gagne ; à précision ÉGALE, une date de mise en vente en
+ * place ne cède jamais, et sinon la candidate passe devant — le tableau §5.6
+ * classe Metron et Google Books au-dessus de la date de couverture GCD et du
+ * dépôt légal BnF. La date en place est l'autorité qui borne l'année.
+ */
+export function refinePublishedDate(current: DatedValue, candidate: DatedValue): DatedValue {
+  const currentDate = normalizePartialDate(current.date);
+  const candidateDate = normalizePartialDate(candidate.date);
+  if (candidateDate === null) return { date: currentDate, isSaleDate: currentDate !== null && current.isSaleDate };
+  if (currentDate === null) return { date: candidateDate, isSaleDate: candidate.isSaleDate };
+  if (!isWithinAuthorityYear(candidateDate, Number(currentDate.slice(0, 4)))) return { date: currentDate, isSaleDate: current.isSaleDate };
+  const byPrecision = precisionOf(candidateDate) - precisionOf(currentDate);
+  const candidateWins = byPrecision > 0 || (byPrecision === 0 && !current.isSaleDate);
+  return candidateWins ? { date: candidateDate, isSaleDate: candidate.isSaleDate } : { date: currentDate, isSaleDate: current.isSaleDate };
 }
 
 /** Le refus d'une saisie — une CLÉ, jamais une phrase (§4.18) : le libellé vit côté UI. */
@@ -167,6 +206,7 @@ export function formatPublishedDate(date: string): string {
 export const PUBLISHED_DATE_LABELS = {
   field: "Date de parution",
   fieldHint: "AAAA, MM/AAAA ou JJ/MM/AAAA — vide si inconnue",
+  fieldPlaceholder: "JJ/MM/AAAA",
   rowUnknown: "Date de parution inconnue",
   invalid: "Date de parution invalide — AAAA, MM/AAAA ou JJ/MM/AAAA.",
 } as const;

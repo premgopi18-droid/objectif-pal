@@ -65,6 +65,12 @@ export type ResolvedBook = {
    * donnée (`pickPublishedDate`), `null` si aucune n'en connaît.
    */
   publishedDate: string | null;
+  /**
+   * Vrai quand `publishedDate` est une date de MISE EN VENTE (GCD `on_sale_date`,
+   * Metron `store_date`) : à précision égale, Google Books ne la remplace pas
+   * (review #358). Absent = une autre origine (couverture GCD, BnF, Google).
+   */
+  publishedDateIsSaleDate?: boolean;
   coverUrl: string | null;
   /** Proposée, JAMAIS imposée — corrigeable en un tap (specs §5.5). */
   suggestedCategory: BookCategory;

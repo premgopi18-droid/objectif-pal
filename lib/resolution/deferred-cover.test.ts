@@ -150,7 +150,9 @@ describe("resolveDeferredCover — la date affinée au passage (#357)", () => {
       googleBooks: { resolveIsbn: vi.fn(async () => googleRecord("2025-10-22", "https://books.google.com/c.jpg")) },
     });
     expect(await resolveDeferredCover(ISBN, d)).toEqual({ coverUrl: "https://books.google.com/c.jpg", publishedDate: "2025-10-22" });
-    expect(d.cache.set).toHaveBeenCalledWith(expect.objectContaining({ coverUrl: "https://books.google.com/c.jpg", publishedDate: "2025-10-22" }));
+    // L'image part dans l'upsert, la date à part, en compare-and-swap sur l'année lue (review #358).
+    expect(d.cache.set).toHaveBeenCalledWith(expect.objectContaining({ coverUrl: "https://books.google.com/c.jpg", publishedDate: undefined }));
+    expect(d.cache.setPublishedDate).toHaveBeenCalledWith(ISBN, "2025-10-22", "2025");
   });
 
   it("sans image mais avec une date plus fine : le cache prend la date EN COLONNE, et le tampon tombe quand même", async () => {
@@ -161,7 +163,7 @@ describe("resolveDeferredCover — la date affinée au passage (#357)", () => {
     expect(await resolveDeferredCover(ISBN, d)).toEqual({ coverUrl: null, publishedDate: "2025-10-22" });
     // Jamais l'upsert de l'entrée lue avant les appels : il effacerait une couverture posée entre-temps (review #358).
     expect(d.cache.set).not.toHaveBeenCalled();
-    expect(d.cache.setPublishedDate).toHaveBeenCalledWith(ISBN, "2025-10-22");
+    expect(d.cache.setPublishedDate).toHaveBeenCalledWith(ISBN, "2025-10-22", "2025");
     expect(d.cache.stampCoverChecked).toHaveBeenCalledWith(ISBN);
   });
 

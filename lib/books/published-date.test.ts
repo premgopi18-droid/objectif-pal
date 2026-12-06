@@ -5,8 +5,17 @@ import {
   normalizePartialDate,
   parsePublishedDateInput,
   pickPublishedDate,
+  publishedDateRowLabel,
   publishedDateToInput,
+  refinePublishedDate,
 } from "./published-date";
+
+describe("normalizePartialDate — robuste à ce qu'un client envoie (review #358)", () => {
+  it("une valeur qui n'est pas une chaîne ne fait rien échouer", () => {
+    expect(normalizePartialDate(2023)).toBeNull();
+    expect(normalizePartialDate({ date: "2023" })).toBeNull();
+  });
+});
 
 describe("normalizePartialDate — les formes réelles des sources (#357)", () => {
   it.each([
@@ -78,6 +87,42 @@ describe("pickPublishedDate — la plus précise, l'autorité borne l'année", (
   it("une candidate à plus d'un an de l'autorité décrit une autre édition : écartée", () => {
     expect(pickPublishedDate(["2005-03-01"], "DL 2023")).toBe("2023");
   });
+
+  it("une autre année n'est admise qu'à trois mois du changement d'année (review #358)", () => {
+    // Onze mois d'écart : une autre édition, pas un dépôt de décembre.
+    expect(pickPublishedDate(["2022-02-01"], "2023")).toBe("2023");
+    expect(pickPublishedDate(["2022-10-15"], "2023")).toBe("2022-10-15");
+    expect(pickPublishedDate(["2022-09-30"], "2023")).toBe("2023");
+    expect(pickPublishedDate(["2024-03-31"], "2023")).toBe("2024-03-31");
+    expect(pickPublishedDate(["2024-04-01"], "2023")).toBe("2023");
+  });
+
+  it("une année SEULE différente ne dit pas de quel côté elle tombe : écartée", () => {
+    expect(pickPublishedDate(["2022"], "2023-06")).toBe("2023-06");
+  });
+});
+
+describe("refinePublishedDate — l'affinage au scan, une mise en vente ne cède qu'à plus précis (review #358)", () => {
+  const sale = (date: string | null) => ({ date, isSaleDate: true });
+  const other = (date: string | null) => ({ date, isSaleDate: false });
+
+  it("à précision égale, la candidate passe devant une date de couverture ou un dépôt légal", () => {
+    expect(refinePublishedDate(other("2021-06-14"), other("2021-04-20"))).toEqual(other("2021-04-20"));
+  });
+
+  it("à précision égale, une mise en vente en place ne cède pas", () => {
+    expect(refinePublishedDate(sale("2021-04-14"), other("2021-04-20"))).toEqual(sale("2021-04-14"));
+  });
+
+  it("plus précise, la candidate gagne même face à une mise en vente", () => {
+    expect(refinePublishedDate(sale("2021-04"), other("2021-04-20"))).toEqual(other("2021-04-20"));
+  });
+
+  it("la date en place borne l'année ; rien en place = la candidate ; rien de neuf = la date en place", () => {
+    expect(refinePublishedDate(other("2023"), other("2009-04-01"))).toEqual(other("2023"));
+    expect(refinePublishedDate(other(null), sale("2019-10-16"))).toEqual(sale("2019-10-16"));
+    expect(refinePublishedDate(sale("2019-10"), other(null))).toEqual(sale("2019-10"));
+  });
 });
 
 describe("parsePublishedDateInput — la saisie de l'édition de fiche", () => {
@@ -121,5 +166,12 @@ describe("formatPublishedDate — à sa précision", () => {
     expect(formatPublishedDate("2023")).toBe("2023");
     expect(formatPublishedDate("2023-10")).toBe("octobre 2023");
     expect(formatPublishedDate("2023-10-18")).toBe("18/10/2023");
+  });
+});
+
+describe("publishedDateRowLabel — la phrase entière vit dans la copy (§4.18)", () => {
+  it("date connue ou inconnue", () => {
+    expect(publishedDateRowLabel("2023")).toBe("Parution : 2023");
+    expect(publishedDateRowLabel(null)).toBe("Date de parution inconnue");
   });
 });

@@ -67,7 +67,8 @@ async function repairCacheEntry(cacheKey: string | null, deadCoverUrl: string, n
     // On ne touche l'entrée que si elle sert ENCORE l'URL morte : une entrée
     // déjà réparée par ailleurs (rescan) n'est pas régressée.
     if (!entry || entry.coverUrl !== deadCoverUrl) return;
-    await cache.set({ ...entry, coverUrl: newCoverUrl });
+    // La date ne voyage pas dans cet upsert (review #358) : elle a son écriture gardée.
+    await cache.set({ ...entry, coverUrl: newCoverUrl, publishedDate: undefined });
   } catch (error) {
     console.error("[covers] repairCacheEntry:", error instanceof Error ? error.message : String(error));
   }
