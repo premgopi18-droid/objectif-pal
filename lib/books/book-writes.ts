@@ -170,6 +170,72 @@ export async function findOrCreateBook(
  * une fois la réponse envoyée ; le client service-role du cache ne dépend
  * d'aucun cookie.
  */
+/** Pourquoi un livre n'a pas pu recevoir le code scanné (#393) — l'appelant en tire son message. */
+export type AdoptCodeFailure = "not-codeless" | "code-taken" | "error";
+
+/**
+ * Le livre d'une envie SANS code reçoit le code scanné (#393) — « oui, c'est
+ * elle ». La règle de `merge_books` (#100) : le livre conservé garde son
+ * titre et sa catégorie (ce que l'utilisateur a noté), le code lui est
+ * transféré, et les métadonnées du scan ne font que COMBLER ses trous
+ * (`mergeBookFieldsOnRescan`, titre et catégorie du livre réinjectés) — une
+ * couverture choisie ou photographiée n'est jamais remplacée.
+ *
+ * Gardée deux fois sur « sans code » (`barcode_raw` ET `isbn` nuls) : à la
+ * lecture, et dans le filtre de l'écriture — un code reçu entre-temps
+ * (un autre onglet) n'est jamais écrasé. L'index unique `(user_id,
+ * barcode_raw)` couvre aussi les livres supprimés : un code déjà pris par une
+ * autre fiche est refusé, jamais deux fiches pour un code.
+ */
+export async function adoptScannedCode(
+  supabase: SessionSupabaseClient,
+  userId: string,
+  bookId: string,
+  input: BookInput & { barcodeRaw: string },
+): Promise<{ ok: true } | { ok: false; reason: AdoptCodeFailure }> {
+  const [seriesId, lookup] = await Promise.all([
+    findOrCreateSeriesId(supabase, input),
+    supabase
+      .from("books")
+      .select("title, category, series_name, series_id, issue_number, authors, publisher, page_count, isbn, cover_url, published_date")
+      .eq("id", bookId)
+      .eq("user_id", userId)
+      .is("deleted_at", null)
+      .is("barcode_raw", null)
+      .is("isbn", null)
+      .maybeSingle(),
+  ]);
+  if (lookup.error) {
+    console.error("[books] adoptScannedCode (lecture):", lookup.error.message);
+    return { ok: false, reason: "error" };
+  }
+  const existing = lookup.data;
+  if (!existing) return { ok: false, reason: "not-codeless" };
+
+  const { error, count } = await supabase
+    .from("books")
+    .update(
+      {
+        ...mergeBookFieldsOnRescan(existing, { ...input, title: existing.title, category: existing.category }, seriesId),
+        barcode_raw: input.barcodeRaw,
+        barcode_type: input.barcodeType,
+        barcode_prefix: input.barcodeRaw.slice(0, BARCODE_PREFIX_LENGTH),
+      },
+      { count: "exact" },
+    )
+    .eq("id", bookId)
+    .eq("user_id", userId)
+    .is("deleted_at", null)
+    .is("barcode_raw", null)
+    .is("isbn", null);
+  if (error) {
+    if (error.code === UNIQUE_VIOLATION) return { ok: false, reason: "code-taken" };
+    console.error("[books] adoptScannedCode:", error.message);
+    return { ok: false, reason: "error" };
+  }
+  return count ? { ok: true } : { ok: false, reason: "not-codeless" };
+}
+
 export function scheduleManualEntryCache(input: BookInput, userId: string): void {
   after(() => cacheManualEntry(input, userId));
 }

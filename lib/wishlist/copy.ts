@@ -33,7 +33,16 @@ export const WISHLIST_COPY = {
   onYourList: "♡ Sur ta liste d'envies — c'est le moment de l'acheter ?",
   loadError: "Impossible de charger tes envies — réessaie.",
   backToWishlist: "Retiré de ta bibliothèque — il retourne sur ta liste d'envies.",
+  // Le rapprochement au scan d'une envie sans code (#393).
+  matchQuestion: "♡ C'est l'envie que tu avais notée ?",
+  matchAccept: "Oui, c'est elle",
+  matchDecline: "Non",
+  matchUnavailable: "Cette envie a changé entre-temps — ce livre sera noté à part.",
+  matchCodeTaken: "Ce code est déjà sur une autre fiche de ta bibliothèque — ce livre sera noté à part.",
 } as const;
+
+/** La question, avec le titre de l'envie : l'utilisateur reconnaît ce qu'il a noté. */
+export const wishMatchTitle = (title: string): string => `« ${title} »`;
 
 /** Le libellé de l'origine d'une envie, sous son titre. */
 export const WISH_ORIGIN_LABELS: Record<"scan" | "title_search" | "manual" | "release" | "import", string> = {

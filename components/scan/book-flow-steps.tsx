@@ -14,7 +14,7 @@ import {
   type ScanActionResult,
 } from "@/lib/books/actions";
 import { recordWish } from "@/lib/books/wishlist-actions";
-import { WISHLIST_COPY } from "@/lib/wishlist/copy";
+import { WISHLIST_COPY, wishMatchTitle } from "@/lib/wishlist/copy";
 import { wishOriginOf, type BookFlowDoor } from "./book-flow-state";
 import { GCD_UNNUMBERED_ISSUE_NUMBER } from "@/lib/resolution/types";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
@@ -86,6 +86,24 @@ export function BookFlowSteps({ flow }: { flow: BookFlow }) {
       {state.step === "sheet" && (
         <div className="flex flex-col gap-3">
           {state.error && <ErrorAlert message={state.error} />}
+          {/* Une envie SANS code qui ressemble au livre scanné (#393) : on
+              PROPOSE, jamais de fusion silencieuse. Un geste choisi sans
+              répondre vaut « non » : le livre scanné devient sa propre fiche. */}
+          {state.wishMatch && (
+            <div className="rounded-card border border-magenta/40 bg-magenta/10 p-3 text-sm text-ink">
+              <p>
+                {WISHLIST_COPY.matchQuestion} <span className="font-semibold">{wishMatchTitle(state.wishMatch.title)}</span>
+              </p>
+              <div className="mt-2 flex gap-2">
+                <Button type="button" variant="ghost" disabled={state.wishMatch.attaching} onClick={() => void flow.acceptWishMatch()}>
+                  {WISHLIST_COPY.matchAccept}
+                </Button>
+                <Button type="button" variant="ghost" disabled={state.wishMatch.attaching} onClick={flow.dismissWishMatch}>
+                  {WISHLIST_COPY.matchDecline}
+                </Button>
+              </div>
+            </div>
+          )}
           {/* La bannière ne dit que du VRAI (#160) : « ta bibliothèque » =
               l'inventaire (règle partagée isInInventory), plus jamais la simple
               existence d'une fiche. Fiche connue hors inventaire et jamais lue
@@ -103,10 +121,13 @@ export function BookFlowSteps({ flow }: { flow: BookFlow }) {
             )
           )}
           <BookActionSheet
+            // Le livre de l'envie remplace le livre scanné (#393) : la feuille
+            // repart de SES valeurs (titre, catégorie), pas de celles du scan.
+            key={state.isInLibrary ? "library" : "scan"}
             book={state.book}
             scannedCode={state.scannedCode}
             isRereadingPrompt={state.wasFinished ?? false}
-            isSubmitting={false}
+            isSubmitting={state.wishMatch?.attaching === true}
             onStartReading={(input, date) => performAction(startReading, input, date, "Lecture commencée !")}
             onPurchase={(input, date) =>
               performAction(recordPurchase, input, date, `Achat enregistré (−${PENALTY_POINTS}, effaçable).`)

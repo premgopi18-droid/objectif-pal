@@ -5,7 +5,7 @@ import { BookCover } from "@/components/book-cover";
 import { CategoryPicker } from "@/components/category-picker";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { displayableIssueNumber, formatBookSubtitle } from "@/lib/books/format";
+import { formatBookSubtitle } from "@/lib/books/format";
 import { localToday } from "@/lib/dates";
 import { WISHLIST_COPY } from "@/lib/wishlist/copy";
 import {
@@ -18,6 +18,7 @@ import {
   type SheetIntent,
 } from "./sheet-intents";
 import type { BookInput } from "@/lib/books/actions";
+import { bookInputOf, defaultTitleOf } from "./book-flow-state";
 import type { ResolvedBook } from "@/lib/resolution/types";
 import type { BookCategory } from "@/lib/scoring/types";
 
@@ -79,11 +80,7 @@ export function BookActionSheet({
   onCancel,
   isSubmitting,
 }: BookActionSheetProps) {
-  // Sans numéro affichable (dont le « [nn] » GCD, issue #58) : la série seule —
-  // plus jamais de « #[nn] » ni de « #? » qui partirait en base dans le titre.
-  const issueNumber = displayableIssueNumber(book.issueNumber);
-  const defaultTitle = book.title ?? (book.seriesName ? (issueNumber ? `${book.seriesName} #${issueNumber}` : book.seriesName) : "");
-  const [title, setTitle] = useState(defaultTitle);
+  const [title, setTitle] = useState(() => defaultTitleOf(book));
   const [category, setCategory] = useState<BookCategory>(book.suggestedCategory);
   const [date, setDate] = useState(localToday());
   // L'étagère d'avant l'app n'a pas de date connue (#101). On ne l'invente pas :
@@ -112,23 +109,7 @@ export function BookActionSheet({
   const dateFloor = dateFloorOf(intent, localToday());
   const dateTooEarly = dateFloor !== null && date !== "" && date < dateFloor;
 
-  const buildInput = (): BookInput => ({
-    title,
-    seriesName: book.seriesName,
-    issueNumber: book.issueNumber,
-    authors: book.authors,
-    publisher: book.publisher,
-    pageCount: book.pageCount,
-    publishedDate: book.publishedDate,
-    coverUrl: book.coverUrl,
-    category,
-    barcodeRaw: scannedCode ?? book.barcode,
-    barcodeType: book.barcodeType,
-    isbn: book.isbn,
-    metadataSource: book.source,
-    metadataSourceId: book.sourceId,
-    seriesRef: book.seriesRef,
-  });
+  const buildInput = (): BookInput => bookInputOf(book, scannedCode, { title, category });
 
   /** L'intention choisie → l'action serveur existante. Switch exhaustif : une 6ᵉ intention sans branche casse le build. */
   const submit = () => {

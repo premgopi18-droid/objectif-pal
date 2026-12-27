@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { BookInput, ScanActionResult } from "@/lib/books/actions";
 import {
+  adoptScannedCode,
   findOrCreateBook,
   loadPileFacts,
   purchaseBook,
@@ -13,6 +14,7 @@ import {
 } from "@/lib/books/book-writes";
 import { GENERIC_ERROR_MESSAGE } from "@/lib/books/errors";
 import type { JournalActionResult } from "@/lib/books/journal-actions";
+import { findBookInLibrary, type LibraryMatch } from "@/lib/books/library-lookup";
 import { isInInventory } from "@/lib/library/derive-library";
 import { appCurrentMonth } from "@/lib/dates";
 import { getSessionOrError } from "@/lib/supabase/server";
@@ -163,4 +165,52 @@ export async function purchaseWish(wishId: string, purchasedAt: string): Promise
   const purchase = await purchaseBook(supabase, user.id, wish.book_id, date);
   if ("error" in purchase) return { ok: false, error: purchase.error };
   return { ok: true, bookId: wish.book_id, bookAlreadyExisted: true, purchaseId: purchase.purchaseId };
+}
+
+/**
+ * « Oui, c'est elle » (#393) : le livre d'une envie SANS code reçoit le code
+ * scanné (`adoptScannedCode`, la règle de `merge_books`). L'envie reste
+ * OUVERTE — le geste choisi ensuite dans la feuille (acheter, posséder…)
+ * trouve désormais ce livre par son code et la clôt, comme pour toute envie.
+ *
+ * Rend le livre tel que le scan le retrouverait (`findBookInLibrary`) : la
+ * feuille se rouvre sur LUI, avec ses faits (déjà lu, envie active).
+ */
+export async function attachScanToWish(
+  wishId: string,
+  input: BookInput,
+): Promise<{ ok: true; match: LibraryMatch } | { ok: false; error: string }> {
+  const session = await getSessionOrError();
+  if (!session) return { ok: false, error: "Authentification requise." };
+  const { supabase, user } = session;
+
+  const validationError = validateBook(input);
+  if (validationError) return { ok: false, error: validationError };
+  const { barcodeRaw } = input;
+  if (barcodeRaw === null) return { ok: false, error: WISHLIST_COPY.matchUnavailable };
+
+  const { data: wish, error } = await supabase
+    .from("wishlist_items")
+    .select("book_id")
+    .eq("id", wishId)
+    .eq("user_id", user.id)
+    .is("closed_at", null)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (error) {
+    console.error("[wishlist] attachScanToWish:", error.message);
+    return { ok: false, error: GENERIC_ERROR_MESSAGE };
+  }
+  if (!wish) return { ok: false, error: WISHLIST_COPY.matchUnavailable };
+
+  const adopted = await adoptScannedCode(supabase, user.id, wish.book_id, { ...input, barcodeRaw });
+  if (!adopted.ok) {
+    if (adopted.reason === "code-taken") return { ok: false, error: WISHLIST_COPY.matchCodeTaken };
+    if (adopted.reason === "not-codeless") return { ok: false, error: WISHLIST_COPY.matchUnavailable };
+    return { ok: false, error: GENERIC_ERROR_MESSAGE };
+  }
+
+  revalidatePath("/bibliotheque");
+  const match = await findBookInLibrary(supabase, user.id, barcodeRaw);
+  return match ? { ok: true, match } : { ok: false, error: GENERIC_ERROR_MESSAGE };
 }

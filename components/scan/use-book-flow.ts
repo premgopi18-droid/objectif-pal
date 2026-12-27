@@ -6,12 +6,23 @@ import type { ManualEntryInitialValues } from "@/components/scan/manual-entry-fo
 import type { BookInput, ScanActionResult } from "@/lib/books/actions";
 import { adoptResolvedCover, adoptResolvedPublishedDate } from "@/lib/books/cover-adopt-actions";
 import { FUTURE_DATE_MESSAGE, NETWORK_ERROR_MESSAGE } from "@/lib/books/errors";
+import { attachScanToWish } from "@/lib/books/wishlist-actions";
 import { CATALOG_COPY } from "@/lib/catalog/copy";
 import type { CatalogSeries } from "@/lib/catalog/types";
 import { localToday } from "@/lib/dates";
 import { LOOKUP_RATE_LIMIT_MESSAGE } from "@/lib/resolution/lookup-rate-limit";
 import type { ResolvedBook, ScanLookupResult } from "@/lib/resolution/types";
-import { manualValuesOf, stepAfterLookup, type BookFlowDoor, type BookFlowState, type ManualStep } from "./book-flow-state";
+import {
+  bookInputOf,
+  defaultTitleOf,
+  manualValuesOf,
+  stepAfterLookup,
+  stepAfterWishAttach,
+  type BookFlowDoor,
+  type BookFlowState,
+  type ManualStep,
+  type SheetStep,
+} from "./book-flow-state";
 
 export type { BookFlowState, ManualStep, SheetStep } from "./book-flow-state";
 
@@ -284,6 +295,48 @@ export function useBookFlow({ onSaved, door = "scan" }: { onSaved?: () => void; 
     setState({ step: "sheet", book: manualInputToBook(input), scannedCode: input.barcodeRaw });
   }, []);
 
+  /** « Non » (#393) : la proposition s'efface, le livre scanné sera une fiche à part — comme avant. */
+  const dismissWishMatch = useCallback(() => {
+    setState((previous) => (previous.step === "sheet" && previous.wishMatch ? { ...previous, wishMatch: undefined } : previous));
+  }, []);
+
+  /**
+   * « Oui, c'est elle » (#393) : le livre de l'envie reçoit le code, PUIS la
+   * feuille se rouvre sur lui — le geste choisi ensuite le trouve par ce code
+   * et clôt l'envie. Pas d'optimisme ici : un geste lancé avant la réponse
+   * créerait la seconde fiche qu'on évite, la feuille attend donc (`attaching`).
+   * Refus du serveur : la proposition tombe, l'erreur dit que le livre sera noté
+   * à part. Une réponse qui arrive sur une autre feuille est ignorée.
+   */
+  const acceptWishMatch = useCallback(async () => {
+    if (state.step !== "sheet" || !state.wishMatch || state.wishMatch.attaching) return;
+    const sheet = state;
+    const proposal = state.wishMatch;
+    const code = sheet.scannedCode ?? sheet.book.barcode;
+    if (code === null) return;
+    const isSameProposal = (previous: BookFlowState): previous is SheetStep =>
+      previous.step === "sheet" && previous.scannedCode === sheet.scannedCode && previous.wishMatch?.wishId === proposal.wishId;
+    setState((previous) =>
+      isSameProposal(previous) ? { ...previous, error: undefined, wishMatch: { ...proposal, attaching: true } } : previous,
+    );
+    // Le titre et la catégorie de l'envie font foi (la règle de merge_books) :
+    // ceux de l'input ne servent qu'à la validation.
+    const input = bookInputOf(sheet.book, sheet.scannedCode, {
+      title: defaultTitleOf(sheet.book) || proposal.title,
+      category: sheet.book.suggestedCategory,
+    });
+    let result: Awaited<ReturnType<typeof attachScanToWish>>;
+    try {
+      result = await attachScanToWish(proposal.wishId, input);
+    } catch {
+      result = { ok: false, error: NETWORK_ERROR_MESSAGE };
+    }
+    setState((previous) => {
+      if (!isSameProposal(previous)) return previous;
+      return result.ok ? stepAfterWishAttach(previous, result.match, code) : { ...previous, wishMatch: undefined, error: result.error };
+    });
+  }, [state]);
+
   // `D` couvre les deux familles de gestes : ceux qui EXIGENT une date (lecture,
   // achat) et ceux de #101 où elle est facultative (« je possède », « déjà lu »
   // — l'étagère d'avant n'a pas de date connue, et on ne l'invente pas).
@@ -382,6 +435,8 @@ export function useBookFlow({ onSaved, door = "scan" }: { onSaved?: () => void; 
     openManual,
     submitManual,
     performAction,
+    acceptWishMatch,
+    dismissWishMatch,
   };
 }
 
