@@ -7,6 +7,7 @@ import {
   loadPileFacts,
   purchaseBook,
   scheduleManualEntryCache,
+  UNIQUE_VIOLATION,
   validateBook,
   validateDate,
 } from "@/lib/books/book-writes";
@@ -23,9 +24,6 @@ import { SHEET_WISH_ORIGINS, WISHLIST_COPY, type SheetWishOrigin } from "@/lib/w
  * par `user_id` en plus (défense en profondeur, #377).
  */
 
-/** La violation de l'index unique partiel : une envie déjà active pour ce livre (course entre deux taps). */
-const UNIQUE_VIOLATION = "23505";
-
 /** « ♡ Envie » — depuis la feuille du scan, de la recherche ou de la saisie. */
 export async function recordWish(input: BookInput, wishedAt: string, origin: SheetWishOrigin): Promise<ScanActionResult> {
   const session = await getSessionOrError();
@@ -36,8 +34,11 @@ export async function recordWish(input: BookInput, wishedAt: string, origin: She
   if (invalid) return { ok: false, error: invalid };
   const date = validateDate(wishedAt);
   if (!date) return { ok: false, error: "Date invalide." };
-  // L'origine vient du client : seules celles des portes livrées entrent (`import`
-  // est exclue du compteur — un client ne doit pas pouvoir s'en servir pour y échapper, ni l'inverse).
+  // L'origine vient du client : seules celles des portes livrées entrent ici. Limite
+  // assumée (review #394, N2) : la RLS laisse un compte écrire ses propres envies par
+  // PostgREST, `origin` compris — sans enjeu tant que « J'ai résisté » reste hors de
+  // l'agrégat du cercle (§4.22) ; à verrouiller (trigger ou GRANT par colonnes) le jour
+  // où il y entre.
   if (!SHEET_WISH_ORIGINS.includes(origin)) return { ok: false, error: GENERIC_ERROR_MESSAGE };
 
   const book = await findOrCreateBook(supabase, user.id, input);
@@ -83,10 +84,31 @@ export async function dropWish(wishId: string): Promise<JournalActionResult> {
   return { ok: true };
 }
 
-/** « Annuler » après « Retirer » : seule une envie RETIRÉE se rouvre — jamais une achetée ou possédée. */
+/**
+ * « Annuler » après « Retirer » : seule une envie RETIRÉE se rouvre — jamais une
+ * achetée ou possédée — et jamais sur un livre devenu à soi entre-temps (review
+ * #394, N3) : la même règle d'inventaire que `recordWish`.
+ */
 export async function restoreWish(wishId: string): Promise<JournalActionResult> {
   const session = await getSessionOrError();
   if (!session) return { ok: false, error: "Authentification requise." };
+
+  const { data: wish, error: readError } = await session.supabase
+    .from("wishlist_items")
+    .select("book_id")
+    .eq("id", wishId)
+    .eq("user_id", session.user.id)
+    .eq("close_reason", "dropped")
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (readError) {
+    console.error("[wishlist] restoreWish (lecture):", readError.message);
+    return { ok: false, error: GENERIC_ERROR_MESSAGE };
+  }
+  if (!wish) return { ok: false, error: WISHLIST_COPY.noLongerListed };
+  const facts = await loadPileFacts(session.supabase, session.user.id, wish.book_id);
+  if ("error" in facts) return { ok: false, error: facts.error };
+  if (isInInventory(facts)) return { ok: false, error: WISHLIST_COPY.alreadyOwned };
 
   const { error, count } = await session.supabase
     .from("wishlist_items")

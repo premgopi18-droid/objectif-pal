@@ -1,4 +1,5 @@
 import { compareText } from "@/lib/locale";
+import type { ReadingRow } from "@/lib/pal/derive-pal";
 import type { Database } from "@/lib/supabase/database.types";
 
 /**
@@ -14,7 +15,7 @@ export type WishlistRow = Pick<Tables["wishlist_items"]["Row"], "id" | "origin" 
   books: Pick<
     Tables["books"]["Row"],
     "id" | "title" | "series_name" | "issue_number" | "category" | "cover_url" | "authors" | "publisher" | "deleted_at"
-  > | null;
+  > & { readings: ReadingRow[] | null } | null;
 };
 
 export type WishEntry = {
@@ -29,6 +30,8 @@ export type WishEntry = {
   publisher: string | null;
   origin: Tables["wishlist_items"]["Row"]["origin"];
   wishedAt: string;
+  /** Les lectures de la fiche, toutes (le calcul du coût d'achat filtre les supprimées). */
+  readings: ReadingRow[];
 };
 
 /** Les envies ouvertes, d'une fiche vivante : le repérage le plus récent en tête, puis le titre. */
@@ -51,6 +54,7 @@ export function deriveWishlist(rows: readonly WishlistRow[]): WishEntry[] {
           publisher: book.publisher,
           origin: row.origin,
           wishedAt: row.wished_at,
+          readings: book.readings ?? [],
         },
       ];
     })

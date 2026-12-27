@@ -9,6 +9,7 @@ import { GENERIC_ERROR_MESSAGE } from "@/lib/books/errors";
 import { manualEntryToCacheEntry } from "@/lib/books/manual-cache";
 import { normalizePartialDate } from "@/lib/books/published-date";
 import { isValidIsoDate } from "@/lib/dates";
+import { isInInventory } from "@/lib/library/derive-library";
 import type { OwnershipRow, ReadingRow } from "@/lib/pal/derive-pal";
 import { RAW_BARCODE_PATTERN } from "@/lib/resolution/barcode-router";
 import { createCacheProvider } from "@/lib/resolution/providers/cache";
@@ -27,6 +28,9 @@ import type { createServerSupabaseClient } from "@/lib/supabase/server";
  */
 
 export type SessionSupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>;
+
+/** Le code Postgres d'une violation d'unicité — l'index « une envie ouverte par livre » le lève. */
+export const UNIQUE_VIOLATION = "23505";
 
 const BARCODE_PREFIX_LENGTH = 12;
 
@@ -285,4 +289,114 @@ export async function purchaseBook(
   revalidatePath("/bilan");
   revalidatePath("/bibliotheque"); // l'achat fait entrer le livre dans la pile (volet Pile), et sort l'envie
   return { purchaseId: inserted.id };
+}
+
+/**
+ * L'inverse de `purchaseBook` pour l'envie (#384, review #394 I1) : « Je ne l'ai
+ * pas acheté » (ou « Annuler » juste après) défait l'achat — l'envie qu'il avait
+ * close ne doit pas disparaître avec lui. Si le livre n'est plus à soi, elle se
+ * ROUVRE ; s'il l'est encore (une possession déclarée à côté), elle reste close,
+ * mais pour la bonne raison (`owned`) et sans pointer un achat supprimé.
+ *
+ * Jamais bloquant, comme `closeActiveWish` : l'achat est déjà annulé. Une autre
+ * envie ouverte entre-temps (index unique) laisse celle-ci close.
+ */
+export async function reopenWishOfUndonePurchase(
+  supabase: SessionSupabaseClient,
+  userId: string,
+  purchaseId: string,
+): Promise<void> {
+  const { data: wish, error } = await supabase
+    .from("wishlist_items")
+    .select("id, book_id")
+    .eq("user_id", userId)
+    .eq("purchase_id", purchaseId)
+    .eq("close_reason", "purchased")
+    .is("deleted_at", null)
+    .limit(1)
+    .maybeSingle();
+  if (error) {
+    console.error("[wishlist] reopenWishOfUndonePurchase:", error.message);
+    return;
+  }
+  if (!wish) return;
+
+  const facts = await loadPileFacts(supabase, userId, wish.book_id);
+  if ("error" in facts) return;
+  const stillOwned = isInInventory(facts);
+  const { error: updateError } = await supabase
+    .from("wishlist_items")
+    .update(
+      stillOwned
+        ? { close_reason: "owned", purchase_id: null }
+        : { closed_at: null, close_reason: null, purchase_id: null },
+    )
+    .eq("id", wish.id)
+    .eq("user_id", userId);
+  if (updateError && updateError.code !== UNIQUE_VIOLATION) {
+    console.error("[wishlist] reopenWishOfUndonePurchase (mise à jour):", updateError.message);
+  }
+}
+
+/**
+ * Le livre-erreur qui était une envie (#384, review #394 I1) : « Retirer de ma
+ * bibliothèque » sur un livre sans trace, ou « je me suis trompé » en rafale,
+ * défait une acquisition — si elle avait clos une envie (ou si l'envie est
+ * encore ouverte), le livre ne disparaît pas : il RETOURNE sur la liste.
+ *
+ * Le geste d'acquisition est défait (possessions et achats du livre supprimés
+ * en douceur — un livre-envie n'en a aucun d'avant : noter une envie exige
+ * qu'il soit hors inventaire), l'envie se rouvre, la fiche reste. Un livre LU
+ * n'est pas une acquisition erronée : il garde le chemin ordinaire (`none`).
+ * Rejouable : un échec à mi-chemin se reprend au tap suivant.
+ */
+export async function returnBookToWishlist(
+  supabase: SessionSupabaseClient,
+  userId: string,
+  bookId: string,
+): Promise<"returned" | "none" | { error: string }> {
+  const { data: wish, error } = await supabase
+    .from("wishlist_items")
+    .select("id, closed_at")
+    .eq("user_id", userId)
+    .eq("book_id", bookId)
+    .is("deleted_at", null)
+    .or("closed_at.is.null,close_reason.in.(owned,purchased)")
+    // L'ouverte d'abord (null en tête), sinon la plus récemment close.
+    .order("closed_at", { ascending: false, nullsFirst: true })
+    .limit(1)
+    .maybeSingle();
+  if (error) {
+    console.error("[wishlist] returnBookToWishlist:", error.message);
+    return { error: GENERIC_ERROR_MESSAGE };
+  }
+  if (!wish) return "none";
+
+  const facts = await loadPileFacts(supabase, userId, bookId);
+  if ("error" in facts) return facts;
+  if (facts.readings.some((reading) => reading.deleted_at === null)) return "none";
+
+  const now = new Date().toISOString();
+  const [purchases, ownerships] = await Promise.all([
+    supabase.from("purchases").update({ deleted_at: now }).eq("user_id", userId).eq("book_id", bookId).is("deleted_at", null),
+    supabase.from("ownerships").update({ deleted_at: now }).eq("user_id", userId).eq("book_id", bookId).is("deleted_at", null),
+  ]);
+  const undoFailure = purchases.error ?? ownerships.error;
+  if (undoFailure) {
+    console.error("[wishlist] returnBookToWishlist (acquisition):", undoFailure.message);
+    return { error: GENERIC_ERROR_MESSAGE };
+  }
+
+  if (wish.closed_at !== null) {
+    const { error: reopenError } = await supabase
+      .from("wishlist_items")
+      .update({ closed_at: null, close_reason: null, purchase_id: null })
+      .eq("id", wish.id)
+      .eq("user_id", userId);
+    if (reopenError) {
+      console.error("[wishlist] returnBookToWishlist (réouverture):", reopenError.message);
+      return { error: GENERIC_ERROR_MESSAGE };
+    }
+  }
+  return "returned";
 }

@@ -1657,31 +1657,50 @@ arbitrages d'origine sont au §12.
 - **RLS « own »** : le livre ET l'achat liés doivent être à soi, et l'achat du même livre. Pas de DELETE : la
   suppression de compte cascade, le reste est soft delete. Le cloisonnement est prouvé en CI (test d'isolation
   étendu).
+  - Correctif `20261228130100` (review #394) : dans la sous-requête sur `purchases`, un `book_id` non qualifié se
+    résolvait sur `purchases` elle-même, et « du même livre » ne vérifiait rien. Les colonnes de la ligne
+    protégée sont désormais qualifiées (`wishlist_items.…`). Le test d'intégration le prouve contre la prod.
 - **`merge_books`** porte les envies :
   - deux envies ouvertes → la plus ancienne date survit sur le livre gardé ;
   - toutes passent au livre gardé ;
-  - si celui-ci est possédé, son envie se clôt `owned`.
+  - si celui-ci est possédé (une possession ouverte, ou un achat sans cession), son envie se clôt `owned`.
 
-  C'est ce qui permettra au rapprochement S1 (#393) de fermer l'envie en fusionnant.
+  Le SQL ne reprend pas le filet #117 du rachat après cession : c'est un cas rare, sans perte, et l'envie se
+  retire d'un tap. C'est ce qui permettra au rapprochement S1 (#393) de fermer l'envie en fusionnant.
 - **Retirer une fiche** de la Biblio (`softDeleteBook`) retire aussi ses envies.
 
 **Les gestes** (PR A) :
-- **« ♡ Envie · je résiste »**, 7ᵉ intention de la feuille d'actions (`components/scan/sheet-intents.ts`), au scan
+- **« ♡ Envie · je résiste »**, 6ᵉ intention de la feuille d'actions (`components/scan/sheet-intents.ts`), au scan
   comme dans la loupe. Elle a sa date du jour, modifiable, et son bouton « Noter sur ma liste ♡ ».
   - L'origine vient de la porte : la saisie à la main donne `manual`, la loupe `title_search`, le Scanner `scan`
     (`wishOriginOf`).
   - Un livre déjà dans l'inventaire refuse l'envie (« tu l'as déjà »), une envie déjà ouverte aussi.
 - **« ♡ Sur ta liste d'envies — c'est le moment de l'acheter ? »** s'affiche au scan d'un livre déjà en envie,
-  sauf quand le bandeau « déjà dans ta bibliothèque » s'applique. La recherche « déjà à toi »
+  sauf quand le bandeau « déjà dans ta bibliothèque » s'applique. Pour un emprunt lu puis convoité, l'envie
+  passe avant « Tu l'as déjà lu ». La recherche « déjà à toi »
   (`library-lookup.ts`) remonte `isWished`.
 - **Acquérir clôt l'envie** :
   - **acheter** (feuille, ou « J'achète » de la liste) la clôt `purchased` et la relie à l'achat
     (`purchaseBook`, `lib/books/book-writes.ts`, partagé par la feuille et la liste) ;
   - **« je possède »** et **« possédé, déjà lu »** la closent `owned` (tranché par Prem le 27/12/2026) ;
   - un emprunt ne la clôt pas : on peut lire un livre emprunté et le vouloir encore.
+- **Défaire une acquisition rend l'envie** (review #394, I1) : une envie ne se perd jamais en silence.
+  - **« Je ne l'ai pas acheté »** (ou « Annuler » juste après l'achat) rouvre l'envie que l'achat avait close.
+    Si le livre est encore à soi par une possession déclarée, l'envie reste close, mais comme `owned`.
+  - **« Retirer de ma bibliothèque »** sur un livre sans trace, ou « je me suis trompé » en rafale : si
+    l'acquisition défaite avait clos une envie (`owned` ou `purchased`), le livre ne disparaît pas.
+    - Ses possessions et ses achats sont supprimés en douceur. Un livre-envie n'en a aucun d'avant : noter une
+      envie exige d'être hors inventaire.
+    - L'envie se rouvre, et un toast dit « il retourne sur ta liste d'envies ».
+    - Un livre LU garde le chemin ordinaire.
+  - **« Annuler » après « Retirer »** ne rouvre qu'une envie `dropped`, et jamais sur un livre devenu à soi
+    entre-temps.
 - **Le segment « Envies » de la Biblio** (`/bibliotheque?vue=envies`) liste les envies ouvertes, le repérage le
   plus récent d'abord (`deriveWishlist`, pur). Chaque ligne a deux gestes :
-  - **« J'achète »** : la date d'achat, la pénalité annoncée, et l'achat clôt l'envie ;
+  - **« J'achète »** : la date d'achat, puis le coût **réel** annoncé et l'achat qui clôt l'envie. Le coût vient
+    des lectures de la fiche, par les règles partagées (`wishPurchaseOutcome`) : la pile par `isBookInPile`, le
+    malus par la règle 3 (`isPurchasePenalized`). Un emprunt lu avant n'entre pas en pile, et une fin datée du
+    mois ou d'avant efface le −1 ;
   - **« Retirer »** : clôture `dropped`, avec un toast « Annuler » qui la rouvre (`restoreWish`, une envie
     `dropped` seulement).
 - **Une envie n'est pas de l'inventaire.** Une fiche qui n'a qu'une envie n'est ni dans la Pile, ni dans

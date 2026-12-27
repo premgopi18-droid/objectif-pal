@@ -10,22 +10,28 @@ import { FUTURE_DATE_MESSAGE, NETWORK_ERROR_MESSAGE } from "@/lib/books/errors";
 import { formatBookSubtitle } from "@/lib/books/format";
 import { dropWish, purchaseWish, restoreWish } from "@/lib/books/wishlist-actions";
 import { localToday } from "@/lib/dates";
-import { SCORING_SCALE } from "@/lib/scoring/scale";
 import type { WishEntry } from "@/lib/wishlist/derive-wishlist";
-import { WISH_ORIGIN_LABELS, WISHLIST_COPY, wishCountLabel, wishPurchasedMessage } from "@/lib/wishlist/copy";
+import {
+  WISH_ORIGIN_LABELS,
+  WISHLIST_COPY,
+  wishCountLabel,
+  wishDropAriaLabel,
+  wishPurchaseAriaLabel,
+  wishPurchaseConfirmLabel,
+  wishPurchasedMessage,
+} from "@/lib/wishlist/copy";
+import { wishPurchaseOutcome } from "@/lib/wishlist/purchase-outcome";
 
 /**
  * Le segment « Envies » de la Biblio (#384, specs §4.22) : ce qu'on convoite,
- * hors pile, hors barème. Deux gestes par envie — « J'achète » (la même fiche
- * entre dans la pile, −1 normal) et « Retirer » (avec « Annuler »).
+ * hors pile, hors barème. Deux gestes par envie — « J'achète » (la même fiche,
+ * son coût réel annoncé : pile et malus selon ses lectures) et « Retirer »
+ * (avec « Annuler »).
  *
  * OPTIMISTE, comme le reste de l'app (#330) : la ligne disparaît au tap et
  * revient si le serveur refuse ; l'action revalide la page, la liste serveur
  * prend ensuite le relais.
  */
-
-/** Le malus affiché vient du barème — jamais recopié en dur (CLAUDE.md). */
-const PENALTY_POINTS = Math.abs(SCORING_SCALE.unreadPurchasePenalty);
 
 type ListToast = { message: string; action?: { label: string; onClick: () => void } };
 
@@ -38,7 +44,15 @@ async function settle<T extends { ok: boolean }>(action: () => Promise<T>): Prom
   }
 }
 
-function PurchaseForm({ onConfirm, onCancel }: { onConfirm: (date: string) => void; onCancel: () => void }) {
+function PurchaseForm({
+  readings,
+  onConfirm,
+  onCancel,
+}: {
+  readings: WishEntry["readings"];
+  onConfirm: (date: string) => void;
+  onCancel: () => void;
+}) {
   const [date, setDate] = useState(localToday());
   return (
     <form
@@ -61,7 +75,7 @@ function PurchaseForm({ onConfirm, onCancel }: { onConfirm: (date: string) => vo
       </label>
       <div className="flex gap-2">
         <Button type="submit" variant="grad" disabled={!date}>
-          {`${WISHLIST_COPY.purchaseConfirm} · −${PENALTY_POINTS}`}
+          {date ? wishPurchaseConfirmLabel(wishPurchaseOutcome(readings, date)) : WISHLIST_COPY.purchaseConfirm}
         </Button>
         <Button type="button" variant="ghost" onClick={onCancel}>
           {WISHLIST_COPY.cancel}
@@ -109,7 +123,7 @@ export function WishlistView({ entries }: { entries: WishEntry[] }) {
     }
   };
 
-  const purchase = async (wishId: string, date: string) => {
+  const purchase = async ({ wishId, readings }: WishEntry, date: string) => {
     // Garde « pas de date future » : le max de l'input ne bloque pas une valeur tapée à la main.
     if (date > localToday()) {
       setError(FUTURE_DATE_MESSAGE);
@@ -118,7 +132,7 @@ export function WishlistView({ entries }: { entries: WishEntry[] }) {
     setError(null);
     setBuyingId(null);
     hide(wishId);
-    setToast({ message: wishPurchasedMessage(PENALTY_POINTS) });
+    setToast({ message: wishPurchasedMessage(wishPurchaseOutcome(readings, date)) });
     const result = await settle(() => purchaseWish(wishId, date));
     if (!result.ok) {
       show(wishId);
@@ -164,6 +178,7 @@ export function WishlistView({ entries }: { entries: WishEntry[] }) {
                         type="button"
                         variant="ghost"
                         aria-expanded={buyingId === entry.wishId}
+                        aria-label={wishPurchaseAriaLabel(entry.title)}
                         onClick={() => setBuyingId((current) => (current === entry.wishId ? null : entry.wishId))}
                       >
                         {WISHLIST_COPY.purchaseCta}
@@ -171,6 +186,7 @@ export function WishlistView({ entries }: { entries: WishEntry[] }) {
                       <button
                         type="button"
                         onClick={() => void drop(entry.wishId)}
+                        aria-label={wishDropAriaLabel(entry.title)}
                         className="min-h-11 px-2 text-xs text-ink3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
                       >
                         {WISHLIST_COPY.dropCta}
@@ -179,7 +195,11 @@ export function WishlistView({ entries }: { entries: WishEntry[] }) {
                   }
                 />
                 {buyingId === entry.wishId && (
-                  <PurchaseForm onConfirm={(date) => void purchase(entry.wishId, date)} onCancel={() => setBuyingId(null)} />
+                  <PurchaseForm
+                    readings={entry.readings}
+                    onConfirm={(date) => void purchase(entry, date)}
+                    onCancel={() => setBuyingId(null)}
+                  />
                 )}
               </li>
             ))}

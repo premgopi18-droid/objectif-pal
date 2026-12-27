@@ -22,6 +22,7 @@ import {
 } from "@/lib/books/series-align";
 import { localToday } from "@/lib/dates";
 import { OWN_BOOKS_SEARCH_PLACEHOLDER } from "@/lib/search/copy";
+import { WISHLIST_COPY } from "@/lib/wishlist/copy";
 import { buildSearchIndex, OWN_BOOK_SEARCH_FIELDS, searchIndex } from "@/lib/search/entry-search";
 import {
   sortLibraryEntries,
@@ -167,7 +168,12 @@ export function LibraryView({ entries: serverEntries, focusBookId = null }: Libr
           window.confirm(
             `Retirer « ${entry.title} » de ta bibliothèque ? Il n'a ni lecture ni achat — il disparaîtra, et le rescanner le fera revenir.`,
           ),
-        action: () => softDeleteBook(entry.bookId),
+        action: async () => {
+          const result = await softDeleteBook(entry.bookId);
+          // Le livre-envie ne disparaît pas : il retourne sur la liste (#384) — on le dit.
+          if (result.ok && result.backToWishlist) setToastMessage(WISHLIST_COPY.backToWishlist);
+          return result;
+        },
       };
     }
     // Garde-fou achat (#114) : la cession ne touche jamais un achat — s'il

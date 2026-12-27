@@ -91,7 +91,8 @@ export function BookFlowSteps({ flow }: { flow: BookFlow }) {
               existence d'une fiche. Fiche connue hors inventaire et jamais lue
               (emprunt écarté, cédé sans lecture) → AUCUNE bannière : le
               pré-remplissage est un service silencieux, pas un statut. */}
-          {state.isInLibrary && (state.isOwned || state.wasFinished) ? (
+          {/* Un emprunt lu, puis convoité (review #394, N4) : l'envie l'emporte sur « déjà lu » — on est en librairie. */}
+          {state.isInLibrary && (state.isOwned || (state.wasFinished && !state.isWished)) ? (
             <p className="rounded-card border border-amber/40 bg-amber/10 p-3 text-sm text-ink">
               {state.wasFinished ? "Tu l'as déjà lu — tu le relis ?" : "Déjà dans ta bibliothèque — tes infos sont pré-remplies."}
             </p>

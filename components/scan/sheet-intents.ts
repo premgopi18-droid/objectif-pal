@@ -94,7 +94,7 @@ export const SHEET_INTENTS: Record<SheetIntent, SheetIntentConfig> = {
   wish: {
     label: "♡ Envie · je résiste",
     hint: "Sur ta liste, sans l'acheter — hors pile, hors barème",
-    note: "0 point. Repérée ce mois-ci et pas achetée à la fin du mois : elle compte dans « J'ai résisté ».",
+    note: "0 point : ni pile, ni barème. Elle t'attend dans la Biblio, segment « Envies ».",
     dateLabel: "Repéré le",
     dateOptional: false,
     cta: "Noter sur ma liste ♡",

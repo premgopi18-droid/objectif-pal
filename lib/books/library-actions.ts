@@ -16,6 +16,10 @@ import type { SeriesAlignProposal } from "@/lib/books/series-align";
 import { userFacingSqlError } from "@/lib/supabase/user-facing-sql-error";
 import { parseVolumeNumber } from "@/lib/resolution/volume-number";
 import { findOrCreateSeriesId } from "@/lib/series/link";
+import { returnBookToWishlist } from "@/lib/books/book-writes";
+
+/** « Retirer » d'un livre-erreur : `backToWishlist` dit qu'il est retourné sur la liste d'envies (#384). */
+export type RemoveBookResult = { ok: true; backToWishlist: boolean } | { ok: false; error: string };
 
 /**
  * « Retirer de la bibliothèque » (issue #49) — suppression douce du LIVRE
@@ -26,10 +30,23 @@ import { findOrCreateSeriesId } from "@/lib/series/link";
  * son historique (résurrection #10, `mergeBookFieldsOnRescan`), photo de
  * couverture comprise (l'objet Storage n'est pas touché — rien n'est jamais
  * effacé, specs §7).
+ *
+ * Sauf le livre-envie (#384, review #394 I1) : si l'acquisition défaite avait
+ * clos une envie, le livre retourne sur la liste au lieu de disparaître
+ * (`returnBookToWishlist`) — l'envie ne se perd jamais en silence.
  */
-export async function softDeleteBook(bookId: string): Promise<JournalActionResult> {
+export async function softDeleteBook(bookId: string): Promise<RemoveBookResult> {
   const session = await getSessionOrError();
   if (!session) return { ok: false, error: "Authentification requise." };
+
+  const wishReturn = await returnBookToWishlist(session.supabase, session.user.id, bookId);
+  if (typeof wishReturn === "object") return { ok: false, error: wishReturn.error };
+  if (wishReturn === "returned") {
+    revalidatePath("/bibliotheque");
+    revalidatePath("/journal");
+    revalidatePath("/bilan");
+    return { ok: true, backToWishlist: true };
+  }
 
   const { error, count } = await session.supabase
     .from("books")
@@ -55,8 +72,9 @@ export async function softDeleteBook(bookId: string): Promise<JournalActionResul
     .is("deleted_at", null);
   if (ownershipError) console.error("[library] softDeleteBook (possession):", ownershipError.message);
 
-  // Son envie aussi (#384) : un livre retiré ne reste pas sur la liste, et ne
-  // reviendrait pas en douce à sa résurrection par un rescan.
+  // Ses envies closes aussi (#384 — une ouverte, ou close par l'acquisition, a
+  // pris le chemin du retour ci-dessus) : rien ne reviendrait en douce à la
+  // résurrection du livre par un rescan.
   const { error: wishError } = await session.supabase
     .from("wishlist_items")
     .update({ deleted_at: new Date().toISOString() })
@@ -71,7 +89,7 @@ export async function softDeleteBook(bookId: string): Promise<JournalActionResul
   revalidatePath("/bibliotheque");
   revalidatePath("/journal");
   revalidatePath("/bilan");
-  return { ok: true };
+  return { ok: true, backToWishlist: false };
 }
 
 /**

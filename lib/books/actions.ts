@@ -9,6 +9,7 @@ import {
   validateBook,
   validateDate,
   purchaseBook,
+  reopenWishOfUndonePurchase,
   type SessionSupabaseClient,
 } from "@/lib/books/book-writes";
 import { planOwnedPastReading } from "@/lib/books/owned-past-reading-plan";
@@ -537,6 +538,9 @@ export async function softDeletePurchase(purchaseId: string): Promise<JournalAct
     return { ok: false, error: GENERIC_ERROR_MESSAGE };
   }
   if (!count) return { ok: false, error: "Achat introuvable." };
+
+  // L'envie que cet achat avait close revient sur la liste (#384, review #394 I1).
+  await reopenWishOfUndonePurchase(supabase, user.id, purchaseId);
 
   revalidatePath("/bibliotheque");
   revalidatePath("/bilan");

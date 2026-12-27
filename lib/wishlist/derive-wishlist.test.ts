@@ -17,6 +17,7 @@ const wishRow = (overrides: Partial<WishlistRow> = {}, book: Partial<NonNullable
     authors: null,
     publisher: "Dargaud",
     deleted_at: null,
+    readings: [],
     ...book,
   },
   ...overrides,
@@ -37,6 +38,7 @@ describe("deriveWishlist (#384)", () => {
         publisher: "Dargaud",
         origin: "scan",
         wishedAt: "2026-12-01",
+        readings: [],
       },
     ]);
   });
@@ -59,6 +61,12 @@ describe("deriveWishlist (#384)", () => {
       wishRow({ id: "a", wished_at: "2026-12-20" }, { title: "Élan" }),
     ]);
     expect(entries.map((entry) => entry.wishId)).toEqual(["a", "b", "old"]);
+  });
+
+  it("porte les lectures de la fiche (le coût d'achat en dépend), [] quand l'embed est vide", () => {
+    const reading = { status: "finished" as const, started_at: null, finished_at: "2026-10-01", deleted_at: null };
+    expect(deriveWishlist([wishRow({}, { readings: [reading] })])[0].readings).toEqual([reading]);
+    expect(deriveWishlist([wishRow({}, { readings: null })])[0].readings).toEqual([]);
   });
 
   it("ne mute pas les lignes reçues", () => {

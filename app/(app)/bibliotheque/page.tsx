@@ -65,12 +65,15 @@ export default async function BibliothequePage({
     // Les envies OUVERTES avec leur fiche vivante (embed plusieurs-à-un, une
     // ligne par envie). Paginé et trié sur `id` (#377) ; l'ordre d'affichage
     // vient de `deriveWishlist`. Aucune requête de plus sur la Pile ni « Tous ».
+    // Les lectures de la fiche (un emprunt lu, puis convoité) disent ce que
+    // coûterait l'achat : pile ou non, malus ou non (review #394, M2).
     const { data, error } = await fetchAllRowsOrError((from, to) =>
       supabase
         .from("wishlist_items")
         .select(
           `id, origin, wished_at, closed_at, deleted_at,
-           books!inner (id, title, series_name, issue_number, category, cover_url, authors, publisher, deleted_at)`,
+           books!inner (id, title, series_name, issue_number, category, cover_url, authors, publisher, deleted_at,
+             readings (status, started_at, finished_at, deleted_at))`,
         )
         .eq("user_id", userId)
         .is("closed_at", null)

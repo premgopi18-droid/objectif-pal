@@ -1,4 +1,7 @@
 import { pluralize } from "@/lib/locale";
+import { formatPointsLabel } from "@/lib/scoring/report-text";
+import { SCORING_SCALE } from "@/lib/scoring/scale";
+import type { WishPurchaseOutcome } from "@/lib/wishlist/purchase-outcome";
 
 /**
  * Les textes des envies (#384, specs §4.22) — le fichier de copy du domaine
@@ -28,6 +31,7 @@ export const WISHLIST_COPY = {
   intro: "Ce que tu convoites, sans l'avoir acheté : hors pile, hors barème.",
   onYourList: "♡ Sur ta liste d'envies — c'est le moment de l'acheter ?",
   loadError: "Impossible de charger tes envies — réessaie.",
+  backToWishlist: "Retiré de ta bibliothèque — il retourne sur ta liste d'envies.",
 } as const;
 
 /** Le libellé de l'origine d'une envie, sous son titre. */
@@ -42,6 +46,19 @@ export const WISH_ORIGIN_LABELS: Record<"scan" | "title_search" | "manual" | "re
 /** « 3 envies » — le compte du segment. */
 export const wishCountLabel = (count: number): string => pluralize(count, "envie");
 
-/** L'achat confirmé, avec le malus du barème (jamais recopié). */
-export const wishPurchasedMessage = (penaltyPoints: number): string =>
-  `Acheté (−${penaltyPoints}, effaçable) : il entre dans ta pile.`;
+/** Le malus du barème, formaté par la règle partagée — jamais recopié (CLAUDE.md). */
+const PENALTY_LABEL = formatPointsLabel(SCORING_SCALE.unreadPurchasePenalty);
+
+/** Le bouton de confirmation : le malus n'est annoncé que s'il s'applique (review #394, M2). */
+export const wishPurchaseConfirmLabel = (outcome: WishPurchaseOutcome): string =>
+  outcome.penalized ? `${WISHLIST_COPY.purchaseConfirm} · ${PENALTY_LABEL}` : WISHLIST_COPY.purchaseConfirm;
+
+/** L'achat confirmé : ce qu'il fait VRAIMENT à la pile et au score. */
+export const wishPurchasedMessage = (outcome: WishPurchaseOutcome): string => {
+  const pile = outcome.entersPile ? "il entre dans ta pile" : "déjà lu, il n'entre pas dans ta pile";
+  return outcome.penalized ? `Acheté : ${pile} (${PENALTY_LABEL}, effaçable).` : `Acheté : ${pile}.`;
+};
+
+/** Les noms accessibles des gestes d'une ligne — N envies, N boutons qu'un lecteur d'écran distingue (review #394, N7). */
+export const wishPurchaseAriaLabel = (title: string): string => `J'achète « ${title} »`;
+export const wishDropAriaLabel = (title: string): string => `Retirer « ${title} » de ta liste d'envies`;
