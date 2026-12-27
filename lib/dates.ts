@@ -52,9 +52,24 @@ export function formatMonthFrench(month: string): string {
   return `${FRENCH_MONTHS[Number(monthNumber) - 1]} ${year}`;
 }
 
+/** `2026-07` → `juillet` — le mois seul, quand l'année est déjà dite (la rétrospective). */
+export function formatMonthNameFrench(month: string): string {
+  return FRENCH_MONTHS[Number(month.slice(5, 7)) - 1];
+}
+
 /** Le mois calendaire local de l'appareil, `YYYY-MM`. */
 export function localCurrentMonth(): string {
   return localToday().slice(0, 7);
+}
+
+/**
+ * Le mois LOCAL (fuseau de l'APPAREIL) d'un horodatage ISO — à Paris,
+ * `2026-06-30T22:30:00Z` est en juillet. `null` si l'horodatage est illisible.
+ */
+export function localMonthOfTimestamp(timestamp: string): string | null {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return null;
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
 /**

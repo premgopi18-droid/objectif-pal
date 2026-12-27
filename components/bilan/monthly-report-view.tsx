@@ -9,6 +9,8 @@ import { ShareSheet } from "@/components/bilan/share-sheet";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Toast } from "@/components/ui/toast";
+import { useDeviceToday } from "@/components/year-review/use-device-today";
+import { YearReviewAnnouncementCard } from "@/components/year-review/year-review-entry";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { ALL_PICK_KINDS, type PickKind } from "@/lib/books/pick-kinds";
 import { addMonths, formatMonthFrench, localCurrentMonth } from "@/lib/dates";
@@ -18,6 +20,7 @@ import { formatPoints, reportToText, type PickLine } from "@/lib/scoring/report-
 import { SCORING_SCALE } from "@/lib/scoring/scale";
 import type { BilanReadingFact } from "@/lib/scoring/closed-months";
 import type { BookCategory, MonthlyObjective, PurchaseFact } from "@/lib/scoring/types";
+import { yearReviewAnnouncement } from "@/lib/year-review/availability";
 
 /**
  * La vue du bilan — le décompte par catégorie, les achats non lus, l'objectif
@@ -111,6 +114,9 @@ export function MonthlyReportView({
 }: MonthlyReportViewProps) {
   const currentMonth = localCurrentMonth();
   const [month, setMonth] = useState(currentMonth);
+  // Le jour de l'APPAREIL, attendu après l'hydratation (review #375) : au réveillon,
+  // le serveur (UTC) et l'appareil ne sont pas dans la même année.
+  const deviceToday = useDeviceToday();
   const [isShareSheetOpen, setIsShareSheetOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [copyFallbackText, setCopyFallbackText] = useState<string | null>(null);
@@ -187,12 +193,21 @@ export function MonthlyReportView({
     }
   }
 
+  // La rétrospective s'annonce en tête du volet (#370, §4.19) : une ligne du
+  // 15 au 31 décembre, la bannière tout janvier — seulement s'il y a des
+  // lectures datées à raconter (`readings` = les terminées, tous mois).
+  const announcement = useMemo(
+    () => (deviceToday === null ? null : yearReviewAnnouncement(deviceToday, readings.map((reading) => reading.finishedAt))),
+    [deviceToday, readings],
+  );
+
   const unreadCount = report.unreadPurchaseCount;
   // « pt » sous 2, « pts » à partir de 2 — 0 et 1 restent singuliers en français.
   const heroUnit = Math.abs(report.total) >= 2 ? "pts" : "pt";
 
   return (
     <div className="mt-4 flex flex-col gap-5">
+      {announcement !== null && <YearReviewAnnouncementCard announcement={announcement} />}
       <div className="flex items-center justify-between">
         <button
           type="button"

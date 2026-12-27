@@ -135,6 +135,27 @@ textarea {
 }
 
 /*
+ * Les barres de la rétrospective (#370) poussent à l'apparition de l'écran —
+ * depuis la gauche ou depuis le bas. Coupées par le bloc reduced-motion.
+ */
+@keyframes bar-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes bar-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/*
  * prefers-reduced-motion : LE point de vérité unique (design-specs §6, #73).
  * Coupe d'un coup toute animation/transition CSS de l'app — la ligne de scan
  * (#69), les active:scale des boutons, les transitions d'onglets/segments. Les

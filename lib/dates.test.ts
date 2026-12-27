@@ -4,6 +4,8 @@ import {
   daysBetween,
   formatDateFrench,
   formatMonthFrench,
+  formatMonthNameFrench,
+  localMonthOfTimestamp,
   isValidIsoDate,
   localCurrentMonth,
   localToday,
@@ -167,5 +169,25 @@ describe("monthsBetween — les mois calendaires couverts, bornes comprises", ()
   it("un intervalle inversé rend un compte nul ou négatif", () => {
     expect(monthsBetween("2026-07", "2026-06")).toBe(0);
     expect(monthsBetween("2026-07", "2026-05")).toBe(-1);
+  });
+});
+
+describe("formatMonthNameFrench", () => {
+  it("le mois seul, sans l'année", () => {
+    expect(formatMonthNameFrench("2026-01")).toBe("janvier");
+    expect(formatMonthNameFrench("2026-08")).toBe("août");
+    expect(formatMonthNameFrench("2026-12")).toBe("décembre");
+  });
+});
+
+describe("localMonthOfTimestamp", () => {
+  it("le mois au fuseau de l'appareil, pas en UTC", () => {
+    // Construit en heure LOCALE : le test tient quel que soit le fuseau de la machine.
+    expect(localMonthOfTimestamp(new Date(2026, 6, 1, 0, 30).toISOString())).toBe("2026-07");
+    expect(localMonthOfTimestamp(new Date(2026, 5, 30, 23, 59).toISOString())).toBe("2026-06");
+  });
+
+  it("un horodatage illisible donne null", () => {
+    expect(localMonthOfTimestamp("pas une date")).toBeNull();
   });
 });
