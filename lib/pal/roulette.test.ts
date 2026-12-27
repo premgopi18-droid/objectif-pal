@@ -25,6 +25,10 @@ function entry(title: string, category: BookCategory, isInProgress = false): Pal
     entrySource: { kind: "purchase", purchaseId: `purchase-${title}` },
     isInProgress,
     publishedDate: null,
+    authors: null,
+    publisher: null,
+    isbn: null,
+    barcode: null,
   };
 }
 

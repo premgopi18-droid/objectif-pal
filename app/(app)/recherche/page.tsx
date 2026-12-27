@@ -1,0 +1,56 @@
+import { PageLoadError } from "@/components/page-load-error";
+import { LibrarySearch } from "@/components/search/library-search";
+import { LIBRARY_SEARCH_COPY } from "@/lib/search/copy";
+import { deriveSearchEntries } from "@/lib/search/library-search";
+import { fetchAllRowsOrError } from "@/lib/supabase/pagination";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+
+/**
+ * La loupe (#382, specs §12) — tous ses livres d'un coup, cherchés SUR
+ * L'APPAREIL. La page charge UNE ligne par livre non supprimé avec ses faits ;
+ * l'état de chaque livre vient des règles partagées (`deriveSearchEntries`) ;
+ * l'index et la frappe vivent côté client. Aucune requête par frappe.
+ *
+ * Lue avec le client SESSION (la RLS ne montre que ses livres) ET filtrée par
+ * `user_id` (#377, défense en profondeur). Paginée : PostgREST tronque SANS
+ * ERREUR à `max_rows`, triée sur `id` pour des pages stables. La série vient
+ * en embed plusieurs-à-un — une ligne par livre, jamais plafonnée, et pas de
+ * `.in("id", …)` qui grandirait avec la bibliothèque (review 2 de #379, S4).
+ */
+export default async function RecherchePage() {
+  const supabase = await createServerSupabaseClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims.sub;
+  if (!userId) return <PageLoadError title={LIBRARY_SEARCH_COPY.title} message={LIBRARY_SEARCH_COPY.sessionExpired} />;
+
+  const { data, error } = await fetchAllRowsOrError((from, to) =>
+    supabase
+      .from("books")
+      .select(
+        `id, title, series_name, series_id, issue_number, category, cover_url, authors, publisher, isbn, barcode_raw,
+         series (name),
+         readings (status, finished_at, deleted_at),
+         purchases (purchased_at, deleted_at),
+         ownerships (owned_since, disposed_at, deleted_at)`,
+      )
+      .eq("user_id", userId)
+      .is("deleted_at", null)
+      // Les embeds supprimés en douceur sont élagués dès la requête — la
+      // dérivation refiltre de toute façon (défense en profondeur).
+      .is("readings.deleted_at", null)
+      .is("purchases.deleted_at", null)
+      .is("ownerships.deleted_at", null)
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
+
+  if (error) return <PageLoadError title={LIBRARY_SEARCH_COPY.title} message={LIBRARY_SEARCH_COPY.loadError} />;
+
+  return (
+    <section className="py-6">
+      <h1 className="text-2xl font-bold">{LIBRARY_SEARCH_COPY.title}</h1>
+      <p className="mt-1 text-sm text-ink2">{LIBRARY_SEARCH_COPY.intro}</p>
+      <LibrarySearch entries={deriveSearchEntries(data)} />
+    </section>
+  );
+}

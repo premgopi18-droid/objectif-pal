@@ -19,6 +19,7 @@ import {
   type SeriesFilter,
 } from "@/lib/series/copy";
 import { findMergeCandidates, pairKey } from "@/lib/series/merge-candidates";
+import { SERIES_SEARCH_PLACEHOLDER } from "@/lib/search/copy";
 import { categoryChips, filterSeriesByQueryAndCategory, type SeriesCategoryFilter } from "@/lib/series/filter";
 import type { SeriesSegmentData } from "@/lib/series/queries";
 
@@ -183,7 +184,7 @@ export function SeriesView({ data, focusSeriesId = null }: { data: SeriesSegment
               type="search"
               value={searchText}
               onChange={(event) => setSearchText(event.target.value)}
-              placeholder="Rechercher une série…"
+              placeholder={SERIES_SEARCH_PLACEHOLDER}
               aria-label="Rechercher une série"
               className="min-w-0 flex-1 rounded-xl border border-line bg-card px-3 py-2.5 text-sm text-ink placeholder:text-ink3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
             />

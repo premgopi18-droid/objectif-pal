@@ -95,6 +95,16 @@ describe("la recherche en mémoire", () => {
     expect(filterLibraryEntries(entries, "HIBOUX").map((entry) => entry.bookId)).toEqual(["c"]);
   });
 
+  it("trouve aussi par auteur, éditeur, code-barres et ISBN (#382) — le prédicat commun", () => {
+    const books = deriveLibrary([
+      bookRow({ id: "d", title: "Blacksad", authors: "Juanjo Guarnido", publisher: "Dargaud", isbn: "9782205049960" }),
+      bookRow({ id: "e", title: "Saga", barcode_raw: "76194134182700111" }),
+    ]);
+    expect(filterLibraryEntries(books, "guarnido dargaud").map((entry) => entry.bookId)).toEqual(["d"]);
+    expect(filterLibraryEntries(books, "978-2-205-04996-0").map((entry) => entry.bookId)).toEqual(["d"]);
+    expect(filterLibraryEntries(books, "761941341827").map((entry) => entry.bookId)).toEqual(["e"]);
+  });
+
   it("une recherche vide rend tout, une recherche sans résultat rend vide", () => {
     expect(filterLibraryEntries(entries, "  ")).toHaveLength(3);
     expect(filterLibraryEntries(entries, "zzz")).toHaveLength(0);
