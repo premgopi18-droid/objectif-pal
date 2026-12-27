@@ -24,15 +24,18 @@ const SECTION_LABEL = "text-xs font-extrabold uppercase tracking-[0.1em] text-in
 
 type CircleReportsViewProps = {
   participants: CircleParticipant[];
-  /** L'année du cumul — `YYYY`, calculée côté serveur (UTC, même convention que la synchro). */
-  currentYear: string;
+  /**
+   * L'année du cumul — `YYYY`, celle du dernier mois clos (`cumulativeYearOf`, #366 : en janvier,
+   * l'année écoulée), calculée côté serveur (UTC, même convention que la synchro).
+   */
+  cumulativeYear: string;
   /** Le mois courant (`YYYY-MM`, UTC) — l'état de MON reveal (#243). */
   currentMonth: Month;
   /** Mes reveals manuels — le badge 🔒 sur ma propre ligne (#243). */
   myManualReveals: string[];
 };
 
-export function CircleReportsView({ participants, currentYear, currentMonth, myManualReveals }: CircleReportsViewProps) {
+export function CircleReportsView({ participants, cumulativeYear, currentMonth, myManualReveals }: CircleReportsViewProps) {
   // Les mois verrouillés (#243) participent à la navigation : un mois où tout
   // le cercle attend son émission existe quand même.
   const months = useMemo(
@@ -80,11 +83,11 @@ export function CircleReportsView({ participants, currentYear, currentMonth, myM
               month: report.month,
               total: report.total,
             })),
-            currentYear,
+            cumulativeYear,
           ),
         })),
       ),
-    [participants, currentYear],
+    [participants, cumulativeYear],
   );
 
   const participantById = useMemo(
@@ -215,7 +218,7 @@ export function CircleReportsView({ participants, currentYear, currentMonth, myM
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className={SECTION_LABEL}>Cumul {currentYear}</h2>
+        <h2 className={SECTION_LABEL}>Cumul {cumulativeYear}</h2>
         <Card className="flex flex-col gap-2 p-3">
           {yearRanking.map((entry) => {
             const participant = participantById.get(entry.participantId);

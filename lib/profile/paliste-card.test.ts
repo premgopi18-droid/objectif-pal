@@ -41,11 +41,22 @@ describe("derivePalisteCard", () => {
     expect(card.bestMonth).toEqual({ month: "2026-03", total: 8 });
   });
 
-  it("janvier : l'année n'a aucun mois clos → total 0, le reste vit sur l'historique", () => {
-    const card = derivePalisteCard([stored("2025-11", 7, 2), stored("2025-12", 4, 1)], [], "2026-01");
-    expect(card.yearTotal).toBe(0);
-    expect(card.bestMonth).toEqual({ month: "2025-11", total: 7 });
-    expect(card.readingCount).toBe(3);
+  it("janvier : la carte garde l'année écoulée et son total — le mois de l'émission bilan (#366)", () => {
+    const card = derivePalisteCard(
+      [stored("2024-12", 50, 1), stored("2025-11", 7, 2), stored("2025-12", 4, 1)],
+      [],
+      "2026-01",
+    );
+    expect(card.year).toBe("2025");
+    expect(card.yearTotal).toBe(11); // 2024-12 hors année
+    expect(card.bestMonth).toEqual({ month: "2024-12", total: 50 });
+    expect(card.readingCount).toBe(4);
+  });
+
+  it("février : janvier est clos, la carte bascule sur l'année nouvelle (#366)", () => {
+    const card = derivePalisteCard([stored("2025-12", 4, 1), stored("2026-01", 3, 1)], [], "2026-02");
+    expect(card.year).toBe("2026");
+    expect(card.yearTotal).toBe(3);
   });
 
   it("une distinction du mois COURANT ne compte pas — la carte ne spoile pas le reveal", () => {

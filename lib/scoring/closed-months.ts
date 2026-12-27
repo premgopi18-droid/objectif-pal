@@ -1,3 +1,4 @@
+import { addMonths } from "@/lib/dates";
 import { computeMonthlyReport } from "./monthly-report";
 import type { Month, MonthlyObjective, MonthlyReport, PurchaseFact, ReadingFact } from "./types";
 
@@ -75,6 +76,18 @@ export function listClosedActivityMonths(
     months.add(month);
   }
   return [...months].filter((month) => month < currentMonth).sort();
+}
+
+/**
+ * L'année du CUMUL (#366) : celle du dernier mois clos, pas celle du mois
+ * courant. En janvier, le dernier mois clos est décembre de l'année écoulée :
+ * le cumul reste donc celui de l'année qui vient de finir pendant tout
+ * janvier — le mois de l'émission qui en fait le bilan — et bascule sur
+ * l'année nouvelle le 1ᵉʳ février, quand janvier se clôt. Une seule règle pour
+ * la carte de paliste (la mienne comme celle d'un ami) et le cumul du cercle.
+ */
+export function cumulativeYearOf(currentMonth: Month): string {
+  return addMonths(currentMonth, -1).slice(0, 4);
 }
 
 /** La ligne d'agrégat d'un mois — le moteur fait le score, on emballe. */

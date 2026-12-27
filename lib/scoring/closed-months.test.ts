@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildStoredMonthlyReport, listClosedActivityMonths, type BilanReadingFact } from "./closed-months";
+import { buildStoredMonthlyReport, cumulativeYearOf, listClosedActivityMonths, type BilanReadingFact } from "./closed-months";
 import { computeMonthlyReport } from "./monthly-report";
 import type { PurchaseFact } from "./types";
 
@@ -142,5 +142,20 @@ describe("buildStoredMonthlyReport", () => {
         isbn: "9791039127967",
       },
     ]);
+  });
+});
+
+describe("cumulativeYearOf (#366)", () => {
+  it("janvier : le cumul reste sur l'année écoulée — décembre est le dernier mois clos", () => {
+    expect(cumulativeYearOf("2027-01")).toBe("2026");
+  });
+
+  it("février : janvier est clos, le cumul bascule sur l'année nouvelle", () => {
+    expect(cumulativeYearOf("2027-02")).toBe("2027");
+  });
+
+  it("le reste de l'année : l'année courante, jusqu'en décembre", () => {
+    expect(cumulativeYearOf("2026-07")).toBe("2026");
+    expect(cumulativeYearOf("2026-12")).toBe("2026");
   });
 });

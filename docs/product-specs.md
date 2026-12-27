@@ -870,7 +870,10 @@ Chaque utilisateur a un cercle différent (mes amis ≠ les tiens) : un classeme
 bonus, pas de podium officiel, **un ordre d'affichage** dérivé des agrégats déjà servis.
 
 - **Par mois clos** : je navigue de mois en mois, chaque mois a son tri.
-- **Cumul de l'année** : la somme des mois clos de l'année — le fil « paliste de l'année ».
+- **Cumul de l'année** : la somme des mois clos de l'année — le fil « paliste de l'année ». **L'année du
+  cumul est celle du dernier mois clos** (#366, 27/12/2026) : en janvier, c'est l'année qui vient de
+  finir — le mois de l'émission qui en fait le bilan ne montre pas une année nouvelle vide — et le cumul
+  bascule le 1ᵉʳ février, quand janvier se clôt. Même règle pour la carte de paliste (`cumulativeYearOf`).
 - **L'ami sans ligne un mois donné s'affiche « — », hors classement** : pas de ligne = pas de bilan à
   raconter. Le zéro reste réservé à un mois **joué** (une ligne existe : achats sans lecture, objectif
   raté…) — on ne confond pas « n'a rien fait » et « pas de bilan ».
@@ -886,7 +889,7 @@ bonus, pas de podium officiel, **un ordre d'affichage** dérivé des agrégats d
 Le Profil d'aujourd'hui est une page de réglages. Il se refond en **espace personnel**, à deux étages :
 
 - **Le moi public** — photo, pseudo, et la **carte de paliste** : distinctions cumulées par type,
-  meilleur mois (score), total de l'année en cours, nombre de lectures. Tout se dérive des agrégats —
+  meilleur mois (score), total de l'année du cumul (celle du dernier mois clos, #366), nombre de lectures. Tout se dérive des agrégats —
   zéro donnée nouvelle, zéro recalcul du moteur, et **uniquement les mois clos** (la carte ne spoile pas
   le reveal : une distinction du mois courant n'y compte pas encore). Décisions du lot C (15/08/2026) :
   à **égalité** de meilleur mois, le plus **récent** l'emporte (la forme du moment bat le souvenir) ;
