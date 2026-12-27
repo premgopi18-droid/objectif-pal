@@ -19,7 +19,9 @@ import { POSTGREST_MAX_ROWS } from "./pagination";
  *  1. Toute LECTURE est bornée — `.select(` d'une table, ou `.rpc(` d'une
  *     fonction qui rend une TABLE (déduit des types générés : `Returns: …[]`).
  *     Bornée = `.range` / `.limit` / `.single` / `.maybeSingle`, un `id` précis
- *     (`.eq("id")`, `.in("id")`) ou un simple compte (`head: true`). Les
+ *     (`.eq("id")`, `.in("id")` — la liste, elle, n'est pas mesurée : une
+ *     liste qui grandit avec le compte lâche par l'URL bien avant 1 000
+ *     lignes, à surveiller en review) ou un simple compte (`head: true`). Les
  *     écritures (`.insert` / `.update` / `.upsert` / `.delete`) rendent ce
  *     qu'elles écrivent : hors champ.
  *  2. Un `.range` ne prend que les bornes de SA page — les paramètres de la
@@ -287,7 +289,10 @@ describe("aucune lecture de liste tronquée (#377 — PostgREST coupe en silence
     expect(Object.keys(BOUNDED_BY_DESIGN).filter((key) => !present.has(key))).toEqual([]);
   });
 
-  it("chaque .range prend les bornes de sa page (fetchAllRows), jamais une taille arbitraire", () => {
+  // Règle structurelle, volontairement stricte : une méthode de classe, une
+  // fermeture imbriquée ou une boucle `.range(from, from + 999)` échouent aussi.
+  // La réponse est toujours la même : passer par fetchAllRows (review 2 de #379).
+  it("chaque .range prend les bornes de sa page — passer par fetchAllRows, pas une boucle ni une taille à la main", () => {
     expect(findings.filter((finding) => finding.problem === "range-outside-page").map(describeFinding)).toEqual([]);
   });
 
