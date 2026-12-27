@@ -10,6 +10,7 @@ import {
   type SeriesProgress,
 } from "@/lib/series/derive-series";
 import { fetchSeriesFloors } from "@/lib/series/known-max";
+import { fetchAllRowsOrError } from "@/lib/supabase/pagination";
 import type { createServerSupabaseClient } from "@/lib/supabase/server";
 
 type SessionSupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>;
@@ -54,18 +55,34 @@ export const SERIES_BOOK_SELECT = `id, title, series_id, category, issue_number,
        readings (status, finished_at, deleted_at),
        ownerships (owned_since, disposed_at, deleted_at)`;
 
-async function loadSeriesBookRows(supabase: SessionSupabaseClient): Promise<SeriesBookRow[] | LoadFailure> {
-  const { data, error } = await supabase
-    .from("books")
-    .select(SERIES_BOOK_SELECT)
-    .is("deleted_at", null)
-    .not("series_id", "is", null)
-    .is("purchases.deleted_at", null)
-    .is("readings.deleted_at", null)
-    .is("ownerships.deleted_at", null);
+/**
+ * Les livres reliés de l'utilisateur. Paginé (#377) : PostgREST tronque SANS
+ * ERREUR à `max_rows` — trié sur `id` pour des pages stables, `user_id` en
+ * défense en profondeur en plus de la RLS.
+ */
+async function loadSeriesBookRows(supabase: SessionSupabaseClient, userId: string): Promise<SeriesBookRow[] | LoadFailure> {
+  const { data, error } = await fetchAllRowsOrError((from, to) =>
+    supabase
+      .from("books")
+      .select(SERIES_BOOK_SELECT)
+      .eq("user_id", userId)
+      .is("deleted_at", null)
+      .not("series_id", "is", null)
+      .is("purchases.deleted_at", null)
+      .is("readings.deleted_at", null)
+      .is("ownerships.deleted_at", null)
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
   if (error) return { error: error.message };
-  return data ?? [];
+  return data;
 }
+
+/**
+ * D'où viennent les livres : ceux que la page a déjà chargés (fluidité #333,
+ * item 3), ou une lecture ici — qui exige alors l'utilisateur (filtre `user_id`).
+ */
+type SeriesBooksSource = { rows: SeriesBookRow[] } | { userId: string };
 
 const toSeriesBookFacts = (rows: SeriesBookRow[]): SeriesBookFact[] =>
   rows.flatMap((row) =>
@@ -106,14 +123,15 @@ const toSeriesBookFacts = (rows: SeriesBookRow[]): SeriesBookFact[] =>
  * bornées par les séries de l'utilisateur, jamais une par série. Partagé par
  * le segment (lot B), les Stats et la roulette (lot C).
  *
- * `rows` : les livres déjà chargés par la page (fluidité #333, item 3) — sans
- * eux, la table est lue ici.
+ * `source` : les livres déjà chargés par la page (fluidité #333, item 3), ou
+ * l'utilisateur dont lire la table ici.
  */
 export async function loadSeriesProgress(
   supabase: SessionSupabaseClient,
-  options: { withKnownMax?: boolean; includeHidden?: boolean; rows?: SeriesBookRow[] } = {},
+  source: SeriesBooksSource,
+  options: { withKnownMax?: boolean; includeHidden?: boolean } = {},
 ): Promise<{ progress: SeriesProgress[]; seriesIds: string[]; gcdLinkedSeriesIds: string[] } | LoadFailure> {
-  const rows = options.rows ?? (await loadSeriesBookRows(supabase));
+  const rows = "rows" in source ? source.rows : await loadSeriesBookRows(supabase, source.userId);
   if ("error" in rows) return rows;
   const books = toSeriesBookFacts(rows);
   const seriesIds = [...new Set(books.map((book) => book.seriesId))];
@@ -168,7 +186,7 @@ export async function loadSeriesSegment(supabase: SessionSupabaseClient, userId:
   // d'avant les évitait, mais mettait le cercle en série derrière la
   // progression pour tous les autres. Ne pas le remettre.
   const [loaded, linksResult, profilesResult] = await Promise.all([
-    loadSeriesProgress(supabase, { withKnownMax: true, includeHidden: true }),
+    loadSeriesProgress(supabase, { userId }, { withKnownMax: true, includeHidden: true }),
     supabase.from("friendships").select("user_low, user_high, requester_id, status"),
     supabase.rpc("get_circle_profiles"),
   ]);
@@ -190,7 +208,7 @@ export async function loadSeriesSegment(supabase: SessionSupabaseClient, userId:
  * reste utilisable sans le mode, jamais bloquée. `rows` : les livres que la
  * Pile vient de charger (item 3).
  */
-export async function loadSeriesNextInPile(supabase: SessionSupabaseClient, rows?: SeriesBookRow[]): Promise<string[]> {
+export async function loadSeriesNextInPile(supabase: SessionSupabaseClient, rows: SeriesBookRow[]): Promise<string[]> {
   const loaded = await loadSeriesProgress(supabase, { rows });
   if ("error" in loaded) {
     console.error("[series] loadSeriesNextInPile:", loaded.error);

@@ -25,6 +25,7 @@
 
 import { setTimeout as sleep } from "node:timers/promises";
 import { createBnfProvider } from "@/lib/resolution/providers/bnf";
+import { fetchAllRows } from "@/lib/supabase/pagination";
 import { createAdminClientFromEnv, isDryRun } from "./lib/env.mjs";
 import {
   authorSearchName,
@@ -45,11 +46,17 @@ const { admin } = createAdminClientFromEnv();
 const bnf = createBnfProvider();
 
 // 1. Les éditions BnF, avec leur série et leur dernière relecture.
-const { data: links, error: linksError } = await admin
-  .from("series_external_ids")
-  .select("series_id, external_id, known_max_checked_at, series ( name )")
-  .eq("source", "bnf");
-if (linksError) throw new Error(`series_external_ids : ${linksError.message}`);
+// Paginé (#377) : le référentiel est partagé — PostgREST tronquerait en silence à 1 000.
+const links = await fetchAllRows(async (from, to) => {
+  const { data, error } = await admin
+    .from("series_external_ids")
+    .select("series_id, external_id, known_max_checked_at, series ( name )")
+    .eq("source", "bnf")
+    .order("external_id", { ascending: true })
+    .range(from, to);
+  if (error) throw new Error(`series_external_ids : ${error.message}`);
+  return data;
+});
 
 const targetsBySeries = new Map<string, FloorTarget>();
 const checkedAtBySeries = new Map<string, (string | null)[]>();
@@ -70,13 +77,19 @@ for (const [seriesId, dates] of checkedAtBySeries) {
 const seriesIds = [...targetsBySeries.keys()];
 for (let index = 0; index < seriesIds.length; index += 200) {
   const chunk = seriesIds.slice(index, index + 200);
-  const { data: books, error: booksError } = await admin
-    .from("books")
-    .select("series_id, authors")
-    .in("series_id", chunk)
-    .not("authors", "is", null)
-    .is("deleted_at", null);
-  if (booksError) throw new Error(`books : ${booksError.message}`);
+  // Paginé (#377) : 200 séries × tous les comptes × tous les tomes peut passer 1 000.
+  const books = await fetchAllRows(async (from, to) => {
+    const { data, error } = await admin
+      .from("books")
+      .select("series_id, authors")
+      .in("series_id", chunk)
+      .not("authors", "is", null)
+      .is("deleted_at", null)
+      .order("id", { ascending: true })
+      .range(from, to);
+    if (error) throw new Error(`books : ${error.message}`);
+    return data;
+  });
   for (const book of books) {
     const target = book.series_id ? targetsBySeries.get(book.series_id) : undefined;
     if (target && target.author === null) target.author = authorSearchName(book.authors);

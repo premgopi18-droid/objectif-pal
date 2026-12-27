@@ -40,3 +40,35 @@ export async function fetchAllRows<T>(
   }
   throw new Error(`fetchAllRows : plus de ${MAX_PAGES} pages — fetcher suspect ou volume anormal`);
 }
+
+/** Une page telle que la rend le client Supabase : des lignes, ou une erreur. */
+type PageResponse<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
+
+/** L'erreur d'une page, distinguée de toute autre exception (cf. fetchAllRowsOrError). */
+class PageFetchError extends Error {}
+
+/**
+ * `fetchAllRows` pour une page serveur qui veut GARDER sa forme `{ data, error }`
+ * (#377) : l'appelant passe la requête Supabase telle quelle, bornée par
+ * `.range(from, to)` et triée sur une clé stable, et reçoit soit toutes les
+ * lignes, soit la première erreur de page — jamais un résultat partiel.
+ *
+ * Seule l'erreur PostgREST d'une page est convertie : toute autre exception
+ * (dont les signaux internes de Next, que le client de session peut lever en
+ * lisant les cookies) remonte telle quelle.
+ */
+export async function fetchAllRowsOrError<T>(
+  fetchPage: (from: number, to: number) => PageResponse<T>,
+): Promise<{ data: T[]; error: null } | { data: null; error: { message: string } }> {
+  try {
+    const data = await fetchAllRows(async (from, to) => {
+      const { data: page, error } = await fetchPage(from, to);
+      if (error) throw new PageFetchError(error.message);
+      return page ?? [];
+    });
+    return { data, error: null };
+  } catch (error) {
+    if (error instanceof PageFetchError) return { data: null, error: { message: error.message } };
+    throw error;
+  }
+}

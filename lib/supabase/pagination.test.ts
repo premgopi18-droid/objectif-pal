@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fetchAllRows, POSTGREST_MAX_ROWS } from "./pagination";
+import { fetchAllRows, fetchAllRowsOrError, POSTGREST_MAX_ROWS } from "./pagination";
 
 /**
  * L'anti-troncature (#178) : la boucle doit ramener TOUT, y compris quand le
@@ -50,5 +50,38 @@ describe("fetchAllRows — plafond de sécurité", () => {
   it("un fetcher qui rend indéfiniment des pages pleines finit en erreur claire", async () => {
     const fullPage = Array.from({ length: POSTGREST_MAX_ROWS }, (_, index) => index);
     await expect(fetchAllRows(async () => fullPage)).rejects.toThrow(/fetcher suspect/);
+  });
+});
+
+/**
+ * La variante `{ data, error }` (#377) : les pages serveur gardent leur
+ * `if (error)` — mais une erreur de page ne doit JAMAIS rendre un partiel.
+ */
+describe("fetchAllRowsOrError", () => {
+  const ok = (rows: number[]) => Promise.resolve({ data: rows, error: null });
+
+  it("au-delà du plafond : toutes les lignes, sans erreur", async () => {
+    const rows = Array.from({ length: POSTGREST_MAX_ROWS + 3 }, (_, index) => index);
+    const result = await fetchAllRowsOrError((from, to) => ok(rows.slice(from, to + 1)));
+    expect(result.error).toBeNull();
+    expect(result.data).toHaveLength(POSTGREST_MAX_ROWS + 3);
+  });
+
+  it("une page en erreur : l'erreur, jamais les pages déjà lues", async () => {
+    const fullPage = Array.from({ length: POSTGREST_MAX_ROWS }, (_, index) => index);
+    const fetchPage = vi.fn((from: number) =>
+      from === 0 ? ok(fullPage) : Promise.resolve({ data: null, error: { message: "boom" } }),
+    );
+    expect(await fetchAllRowsOrError(fetchPage)).toEqual({ data: null, error: { message: "boom" } });
+    expect(fetchPage).toHaveBeenCalledTimes(2);
+  });
+
+  it("data null sans erreur vaut une page vide", async () => {
+    expect(await fetchAllRowsOrError(() => Promise.resolve({ data: null, error: null }))).toEqual({ data: [], error: null });
+  });
+
+  it("une exception étrangère (signal Next, bug) remonte telle quelle", async () => {
+    const signal = new Error("Dynamic server usage");
+    await expect(fetchAllRowsOrError(() => Promise.reject(signal))).rejects.toBe(signal);
   });
 });

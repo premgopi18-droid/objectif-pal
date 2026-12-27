@@ -40,10 +40,22 @@ const FRENCH_LANGUAGE_ID = 34;
 const CANDIDATE_LIMIT = 50;
 
 // 1. Les séries sans lien GCD.
-const { data: seriesRows, error: seriesError } = await admin.from("series").select("id, name");
-if (seriesError) throw new Error(`series : ${seriesError.message}`);
-const { data: gcdLinks, error: linksError } = await admin.from("series_external_ids").select("series_id").eq("source", "gcd");
-if (linksError) throw new Error(`series_external_ids : ${linksError.message}`);
+// Paginés (#377) : le référentiel est partagé — PostgREST tronquerait en silence à 1 000.
+const seriesRows = await fetchAllRows(async (from, to) => {
+  const { data, error } = await admin.from("series").select("id, name").order("id", { ascending: true }).range(from, to);
+  if (error) throw new Error(`series : ${error.message}`);
+  return data;
+});
+const gcdLinks = await fetchAllRows(async (from, to) => {
+  const { data, error } = await admin
+    .from("series_external_ids")
+    .select("series_id")
+    .eq("source", "gcd")
+    .order("external_id", { ascending: true })
+    .range(from, to);
+  if (error) throw new Error(`series_external_ids : ${error.message}`);
+  return data;
+});
 const linked = new Set(gcdLinks.map((link) => link.series_id));
 
 // 2. Leurs livres (tous comptes : le référentiel est partagé) — l'éditeur majoritaire.

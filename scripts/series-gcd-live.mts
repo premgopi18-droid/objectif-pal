@@ -37,6 +37,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { createGcdLiveProvider, GcdQuotaError, type GcdLiveIssue } from "@/lib/resolution/providers/gcd-live";
 import type { Database } from "@/lib/supabase/database.types";
+import { fetchAllRows } from "@/lib/supabase/pagination";
 import { createAdminClientFromEnv, isDryRun } from "./lib/env.mjs";
 import {
   LIVE_CALLS_PER_RUN,
@@ -59,8 +60,18 @@ const gcd = createGcdLiveProvider();
 const GCD_ID_PATTERN = /^\d{1,9}$/;
 
 // 1. Les séries GCD reliées à notre référentiel.
-const { data: links, error: linksError } = await admin.from("series_external_ids").select("external_id").eq("source", "gcd");
-if (linksError) throw new Error(`series_external_ids : ${linksError.message}`);
+// Paginé (#377) : le référentiel est PARTAGÉ entre comptes — PostgREST tronquerait
+// en silence à 1 000 liens, et les séries au-delà ne seraient plus jamais relues.
+const links = await fetchAllRows(async (from, to) => {
+  const { data, error } = await admin
+    .from("series_external_ids")
+    .select("external_id")
+    .eq("source", "gcd")
+    .order("external_id", { ascending: true })
+    .range(from, to);
+  if (error) throw new Error(`series_external_ids : ${error.message}`);
+  return data;
+});
 const gcdIds = [...new Set(links.map((link) => link.external_id).filter((id) => GCD_ID_PATTERN.test(id)).map(Number))];
 
 // 2. Leur état chez nous — c'est lui qu'on met à jour.

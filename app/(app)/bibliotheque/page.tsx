@@ -6,6 +6,7 @@ import { SegmentNav } from "@/components/ui/segment-nav";
 import { deriveLibrary } from "@/lib/library/derive-library";
 import { derivePal } from "@/lib/pal/derive-pal";
 import { loadSeriesNextInPile, loadSeriesSegment } from "@/lib/series/queries";
+import { fetchAllRowsOrError } from "@/lib/supabase/pagination";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 /**
@@ -37,6 +38,12 @@ export default async function BibliothequePage({
   // Défaut « pile » : le volet le plus fréquent (§3). Toute valeur inconnue y retombe.
   const view: LibraryViewKey = vue === "tous" ? "tous" : vue === "series" ? "series" : "pile";
   const supabase = await createServerSupabaseClient();
+  // L'identité UNE fois pour les trois volets : `getClaims()` vérifie le JWT
+  // localement (#125), zéro aller-retour. Elle sert le filtre `user_id` des
+  // lectures de listes (#377, défense en profondeur en plus de la RLS).
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims.sub;
+  if (!userId) return <PageLoadError title="Bibliothèque" message="Session expirée — reconnecte-toi." />;
 
   // Le volet passe EN ENFANT du SegmentNav (#331 item 2) : c'est lui qui
   // l'atténue pendant la navigation vers le volet suivant.
@@ -49,12 +56,6 @@ export default async function BibliothequePage({
   );
 
   if (view === "series") {
-    // L'identité par `getClaims()` (local, #125) sur le client déjà créé — le
-    // `getSessionOrError()` d'avant refaisait un client ET un `getUser()` réseau
-    // (fluidité #333, item 2).
-    const { data: claims } = await supabase.auth.getClaims();
-    const userId = claims?.claims.sub;
-    if (!userId) return <PageLoadError title="Bibliothèque" message="Session expirée — reconnecte-toi." />;
     const data = await loadSeriesSegment(supabase, userId);
     if ("error" in data) {
       console.error("[bibliotheque] séries:", data.error);
@@ -73,25 +74,31 @@ export default async function BibliothequePage({
 
   if (view === "tous") {
     // TOUS les livres. Lu avec le client SESSION : la RLS ne montre que les
-    // livres de l'utilisateur.
-    const { data, error } = await supabase
-      .from("books")
-      .select(
-        // `authors`, `publisher` et `page_count` ne s'affichent pas dans la
-        // liste : ils alimentent le formulaire d'édition (#100), qui doit
-        // ouvrir déjà rempli sans une requête de plus par livre.
-        `id, title, series_name, series_id, issue_number, category, cover_url, cover_chosen_at, created_at,
-         authors, publisher, page_count, published_date, barcode_raw,
-         readings (status, started_at, finished_at, deleted_at),
-         purchases (purchased_at, deleted_at),
-         ownerships (owned_since, disposed_at, deleted_at)`,
-      )
-      .is("deleted_at", null)
-      // Les embeds supprimés en douceur sont élagués dès la requête —
-      // deriveLibrary refiltre de toute façon (défense en profondeur).
-      .is("readings.deleted_at", null)
-      .is("purchases.deleted_at", null)
-      .is("ownerships.deleted_at", null);
+    // livres de l'utilisateur. Paginé (#377) : PostgREST tronque SANS ERREUR à
+    // `max_rows`, trié sur `id` pour des pages stables.
+    const { data, error } = await fetchAllRowsOrError((from, to) =>
+      supabase
+        .from("books")
+        .select(
+          // `authors`, `publisher` et `page_count` ne s'affichent pas dans la
+          // liste : ils alimentent le formulaire d'édition (#100), qui doit
+          // ouvrir déjà rempli sans une requête de plus par livre.
+          `id, title, series_name, series_id, issue_number, category, cover_url, cover_chosen_at, created_at,
+           authors, publisher, page_count, published_date, barcode_raw,
+           readings (status, started_at, finished_at, deleted_at),
+           purchases (purchased_at, deleted_at),
+           ownerships (owned_since, disposed_at, deleted_at)`,
+        )
+        .eq("user_id", userId)
+        .is("deleted_at", null)
+        // Les embeds supprimés en douceur sont élagués dès la requête —
+        // deriveLibrary refiltre de toute façon (défense en profondeur).
+        .is("readings.deleted_at", null)
+        .is("purchases.deleted_at", null)
+        .is("ownerships.deleted_at", null)
+        .order("id", { ascending: true })
+        .range(from, to),
+    );
 
     if (error) {
       return <PageLoadError title="Bibliothèque" message="Impossible de charger la bibliothèque — réessaie." />;
@@ -112,31 +119,37 @@ export default async function BibliothequePage({
 
   // Volet Pile (l'ancienne PAL). Toute la sémantique de pile (entrées, sorties,
   // rachats de déjà-lus) vit dans la fonction pure `derivePal`, testée.
-  const { data, error } = await supabase
-    .from("books")
-    .select(
-      // La jointure sur `purchases` était `!inner` (issue #32, lot B) : seuls
-      // les livres achetés remontaient, puisqu'eux seuls pouvaient être en
-      // pile. Depuis #101, un livre peut être POSSÉDÉ sans achat — l'inner
-      // join l'aurait rendu invisible. On charge donc large et on laisse
-      // `derivePal` trancher, comme avant #32.
-      // Compromis assumé : on transfère aussi les emprunts (livres seulement
-      // lus), que la dérivation jette. À l'échelle actuelle (une bibliothèque
-      // personnelle) c'est sans effet ; la pagination #32 lot C reprendra le
-      // sujet, et c'est là qu'un filtre serveur « possédé » aura sa place.
-      // `publisher` : pour que ces MÊMES lignes servent la dérivation des séries
-      // (le vivier de la roulette) sans relire la table (fluidité #333, item 3).
-      `id, title, series_name, series_id, issue_number, category, cover_url, publisher, published_date, created_at, deleted_at,
-       purchases (id, purchased_at, deleted_at),
-       readings (status, started_at, finished_at, deleted_at),
-       ownerships (id, owned_since, disposed_at, deleted_at)`,
-    )
-    .is("deleted_at", null)
-    // Les filtres sur les embeds élaguent les lignes supprimées en douceur dès
-    // la requête — derivePal refiltre de toute façon (défense en profondeur).
-    .is("purchases.deleted_at", null)
-    .is("readings.deleted_at", null)
-    .is("ownerships.deleted_at", null);
+  // Paginé (#377), même patron que le volet « tous ».
+  const { data, error } = await fetchAllRowsOrError((from, to) =>
+    supabase
+      .from("books")
+      .select(
+        // La jointure sur `purchases` était `!inner` (issue #32, lot B) : seuls
+        // les livres achetés remontaient, puisqu'eux seuls pouvaient être en
+        // pile. Depuis #101, un livre peut être POSSÉDÉ sans achat — l'inner
+        // join l'aurait rendu invisible. On charge donc large et on laisse
+        // `derivePal` trancher, comme avant #32.
+        // Compromis assumé : on transfère aussi les emprunts (livres seulement
+        // lus), que la dérivation jette. À l'échelle actuelle (une bibliothèque
+        // personnelle) c'est sans effet ; la pagination #32 lot C reprendra le
+        // sujet, et c'est là qu'un filtre serveur « possédé » aura sa place.
+        // `publisher` : pour que ces MÊMES lignes servent la dérivation des séries
+        // (le vivier de la roulette) sans relire la table (fluidité #333, item 3).
+        `id, title, series_name, series_id, issue_number, category, cover_url, publisher, published_date, created_at, deleted_at,
+         purchases (id, purchased_at, deleted_at),
+         readings (status, started_at, finished_at, deleted_at),
+         ownerships (id, owned_since, disposed_at, deleted_at)`,
+      )
+      .eq("user_id", userId)
+      .is("deleted_at", null)
+      // Les filtres sur les embeds élaguent les lignes supprimées en douceur dès
+      // la requête — derivePal refiltre de toute façon (défense en profondeur).
+      .is("purchases.deleted_at", null)
+      .is("readings.deleted_at", null)
+      .is("ownerships.deleted_at", null)
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
   // Le vivier du mode « on continue une série » (§4.16, lot C) — dérivé des
   // MÊMES lignes (fluidité #333, item 3 : avant, `books` était relu en entier
   // avec ses trois embeds) ; un échec rend vide, jamais bloquant.

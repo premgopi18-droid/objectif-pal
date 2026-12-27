@@ -6,7 +6,7 @@ import { StatsView } from "@/components/stats/stats-view";
 import { SegmentNav } from "@/components/ui/segment-nav";
 import { readFactVersion, syncMonthlyReports } from "@/lib/bilan/report-sync";
 import { fetchReadingEventFacts } from "@/lib/stats/reading-events";
-import { fetchAllRows } from "@/lib/supabase/pagination";
+import { fetchAllRows, fetchAllRowsOrError } from "@/lib/supabase/pagination";
 import { summarizeSeries } from "@/lib/series/derive-series";
 import { loadSeriesProgress } from "@/lib/series/queries";
 import type { StatBookRecord } from "@/lib/stats/compute-stats";
@@ -56,6 +56,7 @@ export default async function BilanPage({
   const userId = claims?.claims.sub;
 
   if (view === "stats") {
+    if (!userId) return <PageLoadError title="Bilan du mois" message="Session expirée — reconnecte-toi." />;
     // Les stats essentielles. UNE requête grouped (embeds PostgREST, pas de
     // N+1) ; le calcul vit dans la fonction pure `computeStats`, appelée côté
     // client (le « mois courant » est une notion du fuseau de l'APPAREIL).
@@ -64,24 +65,32 @@ export default async function BilanPage({
     // et son échec n'emporte pas la page — les stats restent lisibles sans lui.
     // Le journal d'états part dans le MÊME étage (fluidité #331, item 7) : il
     // attendait derrière un `getUser()` réseau, en série.
+    // Paginée (#377) : PostgREST tronque SANS ERREUR à `max_rows` — au-delà de
+    // 1 000 livres, stats, courbe, séries et « Mes années » auraient menti.
+    // Tri sur `id` pour des pages stables ; `user_id` en défense en profondeur.
     const [{ data, error }, readingEvents] = await Promise.all([
-      supabase
-        .from("books")
-        .select(
-          // `series_id`, `issue_number`, `cover_url` : pour que ces MÊMES lignes servent la
-          // dérivation des séries sans relire la table (fluidité #333, item 3).
-          `id, title, category, publisher, series_name, series_id, page_count, issue_number, cover_url, deleted_at,
+      fetchAllRowsOrError((from, to) =>
+        supabase
+          .from("books")
+          .select(
+            // `series_id`, `issue_number`, `cover_url` : pour que ces MÊMES lignes servent la
+            // dérivation des séries sans relire la table (fluidité #333, item 3).
+            `id, title, category, publisher, series_name, series_id, page_count, issue_number, cover_url, deleted_at,
          purchases (purchased_at, deleted_at),
          readings (status, started_at, finished_at, rating, deleted_at),
          ownerships (owned_since, disposed_at, deleted_at)`,
-        )
-        .is("deleted_at", null)
-        // Les filtres sur les embeds élaguent dès la requête — le moteur refiltre
-        // de toute façon (défense en profondeur, même patron que la PAL).
-        .is("purchases.deleted_at", null)
-        .is("readings.deleted_at", null)
-        .is("ownerships.deleted_at", null),
-      userId === undefined ? Promise.resolve(null) : fetchReadingEventFacts(supabase, userId),
+          )
+          .eq("user_id", userId)
+          .is("deleted_at", null)
+          // Les filtres sur les embeds élaguent dès la requête — le moteur refiltre
+          // de toute façon (défense en profondeur, même patron que la PAL).
+          .is("purchases.deleted_at", null)
+          .is("readings.deleted_at", null)
+          .is("ownerships.deleted_at", null)
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
+      fetchReadingEventFacts(supabase, userId),
     ]);
 
     if (error) {

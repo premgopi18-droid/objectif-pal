@@ -25,6 +25,7 @@
  */
 
 import { findReplacementCover } from "@/lib/resolution/resolve";
+import { fetchAllRows } from "@/lib/supabase/pagination";
 import { createAdminClientFromEnv, isDryRun as readDryRun } from "./lib/env.mjs";
 
 const isDryRun = readDryRun();
@@ -34,12 +35,18 @@ const COMIC_VINE_PREFIX = "https://comicvine.gamespot.com/";
 // (audit #274). Les ISBN ne touchent pas Metron : 500 ms suffisent.
 const POLITENESS_DELAY_MS = { upc: 5000, isbn: 500 } as const;
 
-const { data: books, error } = await admin
-  .from("books")
-  .select("id, user_id, title, barcode_type, barcode_raw, isbn, cover_url")
-  .like("cover_url", `${COMIC_VINE_PREFIX}%`)
-  .is("deleted_at", null);
-if (error) throw new Error(`books : ${error.message}`);
+// Paginé (#377) : tous comptes confondus, PostgREST tronquerait en silence à 1 000.
+const books = await fetchAllRows(async (from, to) => {
+  const { data, error } = await admin
+    .from("books")
+    .select("id, user_id, title, barcode_type, barcode_raw, isbn, cover_url")
+    .like("cover_url", `${COMIC_VINE_PREFIX}%`)
+    .is("deleted_at", null)
+    .order("id", { ascending: true })
+    .range(from, to);
+  if (error) throw new Error(`books : ${error.message}`);
+  return data;
+});
 
 console.log(`${books.length} livre(s) avec une couverture Comic Vine${isDryRun ? " (dry-run)" : ""}`);
 

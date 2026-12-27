@@ -2121,6 +2121,17 @@ n'est jamais bloqué devant un « livre introuvable ».
 **Les index qui comptent** : `readings (user_id, finished_at)` et `purchases (user_id, purchased_at)` — le bilan
 mensuel est une requête par mois, sur ces deux tables, et rien d'autre.
 
+**Aucune lecture de liste n'est tronquée** (#377). PostgREST plafonne toute réponse à `max_rows` (1 000)
+**sans erreur** : une liste non bornée rend les 1 000 premières lignes, et ni le build ni les tests ne le voient.
+Toute lecture de liste passe donc par `fetchAllRows` / `fetchAllRowsOrError` (`lib/supabase/pagination.ts`,
+pages de 1 000 triées sur une clé stable, un seul aller-retour sous le seuil). C'est le cas des Stats, de la
+Pile, de la Biblio « Tous », des séries, de la boîte de finition, et des scripts qui lisent le référentiel
+partagé, dont le job horaire `series:gcd-live`. Les lectures bornées par construction (un livre, les mois
+d'un compte, un lot de clés uniques, le cercle) sont **justifiées une par une**. Le contrat
+`lib/supabase/unbounded-reads.test.ts` fait échouer la CI à toute nouvelle lecture non bornée, et à toute
+justification devenue sans objet.
+Mesuré le 27/12/2026 : 788 livres pour le plus gros compte, 545 séries et 530 identifiants au référentiel.
+
 **Les images sont compressées côté client** (WebP, ~150 Ko) avant l'upload : pas de photo de 5 Mo qui plombe le
 Go gratuit et la bande passante mobile.
 
