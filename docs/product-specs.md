@@ -874,9 +874,12 @@ bonus, pas de podium officiel, **un ordre d'affichage** dérivé des agrégats d
   cumul est celle du dernier mois clos** (#366, 27/12/2026) : en janvier, c'est l'année qui vient de
   finir — le mois de l'émission qui en fait le bilan ne montre pas une année nouvelle vide — et le cumul
   bascule le 1ᵉʳ février, quand janvier se clôt. Même règle pour la carte de paliste (`cumulativeYearOf`).
-  Conséquence connue (review #367) : décembre s'auto-révèle le 1ᵉʳ février (§ reveal), au moment même de
-  la bascule — le décembre d'un ami qui ne révèle pas à la main reste 🔒 tout janvier, et son cumul de
-  l'année écoulée s'affiche sur onze mois. La vue complète de l'année revient à la rétrospective annuelle.
+  **Le cercle affiche les cumuls des années des DEUX derniers mois clos** (`cumulativeYearsOf`, review
+  #367) : décembre s'auto-révèle le 1ᵉʳ février (§ reveal), donc en janvier le décembre d'un ami qui ne
+  révèle pas à la main est encore 🔒 et son cumul de l'année écoulée court sur onze mois. En **février**,
+  le cercle montre les deux : **Cumul de l'année nouvelle** (dès janvier clos) **et Cumul de l'année
+  écoulée**, désormais complet pour tout le monde (« définitive »). De mars à décembre, l'année courante
+  seule. La carte de paliste, plus compacte, suit le dernier mois clos : l'année nouvelle dès février.
 - **L'ami sans ligne un mois donné s'affiche « — », hors classement** : pas de ligne = pas de bilan à
   raconter. Le zéro reste réservé à un mois **joué** (une ligne existe : achats sans lecture, objectif
   raté…) — on ne confond pas « n'a rien fait » et « pas de bilan ».

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CircleReportsView } from "@/components/circle/circle-reports-view";
 import { PageLoadError } from "@/components/page-load-error";
 import { getCircleReportsView } from "@/lib/circle/report-queries";
-import { cumulativeYearOf } from "@/lib/scoring/closed-months";
+import { cumulativeYearsOf } from "@/lib/scoring/closed-months";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 /**
@@ -22,8 +22,9 @@ export default async function CircleReportsPage() {
 
   const view = await getCircleReportsView(supabase, userId);
   const currentMonth = new Date().toISOString().slice(0, 7);
-  // L'année du cumul = celle du dernier mois clos (#366) : en janvier, l'année écoulée.
-  const cumulativeYear = cumulativeYearOf(currentMonth);
+  // Les années de cumul = celles des deux derniers mois clos (#366) : l'année écoulée
+  // en janvier, l'année nouvelle ET l'année écoulée (complète) en février.
+  const cumulativeYears = cumulativeYearsOf(currentMonth);
 
   return (
     <section className="flex flex-col gap-5 py-6">
@@ -51,7 +52,7 @@ export default async function CircleReportsPage() {
       ) : (
         <CircleReportsView
           participants={view.participants}
-          cumulativeYear={cumulativeYear}
+          cumulativeYears={cumulativeYears}
           currentMonth={currentMonth}
           myManualReveals={view.myManualReveals}
         />

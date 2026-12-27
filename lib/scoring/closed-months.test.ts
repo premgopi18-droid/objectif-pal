@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildStoredMonthlyReport, cumulativeYearOf, listClosedActivityMonths, type BilanReadingFact } from "./closed-months";
+import { buildStoredMonthlyReport, cumulativeYearOf, cumulativeYearsOf, listClosedActivityMonths, type BilanReadingFact } from "./closed-months";
 import { computeMonthlyReport } from "./monthly-report";
 import type { PurchaseFact } from "./types";
 
@@ -157,5 +157,20 @@ describe("cumulativeYearOf (#366)", () => {
   it("le reste de l'année : l'année courante, jusqu'en décembre", () => {
     expect(cumulativeYearOf("2026-07")).toBe("2026");
     expect(cumulativeYearOf("2026-12")).toBe("2026");
+  });
+});
+
+describe("cumulativeYearsOf (#366) — les cumuls du cercle", () => {
+  it("janvier : l'année écoulée seule", () => {
+    expect(cumulativeYearsOf("2027-01")).toEqual(["2026"]);
+  });
+
+  it("février : l'année nouvelle dès son premier mois clos, ET l'année écoulée, complète au reveal de décembre", () => {
+    expect(cumulativeYearsOf("2027-02")).toEqual(["2027", "2026"]);
+  });
+
+  it("mars à décembre : l'année courante seule", () => {
+    expect(cumulativeYearsOf("2027-03")).toEqual(["2027"]);
+    expect(cumulativeYearsOf("2026-12")).toEqual(["2026"]);
   });
 });
