@@ -394,6 +394,8 @@
 </head>
 <body>
 
+<div data-superseded style="max-width:980px;margin:0 auto 24px;padding:11px 15px;border-radius:14px;border:1px solid color-mix(in srgb, #2bd7f0 45%, transparent);background:color-mix(in srgb, #2bd7f0 8%, transparent);color:#f4effc;font:600 .88rem/1.5 system-ui,sans-serif">🔁 <b>Supersédé par <a href="proto-search-wishlist.html" style="color:#2bd7f0">proto-search-wishlist.html</a> pour les envies importées (datées du jour de l'import, hors compteur). L'accueil, l'import de lectures et le scan hors ligne restent ici la référence.</b> <span style="color:#b3a5d6;font-weight:400">Proto de référence unifié de la feature recherche + envies (27/12/2026, specs §12). En cas de désaccord, il fait foi.</span></div>
+
 <div class="intro">
   <h1>Protos — l'accueil des nouveaux comptes, l'import de lectures, et le scan hors ligne</h1>
   <p>L'app s'ouvre à une centaine de lecteurs (tout compte Google entre, jauge 100). Aujourd'hui, un compte neuf
@@ -1131,12 +1133,10 @@
     <li><b>Les envies mises de côté sont gardées</b> dans les lignes de l'import, prêtes pour la wishlist (§12) le jour
     où elle existe — l'ISBN y est presque toujours, ce qui règle la question « une wishlist sans ISBN ? » pour ce
     cas.
-    <div class="warnbox"><b>⚖️ À arbitrer (review #374) — quelle date pour une envie importée ?</b> Ni ce proto ni
-    <code>proto-resist-price.html</code> ne le disent, et « J'ai résisté » compte les envies <b>repérées dans le mois</b>
-    (<code>wished_at</code>). Il manque aussi <code>origin = import</code> (resist-price n'a que scan | title_search | manual).
-    <b>Option A</b> : <code>wished_at</code> = la « Date Added » — vraie date, mais des résistances rétroactives dans des
-    mois clos (déjà racontés à l'antenne), sauf à leur transposer la règle 10. <b>Option B</b> : <code>wished_at</code> =
-    la date d'import, et <code>origin = import</code> exclu du compteur — sinon « J'ai résisté à 85 livres » le mois de l'import.</div></li>
+    <div class="warnbox" style="border-color:color-mix(in srgb, var(--green) 45%, transparent);background:color-mix(in srgb, var(--green) 8%, var(--card))"><b style="color:var(--green)">✅ Tranché par Prem le 27/12/2026 (review #374) — une envie importée prend la date de l'import.</b>
+    <code>wished_at</code> = le jour de l'import (pas la « Date Added » de Goodreads), avec <code>origin = import</code>, et
+    les envies importées sont exclues du compteur « J'ai résisté » de <code>proto-resist-price.html</code> : ni « J'ai
+    résisté à 85 livres » le mois de l'import, ni résistance rétroactive dans un mois clos.</div></li>
   </ol>
 
   <h3>Hors ligne</h3>

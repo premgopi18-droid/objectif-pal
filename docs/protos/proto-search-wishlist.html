@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proto de référence — recherche + envies (unifié, 27/12/2026)</title>
+<style>
+  /* ── Tokens « nuit du plateau » (design-specs §2, globals.css) ─────────── */
+  :root {
+    --bg0: #120826; --bg1: #1b0f38; --card: #221345; --card2: #2b1a55;
+    --line: rgba(255,255,255,.08);
+    --ink: #f4effc; --ink2: #b3a5d6; --ink3: #9083bc;
+    --magenta: #f32fb6; --violet: #8c5cf6; --cyan: #2bd7f0;
+    --green: #3be596; --amber: #ffb63b; --red: #ff5470;
+    --grad: linear-gradient(100deg, #f32fb6, #8c5cf6 45%, #2bd7f0 75%, #3be596);
+    --page: #0a0614; /* le sol du proto, plus profond que l'app, pour détacher les cadrans */
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  body {
+    background: var(--page); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: 32px 20px 72px; min-height: 100vh;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  input { font: inherit; }
+  code { font-size: .82em; color: var(--cyan); background: color-mix(in srgb, var(--cyan) 8%, transparent); padding: 1px 5px; border-radius: 5px; }
+  :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+  /* ── Chrome du proto (autour des téléphones) ──────────────────────────── */
+  .intro { max-width: 980px; margin: 0 auto 30px; }
+  .intro h1 { font-size: 1.4rem; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -.01em; }
+  .intro h1 .g, .part h2 .g { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .intro p { margin-top: 10px; font-size: .92rem; line-height: 1.55; color: var(--ink2); max-width: 78ch; }
+  .intro p b { color: var(--ink); }
+  .intro .hint { color: var(--ink3); font-size: .84rem; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .legend span { font-size: .76rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink2); }
+  .legend .ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 40%, transparent); }
+  .legend .open { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 40%, transparent); }
+
+  .okbox, .openbox { border-radius: 14px; padding: 11px 15px; margin-top: 12px; font-size: .86rem; line-height: 1.55; color: var(--ink2); }
+  .okbox { border: 1px solid color-mix(in srgb, var(--green) 40%, transparent); background: color-mix(in srgb, var(--green) 7%, transparent); }
+  .openbox { border: 1px solid color-mix(in srgb, var(--amber) 40%, transparent); background: color-mix(in srgb, var(--amber) 7%, transparent); }
+  .okbox > b:first-child { color: var(--green); }
+  .openbox > b:first-child { color: var(--amber); }
+  .okbox b, .openbox b { color: var(--ink); }
+  .okbox > b:first-child, .openbox > b:first-child { display: block; margin-bottom: 3px; }
+
+  .part { max-width: 1400px; margin: 54px auto 24px; padding: 0 6px; }
+  .part h2 { font-size: 1.2rem; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -.01em; }
+  .part p { margin-top: 8px; font-size: .88rem; line-height: 1.55; color: var(--ink2); max-width: 96ch; }
+  .part p b { color: var(--ink); }
+
+  .protos { display: flex; flex-wrap: wrap; gap: 44px 32px; justify-content: center; max-width: 1400px; margin: 0 auto; }
+  .proto { width: 390px; max-width: 100%; }
+  .proto > .tag {
+    display: inline-block; font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--cyan); border: 1px solid color-mix(in srgb, var(--cyan) 35%, transparent);
+    background: color-mix(in srgb, var(--cyan) 10%, transparent); padding: 3px 10px; border-radius: 999px; margin-bottom: 8px;
+  }
+  .proto > h3 { font-size: 1.02rem; font-weight: 700; margin-bottom: 6px; text-wrap: balance; }
+  .proto > .note { font-size: .84rem; line-height: 1.5; color: var(--ink3); margin-bottom: 8px; }
+  .proto > .note b { color: var(--ink2); font-weight: 600; }
+  .proto > .okbox, .proto > .openbox { font-size: .8rem; margin: 0 0 10px; padding: 9px 12px; }
+  .ctrlrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+  .ctrlrow .lbl { font-size: .7rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); margin-right: 2px; }
+  .qchip, .flag { font-size: .74rem; font-weight: 700; padding: 5px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--ink2); }
+  .qchip:hover, .flag:hover { color: var(--ink); }
+  .flag[aria-pressed="true"] { border-color: color-mix(in srgb, var(--amber) 60%, transparent); color: var(--amber); }
+  .qchip[aria-pressed="true"] { border-color: color-mix(in srgb, var(--cyan) 60%, transparent); color: var(--ink); }
+  .replay { font-size: .8rem; color: var(--ink3); text-decoration: underline; text-underline-offset: 2px; margin-left: auto; }
+  .trace {
+    margin-top: 10px; font: 12px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--ink3);
+    background: #0f0920; border: 1px dashed color-mix(in srgb, var(--violet) 35%, transparent); border-radius: 12px; padding: 8px 10px; min-height: 3.2em;
+  }
+  .trace b { color: var(--cyan); font-weight: 700; }
+  .trace::before { content: "côté base (simulé) › "; color: var(--violet); }
+
+  /* ── Le cadran ────────────────────────────────────────────────────────── */
+  .phone {
+    position: relative; height: 760px; border-radius: 28px; overflow: hidden;
+    background: linear-gradient(175deg, var(--bg1), var(--bg0) 38%);
+    border: 1px solid rgba(255,255,255,.12); box-shadow: 0 18px 48px rgba(0,0,0,.55);
+  }
+  .screen { position: absolute; inset: 0; overflow-y: auto; padding: 18px 16px 104px; scrollbar-width: none; }
+  .screen::-webkit-scrollbar { display: none; }
+  .titlerow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .scrtitle { font-size: 1.32rem; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -.01em; }
+  .scrtitle .g { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .scrsub { font-size: .8rem; color: var(--ink2); margin-top: 3px; }
+  .loupe { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--card2); border: 1px solid var(--line); font-size: 1.05rem; }
+  .backlink { font-size: .86rem; color: var(--ink2); padding: 6px 0; min-height: 36px; }
+
+  .seg { display: flex; gap: 3px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px; margin-top: 14px; }
+  .seg button { flex: 1; text-align: center; padding: 8px 0; border-radius: 999px; font-size: .78rem; font-weight: 700; color: var(--ink3); }
+  .seg button[aria-pressed="true"] { background: var(--grad); color: var(--bg0); }
+  .section-label { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ink3); margin: 18px 0 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .section-label .aside { font-weight: 600; letter-spacing: 0; text-transform: none; font-size: 11.5px; color: var(--ink3); }
+
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .tiles.three { grid-template-columns: 1fr 1fr 1fr; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 12px 14px; }
+  .tile .lbl { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ink3); }
+  .tile .val { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .tile .hint { font-size: 11.5px; color: var(--ink2); margin-top: 2px; line-height: 1.35; }
+
+  .rows { display: flex; flex-direction: column; gap: 9px; list-style: none; }
+  .row { display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 10px 11px; }
+  button.row:active { transform: scale(.99); }
+  .row .mid { min-width: 0; flex: 1; }
+  .row .title { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .meta { font-size: 11.5px; color: var(--ink2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .meta.wrap { white-space: normal; }
+  .row .side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+  .row.series { border-color: color-mix(in srgb, var(--violet) 40%, transparent); }
+  .acts { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .more { font-size: .8rem; color: var(--cyan); padding: 8px 2px; }
+
+  .badge { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .badge.reading { background: color-mix(in srgb, var(--cyan) 16%, transparent); color: var(--cyan); }
+  .badge.pile { background: color-mix(in srgb, var(--magenta) 15%, transparent); color: color-mix(in srgb, var(--magenta) 55%, white); }
+  .badge.read { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); }
+  .badge.muted { background: var(--card2); color: var(--ink2); }
+  .badge.wish { background: color-mix(in srgb, var(--violet) 24%, transparent); color: color-mix(in srgb, var(--violet) 40%, white); }
+  .badge.soon { background: color-mix(in srgb, var(--amber) 14%, transparent); color: var(--amber); }
+  .badge.src { background: transparent; border: 1px solid var(--line); color: var(--ink2); }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 12px; padding: 10px 14px; font-weight: 700; font-size: .86rem; min-height: 40px; }
+  .btn.grad { background: var(--grad); color: var(--bg0); box-shadow: 0 6px 18px color-mix(in srgb, var(--violet) 35%, transparent); }
+  .btn.ghost { background: var(--card2); border: 1px solid var(--line); color: var(--ink); }
+  .btn.small { padding: 6px 11px; min-height: 34px; font-size: .78rem; border-radius: 10px; }
+  .btn.block { width: 100%; }
+  .btn[disabled] { opacity: .45; cursor: not-allowed; }
+  .linkbtn { font-size: .82rem; color: var(--ink3); text-decoration: underline; text-underline-offset: 2px; padding: 6px 0; }
+
+  /* Couverture factice : le placeholder maison (dégradé par hash + initiale, design-specs §4) */
+  .cov { flex: none; border-radius: 7px; color: var(--bg0); display: flex; align-items: center; justify-content: center; font-weight: 900; position: relative; }
+  .cov.s { width: 38px; height: 54px; font-size: 1rem; }
+  .cov.l { width: 72px; height: 104px; font-size: 1.8rem; border-radius: 9px; }
+  .cov.wishc::after { content: "♡"; position: absolute; right: -5px; top: -6px; font-size: 13px; color: #fff; background: var(--violet); border-radius: 50%; width: 18px; height: 18px; display: grid; place-items: center; border: 2px solid var(--bg0); }
+
+  /* Barre d'onglets (Journal · Biblio · Scanner · Bilan · Profil — design-specs §3) */
+  .tabbar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; align-items: flex-end; justify-content: space-around;
+    background: color-mix(in srgb, var(--bg0) 92%, black); border-top: 1px solid var(--line); padding: 8px 6px 12px; }
+  .tabbar .tb { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; font-weight: 600; color: var(--ink3); width: 60px; min-height: 44px; }
+  .tabbar .tb .ic { font-size: 18px; }
+  .tabbar .tb .bar { width: 14px; height: 3px; border-radius: 2px; background: transparent; }
+  .tabbar .tb[aria-current="page"] { color: var(--ink); }
+  .tabbar .tb[aria-current="page"] .bar { background: var(--grad); }
+  .tabbar .fab { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; font-weight: 700; width: 64px; margin-top: -28px; }
+  .tabbar .fab .disc { width: 60px; height: 60px; border-radius: 50%; background: var(--grad); color: var(--bg0); display: grid; place-items: center; font-size: 22px;
+    border: 4px solid var(--bg0); box-shadow: 0 4px 16px color-mix(in srgb, var(--violet) 40%, transparent); }
+
+  /* ── La recherche (overlay plein cadre) ───────────────────────────────── */
+  .sov { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; background: linear-gradient(175deg, var(--bg1), var(--bg0) 42%); }
+  .sbar { flex: none; display: flex; align-items: center; gap: 8px; padding: 16px 14px 8px; }
+  .sback { font-size: 1.25rem; color: var(--ink2); width: 36px; height: 44px; }
+  .sfield { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid color-mix(in srgb, var(--cyan) 45%, transparent); border-radius: 12px; padding: 0 10px; }
+  .sfield .ic { color: var(--ink3); }
+  .sfield input { flex: 1; min-width: 0; background: none; border: 0; color: var(--ink); font-size: 16px; padding: 11px 0; outline: none; }
+  .sfield input::placeholder { color: var(--ink3); }
+  .sclear { color: var(--ink3); font-size: 1rem; padding: 4px; min-width: 28px; }
+  .sctx { flex: none; padding: 0 16px 4px; font-size: .74rem; color: var(--ink3); }
+  .sbody { flex: 1; overflow-y: auto; padding: 0 14px 26px; scrollbar-width: none; }
+  .sbody::-webkit-scrollbar { display: none; }
+  .srcs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 9px; }
+  .srcpill { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--card2); color: var(--ink2); border: 1px solid var(--line); }
+  .srcpill.done { color: var(--green); }
+  .srcpill.down { color: var(--red); }
+  .srcpill.paused, .srcpill.cap { color: var(--amber); }
+  .srcpill.idle { opacity: .7; }
+  .spin { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--card); border-top-color: var(--cyan); animation: spin .8s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .banner { margin: 8px 0 10px; padding: 10px 12px; border-radius: 14px; font-size: .8rem; line-height: 1.45; background: var(--card); border: 1px solid var(--line); color: var(--ink2); }
+  .banner b { color: var(--ink); }
+  .banner.wish { border-color: color-mix(in srgb, var(--violet) 55%, transparent); background: color-mix(in srgb, var(--violet) 12%, var(--card)); }
+  .banner.warn { border-color: color-mix(in srgb, var(--amber) 45%, transparent); }
+  .banner.info { border-color: color-mix(in srgb, var(--cyan) 35%, transparent); }
+  .why { font-size: .74rem; color: var(--ink3); margin-top: 6px; line-height: 1.45; }
+  .why.amber { color: var(--amber); }
+  .empty { padding: 14px 4px; font-size: .84rem; color: var(--ink2); line-height: 1.5; }
+  .skeleton { height: 64px; border-radius: 18px; background: linear-gradient(90deg, var(--card), var(--card2), var(--card)); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  /* ── La feuille d'actions ─────────────────────────────────────────────── */
+  .sheetwrap { position: absolute; inset: 0; z-index: 8; background: rgba(8,4,18,.62); display: flex; align-items: flex-end; }
+  .sheet { width: 100%; max-height: 94%; overflow-y: auto; background: var(--bg1); border-radius: 22px 22px 0 0; padding: 8px 16px 18px; border-top: 1px solid rgba(255,255,255,.12); scrollbar-width: none; }
+  .sheet::-webkit-scrollbar { display: none; }
+  .grab { width: 40px; height: 4px; border-radius: 2px; background: var(--card2); margin: 2px auto 10px; }
+  .bookhead { display: flex; gap: 12px; align-items: flex-start; }
+  .bookhead .t { font-size: 1.02rem; font-weight: 800; line-height: 1.25; }
+  .bookhead .m { font-size: .78rem; color: var(--ink2); margin-top: 3px; line-height: 1.4; }
+  .legend2 { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ink3); margin: 14px 0 7px; }
+  .cats { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cats button { font-size: .78rem; font-weight: 700; padding: 6px 11px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--ink2); min-height: 32px; }
+  .cats button[aria-checked="true"] { background: var(--grad); color: var(--bg0); border-color: transparent; }
+  .intents { display: flex; flex-direction: column; gap: 7px; }
+  .intent { display: flex; gap: 10px; align-items: center; text-align: left; width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); min-height: 48px; }
+  .intent[aria-checked="true"] { border-color: color-mix(in srgb, var(--cyan) 60%, transparent); background: color-mix(in srgb, var(--cyan) 7%, var(--card)); }
+  .intent.wishi[aria-checked="true"] { border-color: color-mix(in srgb, var(--violet) 70%, transparent); background: color-mix(in srgb, var(--violet) 12%, var(--card)); }
+  .intent .radio { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink3); }
+  .intent[aria-checked="true"] .radio { border-color: var(--cyan); background: var(--cyan); box-shadow: inset 0 0 0 3px var(--card); }
+  .intent .il { display: block; font-size: .86rem; font-weight: 700; }
+  .intent .ih { display: block; font-size: .74rem; color: var(--ink2); margin-top: 1px; }
+  .intent .newpill { font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--violet) 30%, transparent); color: #fff; margin-left: 6px; vertical-align: 1px; }
+  .inote { font-size: .76rem; color: var(--ink3); margin-top: 8px; line-height: 1.45; min-height: 2.9em; }
+  .field { margin-top: 10px; }
+  .flbl { font-size: .76rem; font-weight: 700; color: var(--ink2); margin-bottom: 5px; }
+  .finput { width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 16px; color: var(--ink); color-scheme: dark; }
+  .finput[disabled] { opacity: .4; }
+  .check { display: flex; align-items: center; gap: 8px; font-size: .8rem; color: var(--ink2); margin-top: 8px; min-height: 32px; }
+  .check input { width: 18px; height: 18px; accent-color: var(--cyan); }
+  .sheet .cta { margin-top: 14px; }
+  .sheet .cancel { display: block; margin: 8px auto 0; font-size: .82rem; color: var(--ink3); padding: 8px; }
+  .match { background: var(--card); border: 1px solid color-mix(in srgb, var(--violet) 55%, transparent); border-radius: 16px; padding: 12px; margin-top: 6px; }
+  .match .q { font-size: .86rem; margin-top: 8px; line-height: 1.45; color: var(--ink2); }
+  .prototag { display: inline-block; font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; color: var(--amber); border: 1px dashed color-mix(in srgb, var(--amber) 60%, transparent); margin-left: 6px; vertical-align: 1px; }
+
+  .toast { position: absolute; left: 12px; right: 12px; bottom: 88px; z-index: 9; display: flex; gap: 10px; align-items: center; background: var(--card2);
+    border: 1px solid rgba(255,255,255,.14); border-radius: 16px; padding: 10px 14px; font-size: .82rem; line-height: 1.4;
+    box-shadow: 0 10px 26px color-mix(in srgb, var(--violet) 40%, transparent); animation: rise .18s ease-out; }
+  .toast .msg { flex: 1; }
+  .toast .undo { flex: none; color: var(--cyan); font-weight: 800; font-size: .8rem; padding: 4px 6px; }
+  @keyframes rise { from { transform: translateY(10px); opacity: 0; } }
+
+  /* ── Scanner ──────────────────────────────────────────────────────────── */
+  .viewfinder { position: relative; height: 290px; margin-top: 14px; border-radius: 22px; background: radial-gradient(circle at 50% 40%, #2a1c4e, #0d0720 70%); overflow: hidden; border: 1px solid var(--line); }
+  .viewfinder .corner { position: absolute; width: 34px; height: 34px; border: 4px solid; border-image: var(--grad) 1; }
+  .viewfinder .tl { left: 40px; top: 60px; border-right: 0; border-bottom: 0; }
+  .viewfinder .tr { right: 40px; top: 60px; border-left: 0; border-bottom: 0; }
+  .viewfinder .bl { left: 40px; bottom: 60px; border-right: 0; border-top: 0; }
+  .viewfinder .br { right: 40px; bottom: 60px; border-left: 0; border-top: 0; }
+  .viewfinder .scanline { position: absolute; left: 48px; right: 48px; top: 50%; height: 2px; background: var(--grad); box-shadow: 0 0 12px var(--cyan); animation: scan 2.2s ease-in-out infinite; }
+  .viewfinder .vlbl { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: .78rem; color: var(--ink2); }
+  .viewfinder.beep .scanline { background: var(--green); box-shadow: 0 0 20px var(--green); animation: none; }
+  @keyframes scan { 0%, 100% { transform: translateY(-80px); } 50% { transform: translateY(80px); } }
+
+  /* ── Fiche série ──────────────────────────────────────────────────────── */
+  .grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .vol { min-width: 40px; height: 48px; padding: 0 6px; border-radius: 9px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: .7rem; font-weight: 800; font-variant-numeric: tabular-nums; border: 1px solid transparent; line-height: 1.1; }
+  .vol small { font-size: .58rem; font-weight: 700; opacity: .85; }
+  .vol.read { background: color-mix(in srgb, var(--green) 22%, transparent); color: var(--green); }
+  .vol.reading { background: color-mix(in srgb, var(--cyan) 20%, transparent); color: var(--cyan); }
+  .vol.pile { background: color-mix(in srgb, var(--magenta) 18%, transparent); color: color-mix(in srgb, var(--magenta) 55%, white); }
+  .vol.missing { border: 1px dashed var(--ink3); color: var(--ink3); }
+  .vol.wish { border: 1px dashed color-mix(in srgb, var(--violet) 80%, white); color: color-mix(in srgb, var(--violet) 40%, white); background: color-mix(in srgb, var(--violet) 12%, transparent); }
+  .vol.soon { border: 1px dashed var(--amber); color: var(--amber); }
+  .vol.wide { min-width: 120px; }
+  .facts { font-size: .82rem; color: var(--ink2); line-height: 1.55; margin-top: 10px; }
+  .facts b { color: var(--ink); }
+  .upcoming { margin-top: 14px; background: var(--card); border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent); border-radius: 18px; padding: 12px; }
+  .upcoming .h { font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--amber); }
+  .upcoming .t { font-size: .95rem; font-weight: 800; margin-top: 4px; }
+  .upcoming .m { font-size: .76rem; color: var(--ink2); margin-top: 2px; }
+  .btn.wished { background: color-mix(in srgb, var(--violet) 26%, var(--card2)); border: 1px solid color-mix(in srgb, var(--violet) 60%, transparent); color: #fff; }
+
+  /* ── Le compteur « J'ai résisté » ─────────────────────────────────────── */
+  .resist { margin-top: 14px; border-radius: 20px; padding: 14px 15px; background: linear-gradient(135deg, color-mix(in srgb, var(--violet) 28%, var(--card)), var(--card) 70%); border: 1px solid color-mix(in srgb, var(--violet) 45%, transparent); }
+  .resist .lbl { font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); }
+  .resist .big { font-size: 38px; font-weight: 900; font-style: italic; font-variant-numeric: tabular-nums; line-height: 1.05; margin-top: 4px; }
+  .resist .big .g { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .resist .sub { font-size: .78rem; color: var(--ink2); margin-top: 2px; line-height: 1.4; }
+  .resist details { margin-top: 8px; font-size: .76rem; color: var(--ink2); }
+  .resist summary { cursor: pointer; color: var(--cyan); font-weight: 700; padding: 4px 0; }
+  .resist ul { margin: 6px 0 0 16px; display: flex; flex-direction: column; gap: 3px; line-height: 1.4; }
+  .resist li.out { color: var(--ink3); }
+  .s2 { color: var(--amber); font-weight: 700; }
+  .score { margin-top: 14px; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 16px; }
+  .score .val { font-size: 52px; font-weight: 900; font-style: italic; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+  /* ── Bas de page : décisions et panneau technique ─────────────────────── */
+  footer.decisions { max-width: 1060px; margin: 70px auto 0; color: var(--ink2); font-size: .88rem; line-height: 1.6; }
+  footer.decisions h2 { font-size: 1.15rem; font-weight: 900; font-style: italic; text-transform: uppercase; color: var(--ink); margin: 34px 0 6px; }
+  footer.decisions h3 { font-size: .95rem; color: var(--ink); margin: 18px 0 4px; }
+  footer.decisions ol, footer.decisions ul { padding-left: 22px; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+  footer.decisions b { color: var(--ink); }
+  footer.decisions table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .8rem; }
+  footer.decisions th, footer.decisions td { text-align: left; vertical-align: top; padding: 8px; border-bottom: 1px solid var(--line); }
+  footer.decisions th { color: var(--ink3); font-weight: 800; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; }
+  .st-ok { color: var(--green); font-weight: 800; white-space: nowrap; }
+  .st-new { color: var(--amber); font-weight: 800; white-space: nowrap; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .viewfinder .scanline, .skeleton, .spin, .toast { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Recherche <span class="g">+</span> envies — le proto de référence</h1>
+  <p>Le parcours complet, <b>avec tous les arbitrages de Prem du 27/12/2026 intégrés</b> : la loupe qui fouille ta
+  bibliothèque en mémoire, le catalogue (BnF, OpenLibrary et GCD à la frappe, Google Books au tap seulement), la fiche
+  d'un résultat et ses gestes, la liste d'envies et le <b>compteur</b> « J'ai résisté », « ♡ sur ta liste » au scan, les
+  envies dans une fiche série et « Je le veux » sur une sortie à venir.</p>
+  <p>Il <b>remplace</b>, pour la recherche et les envies, cinq maquettes antérieures, gardées comme historique avec un
+  bandeau : <code>proto-catalog-search.html</code>, <code>proto-search-scan-context.html</code> (partie recherche),
+  <code>proto-resist-price.html</code> (partie envies), <code>proto-releases-push.html</code> (« Je le veux ») et
+  <code>proto-onboarding-import-offline.html</code> (envies importées).</p>
+  <p class="hint">Données et ISBN factices, tout vit en mémoire. Chaque cadran est une instance complète de l'app :
+  tout y est cliquable, les onglets compris. Les puces au-dessus d'un cadran lancent une démo ; « ↺ Rejouer » le remet à
+  zéro. Sous chaque cadran, un journal montre ce que la base ferait (simulé, d'après le code vérifié).</p>
+  <div class="legend"><span class="ok">✅ vert = tranché par Prem</span><span class="open">⚖️ ambre = encore ouvert</span><span>« à créer » = n'existe pas dans le code</span></div>
+</div>
+
+<!-- ═══════════════════════════ 1 · LA RECHERCHE ═══════════════════════════ -->
+<div class="part">
+  <h2>1 · La <span class="g">loupe</span> et le catalogue</h2>
+  <p>Une seule recherche, deux étages : <b>Ta bibliothèque</b> (instantané, sur l'appareil, rien ne part au serveur)
+  puis <b>Catalogue</b> (sources externes, chacune avec son état). On y entre par la loupe de la Biblio et du Journal,
+  par « Pas de code-barres ? Cherche-le » au Scanner, et par « ＋ Ajouter une envie ».</p>
+</div>
+
+<div class="protos">
+  <section class="proto">
+    <span class="tag">A · Ta bibliothèque</span>
+    <h3>L'index en mémoire, multi-champs — par auteur, par éditeur, par code</h3>
+    <p class="note">Le <b>même prédicat</b> partout où l'on cherche dans ses propres livres : titre, série, auteur,
+    éditeur, et une aiguille de 10 à 13 chiffres lue comme un code (ISBN ou code-barres). Plusieurs mots : chacun doit
+    se trouver quelque part (« blacksad canales »). Une série remonte si son nom matche ou si 2 de ses vrais tomes matchent,
+    et ses tomes se rangent dans sa ligne. Les envies sont là, badge <b>♡ Envie</b>, mais une série ne remonte jamais grâce
+    à une envie : essaie « sommet ».</p>
+    <div class="okbox"><b>✅ Tranché par Prem le 27/12/2026</b>« Ta bibliothèque » = l'index en mémoire de la loupe, le même
+    prédicat partagé partout. Pas de requête serveur, pas de full-text SQL. Une envie s'affiche « ♡ Envie ».</div>
+    <div class="ctrlrow" data-chips="A"><span class="lbl">Taper</span>
+      <button class="qchip" data-q="guarnido">guarnido (auteur)</button>
+      <button class="qchip" data-q="dargaud">dargaud (éditeur)</button>
+      <button class="qchip" data-q="blacksad canales">blacksad canales</button>
+      <button class="qchip" data-q="978-2205-08911-7">978-2205-08911-7 (code)</button>
+      <button class="qchip" data-q="sommet">sommet (une envie seule)</button>
+      <button class="replay" data-replay="A">↺ Rejouer</button></div>
+    <div class="phone" id="A"></div>
+    <div class="trace" id="A-trace"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag">B · Catalogue</span>
+    <h3>Trois sources à la frappe, Google Books au tap</h3>
+    <p class="note">GCD (dans notre base), BnF et OpenLibrary partent dès 3 lettres, après une courte pause ; chaque
+    pastille dit son état honnêtement (en cours, ✓ n, ne répond pas, en pause). <b>Google Books n'est jamais interrogé
+    à la frappe</b> : « Chercher plus loin » l'ajoute, un appel par tap. Avec « weir », il ajoute « Seul sur Mars ».
+    Une édition déjà à toi (même ISBN) ne se répète pas : elle est plus haut.</p>
+    <div class="okbox"><b>✅ Tranché par Prem le 27/12/2026</b>Google Books au tap seulement, sous un <b>sous-plafond
+    global</b> de 100 appels par jour pour toute l'app, pris sur les 900 du scan. À part, chaque compte a son quota
+    <code>catalog_search</code> (par personne, <code>consume_action_quota</code>).</div>
+    <div class="ctrlrow"><span class="lbl">Taper</span>
+      <button class="qchip" data-q="weir">weir</button>
+      <button class="qchip" data-q="frieren 13">frieren 13</button>
+      <button class="qchip" data-q="saga">saga</button>
+      <button class="qchip" data-q="blacksad">blacksad</button>
+      <button class="qchip" data-q="zorglub introuvable">un titre inventé</button></div>
+    <div class="ctrlrow"><span class="lbl">Bascules</span>
+      <button class="flag" data-flag="bnfDown" aria-pressed="false">BnF en panne</button>
+      <button class="flag" data-flag="gbCap" aria-pressed="false">Plafond Google du jour atteint</button>
+      <button class="flag" data-flag="userQuota" aria-pressed="false">Quota perso atteint</button>
+      <button class="replay" data-replay="B">↺ Rejouer</button></div>
+    <div class="phone" id="B"></div>
+    <div class="trace" id="B-trace"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag">C · La fiche d'un résultat</span>
+    <h3>Les gestes de la feuille du scan, plus « ♡ Envie »</h3>
+    <p class="note">Un résultat ouvre <b>la feuille d'actions existante</b> (<code>book-action-sheet.tsx</code>) : ses cinq
+    gestes d'aujourd'hui, plus <b>♡ Envie</b>. Quel que soit le geste, la fiche naît par <code>findOrCreateBook</code>,
+    avec l'ISBN de l'édition comme code-barres : le jour où tu la scannes, l'app la reconnaît. Regarde le journal sous
+    le cadran.</p>
+    <div class="okbox"><b>✅ Tranché par Prem le 27/12/2026</b>Une envie est une fiche livre : <code>wishlist_items.book_id</code>
+    (NOT NULL) passe par <code>findOrCreateBook</code>, <code>origin = title_search</code> ici.</div>
+    <div class="ctrlrow"><span class="lbl">Ouvrir</span>
+      <button class="qchip" data-open="c1">Projet Dernière Chance (BnF)</button>
+      <button class="qchip" data-open="c10">Saga #1 (GCD, sans ISBN)</button>
+      <button class="qchip" data-open="c7">Frieren T.13 (BnF)</button>
+      <button class="replay" data-replay="C">↺ Rejouer</button></div>
+    <div class="phone" id="C"></div>
+    <div class="trace" id="C-trace"></div>
+  </section>
+</div>
+
+<!-- ═══════════════════════════ 2 · LES ENVIES ═══════════════════════════ -->
+<div class="part">
+  <h2>2 · Les <span class="g">envies</span> et le compteur</h2>
+  <p>La <b>liste</b> d'envies vit dans la Biblio, segment « Envies » (hors inventaire : jamais dans Pile ni Tous). Le
+  <b>compteur</b> « J'ai résisté » est une autre chose : repéré dans le mois et pas acheté à la clôture du mois, hors
+  barème. Toute envie est sur la liste ; toutes ne comptent pas.</p>
+</div>
+
+<div class="protos">
+  <section class="proto">
+    <span class="tag">D · La liste et le compteur</span>
+    <h3>Cinq origines, un compteur qui dit pourquoi</h3>
+    <p class="note">Chaque envie dit d'où elle vient : 📷 scan, 🔎 recherche, ✍️ saisie, 🗓 « Je le veux » sur une
+    sortie, 📥 import. <b>« J'achète »</b> la sort de la liste et la met dans la pile (−1 au barème, comme tout achat).
+    <b>« Retirer »</b> la clôt sans rien supprimer, avec « Annuler ». Ouvre « Pourquoi ce chiffre ? » sur le compteur.</p>
+    <div class="okbox"><b>✅ Tranché par Prem le 27/12/2026</b>Une envie importée est datée du <b>jour de l'import</b> et
+    exclue du compteur. Une envie de sortie n'y compte qu'<b>à partir de sa date de sortie</b> (sur la liste dès le tap).</div>
+    <div class="openbox"><b>⚖️ Ouvert — S2 · le mois de rattachement d'une envie de sortie</b>One Piece T.111, voulu le 20
+    novembre, sorti le 4 décembre : le proto la compte en décembre (mois de sa sortie) et le signale ⚖️. Mois de la
+    sortie, ou chaque mois où elle reste non achetée ? À préciser.</div>
+    <div class="ctrlrow"><button class="replay" data-replay="D">↺ Rejouer</button></div>
+    <div class="phone" id="D"></div>
+    <div class="trace" id="D-trace"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag">E · Au scan</span>
+    <h3>« ♡ sur ta liste » — et le doublon qu'on ne sait pas encore éviter</h3>
+    <p class="note">Scanner un livre déjà en envie : la feuille le dit (<b>♡ sur ta liste depuis…</b>) et pré-sélectionne
+    <b>J'achète</b>. Le scan retrouve l'envie par son code-barres ou son ISBN (<code>findBookInLibrary</code>). Une envie
+    <b>sans code</b> (saisie à la main), elle, n'est pas retrouvée : bascule « Aujourd'hui / Cible » pour voir l'écart.</p>
+    <div class="openbox"><b>⚖️ Ouvert — S1 · une envie sans code, puis scannée</b><code>findOrCreateBook</code> ne
+    déduplique que par <code>barcode_raw</code> : le scan crée une <b>seconde fiche</b>. Cible proposée : un rapprochement
+    série + numéro (ou titre + auteur) au scan, qui <b>propose</b> la fusion par <code>merge_books</code> (§4.12), jamais en
+    silence. Non tranché, non construit.</div>
+    <div class="ctrlrow"><span class="lbl">Scanner</span>
+      <button class="qchip" data-scan="blacksad7">Blacksad T.7 (envie)</button>
+      <button class="qchip" data-scan="indes">Les Indes fourbes (envie sans code)</button>
+      <button class="qchip" data-scan="saga">Saga T.1 (inconnu de toi)</button></div>
+    <div class="ctrlrow"><span class="lbl">S1</span>
+      <button class="flag" data-s1="today" aria-pressed="true">Aujourd'hui</button>
+      <button class="flag" data-s1="target" aria-pressed="false">Cible (ouvert)</button>
+      <button class="replay" data-replay="E">↺ Rejouer</button></div>
+    <div class="phone" id="E"></div>
+    <div class="trace" id="E-trace"></div>
+  </section>
+</div>
+
+<!-- ═══════════════════════════ 3 · SÉRIES & SORTIES ═══════════════════════════ -->
+<div class="part">
+  <h2>3 · Les envies dans les <span class="g">séries</span></h2>
+  <p>Une envie s'affiche dans la fiche série en <b>♡ Envie</b>, sans compter dans le seuil d'apparition (2 livres,
+  §4.17) et sans jamais déclencher « il te manque ». « Je le veux » sur un tome à paraître crée une fiche série +
+  numéro en envie.</p>
+</div>
+
+<div class="protos">
+  <section class="proto">
+    <span class="tag">F · Fiche série</span>
+    <h3>♡ dans la grille, ni compté, ni manquant</h3>
+    <p class="note">Frieren : les tomes 13 et 14 sont parus (plancher BnF) et pas chez toi, l'app le dit. Le T.15, à
+    paraître et voulu, est <b>♡ sur ta liste</b>, pas « manquant ». Blacksad : le T.7 est le suivant, et il est en envie.
+    Le Sommet des dieux n'apparaît pas du tout : tu n'en as qu'une envie.</p>
+    <div class="okbox"><b>✅ Tranché par Prem le 27/12/2026</b>Une envie ne compte jamais dans le seuil d'une série et ne
+    déclenche jamais « il te manque le T.2 ». Dans la grille, elle s'affiche « ♡ Envie ».</div>
+    <div class="ctrlrow"><span class="lbl">Ouvrir</span>
+      <button class="qchip" data-series="frieren">Frieren</button>
+      <button class="qchip" data-series="blacksad">Blacksad</button>
+      <button class="qchip" data-series="onepiece">One Piece</button>
+      <button class="qchip" data-series="">Segment Séries</button>
+      <button class="replay" data-replay="F">↺ Rejouer</button></div>
+    <div class="phone" id="F"></div>
+    <div class="trace" id="F-trace"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag">G · « Je le veux »</span>
+    <h3>Un tome à paraître devient une envie (origin = release)</h3>
+    <p class="note">Tape <b>Je le veux</b> sur le One Piece T.112 annoncé : une fiche série + numéro naît, sans ISBN
+    (<code>books.isbn</code> est nullable), et l'envie rejoint ta liste. Le compteur ne la comptera qu'à partir de sa
+    sortie. Va voir l'onglet Biblio › Envies.</p>
+    <div class="openbox"><b>⚖️ Ouvert — I3 · le calendrier</b>« Je le veux » attend la table <code>wishlist_items</code>
+    (à créer) ; d'ici là, les sorties n'auraient que « 🔔 Me prévenir ». Ordre de livraison à confirmer par Prem.
+    <br><b>Et S1 ici aussi :</b> sans ISBN, le tome scanné à sa sortie ne retrouvera pas cette fiche (voir E).</div>
+    <div class="ctrlrow"><button class="replay" data-replay="G">↺ Rejouer</button></div>
+    <div class="phone" id="G"></div>
+    <div class="trace" id="G-trace"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag">H · Parcours libre</span>
+    <h3>Toute l'app, de la pile au bilan</h3>
+    <p class="note">Pars de la Pile, ouvre la loupe, ajoute une envie depuis le catalogue, scanne-la au Scanner
+    (onglet central, puces du cadran E), achète-la, puis regarde le Bilan : la ligne « J'ai résisté » suit.</p>
+    <div class="ctrlrow"><button class="replay" data-replay="H">↺ Rejouer</button></div>
+    <div class="phone" id="H"></div>
+    <div class="trace" id="H-trace"></div>
+  </section>
+</div>
+
+<!-- ═══════════════════════════ DÉCISIONS ═══════════════════════════ -->
+<footer class="decisions">
+  <h2>Ce qui est tranché</h2>
+  <div class="okbox"><b>✅ Tranché par Prem le 27/12/2026 (review #374) — 1 · une envie est une fiche livre.</b>
+    <code>wishlist_items.book_id</code> (NOT NULL) pointe sur une fiche <code>books</code> créée ou retrouvée par
+    <code>findOrCreateBook</code>, jamais une envie sans fiche. <code>origin</code> ∈ <code>scan | title_search | manual |
+    release | import</code>. « Je le veux » sur un tome à paraître crée une fiche série + numéro sans ISBN.</div>
+  <div class="okbox"><b>✅ Tranché par Prem le 27/12/2026 (review #374) — 2 · une envie importée est datée du jour de l'import.</b>
+    Pas la « Date Added » de Goodreads. Elle est sur la liste, et <b>exclue du compteur</b> « J'ai résisté » : ni
+    « J'ai résisté à 85 livres » le mois de l'import, ni résistance rétroactive dans un mois clos.</div>
+  <div class="okbox"><b>✅ Tranché par Prem le 27/12/2026 (review #374) — 3 · Google Books seulement au tap.</b>
+    BnF, OpenLibrary et GCD à la frappe ; Google Books au tap explicite « Chercher plus loin ». Deux compteurs
+    distincts : un <b>sous-plafond global</b> de 100 appels par jour pour toute l'app, pris sur les 900 de
+    <code>google_books_daily</code>, et le quota <b>par compte</b> <code>catalog_search</code>. Quand le sous-plafond est
+    atteint, le bouton se grise (« revient demain ») et le reste répond toujours.</div>
+  <div class="okbox"><b>✅ Tranché par Prem le 27/12/2026 — 4 · une envie s'affiche, ni comptée ni manquante.</b>
+    Recherche globale : « ♡ Envie ». Au scan d'un livre déjà en envie : « ♡ sur ta liste ». Une envie ne compte
+    <b>jamais</b> dans le seuil d'une série (2 livres, §4.17) et ne déclenche <b>jamais</b> « il te manque le T.2 ».</div>
+  <div class="okbox"><b>✅ Tranché par Prem le 27/12/2026 — 5 · « ta bibliothèque » = l'index en mémoire de la loupe.</b>
+    Multi-champs (titre, série, auteur, éditeur, codes-barres/ISBN), le <b>même prédicat partagé</b> partout où l'on
+    cherche dans ses propres livres. Pas de requête serveur, pas de full-text SQL.</div>
+  <div class="okbox"><b>✅ Précisé en review #376 — OpenLibrary et le §13.</b> L'écart du §13 (« Open Library comme
+    troisième source ») visait l'<b>identification au scan</b>. La recherche par titre l'interroge à la frappe ; l'édition
+    choisie repasse ensuite par la cascade ISBN. Reporté au §13 et au §5.2 des specs.</div>
+
+  <h3>Ce que le proto reprend des maquettes d'origine (déjà décidé là-bas)</h3>
+  <ol>
+    <li><b>Zéro point, barème intact</b> : le moteur de score ne lit jamais <code>wishlist_items</code>. « J'ai résisté »
+      est hors barème ; la ligne du texte d'antenne est absente quand le compteur vaut 0.</li>
+    <li><b>« J'ai résisté » = repéré dans le mois et pas acheté à la clôture du mois</b>, en miroir du malus. Repéré en
+      novembre, acheté en décembre : la résistance de novembre reste acquise. Repéré et acheté en décembre : rien en
+      décembre. « Retirer » ne retire pas une résistance déjà comptée. Le mois courant est provisoire.</li>
+    <li><b>Acheter une envie</b> : l'achat pointe la <b>même fiche</b> (aucune nouvelle), l'envie est close (achetée)
+      et sort de la liste, le livre entre dans la pile, le −1 s'applique normalement.</li>
+    <li><b>Les envies sont hors inventaire</b> : jamais dans Pile ni Tous (<code>isInInventory</code> les exclut déjà, une
+      fiche sans achat, possession ni lecture n'y est pas). Elles vivent au segment « Envies ».</li>
+    <li><b>On liste des éditions, on dédoublonne par ISBN</b>, et une édition déjà dans ta bibliothèque ne se répète pas
+      dans le catalogue. Rien trouvé → saisie manuelle pré-remplie (Google Books reste à un tap).</li>
+    <li><b>Dégradation honnête</b> : une source en panne passe « ne répond pas » au bout du délai des providers ; le
+      quota perso dépassé affiche le message existant (<code>LOOKUP_RATE_LIMIT_MESSAGE</code>) ; ta bibliothèque et GCD
+      (dans notre base) répondent toujours.</li>
+  </ol>
+
+  <h2>Ce qui reste ouvert</h2>
+  <div class="openbox"><b>⚖️ S1 · une envie sans code, puis scannée → doublon (review #376).</b>
+    <code>findOrCreateBook</code> (<code>lib/books/actions.ts</code>) ne déduplique que par <code>(user_id, barcode_raw)</code>.
+    Le scan, lui, retrouve un livre par <code>barcode_raw</code> <b>ou</b> <code>isbn</code> (<code>findBookInLibrary</code>,
+    <code>lib/books/library-lookup.ts</code>). Une envie <b>avec</b> ISBN (recherche, sortie annoncée avec ISBN, scan en
+    librairie) est donc retrouvée ; une envie <b>sans</b> code (saisie, « Je le veux » sans ISBN) ne l'est pas, et le scan
+    crée une seconde fiche. Cible : rapprochement série + numéro (ou titre + auteur) parmi les envies sans code de la
+    personne, qui <b>propose</b> la fusion par <code>merge_books</code> (§4.12 : refuse deux codes différents, transfère le
+    code au livre gardé). Non tranché.</div>
+  <div class="openbox"><b>⚖️ S2 · le mois de rattachement d'une envie de sortie dans le compteur (review #376).</b>
+    Le compteur ne la compte qu'à partir de sa date de sortie. Le proto la rattache au mois de la sortie, à titre
+    d'hypothèse. À préciser. (Et une date de sortie partielle, « avril 2027 », compte-t-elle au 1ᵉʳ du mois ?)</div>
+  <div class="openbox"><b>⚖️ I3 · le calendrier de « Je le veux » (review #376).</b> Il attend <code>wishlist_items</code> ;
+    d'ici là, les sorties n'auraient que « 🔔 Me prévenir ». Ordre de livraison à confirmer.</div>
+  <div class="openbox"><b>⚖️ Choix de ce proto, à valider (pas des arbitrages).</b>
+    <ul>
+      <li><b>Une seule recherche, trois portes</b> (loupe Biblio/Journal, « Pas de code-barres ? Cherche-le » au Scanner,
+        « ＋ Ajouter une envie ») : <code>proto-catalog-search.html</code> en faisait un état de l'écran Scanner,
+        <code>proto-search-scan-context.html</code> une route <code>/recherche</code>. Le geste pré-sélectionné dépend de la
+        porte (Scanner et loupe : « Je commence » ; Envies : « ♡ Envie »).</li>
+      <li><b>Deux étages seulement</b> : l'étage « Connu dans l'app » de catalog-search (référentiel <code>series</code>,
+        <code>barcode_cache</code>) est fondu ici dans « Catalogue ». À garder séparé ou non.</li>
+      <li><b>Plusieurs mots = tous requis</b>, chacun dans n'importe quel champ (« blacksad canales »). Le prédicat
+        d'aujourd'hui cherche l'aiguille entière comme une seule sous-chaîne.</li>
+      <li><b>Les tomes d'une série remontée se rangent dans sa ligne</b> (« 6 tomes correspondent ») : la liste garde la place
+        pour le reste — une envie isolée, un emprunt lu. <code>proto-search-scan-context.html</code> faisait des groupes par état.</li>
+      <li><b>« Je le possède déjà » clôt aussi l'envie</b> (un cadeau reçu), comme l'achat, mais sans annuler une
+        résistance déjà comptée. « Je commence » et « Lu — emprunt » la laissent sur la liste.</li>
+      <li><b>Une série dont tu n'as qu'une envie n'apparaît nulle part</b>, même si un fait partagé ou un plancher existe :
+        c'est plus strict que <code>isVisible</code> aujourd'hui (voir le panneau technique).</li>
+    </ul></div>
+
+  <h2>Panneau technique</h2>
+  <p>« Existe » = vérifié dans le code de la branche (<code>lib/</code>, <code>components/</code>, <code>supabase/migrations/</code>) le
+  27/12/2026. « À créer » = n'existe pas, proposé ici.</p>
+  <table>
+    <thead><tr><th>Brique</th><th>État</th><th>Détail</th></tr></thead>
+    <tbody>
+      <tr><td><b>Table <code>wishlist_items</code></b></td><td class="st-new">à créer</td>
+        <td><code>id</code> uuid · <code>user_id</code> (cascade, RLS « own ») · <code>book_id</code> <b>NOT NULL</b> → <code>books</code> ·
+          <code>origin</code> (<code>scan | title_search | manual | release | import</code>) · <code>wished_at</code> date (le jour
+          du geste ; <b>le jour de l'import</b> pour <code>import</code>) · <code>source_release</code> (la sortie annoncée pour
+          <code>release</code> : référence vers <code>upcoming_releases</code> de <code>proto-releases-push.html</code>, à créer aussi, ou date
+          de sortie ISO partielle recopiée) · <code>purchase_id</code> (nul tant que non achetée) · <code>dropped_at</code> ·
+          <code>note</code> (bornée) · <code>created_at</code> · <code>deleted_at</code>. Index unique partiel « une envie active
+          par livre ». Puis <code>npm run db:types</code>. Aucune table ni colonne wishlist n'existe aujourd'hui.</td></tr>
+      <tr><td><b>La fiche <code>books</code></b></td><td class="st-ok">existe</td>
+        <td><code>isbn</code>, <code>barcode_raw</code>, <code>series_id</code>, <code>issue_number</code> nullables
+          (<code>lib/supabase/database.types.ts</code>) : une fiche série + numéro sans ISBN est possible.</td></tr>
+      <tr><td><b><code>findOrCreateBook</code></b></td><td class="st-ok">existe</td>
+        <td><code>lib/books/actions.ts</code> : retrouve par <code>(user_id, barcode_raw)</code> seulement, ressuscite une
+          fiche supprimée en douceur, comble les trous au rescan. <b>Sans code-barres, il crée toujours une fiche</b> (S1).
+          Appelée par <code>startReading</code>, <code>recordPurchase</code>, <code>recordOwnership</code>… ; <code>recordWish</code> est à créer.</td></tr>
+      <tr><td><b>« Déjà à toi » au scan</b></td><td class="st-ok">existe</td>
+        <td><code>findBookInLibrary</code> (<code>lib/books/library-lookup.ts</code>) : <code>barcode_raw</code> OU <code>isbn</code>,
+          et <code>isOwned</code> dérivé de <code>isInInventory</code>. Une fiche hors inventaire (une envie) n'y sert qu'au
+          pré-remplissage, en silence. Le bandeau « ♡ sur ta liste » est <span class="st-new">à créer</span>.</td></tr>
+      <tr><td><b>Le prédicat de recherche</b></td><td class="st-ok">existe, à élargir</td>
+        <td><code>normalizeForSearch</code> + <code>matchesSearch</code> (<code>lib/search/entry-search.ts</code>), utilisés par la
+          Biblio (<code>derive-library.ts</code>), la PAL (<code>pal-view.tsx</code>) et les séries (<code>lib/series/filter.ts</code>) :
+          <b>titre + série seulement</b>. À élargir à l'auteur, l'éditeur et les codes. Le Journal, paginé, filtre en SQL
+          (<code>journal_entries.search_text</code>, titre + série) : il reste hors de la règle tant qu'il n'a pas d'index en mémoire.</td></tr>
+      <tr><td><b>L'index de la loupe</b></td><td class="st-new">à créer</td>
+        <td>Une ligne par livre non supprimé (envies comprises, badge dérivé), chargée à l'ouverture, filtrée sur l'appareil.
+          Aucune route de recherche globale n'existe (<code>app/(app)/</code> n'a pas de <code>/recherche</code>).</td></tr>
+      <tr><td><b>Quota par compte <code>catalog_search</code></b></td><td class="st-new">à créer</td>
+        <td>Nouveau kind de <code>consume_action_quota</code> ; la contrainte <code>lookup_rate_limits_kind_check</code> liste
+          aujourd'hui <code>lookup, cover_repair, friend_search, friend_request, cover_candidates, cover_share, series_write</code>
+          (<code>20260914100000_series.sql</code>). Une recherche externe = une action ; ta bibliothèque et GCD ne consomment rien.</td></tr>
+      <tr><td><b>Sous-plafond global Google 100/j</b></td><td class="st-new">à créer</td>
+        <td><code>consume_global_quota</code> (<code>20260814200000_global_quotas_negative_cache.sql</code>, puis
+          <code>20260913120000_comic_vine_quota.sql</code>) connaît <code>google_books_daily</code> (900 par 86 400 s),
+          <code>metron</code>, <code>comic_vine_hourly</code>, et <b>lève une exception sur un kind inconnu</b>. Un nouveau kind
+          (nom à choisir, p. ex. <code>google_books_search_daily</code>, 100/jour) : l'appel de recherche le consomme, puis
+          <code>google_books_daily</code>. Épuisé → bouton grisé, comme <code>ProviderUnavailableError</code>.</td></tr>
+      <tr><td><b>Sources de recherche par titre</b></td><td class="st-new">à créer</td>
+        <td>Aucune action <code>searchBooksByTitle</code>. Briques réutilisables : le CQL BnF du job de nuit
+          (<code>parseBnfSearchPage</code>, <code>lib/resolution/providers/bnf.ts</code>, ne garde que les tomes rattachés à une
+          série), OpenLibrary (<code>lib/resolution/providers/open-library.ts</code>, branché pour les couvertures et les
+          « autres éditions »), GCD en base (<code>gcd_series</code> sans index sur <code>name</code>). Latences à mesurer.</td></tr>
+      <tr><td><b>La feuille d'actions</b></td><td class="st-ok">existe, à étendre</td>
+        <td><code>components/scan/sheet-intents.ts</code> : <code>SHEET_INTENT_ORDER</code> = <code>start, purchase, own, own_read, read</code>,
+          libellés repris tels quels ici ; « Je ne sais plus quand » coché par défaut sur les gestes à date facultative (#254).
+          L'intention <code>wish</code> est à créer (le switch de <code>book-action-sheet.tsx</code> casse le build tant qu'elle n'a pas de branche).
+          L'enum <code>scan_intent</code> de la rafale vaut <code>own, own_read, read, purchase</code>.</td></tr>
+      <tr><td><b>La fusion</b></td><td class="st-ok">existe</td>
+        <td>RPC <code>merge_books(keep_book_id, merge_book_id)</code> (<code>20260720180000_merge_books.sql</code>, dernière version dans
+          <code>20260912180000_cover_chosen.sql</code>). Le rapprochement qui la <b>propose</b> au scan est <span class="st-new">à créer</span> (S1).</td></tr>
+      <tr><td><b>Séries</b></td><td class="st-ok">existe, à ajuster</td>
+        <td><code>deriveSeriesProgress</code> (<code>lib/series/derive-series.ts</code>) : un tome est <code>read</code>, <code>pile</code> ou
+          <code>other</code> ; le seuil <code>MIN_BOOKS_TO_SHOW_SERIES = 2</code> ne compte que lus + pile (une envie serait
+          <code>other</code>, donc déjà hors seuil). Mais <code>isVisible</code> est aussi vrai dès qu'un fait partagé ou un plancher
+          existe : une série dont on n'a qu'une envie apparaîtrait. À créer : un état <code>wish</code> dans la grille, l'exclusion
+          explicite des séries « envie seule », et « il te manque » qui saute les tomes en envie. <code>loadSeriesSegment</code>
+          (<code>lib/series/queries.ts</code>) charge tous les livres reliés à une série.</td></tr>
+      <tr><td><b>Hors inventaire</b></td><td class="st-ok">existe</td>
+        <td><code>isInInventory</code> (<code>lib/library/derive-library.ts</code>) : sans achat, possession ni lecture, une fiche n'est
+          ni dans Pile ni dans Tous. Une envie n'y entre donc pas, sans rien changer.</td></tr>
+    </tbody>
+  </table>
+  <p style="margin-top:14px"><b>Coût : 0 €.</b> BnF et OpenLibrary sont gratuites et sans clé, GCD est dans notre base,
+  Google Books reste dans son quota gratuit (le sous-plafond protège le scan). Aucun nouveau service.</p>
+</footer>
+
+<script>
+"use strict";
+
+/* ═════════ Outils ═════════ */
+const TODAY = "2026-12-27";
+const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Décor : l'app lit le malus dans SCORING_SCALE (lib/scoring/scale), jamais en dur.
+const PURCHASE_PENALTY = 1;
+const GOOGLE_DAILY_SUBCAP = 100; // sous-plafond GLOBAL (toute l'app), pris sur les 900 de google_books_daily
+const LOOKUP_RATE_LIMIT_MESSAGE = "Trop de recherches d'un coup — attends une minute et réessaie.";
+const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const MONTHS_SHORT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// La normalisation commune (miroir de normalizeForSearch) : casse, ligatures, accents.
+const norm = (s) => String(s ?? "").toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const digitsOf = (s) => String(s ?? "").replace(/[\s-]/g, "");
+const isCodeNeedle = (s) => /^\d{10,13}$/.test(digitsOf(s));
+// Pluriel honnête du français : 0 et 1 au singulier.
+const plural = (n, one, many) => `${n} ${n >= 2 ? many : one}`;
+function shortDate(iso) {
+  if (!iso) return "date inconnue";
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!d) return `${MONTHS[m - 1]} ${y}`;
+  return `${d === 1 ? "1ᵉʳ" : d} ${MONTHS_SHORT[m - 1]}${y !== 2026 ? " " + y : ""}`;
+}
+function longDate(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!d) return `${MONTHS[m - 1]} ${y}`;
+  return `${d === 1 ? "1ᵉʳ" : d} ${MONTHS[m - 1]} ${y}`;
+}
+const monthOf = (iso) => (iso ? iso.slice(0, 7) : null);
+const monthLabel = (ym) => MONTHS[Number(ym.slice(5, 7)) - 1];
+function daysSince(iso) {
+  const ms = new Date(TODAY + "T12:00:00") - new Date(iso + "T12:00:00");
+  return Math.round(ms / 86400000);
+}
+const GRADS = [
+  ["#f32fb6", "#8c5cf6"], ["#8c5cf6", "#2bd7f0"], ["#2bd7f0", "#3be596"],
+  ["#ffb63b", "#f32fb6"], ["#3be596", "#8c5cf6"], ["#ff5470", "#ffb63b"],
+];
+function cover(title, size, wish) {
+  let h = 0;
+  for (const ch of title) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  const [a, b] = GRADS[h % GRADS.length];
+  return `<span class="cov ${size}${wish ? " wishc" : ""}" style="background:linear-gradient(150deg,${a},${b})" aria-hidden="true">${esc(title.trim()[0] || "?")}</span>`;
+}
+
+/* ═════════ Les données (factices) ═════════ */
+const CAT_LABELS = { bd: "BD", manga: "Manga", roman: "Roman", comics: "Comics", issue: "Fascicule" };
+const SRC = {
+  gcd: { label: "GCD", delay: 250 },
+  bnf: { label: "BnF", delay: 1100 },
+  ol: { label: "OpenLibrary", delay: 1600 },
+  gb: { label: "Google Books", delay: 900 },
+};
+const AT_KEYSTROKE = ["gcd", "bnf", "ol"]; // jamais Google à la frappe (arbitrage du 27/12/2026)
+const SERIES = {
+  blacksad: { name: "Blacksad", publisher: "Dargaud", total: 7, floor: 7, factSource: "déclaré par Léna", upcoming: null },
+  frieren: { name: "Frieren", publisher: "Ki-oon", total: null, floor: 14, factSource: "plancher BnF", upcoming: { n: 15, date: "2027-01-21", src: "Ki-oon", isbn: "9791032720155" } },
+  onepiece: { name: "One Piece", publisher: "Glénat", total: null, floor: 111, factSource: "plancher BnF", upcoming: { n: 112, date: "2027-04", src: "Glénat", isbn: null } },
+  sommet: { name: "Le Sommet des dieux", publisher: "Kana", total: 5, floor: 5, factSource: "déclaré", upcoming: null },
+};
+const BLACKSAD_TITLES = ["Quelque part entre les ombres", "Arctic-Nation", "Âme rouge", "L'Enfer, le silence", "Amarillo", "Alors, tout tombe (1)", "Alors, tout tombe (2)"];
+const CANALES = "Juan Díaz Canales, Juanjo Guarnido";
+const FRIEREN_AUTHORS = "Kanehito Yamada, Tsukasa Abe";
+
+function seed() {
+  const books = [];
+  let seq = 0;
+  const add = (b) => { const book = { id: "b" + (++seq), series: null, n: null, isbn: null, barcode: null, read: null, finishedAt: null, owned: false, ownedAt: null, purchasedAt: null, disposed: false, ...b }; books.push(book); return book; };
+  BLACKSAD_TITLES.slice(0, 6).forEach((t, i) => add({
+    title: `Blacksad T.${i + 1} — ${t}`, series: "blacksad", n: i + 1, authors: CANALES, publisher: "Dargaud", cat: "bd",
+    isbn: `97822050${8910 + i}${i}`.slice(0, 13), barcode: `97822050${8910 + i}${i}`.slice(0, 13),
+    read: i < 5 ? "finished" : null, finishedAt: i < 5 ? `2026-0${i + 2}-1${i}` : null, owned: true, purchasedAt: i === 5 ? "2026-11-12" : null,
+  }));
+  const blacksad7 = add({ title: "Blacksad T.7 — Alors, tout tombe (2)", series: "blacksad", n: 7, authors: CANALES, publisher: "Dargaud", cat: "bd", isbn: "9782205089117", barcode: "9782205089117" });
+  for (let n = 1; n <= 12; n++) add({
+    title: `Frieren T.${n}`, series: "frieren", n, authors: FRIEREN_AUTHORS, publisher: "Ki-oon", cat: "manga",
+    isbn: `97910327200${String(n).padStart(2, "0")}`, barcode: `97910327200${String(n).padStart(2, "0")}`,
+    read: n <= 10 ? "finished" : n === 11 ? "reading" : null, finishedAt: n <= 10 ? "2026-06-0" + ((n % 9) + 1) : null, owned: true, purchasedAt: n === 12 ? "2026-12-08" : null,
+  });
+  const frieren15 = add({ title: "Frieren T.15", series: "frieren", n: 15, authors: FRIEREN_AUTHORS, publisher: "Ki-oon", cat: "manga", isbn: "9791032720155", barcode: "9791032720155" });
+  [109, 110].forEach((n) => add({ title: `One Piece T.${n}`, series: "onepiece", n, authors: "Eiichirō Oda", publisher: "Glénat", cat: "manga", isbn: `9782344067${n}`, barcode: `9782344067${n}`, read: "finished", finishedAt: "2026-10-2" + (n - 108), owned: true }));
+  const onepiece111 = add({ title: "One Piece T.111", series: "onepiece", n: 111, authors: "Eiichirō Oda", publisher: "Glénat", cat: "manga", isbn: "9782344068550", barcode: null });
+  const sommet1 = add({ title: "Le Sommet des dieux T.1", series: "sommet", n: 1, authors: "Jirō Taniguchi, Baku Yumemakura", publisher: "Kana", cat: "manga", isbn: "9782505061137", barcode: "9782505061137" });
+  const indes = add({ title: "Les Indes fourbes", authors: "Alain Ayroles, Juanjo Guarnido", publisher: "Delcourt", cat: "bd" });
+  const mortemer = add({ title: "Les Nuits de Mortemer", authors: "Collectif", publisher: "auto-édition (festival)", cat: "bd" });
+  const troisCorps = add({ title: "Le Problème à trois corps", authors: "Liu Cixin", publisher: "Actes Sud", cat: "roman", isbn: "9782330070000", barcode: "9782330070000" });
+  const dune = add({ title: "Dune", authors: "Frank Herbert", publisher: "Pocket", cat: "roman", isbn: "9782266320481", barcode: "9782266320481" });
+  const horde = add({ title: "La Horde du Contrevent", authors: "Alain Damasio", publisher: "Folio SF", cat: "roman", isbn: "9782070342266", barcode: "9782070342266" });
+  add({ title: "Le Chat du rabbin T.1 — La Bar-Mitsva", authors: "Joann Sfar", publisher: "Dargaud", cat: "bd", isbn: "9782205051275", barcode: "9782205051275", read: "finished", finishedAt: "2026-09-14", owned: false });
+  add({ title: "Watchmen", authors: "Alan Moore, Dave Gibbons", publisher: "Urban Comics", cat: "comics", isbn: "9782365778407", barcode: "9782365778407", read: "finished", finishedAt: "2026-03-02", owned: false, disposed: true });
+
+  let wseq = 0;
+  const wish = (book, w) => ({ id: "w" + (++wseq), bookId: book.id, closed: null, closedAt: null, note: null, releaseDate: null, ...w });
+  const wishes = [
+    wish(indes, { origin: "manual", wishedAt: "2026-11-02", note: "vu chez Léna" }),
+    wish(onepiece111, { origin: "release", wishedAt: "2026-11-20", releaseDate: "2026-12-04" }),
+    wish(sommet1, { origin: "scan", wishedAt: "2026-12-02" }),
+    wish(dune, { origin: "import", wishedAt: "2026-12-03" }),
+    wish(horde, { origin: "import", wishedAt: "2026-12-03" }),
+    wish(blacksad7, { origin: "scan", wishedAt: "2026-12-05" }),
+    wish(troisCorps, { origin: "title_search", wishedAt: "2026-12-12", note: "conseillé à l'antenne" }),
+    wish(mortemer, { origin: "manual", wishedAt: "2026-12-14" }),
+    wish(frieren15, { origin: "release", wishedAt: "2026-12-20", releaseDate: "2027-01-21" }),
+  ];
+  return {
+    books, wishes, seq, wseq,
+    tab: "biblio", seg: "pile", seriesView: null,
+    search: null, sheet: null, scanState: null,
+    flags: { bnfDown: false, gbCap: false, userQuota: false }, s1: "today",
+  };
+}
+
+const CATALOG = [
+  { id: "c1", t: "Projet Dernière Chance", a: "Andy Weir", pub: "Bragelonne", year: 2021, fmt: "grand format", src: "bnf", cat: "roman", isbn: "9791028112345", pages: 496 },
+  { id: "c2", t: "Projet Dernière Chance", a: "Andy Weir", pub: "Milady", year: 2023, fmt: "poche", src: "bnf", cat: "roman", isbn: "9782811234567", pages: 576 },
+  { id: "c3", t: "Project Hail Mary", a: "Andy Weir", pub: "Ballantine Books", year: 2021, fmt: "VO", src: "ol", cat: "roman", isbn: "9780593135204", pages: 496 },
+  { id: "c4", t: "Seul sur Mars", a: "Andy Weir", pub: "Bragelonne", year: 2014, fmt: "grand format", src: "gb", cat: "roman", isbn: "9782352947652", pages: 400 },
+  { id: "c5", t: "The Martian", a: "Andy Weir", pub: "Crown", year: 2014, fmt: "VO", src: "ol", cat: "roman", isbn: "9780553418026", pages: 384 },
+  { id: "c6", t: "Blacksad T.7 — Alors, tout tombe (2)", series: "Blacksad", n: 7, a: CANALES, pub: "Dargaud", year: 2023, fmt: "", src: "bnf", cat: "bd", isbn: "9782205089117", pages: 64 },
+  { id: "c13", t: "Blacksad — L'intégrale", series: "Blacksad", a: CANALES, pub: "Dargaud", year: 2024, fmt: "intégrale", src: "bnf", cat: "bd", isbn: "9782205210009", pages: 400 },
+  { id: "c7", t: "Frieren T.13", series: "Frieren", n: 13, a: FRIEREN_AUTHORS, pub: "Ki-oon", year: 2026, fmt: "", src: "bnf", cat: "manga", isbn: "9791032720131", pages: 192 },
+  { id: "c8", t: "Frieren T.14", series: "Frieren", n: 14, a: FRIEREN_AUTHORS, pub: "Ki-oon", year: 2026, fmt: "", src: "bnf", cat: "manga", isbn: "9791032720148", pages: 192 },
+  { id: "c9", t: "Saga T.1", series: "Saga", n: 1, a: "Brian K. Vaughan, Fiona Staples", pub: "Urban Comics", year: 2013, fmt: "", src: "bnf", cat: "comics", isbn: "9782365772269", pages: 160 },
+  { id: "c10", t: "Saga #1", series: "Saga", n: 1, a: "Brian K. Vaughan, Fiona Staples", pub: "Image Comics", year: 2012, fmt: "fascicule VO", src: "gcd", cat: "issue", isbn: null, barcode: "70985301179300111", pages: 44 },
+  { id: "c11", t: "Saga, Book One (Deluxe)", series: "Saga", a: "Brian K. Vaughan, Fiona Staples", pub: "Image Comics", year: 2014, fmt: "VO relié", src: "ol", cat: "comics", isbn: "9781632150783", pages: 504 },
+  { id: "c12", t: "Le Chat du rabbin T.2 — Le Malka des lions", a: "Joann Sfar", pub: "Dargaud", year: 2002, fmt: "", src: "bnf", cat: "bd", isbn: "9782205052289", pages: 48 },
+  { id: "c14", t: "Le Sommet des dieux T.2", series: "Le Sommet des dieux", n: 2, a: "Jirō Taniguchi, Baku Yumemakura", pub: "Kana", year: 2004, fmt: "", src: "bnf", cat: "manga", isbn: "9782505061144", pages: 336 },
+];
+const catalogHay = (c) => norm([c.t, c.series, c.a, c.pub].filter(Boolean).join(" "));
+
+/* ═════════ Les règles dérivées (pures) ═════════ */
+const activeWish = (st, bookId) => st.wishes.find((w) => w.bookId === bookId && !w.closed) || null;
+const bookById = (st, id) => st.books.find((b) => b.id === id);
+
+/** L'état d'un livre pour la loupe — l'envie n'est qu'un état de plus, jamais de l'inventaire. */
+function bookState(st, b) {
+  if (b.read === "reading") return "reading";
+  if (b.disposed) return "disposed";
+  if (b.owned && b.read === "finished") return "read";
+  if (b.owned) return "pile";
+  if (b.read === "finished") return "borrowed";
+  if (activeWish(st, b.id)) return "wish";
+  return "none";
+}
+const STATE_BADGE = {
+  reading: ["reading", "En cours"], pile: ["pile", "Dans ta pile"], read: ["read", "Lu"],
+  borrowed: ["muted", "Lu · emprunt"], disposed: ["muted", "Cédé"], wish: ["wish", "♡ Envie"],
+};
+const STATE_ORDER = ["reading", "pile", "read", "borrowed", "disposed", "wish"];
+const inInventory = (state) => state === "reading" || state === "pile" || state === "read";
+const countsInSeries = (state) => state === "reading" || state === "pile" || state === "read" || state === "borrowed";
+
+/**
+ * LE prédicat partagé « chercher dans ses propres livres » (arbitrage 5) :
+ * multi-champs, normalisé, et une aiguille de 10 à 13 chiffres est un code.
+ * Plusieurs mots : chacun doit se trouver quelque part (choix du proto, à valider).
+ */
+function matchesOwnBook(b, needle) {
+  if (isCodeNeedle(needle)) {
+    const code = digitsOf(needle);
+    return b.isbn === code || b.barcode === code;
+  }
+  const words = norm(needle).split(/\s+/).filter(Boolean);
+  if (!words.length) return false;
+  const hay = norm([b.title, b.series && SERIES[b.series] ? SERIES[b.series].name : "", b.authors, b.publisher].join(" "));
+  return words.every((w) => hay.includes(w));
+}
+
+/** La progression d'une série — une envie s'affiche, ne compte pas, ne manque pas (arbitrage 4). */
+function seriesProgress(st, sid) {
+  const s = SERIES[sid];
+  const vols = st.books.filter((b) => b.series === sid).map((b) => ({ b, n: b.n, state: bookState(st, b) })).filter((v) => v.state !== "none");
+  const counted = vols.filter((v) => countsInSeries(v.state));
+  const wished = vols.filter((v) => v.state === "wish");
+  const ownedNums = new Set(counted.map((v) => v.n));
+  const wishNums = new Set(wished.map((v) => v.n));
+  const ownedMax = Math.max(0, ...ownedNums);
+  const gridMax = s.total ?? Math.max(ownedMax, s.floor || 0);
+  const missing = [];
+  for (let n = 1; n <= gridMax; n++) if (!ownedNums.has(n) && !wishNums.has(n)) missing.push(n);
+  const read = counted.filter((v) => v.state === "read" || v.state === "borrowed").length;
+  const pile = counted.filter((v) => v.state === "pile").length;
+  const reading = counted.filter((v) => v.state === "reading").length;
+  // Seuil §4.17 : 2 livres (lus + pile + en cours), OU un fait / plancher avec au moins UN vrai livre.
+  // Une série « envie seule » n'apparaît jamais (plus strict que isVisible aujourd'hui).
+  const visible = counted.length >= 2 || (counted.length >= 1 && (s.total !== null || s.floor > 0));
+  const nextN = ownedMax + 1;
+  const next = nextN > (s.upcoming ? s.upcoming.n : gridMax) ? null
+    : { n: nextN, wished: wishNums.has(nextN), upcoming: s.upcoming && s.upcoming.n === nextN ? s.upcoming : null, beyond: nextN > gridMax };
+  return { s, vols, counted, wished, read, pile, reading, gridMax, missing, visible, next };
+}
+
+/** Le mois où une envie compte au compteur — null si elle n'y compte pas (encore). */
+function resistMonth(w) {
+  if (w.origin === "import") return null; // arbitrage 2 : jamais compté
+  if (w.origin === "release") {
+    if (!w.releaseDate || w.releaseDate > TODAY) return null; // pas paru : rien à résister
+    return monthOf(w.releaseDate); // ⚖️ S2 : hypothèse du proto, à préciser
+  }
+  return monthOf(w.wishedAt);
+}
+/** Le compteur « J'ai résisté » d'un mois, et le pourquoi de chaque envie. */
+function resistance(st, ym) {
+  const counted = [], excluded = [];
+  for (const w of st.wishes) {
+    const b = bookById(st, w.bookId);
+    const m = resistMonth(w);
+    const boughtSameMonth = w.closed === "purchased" && monthOf(w.closedAt) === m;
+    if (w.origin === "import") { if (monthOf(w.wishedAt) === ym) excluded.push({ w, b, why: `importée le ${shortDate(w.wishedAt)} — hors compteur` }); continue; }
+    if (w.origin === "release" && m === null) { if (!w.closed) excluded.push({ w, b, why: `à paraître le ${shortDate(w.releaseDate)} — comptée à partir de sa sortie` }); continue; }
+    if (m !== ym) continue;
+    if (boughtSameMonth) { excluded.push({ w, b, why: `repérée et achetée en ${monthLabel(ym)} — pas de résistance` }); continue; }
+    counted.push({ w, b, why: w.origin === "release" ? `sortie le ${shortDate(w.releaseDate)}, pas achetée` : `repérée le ${shortDate(w.wishedAt)}${w.closed === "dropped" ? ", retirée ensuite (reste comptée)" : ""}`, s2: w.origin === "release" });
+  }
+  return { counted, excluded };
+}
+
+/** findOrCreateBook, tel qu'il est : retrouve par barcode_raw SEULEMENT (lib/books/actions.ts). */
+function findOrCreateBook(st, draft) {
+  if (draft.barcode) {
+    const hit = st.books.find((b) => b.barcode === draft.barcode);
+    if (hit) return { book: hit, how: `findOrCreateBook : <b>barcode_raw = ${esc(draft.barcode)}</b> → fiche existante ${hit.id}` };
+  }
+  const book = { id: "b" + (++st.seq), title: draft.title, series: draft.seriesKey || null, n: draft.n ?? null, authors: draft.authors, publisher: draft.publisher,
+    cat: draft.cat, isbn: draft.isbn || null, barcode: draft.barcode || null, read: null, finishedAt: null, owned: false, ownedAt: null, purchasedAt: null, disposed: false };
+  st.books.push(book);
+  return { book, how: draft.barcode
+    ? `findOrCreateBook : barcode_raw = ${esc(draft.barcode)} inconnu → <b>nouvelle fiche ${book.id}</b>`
+    : `findOrCreateBook : <b>sans code-barres → toujours une nouvelle fiche</b> (${book.id})` };
+}
+
+/* ═════════ Les gestes de la feuille (libellés de sheet-intents.ts + ♡ Envie) ═════════ */
+const INTENTS = {
+  start: { label: "Je commence la lecture", hint: "Lance juste une lecture — n'ajoute rien à la PAL ni à la Biblio", note: "Ne fait que ça : créer la lecture.", dateLabel: "Commencé le", optional: false, cta: "Commencer la lecture" },
+  purchase: { label: `J'achète · −${PURCHASE_PENALTY} pt`, hint: "Le retour de librairie — il entre dans la pile", note: `−${PURCHASE_PENALTY} point immédiat, effacé si tu le termines dans le mois.`, dateLabel: "Acheté le", optional: false, cta: `Enregistrer l'achat · −${PURCHASE_PENALTY} pt` },
+  own: { label: "Je le possède déjà", hint: "L'étagère d'avant l'app — entre dans la pile", note: "Aucun effet sur le score.", dateLabel: "À moi depuis", optional: true, cta: "Ajouter à ma bibliothèque" },
+  own_read: { label: "Possédé, déjà lu", hint: "À moi et déjà terminé — va en Biblio, pas en PAL", note: "Date connue : les points tombent dans ce mois-là. Sans date : aucun point.", dateLabel: "Terminé le", optional: true, cta: "Marquer comme lu" },
+  read: { label: "Lu — emprunt", hint: "Médiathèque, prêt — je ne le possède pas", note: "Aucune possession — le livre n'entre jamais dans la pile.", dateLabel: "Terminé le", optional: true, cta: "Enregistrer la lecture (emprunt)" },
+  wish: { label: "♡ Envie · je résiste", hint: "Sur ta liste, sans l'acheter — hors barème", note: "0 point. Repérée ce mois-ci et pas achetée à la fin du mois : elle compte dans « J'ai résisté ».", dateLabel: "Repéré le", optional: false, cta: "Noter sur ma liste ♡", isNew: true },
+};
+const INTENT_ORDER = ["start", "purchase", "own", "own_read", "read", "wish"];
+const ORIGIN_LABEL = {
+  scan: "📷 Scannée en librairie", title_search: "🔎 Trouvée par recherche", manual: "✍️ Saisie à la main",
+  release: "🗓 « Je le veux » sur une sortie", import: "📥 Importée de Goodreads",
+};
+
+/* ═════════ L'app (une instance par cadran) ═════════ */
+const APPS = {};
+
+function createApp(id, setup) {
+  const root = document.getElementById(id);
+  const traceEl = document.getElementById(id + "-trace");
+  const app = { id, root, traceEl, st: null, timers: [], setup };
+  app.later = (fn, ms) => { const t = setTimeout(fn, REDUCED ? Math.min(ms, 60) : ms); app.timers.push(t); return t; };
+  app.reset = () => {
+    app.timers.forEach(clearTimeout); app.timers = [];
+    app.st = seed();
+    trace(app, "prêt — rien n'est encore écrit.");
+    render(app);
+    if (setup) setup(app);
+    syncChrome(app);
+  };
+  root.addEventListener("click", (e) => onClick(app, e));
+  root.addEventListener("input", (e) => onInput(app, e));
+  root.addEventListener("change", (e) => onInput(app, e));
+  APPS[id] = app;
+  app.reset();
+  return app;
+}
+function trace(app, html) { if (app.traceEl) app.traceEl.innerHTML = html; }
+function toast(app, html, undo) {
+  const old = app.root.querySelector(".toast");
+  if (old) old.remove();
+  const t = document.createElement("div");
+  t.className = "toast"; t.setAttribute("role", "status");
+  t.innerHTML = `<span class="msg">${html}</span>${undo ? `<button class="undo" data-a="undo">Annuler</button>` : ""}`;
+  app.root.appendChild(t);
+  app.undo = undo || null;
+  const myToast = t;
+  app.later(() => { if (myToast.isConnected) myToast.remove(); }, 4200);
+}
+
+/* ── Rendu ── */
+function render(app) {
+  const st = app.st;
+  let screen = "";
+  if (st.tab === "biblio") screen = st.seriesView ? viewSeriesFiche(app) : viewBiblio(app);
+  else if (st.tab === "scan") screen = viewScanner(app);
+  else if (st.tab === "journal") screen = viewJournal(app);
+  else if (st.tab === "bilan") screen = viewBilan(app);
+  else screen = viewProfil();
+  app.root.innerHTML = `<div class="screen">${screen}</div>${tabbar(st)}`
+    + (st.search ? `<div class="sov" role="dialog" aria-label="Recherche">${searchShell(app)}</div>` : "")
+    + (st.sheet ? `<div class="sheetwrap" data-a="sheet-backdrop">${viewSheet(app)}</div>` : "")
+    // Le rapprochement S1 (cible, ouvert) s'affiche comme une feuille à part.
+    + (st.scanMatch ? `<div class="sheetwrap" data-a="sheet-backdrop">${viewScanMatch(app)}</div>` : "");
+  if (st.search) renderSearchBody(app);
+}
+function tabbar(st) {
+  const tb = (key, ic, label) => `<button class="tb" data-a="tab" data-tab="${key}" ${st.tab === key ? 'aria-current="page"' : ""}><span class="ic" aria-hidden="true">${ic}</span>${label}<span class="bar"></span></button>`;
+  return `<nav class="tabbar" aria-label="Navigation">${tb("journal", "📖", "Journal")}${tb("biblio", "📚", "Biblio")}
+    <button class="fab" data-a="tab" data-tab="scan" ${st.tab === "scan" ? 'aria-current="page"' : ""}><span class="disc" aria-hidden="true">▦</span>Scanner</button>
+    ${tb("bilan", "🏆", "Bilan")}${tb("profil", "👤", "Profil")}</nav>`;
+}
+const loupeBtn = `<button class="loupe" data-a="open-search" data-from="loupe" aria-label="Rechercher dans tes livres et les catalogues">🔍</button>`;
+
+function bookRow(st, b, opts = {}) {
+  const state = bookState(st, b);
+  const [cls, label] = STATE_BADGE[state] || ["muted", "—"];
+  const meta = opts.meta ?? [b.authors, b.publisher].filter(Boolean).join(" · ");
+  return `<button class="row" data-a="${opts.action || "open-book"}" data-id="${b.id}">${cover(b.title, "s", state === "wish")}
+    <div class="mid"><div class="title">${esc(b.title)}</div><div class="meta">${esc(meta)}</div></div>
+    <div class="side"><span class="badge ${cls}">${label}</span></div></button>`;
+}
+
+function viewBiblio(app) {
+  const st = app.st;
+  const seg = (key, label) => `<button data-a="seg" data-seg="${key}" aria-pressed="${st.seg === key}">${label}</button>`;
+  let body = "";
+  if (st.seg === "pile") {
+    const pile = st.books.filter((b) => bookState(st, b) === "pile");
+    const bought = st.books.filter((b) => b.purchasedAt && monthOf(b.purchasedAt) === "2026-12").length;
+    body = `<div class="tiles"><div class="tile"><div class="lbl">Dans la pile</div><div class="val">${pile.length}</div><div class="hint">possédés, pas encore lus</div></div>
+      <div class="tile"><div class="lbl">Achats de décembre</div><div class="val">${bought}</div><div class="hint">chacun −${PURCHASE_PENALTY} pt tant qu'il n'est pas lu</div></div></div>
+      <div class="section-label">La pile <span class="aside">· les envies n'y entrent jamais</span></div>
+      <div class="rows">${pile.map((b) => bookRow(st, b)).join("") || `<p class="empty">Ta pile est vide. Bravo 🎉</p>`}</div>`;
+  } else if (st.seg === "tous") {
+    const all = st.books.filter((b) => inInventory(bookState(st, b)));
+    body = `<div class="section-label">Tous tes livres <span class="aside">· ${plural(all.length, "livre", "livres")} · l'inventaire du possédé</span></div>
+      <div class="rows">${all.slice(0, 14).map((b) => bookRow(st, b)).join("")}</div>
+      ${all.length > 14 ? `<p class="why">… et ${plural(all.length - 14, "autre", "autres")}. Les envies ont leur segment.</p>` : ""}`;
+  } else if (st.seg === "series") {
+    const list = Object.keys(SERIES).map((sid) => ({ sid, p: seriesProgress(st, sid) })).filter((x) => x.p.visible);
+    body = `<div class="section-label">Tes séries <span class="aside">· dès 2 livres, ou 1 avec un total connu — une envie ne compte pas</span></div>
+      <div class="rows">${list.map(({ sid, p }) => `<button class="row series" data-a="open-series" data-sid="${sid}">${cover(p.s.name, "s")}
+        <div class="mid"><div class="title">${esc(p.s.name)}</div>
+        <div class="meta">${[plural(p.read, "lu", "lus"), p.reading ? `${p.reading} en cours` : "", p.pile ? `${p.pile} dans ta pile` : ""].filter(Boolean).join(" · ")}</div>
+        ${p.wished.length ? `<div class="meta">♡ ${p.wished.map((v) => "T." + v.n).join(", ")} sur ta liste</div>` : ""}</div>
+        <div class="side">${p.s.upcoming ? `<span class="badge soon">🗓 T.${p.s.upcoming.n}</span>` : ""}</div></button>`).join("")}</div>`;
+  } else {
+    body = viewEnvies(app);
+  }
+  return `<div class="titlerow"><div><div class="scrtitle">Ma <span class="g">biblio</span></div></div>${loupeBtn}</div>
+    <div class="seg" role="group" aria-label="Vues de la bibliothèque">${seg("pile", "Pile")}${seg("tous", "Tous")}${seg("series", "Séries")}${seg("envies", "Envies ♡")}</div>${body}`;
+}
+
+function viewEnvies(app) {
+  const st = app.st;
+  const ym = monthOf(TODAY);
+  const r = resistance(st, ym);
+  const list = st.wishes.filter((w) => !w.closed).sort((a, b) => (a.wishedAt < b.wishedAt ? -1 : a.wishedAt > b.wishedAt ? 1 : 0));
+  const n = r.counted.length;
+  const resist = `<div class="resist"><div class="lbl">J'ai résisté · ${monthLabel(ym)}</div>
+    <div class="big"><span class="g">${n}</span></div>
+    <div class="sub">${n === 0 ? "Aucune envie repérée ce mois-ci n'est encore restée sur l'étagère." : `${n >= 2 ? "livres repérés" : "livre repéré"} ce mois-ci et pas ${n >= 2 ? "achetés" : "acheté"} · hors barème · provisoire jusqu'au 31`}</div>
+    <details><summary>Pourquoi ce chiffre ?</summary><ul>
+      ${r.counted.map((x) => `<li>✓ ${esc(x.b.title)} — ${x.why}${x.s2 ? ` <span class="s2">⚖️ S2</span>` : ""}</li>`).join("")}
+      ${r.excluded.map((x) => `<li class="out">✗ ${esc(x.b.title)} — ${x.why}</li>`).join("")}
+    </ul><p class="why">Le compteur n'est pas la liste : une envie peut être sur ta liste sans compter ici.</p></details></div>`;
+  const rows = list.map((w) => {
+    const b = bookById(st, w.bookId);
+    let status = "";
+    if (w.origin === "release" && w.releaseDate > TODAY) status = `<span class="badge soon">à paraître · ${shortDate(w.releaseDate)}</span>`;
+    else if (w.origin === "import") status = `<span class="badge muted">hors compteur</span>`;
+    const since = daysSince(w.wishedAt);
+    const when = w.origin === "import" ? `le ${shortDate(w.wishedAt)} (jour de l'import)`
+      : w.origin === "release" && w.releaseDate > TODAY ? `voulu le ${shortDate(w.wishedAt)}`
+      : `${shortDate(w.wishedAt)} · ${plural(since, "jour", "jours")} de résistance`;
+    return `<li class="row">${cover(b.title, "s", true)}<div class="mid">
+      <div class="title">${esc(b.title)}</div>
+      <div class="meta">${esc(CAT_LABELS[b.cat])} · ${esc(b.publisher)}${b.isbn || b.barcode ? "" : " · sans code-barres"}</div>
+      <div class="meta wrap">${ORIGIN_LABEL[w.origin]} · ${when}${w.note ? ` · « ${esc(w.note)} »` : ""}</div>
+      <div class="acts"><button class="btn grad small" data-a="wish-buy" data-wid="${w.id}" ${w.origin === "release" && w.releaseDate > TODAY ? "disabled" : ""}>J'achète</button><button class="btn ghost small" data-a="wish-drop" data-wid="${w.id}">Retirer</button>${status}</div></div></li>`;
+  }).join("");
+  return `${resist}
+    <div class="section-label">Ta liste <span class="aside">· ${plural(list.length, "envie", "envies")}, la plus ancienne d'abord</span></div>
+    <button class="btn ghost block" data-a="open-search" data-from="envies" style="margin-bottom:10px">＋ Ajouter une envie</button>
+    <ul class="rows">${rows || `<li class="empty">Ta liste est vide. La prochaine librairie s'en chargera.</li>`}</ul>`;
+}
+
+function rangeLabel(nums) {
+  if (!nums.length) return "";
+  const parts = [];
+  let start = nums[0], prev = nums[0];
+  for (let i = 1; i <= nums.length; i++) {
+    if (nums[i] === prev + 1) { prev = nums[i]; continue; }
+    parts.push(start === prev ? `T.${start}` : prev === start + 1 ? `T.${start}, T.${prev}` : `T.${start} à ${prev}`);
+    start = prev = nums[i];
+  }
+  return parts.join(", ");
+}
+
+function viewSeriesFiche(app) {
+  const st = app.st;
+  const sid = st.seriesView;
+  const p = seriesProgress(st, sid);
+  const s = p.s;
+  const byN = new Map(p.vols.map((v) => [v.n, v]));
+  const maxShown = Math.max(p.gridMax, s.upcoming ? s.upcoming.n : 0, ...p.vols.map((v) => v.n || 0));
+  const tiles = [];
+  let collapsedTo = 0;
+  // Une longue série (One Piece) : les premiers tomes absents se replient en une tuile.
+  if (maxShown > 24) {
+    const firstKnown = Math.min(...p.vols.map((v) => v.n));
+    if (firstKnown > 3) { collapsedTo = firstKnown - 1; tiles.push(`<span class="vol missing wide">T.1 à ${collapsedTo}<small>pas chez toi</small></span>`); }
+  }
+  for (let n = collapsedTo + 1; n <= maxShown; n++) {
+    const v = byN.get(n);
+    const up = s.upcoming && s.upcoming.n === n;
+    if (v && v.state === "wish") tiles.push(`<span class="vol wish" title="Sur ta liste d'envies">T.${n}<small>♡ envie</small></span>`);
+    else if (v && countsInSeries(v.state)) tiles.push(`<span class="vol ${v.state === "borrowed" ? "read" : v.state}">T.${n}<small>${{ read: "lu", borrowed: "lu", reading: "en cours", pile: "pile" }[v.state]}</small></span>`);
+    else if (up) tiles.push(`<span class="vol soon">T.${n}<small>à paraître</small></span>`);
+    else if (n <= p.gridMax) tiles.push(`<span class="vol missing">T.${n}<small>manque</small></span>`);
+  }
+  const wishedLine = p.wished.length ? `<b>♡ Sur ta liste</b> : ${p.wished.map((v) => `T.${v.n}${s.upcoming && s.upcoming.n === v.n ? " (à paraître)" : ""}`).join(", ")} — ni compté, ni « manquant ».` : "";
+  const missingLine = p.missing.length ? `<b>Il te manque</b> : ${rangeLabel(p.missing)} <span style="color:var(--ink3)">(${plural(p.missing.length, "tome paru", "tomes parus")}, ${esc(s.factSource)})</span>` : "<b>Rien ne manque</b> parmi les tomes parus.";
+  let nextLine = "";
+  if (p.next) {
+    nextLine = p.next.wished ? `<b>Le suivant</b> : T.${p.next.n} — ♡ sur ta liste${p.next.upcoming ? `, à paraître le ${shortDate(p.next.upcoming.date)}` : ""}.`
+      : p.next.upcoming ? `<b>Le suivant</b> : T.${p.next.n}, à paraître le ${shortDate(p.next.upcoming.date)}.`
+      : `<b>Le suivant</b> : T.${p.next.n} — il te manque.`;
+  }
+  let upcoming = "";
+  if (s.upcoming) {
+    const u = s.upcoming;
+    const vb = st.books.find((b) => b.series === sid && b.n === u.n);
+    const wanted = vb && activeWish(st, vb.id);
+    upcoming = `<div class="upcoming"><div class="h">🗓 À venir</div><div class="t">${esc(s.name)} T.${u.n}</div>
+      <div class="m">${u.date.length === 10 ? "Le " : "En "}${longDate(u.date)} · d'après ${esc(u.src)}${u.isbn ? " · ISBN annoncé" : " · ISBN pas encore annoncé"}</div>
+      <div class="acts"><button class="btn small ${wanted ? "wished" : "grad"}" data-a="want" data-sid="${sid}">${wanted ? "✓ Voulu ♡" : "Je le veux"}</button>
+      <button class="btn ghost small" data-a="notify">🔔 Me prévenir</button></div></div>`;
+  }
+  return `<button class="backlink" data-a="back-series">‹ Séries</button>
+    <div class="scrtitle">${esc(s.name)}</div><div class="scrsub">${esc(s.publisher)} · ${s.total ? `${s.total} tomes (${esc(s.factSource)})` : `${s.floor} tomes parus au moins (${esc(s.factSource)})`}</div>
+    <div class="tiles three"><div class="tile"><div class="lbl">Lus</div><div class="val">${p.read}</div></div>
+      <div class="tile"><div class="lbl">Dans la pile</div><div class="val">${p.pile + p.reading}</div><div class="hint">en cours compris</div></div>
+      <div class="tile"><div class="lbl">♡ Envies</div><div class="val">${p.wished.length}</div><div class="hint">ne comptent pas</div></div></div>
+    <div class="section-label">Les tomes</div><div class="grid">${tiles.join("")}</div>
+    <div class="facts">${[nextLine, missingLine, wishedLine].filter(Boolean).join("<br>")}</div>${upcoming}`;
+}
+
+function viewScanner(app) {
+  const st = app.st;
+  return `<div class="titlerow"><div class="scrtitle">Scan<span class="g">ner</span></div></div>
+    <div class="viewfinder ${st.scanState === "beep" ? "beep" : ""}"><span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+      <span class="scanline"></span><span class="vlbl">${st.scanState === "beep" ? "Bip ✓ — on cherche…" : "Vise le code-barres (puces au-dessus du cadran)"}</span></div>
+    <div class="field"><div class="flbl">Ou tape le code</div><input class="finput" inputmode="numeric" placeholder="ISBN ou code-barres" aria-label="Code-barres"></div>
+    <button class="btn ghost block" style="margin-top:12px" data-a="open-search" data-from="scanner">🔎 Pas de code-barres ? Cherche-le</button>
+    <button class="linkbtn" data-a="dead">Saisie manuelle</button>`;
+}
+function viewJournal(app) {
+  const st = app.st;
+  const rows = st.books.filter((b) => b.read).sort((a, b) => (b.finishedAt || "9").localeCompare(a.finishedAt || "9")).slice(0, 6);
+  return `<div class="titlerow"><div class="scrtitle">Jour<span class="g">nal</span></div>${loupeBtn}</div>
+    <p class="scrsub">Ce que je lis. La loupe cherche aussi ici, dans tous tes livres.</p>
+    <div class="rows" style="margin-top:14px">${rows.map((b) => bookRow(st, b, { meta: b.read === "reading" ? "commencé ce mois-ci" : `fini le ${shortDate(b.finishedAt)}` })).join("")}</div>`;
+}
+function viewBilan(app) {
+  const st = app.st;
+  const n = resistance(st, monthOf(TODAY)).counted.length;
+  return `<div class="titlerow"><div class="scrtitle">Bi<span class="g">lan</span></div></div><p class="scrsub">Décembre 2026 · mois en cours</p>
+    <div class="score"><div class="lbl" style="font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--ink3)">SCORE DU MOIS</div><div class="val">+14</div><div class="hint" style="font-size:.76rem;color:var(--ink3)">décor : le vrai vient de lib/scoring/</div></div>
+    <div class="resist"><div class="lbl">Hors barème</div><div class="sub" style="font-size:.9rem;color:var(--ink)">${n === 0 ? "Pas de résistance ce mois-ci — la ligne disparaît du texte d'antenne." : `♡ J'ai résisté à <b>${plural(n, "livre repéré", "livres repérés")}</b> ce mois-ci.`}</div>
+      <div class="sub">Le compteur, pas la liste : les envies importées et les sorties pas encore parues n'y sont pas.</div>
+      <div class="acts"><button class="btn ghost small" data-a="goto-envies">Voir mes envies</button></div></div>`;
+}
+function viewProfil() {
+  return `<div class="titlerow"><div class="scrtitle">Pro<span class="g">fil</span></div></div><p class="empty">Hors du périmètre de ce proto.</p>`;
+}
+
+/* ── La recherche ── */
+function searchShell(app) {
+  const s = app.st.search;
+  const ctx = { loupe: "Tes livres d'abord, puis les catalogues.", scanner: "Pas de code-barres : trouve l'édition, l'app fait le reste.", envies: "Ajouter une envie : « ♡ Envie » sera pré-sélectionné." }[s.from];
+  return `<div class="sbar"><button class="sback" data-a="close-search" aria-label="Fermer la recherche">‹</button>
+    <label class="sfield"><span class="ic" aria-hidden="true">🔍</span><input data-f="q" value="${esc(s.q)}" placeholder="Titre, série, auteur, éditeur ou code" aria-label="Rechercher" autocomplete="off">
+    ${s.q ? `<button class="sclear" data-a="clear-q" aria-label="Effacer">✕</button>` : ""}</label></div>
+    <div class="sctx">${ctx}</div><div class="sbody" data-sbody aria-live="polite"></div>`;
+}
+
+function libraryHits(st, q) {
+  const books = st.books.filter((b) => bookState(st, b) !== "none" && matchesOwnBook(b, q));
+  books.sort((a, b) => STATE_ORDER.indexOf(bookState(st, a)) - STATE_ORDER.indexOf(bookState(st, b)) || (a.n ?? 0) - (b.n ?? 0));
+  // Une série remonte si son nom matche, ou si 2 de ses tomes (de VRAIS livres, pas des envies) matchent.
+  const series = Object.keys(SERIES).filter((sid) => {
+    const p = seriesProgress(st, sid);
+    if (!p.visible || isCodeNeedle(q)) return false;
+    const nameHit = norm(q).split(/\s+/).filter(Boolean).every((w) => norm(p.s.name + " " + p.s.publisher).includes(w));
+    const tomeHits = p.counted.filter((v) => matchesOwnBook(v.b, q)).length;
+    return nameHit || tomeHits >= 2;
+  });
+  return { books, series };
+}
+
+function startCatalog(app) {
+  const st = app.st, s = st.search;
+  const q = s.q.trim();
+  if (norm(q).replace(/\s/g, "").length < 3 || isCodeNeedle(q)) { s.cat = null; return; }
+  if (s.cat && s.cat.q === q) return;
+  const cat = { q, status: {}, hits: {}, gb: st.flags.gbCap ? "cap" : "idle", gbHits: [] };
+  s.cat = cat;
+  const words = norm(q).split(/\s+/).filter(Boolean);
+  const find = (src) => CATALOG.filter((c) => c.src === src && words.every((w) => catalogHay(c).includes(w)));
+  for (const src of AT_KEYSTROKE) {
+    // GCD est dans notre base : il ne consomme pas catalog_search et répond même quota perso atteint.
+    if (st.flags.userQuota && src !== "gcd") { cat.status[src] = "paused"; continue; }
+    cat.status[src] = "loading";
+    const down = st.flags.bnfDown && src === "bnf";
+    app.later(() => {
+      if (s.cat !== cat) return;
+      if (down) cat.status[src] = "down";
+      else { cat.status[src] = "done"; cat.hits[src] = find(src); }
+      renderSearchBody(app);
+    }, down ? 2200 : SRC[src].delay);
+  }
+  trace(app, `ta bibliothèque : filtrée en mémoire, 0 requête · catalogue : GCD (en base) + BnF + OpenLibrary pour « ${esc(q)} »${st.flags.userQuota ? " · <b>consume_action_quota('catalog_search') → refusé</b>" : " · consume_action_quota('catalog_search') ✓"} · Google Books : <b>pas interrogé</b>`);
+}
+
+function renderSearchBody(app) {
+  const st = app.st, s = st.search;
+  const body = app.root.querySelector("[data-sbody]");
+  if (!body) return;
+  const q = s.q.trim();
+  if (!q) {
+    body.innerHTML = `<p class="empty">Cherche un titre (« projet dernière chance »), une série (« frieren »), un auteur (« guarnido »), un éditeur (« dargaud ») ou colle un ISBN.</p>`;
+    return;
+  }
+  const lib = libraryHits(st, q);
+  // Les tomes d'une série remontée se rangent DANS sa ligne : la liste montre le reste (envies isolées, emprunts…).
+  const folded = new Set(lib.series);
+  const books = lib.books.filter((b) => !folded.has(b.series));
+  const total = books.length + lib.series.length;
+  const shown = s.expanded ? books : books.slice(0, 5);
+  let html = `<div class="section-label">Ta bibliothèque <span class="aside">· ${total ? plural(total, "résultat", "résultats") : "rien"} · sur ton appareil, instantané</span></div>`;
+  if (!total) html += `<p class="empty">Rien dans ta bibliothèque pour « ${esc(q)} ».</p>`;
+  html += `<div class="rows">${lib.series.map((sid) => {
+    const p = seriesProgress(st, sid);
+    return `<button class="row series" data-a="open-series" data-sid="${sid}">${cover(p.s.name, "s")}<div class="mid"><div class="title">Série · ${esc(p.s.name)}</div>
+      <div class="meta">${plural(p.read, "lu", "lus")}${p.pile + p.reading ? ` · ${p.pile + p.reading} dans ta pile` : ""}${p.wished.length ? ` · ♡ ${p.wished.length} sur ta liste` : ""}</div>
+      <div class="meta">${plural(lib.books.filter((b) => b.series === sid).length, "tome correspond", "tomes correspondent")}</div></div><div class="side"><span class="badge src">›</span></div></button>`;
+  }).join("")}${shown.map((b) => bookRow(st, b)).join("")}</div>`;
+  const hidden = books.length - shown.length;
+  if (hidden > 0) html += `<button class="more" data-a="expand">${hidden === 1 ? "Voir l'autre" : `Voir les ${hidden} autres`}</button>`;
+
+  // Le catalogue
+  const cat = s.cat;
+  html += `<div class="section-label">Catalogue</div>`;
+  if (isCodeNeedle(q)) {
+    html += `<p class="empty">Un code : il part dans la cascade du scan (<code>/api/lookup</code>), pas dans la recherche par titre.</p>`;
+  } else if (q.replace(/\s/g, "").length < 3) {
+    html += `<p class="empty">Encore une lettre ou deux : les catalogues partent dès 3 lettres.</p>`;
+  } else if (!cat || cat.q !== q) {
+    html += `<div class="srcs">${AT_KEYSTROKE.map((src) => `<span class="srcpill idle">${SRC[src].label}</span>`).join("")}<span class="srcpill idle">Google Books · au tap</span></div>
+      <p class="empty">⏳ Les catalogues partent dès que tu fais une pause.</p>`;
+  } else {
+    const pill = (src) => {
+      const stt = cat.status[src];
+      const label = SRC[src].label;
+      if (stt === "loading") return `<span class="srcpill"><span class="spin"></span>${label}</span>`;
+      if (stt === "done") return `<span class="srcpill done">✓ ${label} · ${cat.hits[src].length}</span>`;
+      if (stt === "down") return `<span class="srcpill down">✕ ${label} ne répond pas</span>`;
+      if (stt === "paused") return `<span class="srcpill paused">⏸ ${label}</span>`;
+      return "";
+    };
+    let gbPill = `<span class="srcpill idle">Google Books · au tap</span>`;
+    if (cat.gb === "loading") gbPill = `<span class="srcpill"><span class="spin"></span>Google Books</span>`;
+    else if (cat.gb === "done") gbPill = `<span class="srcpill done">✓ Google Books · ${cat.gbHits.length}</span>`;
+    else if (cat.gb === "cap") gbPill = `<span class="srcpill cap">⏸ Google Books · plafond du jour</span>`;
+    html += `<div class="srcs">${AT_KEYSTROKE.map(pill).join("")}${gbPill}</div>`;
+    if (st.flags.userQuota) html += `<div class="banner warn">${LOOKUP_RATE_LIMIT_MESSAGE}<br><span class="why">Ta bibliothèque et GCD (dans notre base) répondent toujours.</span></div>`;
+    if (cat.status.bnf === "down") html += `<div class="banner warn">La BnF ne répond pas pour l'instant. Les autres sources et ta bibliothèque répondent toujours.</div>`;
+    const raw = [...AT_KEYSTROKE.flatMap((src) => cat.hits[src] || []), ...cat.gbHits];
+    // Anti-doublon : même ISBN = même livre ; une édition déjà à toi est plus haut.
+    const seen = new Set();
+    let mine = 0;
+    const editions = [];
+    for (const c of raw) {
+      if (c.isbn && seen.has(c.isbn)) continue;
+      if (c.isbn) seen.add(c.isbn);
+      if (st.books.some((b) => (c.isbn && (b.isbn === c.isbn || b.barcode === c.isbn)) || (c.barcode && b.barcode === c.barcode))) { mine++; continue; }
+      editions.push(c);
+    }
+    const loading = AT_KEYSTROKE.some((src) => cat.status[src] === "loading") || cat.gb === "loading";
+    html += `<div class="rows">${editions.map((c) => `<button class="row" data-a="open-catalog" data-cid="${c.id}">${cover(c.t, "s")}<div class="mid">
+      <div class="title">${esc(c.t)}</div><div class="meta">${esc(c.a)}</div><div class="meta">${esc(c.pub)} · ${c.year}${c.fmt ? " · " + esc(c.fmt) : ""}</div></div>
+      <div class="side"><span class="badge src">${SRC[c.src].label}</span></div></button>`).join("")}
+      ${loading ? `<div class="skeleton"></div>` : ""}</div>`;
+    if (mine) html += `<p class="why">${mine >= 2 ? `${mine} éditions sont déjà à toi` : "1 édition est déjà à toi"} : plus haut, dans ta bibliothèque.</p>`;
+    if (!loading && !editions.length && !mine) html += `<p class="empty">Rien dans les catalogues pour « ${esc(q)} ».</p>`;
+    // Google Books : au tap seulement, sous le sous-plafond global.
+    if (cat.gb === "cap") html += `<button class="btn ghost block" style="margin-top:12px" disabled>🔭 Chercher plus loin · Google Books</button>
+      <p class="why amber">Les ${GOOGLE_DAILY_SUBCAP} recherches Google Books du jour sont prises — ce plafond est commun à toute l'app. Il revient demain.</p>`;
+    else if (cat.gb === "idle" && !st.flags.userQuota) html += `<button class="btn ghost block" style="margin-top:12px" data-a="google">🔭 Chercher plus loin · Google Books</button>
+      <p class="why">Un appel, seulement quand tu le demandes : ${GOOGLE_DAILY_SUBCAP} par jour pour toute l'app, le reste sert au scan.</p>`;
+    else if (cat.gb === "done") html += `<p class="why">Google Books ${cat.gbHits.length ? `a ajouté ${plural(cat.gbHits.length, "édition", "éditions")}` : "n'a rien de plus"}.</p>`;
+  }
+  html += `<div style="margin-top:16px;border-top:1px solid var(--line);padding-top:10px"><button class="linkbtn" data-a="dead">Pas trouvé ? Saisis-le à la main (pré-rempli avec « ${esc(q)} »)</button></div>`;
+  body.innerHTML = html;
+}
+
+/* ── La feuille ── */
+function openSheet(app, sheet) {
+  const st = app.st;
+  st.sheet = { cat: sheet.draft.cat, unknownDate: INTENTS[sheet.intent].optional, date: TODAY, ...sheet };
+  render(app);
+}
+function viewSheet(app) {
+  const sh = app.st.sheet;
+  const d = sh.draft;
+  const intent = INTENTS[sh.intent];
+  const cats = ["bd", "manga", "comics", "roman", "issue"].map((k) => `<button role="radio" aria-checked="${sh.cat === k}" data-a="cat" data-cat="${k}">${CAT_LABELS[k]}</button>`).join("");
+  const intents = INTENT_ORDER.map((k) => {
+    const it = INTENTS[k];
+    return `<button class="intent ${k === "wish" ? "wishi" : ""}" role="radio" aria-checked="${sh.intent === k}" data-a="intent" data-intent="${k}"><span class="radio" aria-hidden="true"></span>
+      <span><span class="il">${it.label}${it.isNew ? `<span class="newpill">nouveau</span>` : ""}</span><span class="ih">${it.hint}</span></span></button>`;
+  }).join("");
+  const dateOff = intent.optional && sh.unknownDate;
+  return `<div class="sheet" role="dialog" aria-label="On en fait quoi ?"><div class="grab"></div>
+    <div class="bookhead">${cover(d.title, "l", !!sh.wishId)}<div><div class="t">${esc(d.title)}</div>
+      <div class="m">${esc(d.authors)}<br>${esc(d.publisher)}${d.year ? " · " + d.year : ""}${d.fmt ? " · " + esc(d.fmt) : ""}</div>
+      <div class="m" style="font-variant-numeric:tabular-nums">${d.isbn ? "ISBN " + esc(d.isbn) : d.barcode ? "Code " + esc(d.barcode) : "Sans code-barres"}${d.srcLabel ? ` · trouvé chez <b style="color:var(--cyan)">${esc(d.srcLabel)}</b>` : ""}</div></div></div>
+    ${sh.banner || ""}
+    <div class="legend2">Catégorie <span style="text-transform:none;letter-spacing:0;font-weight:600">(proposée — corrige si besoin)</span></div><div class="cats" role="radiogroup" aria-label="Catégorie">${cats}</div>
+    <div class="legend2">On en fait quoi ?</div><div class="intents" role="radiogroup" aria-label="Le geste">${intents}</div>
+    <p class="inote">${intent.note}</p>
+    <div class="field"><div class="flbl">${intent.dateLabel}</div><input class="finput" type="date" data-f="date" value="${sh.date}" ${dateOff ? "disabled" : ""}></div>
+    ${intent.optional ? `<label class="check"><input type="checkbox" data-f="unknown" ${sh.unknownDate ? "checked" : ""}> Je ne sais plus quand</label>` : ""}
+    <button class="btn grad block cta" data-a="submit">${intent.cta}</button>
+    <button class="cancel" data-a="close-sheet">Annuler</button></div>`;
+}
+function renderSheet(app) {
+  const wrap = app.root.querySelector(".sheetwrap");
+  if (!wrap) return render(app);
+  const top = wrap.querySelector(".sheet") ? wrap.querySelector(".sheet").scrollTop : 0;
+  wrap.innerHTML = viewSheet(app);
+  wrap.querySelector(".sheet").scrollTop = top;
+}
+
+function wishBanner(st, w) {
+  const days = daysSince(w.wishedAt);
+  return `<div class="banner wish">♡ <b>Sur ta liste depuis le ${shortDate(w.wishedAt)}</b> — ${plural(days, "jour", "jours")} de résistance.<br>
+    <span class="why">${ORIGIN_LABEL[w.origin]}. Même fiche : l'achat ne crée rien de nouveau.</span></div>`;
+}
+function seriesBanner(st, b) {
+  if (!b.series) return "";
+  const p = seriesProgress(st, b.series);
+  if (!p.visible) return "";
+  const prev = p.counted.find((v) => v.n === b.n - 1);
+  if (!prev) return "";
+  return `<div class="banner info">📚 <b>Le suivant de ta série ${esc(p.s.name)}</b> — T.${prev.n} ${prev.state === "pile" ? "dans ta pile" : prev.state === "reading" ? "en cours" : "lu"}.</div>`;
+}
+
+function submitSheet(app) {
+  const st = app.st, sh = st.sheet;
+  const draft = { ...sh.draft, cat: sh.cat };
+  const res = sh.bookId ? { book: bookById(st, sh.bookId), how: `fiche ${sh.bookId} déjà ouverte (retrouvée avant la feuille)` } : findOrCreateBook(st, draft);
+  const b = res.book;
+  b.cat = sh.cat;
+  const date = INTENTS[sh.intent].optional && sh.unknownDate ? null : sh.date;
+  const w = activeWish(st, b.id);
+  let msg = "", extra = "";
+  switch (sh.intent) {
+    case "start": b.read = "reading"; msg = `C'est parti : « ${esc(b.title)} » en cours.`; extra = "readings + 1"; break;
+    case "purchase":
+      b.owned = true; b.purchasedAt = date;
+      if (w) { w.closed = "purchased"; w.closedAt = date; }
+      msg = w ? `Acheté · −${PURCHASE_PENALTY} pt. Il quitte ta liste d'envies et entre dans ta pile.${resistMonth(w) === monthOf(date) ? " Repéré et acheté le même mois : pas de résistance." : " Ta résistance du mois où tu l'as repéré reste acquise."}` : `Acheté · −${PURCHASE_PENALTY} pt — il entre dans ta pile.`;
+      extra = w ? `purchases + 1 · wishlist_items.purchase_id posé (${w.id}, close)` : "purchases + 1"; break;
+    case "own":
+      b.owned = true; b.ownedAt = date;
+      if (w) { w.closed = "owned"; w.closedAt = date || TODAY; }
+      msg = `Dans ta bibliothèque, sans malus${w ? " — et hors de ta liste d'envies (choix du proto, à valider)" : ""}.`;
+      extra = `ownerships + 1${w ? ` · ${w.id} close` : ""}`; break;
+    case "own_read": b.owned = true; b.read = "finished"; b.finishedAt = date; if (w) { w.closed = "owned"; w.closedAt = date || TODAY; } msg = "Marqué comme lu, et à toi."; extra = "ownerships + 1 · readings + 1"; break;
+    case "read": b.read = "finished"; b.finishedAt = date; msg = `Lecture enregistrée (emprunt)${w ? " — il reste sur ta liste d'envies" : ""}.`; extra = "readings + 1"; break;
+    case "wish":
+      if (w) { msg = "Déjà sur ta liste — la date d'origine est gardée."; extra = "rien : une envie active par livre"; break; }
+      st.wishes.push({ id: "w" + (++st.wseq), bookId: b.id, origin: sh.origin, wishedAt: date, closed: null, closedAt: null, note: null, releaseDate: null });
+      msg = `♡ « ${esc(b.title)} » rejoint ta liste d'envies.`; extra = `wishlist_items + 1 {origin: <b>${sh.origin}</b>, wished_at: ${date}}`; break;
+  }
+  trace(app, `${res.how} · ${extra}`);
+  st.sheet = null;
+  // La recherche reste ouverte : le résultat choisi passe en « Ta bibliothèque » (filtre « déjà à toi » au rendu).
+  render(app);
+  toast(app, msg);
+}
+
+/* ── Le scan ── */
+const SCAN_CASES = {
+  blacksad7: { barcode: "9782205089117", title: "Blacksad T.7 — Alors, tout tombe (2)", seriesKey: "blacksad", n: 7, authors: CANALES, publisher: "Dargaud", year: 2023, cat: "bd", isbn: "9782205089117" },
+  indes: { barcode: "9782413008197", title: "Les Indes fourbes", authors: "Alain Ayroles, Juanjo Guarnido", publisher: "Delcourt", year: 2019, cat: "bd", isbn: "9782413008197" },
+  saga: { barcode: "9782365772269", title: "Saga T.1", authors: "Brian K. Vaughan, Fiona Staples", publisher: "Urban Comics", year: 2013, cat: "comics", isbn: "9782365772269" },
+};
+function simulateScan(app, key) {
+  const st = app.st;
+  st.tab = "scan"; st.search = null; st.sheet = null; st.seriesView = null; st.scanState = "beep";
+  render(app);
+  app.later(() => {
+    st.scanState = null;
+    const draft = { ...SCAN_CASES[key] };
+    // findBookInLibrary : barcode_raw OU isbn (lib/books/library-lookup.ts).
+    const hit = st.books.find((b) => b.barcode === draft.barcode || (draft.isbn && b.isbn === draft.isbn));
+    if (hit) {
+      const w = activeWish(st, hit.id);
+      trace(app, `findBookInLibrary : <b>${hit.barcode === draft.barcode ? "barcode_raw" : "isbn"} = ${draft.barcode}</b> → ${hit.id}${w ? ` · envie active ${w.id} → « ♡ sur ta liste »` : ""}`);
+      openSheet(app, { draft: { ...draft, title: hit.title }, bookId: hit.id, wishId: w ? w.id : null, intent: w ? "purchase" : "start", origin: "scan",
+        banner: (w ? wishBanner(st, w) : "") + seriesBanner(st, hit) });
+      return;
+    }
+    const lonely = key === "indes" ? st.books.find((b) => !b.barcode && !b.isbn && norm(b.title) === norm(draft.title) && activeWish(st, b.id)) : null;
+    if (lonely && st.s1 === "target") {
+      trace(app, `findBookInLibrary : rien · <b>rapprochement par titre + auteur (à créer, S1)</b> → envie sans code ${lonely.id}`);
+      st.sheet = null;
+      st.scanMatch = { draft, bookId: lonely.id };
+      render(app);
+      return;
+    }
+    trace(app, lonely
+      ? `findBookInLibrary : rien (l'envie ${lonely.id} n'a <b>aucun code</b>) → la feuille créera une <b>2ᵉ fiche</b> : c'est S1, aujourd'hui`
+      : `findBookInLibrary : rien · cascade de résolution (cache, GCD, BnF…) → fiche à créer`);
+    openSheet(app, { draft, bookId: null, intent: "start", origin: "scan", banner: "" });
+  }, 700);
+}
+function viewScanMatch(app) {
+  const m = app.st.scanMatch;
+  const b = bookById(app.st, m.bookId);
+  const w = activeWish(app.st, b.id);
+  return `<div class="sheet" role="dialog" aria-label="Rapprochement"><div class="grab"></div>
+    <div class="match">🤔 <b>Ça ressemble à une envie de ta liste</b><span class="prototag">cible · S1 ouvert</span>
+      <div class="row" style="margin-top:10px;background:var(--card2)">${cover(b.title, "s", true)}<div class="mid"><div class="title">${esc(b.title)}</div>
+      <div class="meta">${ORIGIN_LABEL[w.origin]} le ${shortDate(w.wishedAt)} · sans code-barres</div></div></div>
+      <p class="q">C'est le même livre ? Si oui, le code scanné rejoint ta fiche (<code>merge_books</code>) et ton envie reste la même.</p>
+      <div class="acts"><button class="btn grad small" data-a="match-yes">Oui, c'est lui</button><button class="btn ghost small" data-a="match-no">Non, un autre</button></div></div></div>`;
+}
+
+/* ── Les clics ── */
+function onClick(app, e) {
+  const el = e.target.closest("[data-a]");
+  if (!el || !app.root.contains(el)) return;
+  const st = app.st;
+  const a = el.dataset.a;
+  if (a === "sheet-backdrop" && e.target !== el) return; // un clic DANS la feuille ne la ferme pas
+  const H = {
+    tab() { st.tab = el.dataset.tab; st.seriesView = null; st.search = null; st.sheet = null; st.scanMatch = null; render(app); },
+    seg() { st.seg = el.dataset.seg; render(app); },
+    "open-search"() { st.search = { q: "", from: el.dataset.from || "loupe", cat: null, expanded: false }; render(app); focusSearch(app); },
+    "close-search"() { st.search = null; render(app); },
+    "clear-q"() { st.search.q = ""; st.search.cat = null; render(app); focusSearch(app); },
+    expand() { st.search.expanded = true; renderSearchBody(app); },
+    google() {
+      const cat = st.search.cat;
+      if (!cat || cat.gb !== "idle") return;
+      cat.gb = "loading"; renderSearchBody(app);
+      trace(app, `tap « Chercher plus loin » · consume_action_quota('catalog_search') ✓ · <b>sous-plafond global Google</b> ✓ (≤ ${GOOGLE_DAILY_SUBCAP}/j) puis google_books_daily ✓ (≤ 900/j) · 1 appel intitle:/inauthor:`);
+      const words = norm(cat.q).split(/\s+/).filter(Boolean);
+      app.later(() => { if (st.search && st.search.cat === cat) { cat.gb = "done"; cat.gbHits = CATALOG.filter((c) => c.src === "gb" && words.every((w) => catalogHay(c).includes(w))); renderSearchBody(app); } }, SRC.gb.delay);
+    },
+    "open-catalog"() {
+      const c = CATALOG.find((x) => x.id === el.dataset.cid);
+      openCatalogSheet(app, c);
+    },
+    "open-book"() {
+      const b = bookById(st, el.dataset.id);
+      const w = activeWish(st, b.id);
+      if (w) {
+        openSheet(app, { draft: { title: b.title, authors: b.authors, publisher: b.publisher, cat: b.cat, isbn: b.isbn, barcode: b.barcode }, bookId: b.id, wishId: w.id, intent: "purchase", origin: w.origin, banner: wishBanner(st, w) });
+      } else toast(app, `→ la fiche de « ${esc(b.title)} » (${inInventory(bookState(st, b)) ? "Biblio › Tous" : "Journal : hors de ta bibliothèque"}). Le proto s'arrête là.`);
+    },
+    "open-series"() { st.search = null; st.tab = "biblio"; st.seg = "series"; st.seriesView = el.dataset.sid; render(app); },
+    "back-series"() { st.seriesView = null; st.seg = "series"; render(app); },
+    "sheet-backdrop"() { st.sheet = null; st.scanMatch = null; render(app); },
+    "close-sheet"() { st.sheet = null; render(app); },
+    cat() { st.sheet.cat = el.dataset.cat; renderSheet(app); },
+    intent() { st.sheet.intent = el.dataset.intent; st.sheet.unknownDate = INTENTS[el.dataset.intent].optional; renderSheet(app); },
+    submit() { submitSheet(app); },
+    "wish-buy"() {
+      const w = st.wishes.find((x) => x.id === el.dataset.wid);
+      const b = bookById(st, w.bookId);
+      openSheet(app, { draft: { title: b.title, authors: b.authors, publisher: b.publisher, cat: b.cat, isbn: b.isbn, barcode: b.barcode }, bookId: b.id, wishId: w.id, intent: "purchase", origin: w.origin, banner: wishBanner(st, w) });
+    },
+    "wish-drop"() {
+      const w = st.wishes.find((x) => x.id === el.dataset.wid);
+      const b = bookById(st, w.bookId);
+      w.closed = "dropped"; w.closedAt = TODAY;
+      trace(app, `wishlist_items ${w.id} : <b>dropped_at = ${TODAY}</b> (rien n'est supprimé, la fiche ${b.id} reste)`);
+      render(app);
+      toast(app, `« ${esc(b.title)} » n'est plus sur ta liste.${resistMonth(w) === monthOf(TODAY) ? " Ta résistance de décembre reste comptée." : ""}`, () => { w.closed = null; w.closedAt = null; trace(app, `wishlist_items ${w.id} : dropped_at annulé`); render(app); });
+    },
+    undo() { if (app.undo) { const fn = app.undo; app.undo = null; fn(); } },
+    want() {
+      const sid = el.dataset.sid, s = SERIES[sid], u = s.upcoming;
+      let vb = st.books.find((b) => b.series === sid && b.n === u.n);
+      const w = vb && activeWish(st, vb.id);
+      if (w) {
+        w.closed = "dropped"; w.closedAt = TODAY;
+        trace(app, `wishlist_items ${w.id} : dropped_at = ${TODAY}`);
+        render(app); toast(app, `${esc(s.name)} T.${u.n} retiré de ta liste d'envies.`);
+        return;
+      }
+      const sibling = st.books.find((b) => b.series === sid);
+      const res = findOrCreateBook(st, { title: `${s.name} T.${u.n}`, seriesKey: sid, n: u.n, authors: sibling.authors, publisher: s.publisher, cat: sibling.cat, isbn: u.isbn, barcode: u.isbn });
+      vb = res.book;
+      st.wishes.push({ id: "w" + (++st.wseq), bookId: vb.id, origin: "release", wishedAt: TODAY, releaseDate: u.date, closed: null, closedAt: null, note: null });
+      trace(app, `${res.how} (série ${esc(s.name)}, numéro ${u.n}, isbn ${u.isbn || "NULL"}) · wishlist_items + 1 {origin: <b>release</b>, source_release: T.${u.n} du ${u.date}}`);
+      render(app);
+      toast(app, `${esc(s.name)} T.${u.n} rejoint ta liste d'envies${u.isbn ? "" : " — sans ISBN pour l'instant"}. Le compteur « J'ai résisté » le comptera à partir de sa sortie.`);
+    },
+    notify() { toast(app, "🔔 Les notifications sont dans <code>proto-releases-push.html</code>."); },
+    "goto-envies"() { st.tab = "biblio"; st.seg = "envies"; st.seriesView = null; render(app); },
+    "match-yes"() {
+      const m = st.scanMatch, b = bookById(st, m.bookId);
+      b.barcode = m.draft.barcode; b.isbn = m.draft.isbn; b.year = m.draft.year;
+      st.scanMatch = null;
+      trace(app, `merge_books(keep = ${b.id}, merge = la fiche du scan) : <b>le code ${m.draft.barcode} passe à la fiche gardée</b> (cible S1, à créer)`);
+      const w = activeWish(st, b.id);
+      openSheet(app, { draft: { ...m.draft, title: b.title }, bookId: b.id, wishId: w.id, intent: "purchase", origin: "scan", banner: wishBanner(st, w) });
+    },
+    "match-no"() {
+      const m = st.scanMatch; st.scanMatch = null;
+      trace(app, "pas de rapprochement : deux livres différents, rien n'est fusionné");
+      openSheet(app, { draft: m.draft, bookId: null, intent: "start", origin: "scan", banner: "" });
+    },
+    dead() { toast(app, "Le proto s'arrête ici 🙂"); },
+  };
+  if (H[a]) { e.preventDefault(); H[a](); }
+}
+function onInput(app, e) {
+  const f = e.target.dataset.f;
+  const st = app.st;
+  if (f === "q") {
+    st.search.q = e.target.value; st.search.expanded = false;
+    clearTimeout(app.debounce);
+    renderSearchBody(app);
+    // La pause avant les catalogues (≈ 600 ms dans catalog-search) — le local, lui, est instantané.
+    app.debounce = app.later(() => { if (st.search) { startCatalog(app); renderSearchBody(app); } }, 600);
+    const clear = app.root.querySelector(".sclear");
+    if (!!clear !== !!st.search.q) { const pos = e.target.selectionStart; render(app); focusSearch(app, pos); }
+  } else if (f === "date" && st.sheet) st.sheet.date = e.target.value || TODAY;
+  else if (f === "unknown" && st.sheet && e.type === "change") { st.sheet.unknownDate = e.target.checked; renderSheet(app); }
+}
+function focusSearch(app, pos) {
+  const input = app.root.querySelector('[data-f="q"]');
+  if (!input) return;
+  input.focus({ preventScroll: true });
+  const p = pos ?? input.value.length;
+  input.setSelectionRange(p, p);
+}
+function openCatalogSheet(app, c) {
+  const st = app.st;
+  const seriesKey = Object.keys(SERIES).find((k) => c.series && SERIES[k].name === c.series) || null;
+  const from = st.search ? st.search.from : "loupe";
+  // L'édition choisie = son ISBN tapé au scan : c'est lui qui devient barcode_raw.
+  const draft = { title: c.t, seriesKey, n: c.n ?? null, authors: c.a, publisher: c.pub, year: c.year, fmt: c.fmt, cat: c.cat, isbn: c.isbn, barcode: c.isbn || c.barcode || null, srcLabel: SRC[c.src].label };
+  trace(app, `édition choisie (${SRC[c.src].label}) → ${c.isbn ? `ISBN ${c.isbn} relu par la cascade du scan (/api/lookup)` : `fascicule GCD sans ISBN → /api/lookup/gcd/[gcdId]`} · rien n'est encore écrit`);
+  openSheet(app, { draft, bookId: null, intent: from === "envies" ? "wish" : "start", origin: "title_search", banner: seriesKey ? seriesBanner(st, { series: seriesKey, n: c.n }) : "" });
+}
+
+/* ═════════ Les cadrans ═════════ */
+function setQuery(app, q) {
+  const st = app.st;
+  st.tab = st.tab === "scan" ? "biblio" : st.tab;
+  st.sheet = null; st.scanMatch = null;
+  st.search = { q, from: st.search ? st.search.from : "loupe", cat: null, expanded: false };
+  render(app);
+  startCatalog(app);
+  renderSearchBody(app);
+}
+const PRESETS = {
+  A: (app) => { app.st.seg = "tous"; setQuery(app, "guarnido"); },
+  B: (app) => { setQuery(app, "weir"); },
+  C: (app) => { setQuery(app, "projet derniere chance"); app.later(() => openCatalogSheet(app, CATALOG[0]), 1300); },
+  D: (app) => { app.st.seg = "envies"; render(app); },
+  E: (app) => { simulateScan(app, "blacksad7"); },
+  F: (app) => { app.st.seg = "series"; app.st.seriesView = "frieren"; render(app); },
+  G: (app) => { app.st.seg = "series"; app.st.seriesView = "onepiece"; render(app); },
+  H: (app) => { app.st.seg = "pile"; render(app); },
+};
+function syncChrome(app) {
+  const section = app.root.closest(".proto");
+  if (!section) return;
+  section.querySelectorAll("[data-flag]").forEach((b) => b.setAttribute("aria-pressed", String(!!app.st.flags[b.dataset.flag])));
+  section.querySelectorAll("[data-s1]").forEach((b) => b.setAttribute("aria-pressed", String(app.st.s1 === b.dataset.s1)));
+  section.querySelectorAll("[data-q]").forEach((b) => b.setAttribute("aria-pressed", String(!!app.st.search && app.st.search.q === b.dataset.q)));
+}
+
+for (const id of Object.keys(PRESETS)) createApp(id, PRESETS[id]);
+
+// Les puces au-dessus des cadrans (chrome du proto, pas de l'app).
+document.querySelectorAll(".proto").forEach((section) => {
+  const phone = section.querySelector(".phone");
+  if (!phone) return;
+  const app = APPS[phone.id];
+  section.addEventListener("click", (e) => {
+    const el = e.target.closest("button");
+    if (!el || phone.contains(el)) return;
+    const st = app.st;
+    if (el.dataset.replay) app.reset();
+    else if (el.dataset.q !== undefined) setQuery(app, el.dataset.q);
+    else if (el.dataset.flag) {
+      st.flags[el.dataset.flag] = !st.flags[el.dataset.flag];
+      if (st.search) { st.search.cat = null; startCatalog(app); renderSearchBody(app); }
+    } else if (el.dataset.open) {
+      const c = CATALOG.find((x) => x.id === el.dataset.open);
+      if (!st.search) setQuery(app, c.t);
+      openCatalogSheet(app, c);
+    } else if (el.dataset.scan) simulateScan(app, el.dataset.scan);
+    else if (el.dataset.s1) { st.s1 = el.dataset.s1; simulateScan(app, "indes"); }
+    else if (el.dataset.series !== undefined) {
+      st.tab = "biblio"; st.seg = "series"; st.search = null; st.sheet = null; st.scanMatch = null;
+      st.seriesView = el.dataset.series || null; render(app);
+    } else return;
+    syncChrome(app);
+  });
+});
+</script>
+</body>
+</html>

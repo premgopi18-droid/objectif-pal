@@ -416,6 +416,8 @@
 </head>
 <body>
 
+<div data-superseded style="max-width:980px;margin:0 auto 24px;padding:11px 15px;border-radius:14px;border:1px solid color-mix(in srgb, #2bd7f0 45%, transparent);background:color-mix(in srgb, #2bd7f0 8%, transparent);color:#f4effc;font:600 .88rem/1.5 system-ui,sans-serif">🔁 <b>Supersédé par <a href="proto-search-wishlist.html" style="color:#2bd7f0">proto-search-wishlist.html</a> pour « Je le veux » sur une sortie à venir (l'envie origin = release). Les prochaines sorties et les notifications restent ici la référence.</b> <span style="color:#b3a5d6;font-weight:400">Proto de référence unifié de la feature recherche + envies (27/12/2026, specs §12). En cas de désaccord, il fait foi.</span></div>
+
 <div class="intro">
   <h1>🗓 Les prochaines sorties de mes séries · 🔔 les notifications</h1>
   <p>
@@ -463,7 +465,7 @@
     <p class="note">Quatre groupes : <b>ce mois-ci · le mois prochain · plus tard · sans date connue</b>. Chaque
     ligne dit sa source (tap = « d'où vient cette date ? »). Une date au mois reste au mois. « <b>Je sais
     quand</b> » sur Blacksad déclare une date (partagée, signée) : la ligne remonte dans la timeline.
-    « Je le veux » → la future wishlist.</p>
+    « Je le veux » → la future liste d'envies (proto unifié : <code>proto-search-wishlist.html</code>).</p>
     <span class="replay" data-replay="B">↺ Rejouer</span>
     <div class="phone" id="phoneB"></div>
   </section>
@@ -587,18 +589,27 @@
     <li><b>La timeline vit dans le segment Séries</b> (bandeau → plein cadre, retour « ‹ Séries »), pas dans un 4ᵉ
       segment ni un onglet. URL proposée : <code>/bibliotheque?vue=series&amp;sorties=1</code> (clé en français, gelée
       comme les autres).</li>
-    <li><b>« Je le veux » pose le tome dans la future wishlist « J'ai résisté »</b> (autre proto). Réponse à la question
-      de la wishlist sans ISBN : <b>elle n'en a pas besoin</b> — la clé est <i>série + numéro</i> ; l'ISBN vient avec
-      quand l'éditeur l'annonce (Ki-oon, Glénat, Pika le donnent), sinon il se complète au scan.
-      <div style="margin-top:10px;border:1px solid color-mix(in srgb, var(--amber) 40%, transparent);background:color-mix(in srgb, var(--amber) 7%, transparent);border-radius:14px;padding:10px 14px">
-      <span class="warn">⚖️ À arbitrer (review #374) — deux modèles de wishlist.</span> Ici, la clé est <i>série +
-      numéro</i>, sans ISBN ni fiche. <code>proto-resist-price.html</code> range l'envie dans
-      <code>wishlist_items.book_id</code> (fiche créée par <code>findOrCreateBook</code>), son <code>origin</code> n'a pas de
-      valeur « sortie », et « ♡ tome suivant » n'y arrive qu'en lot 2. Et un tome non paru compterait toujours
-      « J'ai résisté » (on ne peut pas l'acheter). <b>Option A</b> (modèle resist-price) : « Je le veux » crée une fiche
-      série + numéro, <code>origin = release</code>, et l'envie n'entre dans « J'ai résisté » qu'à sa date de sortie.
-      <b>Option B</b> (modèle d'ici) : une envie sans fiche (<code>series_id</code> + numéro, <code>book_id</code> nul), qui
-      devient une fiche au scan ou à l'ISBN annoncé ; « J'ai résisté » l'ignore tant qu'elle n'est pas parue.</div></li>
+    <li><b>« Je le veux » pose le tome dans la future liste d'envies</b> (<code>proto-resist-price.html</code>) — la liste,
+      pas le <b>compteur</b> « J'ai résisté », qui ne le comptera qu'à partir de sa sortie. Réponse à la question
+      de l'envie sans ISBN : <b>la fiche n'en a pas besoin</b> — « Je le veux » crée une fiche série + numéro
+      (<code>books.isbn</code> est nullable) ; l'ISBN vient quand l'éditeur l'annonce (Ki-oon, Glénat, Pika le donnent).
+      Sans lui, le scan du tome ne retrouve pas la fiche (voir l'encart ambre S1 ci-dessous).
+      <div style="margin-top:10px;border:1px solid color-mix(in srgb, var(--green) 45%, transparent);background:color-mix(in srgb, var(--green) 7%, transparent);border-radius:14px;padding:10px 14px">
+      <b style="color:var(--green)">✅ Tranché par Prem le 27/12/2026 (review #374) — une envie est une fiche livre.</b> Le modèle de <code>proto-resist-price.html</code> l'emporte :
+      « Je le veux » crée une fiche série + numéro via <code>findOrCreateBook</code>, <code>origin = release</code>, et l'envie
+      n'entre dans le <b>compteur</b> « J'ai résisté » qu'à partir de sa date de sortie (elle est sur la liste d'envies dès le tap).
+      Référence unifiée : <code>proto-search-wishlist.html</code>.</div>
+      <div style="margin-top:10px;border:1px solid color-mix(in srgb, var(--amber) 45%, transparent);background:color-mix(in srgb, var(--amber) 7%, transparent);border-radius:14px;padding:10px 14px">
+      <b style="color:var(--amber)">⚖️ À valider (review #376) — I3 · le calendrier.</b> Conséquence que l'arbitrage ne contenait pas :
+      « Je le veux » attend la table <code>wishlist_items</code> (à créer) ; d'ici là, les sorties n'auraient que
+      « 🔔 Me prévenir ». Ordre de livraison à confirmer par Prem.
+      <br><b style="color:var(--amber)">⚖️ S1 · doublon au scan.</b> <code>findOrCreateBook</code> (<code>lib/books/actions.ts</code>) ne retrouve
+      une fiche que par <code>barcode_raw</code>. Le jour où le tome sort et qu'on le scanne, il crée une <b>seconde fiche</b>,
+      à côté de l'envie sans code. À prévoir : un rapprochement série + numéro (ou titre + auteur) au scan, qui propose la
+      fusion par <code>merge_books</code> (§4.12) — jamais en silence. Point ouvert.
+      <br><b style="color:var(--amber)">⚖️ S2 · le mois de rattachement.</b> Une envie de sortie posée en décembre pour un tome
+      qui sort en mars : dans quel mois le compteur « J'ai résisté » la compte-t-il (mois de sortie, ou chaque mois
+      où elle reste non achetée) ? À préciser.</div></li>
     <li><b>Encart Bilan</b> : mois en cours seulement, sous l'objectif ; absent si rien n'est connu ; <b>jamais</b> dans
       le texte copiable ni la carte image (cohérent avec §4.17-13).</li>
     <li><b>La permission ne se demande qu'après un tap sur un 🔔</b> — trois portes : la carte « à venir » d'une fiche
@@ -1182,7 +1193,7 @@
       ui.openSheet(`<h3>D'où vient cette date ?</h3>
         <p class="sub">${s.name} ${vol(s, r.n)} — <b>${hasDay(r.date) ? longDate(r.date) : longDate(r.date) + " (le jour n'est pas annoncé)"}</b></p>
         <p class="sub">${body}</p>
-        ${r.isbn ? `<p class="sub">ISBN annoncé : <b style="font-variant-numeric:tabular-nums">${r.isbn}</b> — la wishlist le garde.</p>` : ""}
+        ${r.isbn ? `<p class="sub">ISBN annoncé : <b style="font-variant-numeric:tabular-nums">${r.isbn}</b> — la fiche de l'envie le garde.</p>` : ""}
         <p class="small">Les sorties bougent parfois : si la date change, la fiche le dit (« reporté au… »). Un report ne déclenche jamais de notification.</p>
         <div class="cta"><button class="btn ghost block" data-a="declare" data-id="${s.id}">Ce n'est pas la bonne date</button>
         <button class="btn ghost block" data-a="close-sheet">Fermer</button></div>`);
@@ -1209,11 +1220,13 @@
       "close-sheet"() { ui.closeSheet(); },
       wish(el) {
         const s = S(el.dataset.id), k = wishKey(s);
-        if (app.wishes.has(k)) { app.wishes.delete(k); render(); ui.toast(`${s.name} ${vol(s, s.rel.n)} retiré de « J'ai résisté »`); return; }
+        if (app.wishes.has(k)) { app.wishes.delete(k); render(); ui.toast(`${s.name} ${vol(s, s.rel.n)} retiré de ta liste d'envies`); return; }
         app.wishes.add(k); render();
+        // La LISTE d'envies, pas le compteur « J'ai résisté » : celui-ci ne compte
+        // une envie de sortie qu'à partir de sa date de sortie (review #376, B3).
         ui.toast(s.rel.isbn
-          ? `${s.name} ${vol(s, s.rel.n)} rejoint « J'ai résisté » — avec son ISBN, d'après ${SOURCES[s.rel.src].name}`
-          : `${s.name} ${vol(s, s.rel.n)} rejoint « J'ai résisté » — sans ISBN : il se complétera au scan`);
+          ? `${s.name} ${vol(s, s.rel.n)} rejoint ta liste d'envies — avec son ISBN, d'après ${SOURCES[s.rel.src].name}`
+          : `${s.name} ${vol(s, s.rel.n)} rejoint ta liste d'envies — sans ISBN pour l'instant`);
       },
       prov(el) { provSheet(S(el.dataset.id)); },
       declare(el) { declareSheet(S(el.dataset.id)); },

@@ -386,6 +386,8 @@
 </head>
 <body>
 
+<div data-superseded style="max-width:980px;margin:0 auto 24px;padding:11px 15px;border-radius:14px;border:1px solid color-mix(in srgb, #2bd7f0 45%, transparent);background:color-mix(in srgb, #2bd7f0 8%, transparent);color:#f4effc;font:600 .88rem/1.5 system-ui,sans-serif">🔁 <b>Supersédé par <a href="proto-search-wishlist.html" style="color:#2bd7f0">proto-search-wishlist.html</a> pour les envies (liste, origines, compteur « J'ai résisté », porte de recherche du cadran D, rescan d'une envie). Le prix de la PAL reste ici la référence.</b> <span style="color:#b3a5d6;font-weight:400">Proto de référence unifié de la feature recherche + envies (27/12/2026, specs §12). En cas de désaccord, il fait foi.</span></div>
+
 <div class="intro">
   <h1>♡ « J'ai résisté » — la wishlist version émission, et le prix de la PAL</h1>
   <p>
@@ -463,10 +465,10 @@
   <section class="proto">
     <span class="tag">D · Recherche</span>
     <h2>Le livre entendu dans un podcast : titre + auteur</h2>
-    <p class="note"><b>Nouvelle capacité.</b> On cherche par titre et/ou auteur dans quatre sources gratuites,
-    interrogées en parallèle. On choisit l'<b>édition</b>, qui donne l'ISBN. L'ISBN repasse par la <b>cascade du
+    <p class="note"><b>Nouvelle capacité.</b> On cherche par titre et/ou auteur dans des sources gratuites :
+    BnF, OpenLibrary et GCD à la frappe, Google Books au tap « Chercher plus loin ». On choisit l'<b>édition</b>, qui donne l'ISBN. L'ISBN repasse par la <b>cascade du
     scan</b>, qui existe déjà : la fiche arrive complète, prix BnF compris, dans <b>la même feuille</b>. Essaie
-    « weir » en auteur, « saga », ou un titre inventé pour voir l'état vide.</p>
+    « weir » en auteur (puis « Chercher plus loin » : Google Books ajoute « Seul sur Mars »), « saga », ou un titre inventé pour voir l'état vide.</p>
     <button class="replay" onclick="resetD()">↺ Rejouer</button>
     <div class="phone" id="pD"></div>
   </section>
@@ -546,31 +548,26 @@
 
 <div class="foot">
   <h2>Décisions proposées <span class="pill new">à valider par Prem</span></h2>
-  <p class="warn"><b>⚖️ À arbitrer (review #374) — I4 · deux modèles de wishlist.</b>
-    <code>proto-releases-push.html</code> (décision 10) pose « Je le veux » sur un tome à paraître <b>sans ISBN ni fiche</b>,
-    clé <i>série + numéro</i>. Ici, une envie est <code>wishlist_items.book_id</code> créé par <code>findOrCreateBook</code>,
-    <code>origin</code> n'a pas de valeur « sortie », et « ♡ tome suivant » n'arrive qu'en lot 2. Et un tome non paru, qu'on
-    ne peut pas acheter, compterait toujours dans « J'ai résisté ».
-    <b>Option A</b> (ce modèle) : « Je le veux » crée une fiche série + numéro via <code>findOrCreateBook</code>,
-    <code>origin = release</code>, et l'envie n'entre dans « J'ai résisté » qu'à partir de sa date de sortie.
-    <b>Option B</b> (modèle releases-push) : une envie sans fiche (<code>series_id</code> + numéro, <code>book_id</code> nul)
-    qui devient une fiche au scan ou à l'ISBN annoncé ; <code>wishlist_items</code> l'accepte, « J'ai résisté » l'ignore
-    tant qu'elle n'est pas parue.</p>
-  <p class="warn"><b>⚖️ À arbitrer (review #374) — I5 · la date d'une envie importée.</b>
-    <code>proto-onboarding-import-offline.html</code> (décision 16) garde les envies d'un export Goodreads pour la wishlist,
-    sans dire quelle date elles prennent, et <code>origin</code> n'a pas de valeur <code>import</code>.
-    <b>Option A</b> : <code>wished_at</code> = la « Date Added » — des résistances rétroactives dans des mois clos déjà
-    racontés, sauf à leur transposer la règle 10 de l'import. <b>Option B</b> : <code>wished_at</code> = la date d'import, avec
-    <code>origin = import</code> exclu du compteur — sinon « J'ai résisté à 85 livres » le mois de l'import.</p>
-  <p class="warn"><b>⚖️ À arbitrer (review #374) — I6 · une recherche par titre, deux règles.</b>
-    Ici (cadran D), Google Books est interrogé <b>en parallèle à chaque recherche</b> ; <code>proto-catalog-search.html</code>
-    (décision 4) décrit la même porte avec Google Books <b>jamais à la frappe</b>, au tap « Chercher plus loin », sous un
-    sous-plafond de 100/jour pris sur les 900. Les deux protos disent pourtant que c'est la même recherche, porte du scan.
-    <b>Option A</b> : la règle de catalog-search partout (BnF + OpenLibrary + GCD à la frappe, Google au tap).
-    <b>Option B</b> : la règle d'ici (4 sources en parallèle), en acceptant que la recherche consomme le quota du scan.</p>
-  <p class="warn"><b>⚖️ Rappel I7 (review #374).</b> Une envie est une fiche sans achat, possession ni lecture : elle fuirait
-    aussi dans la recherche globale et dans le seuil de la carte de série au scan de <code>proto-search-scan-context.html</code>
-    (voir son encart), pas seulement dans le segment Séries (plus bas).</p>
+  <p class="warn" style="border-left-color:var(--green)"><b style="color:var(--green)">✅ Tranché par Prem le 27/12/2026 (review #374) — I4 · une envie est une fiche livre.</b>
+    Le modèle de ce proto l'emporte : une envie est <code>wishlist_items.book_id</code>, la fiche créée par
+    <code>findOrCreateBook</code>. « Je le veux » sur un tome à paraître (<code>proto-releases-push.html</code>) crée donc une
+    fiche série + numéro, sans ISBN (<code>books.isbn</code> est nullable), avec <code>origin = release</code>. Un tome non paru
+    ne s'achète pas : l'envie n'entre dans « J'ai résisté » qu'<b>à partir de sa date de sortie</b>.</p>
+  <p class="warn" style="border-left-color:var(--green)"><b style="color:var(--green)">✅ Tranché par Prem le 27/12/2026 (review #374) — I5 · une envie importée prend la date de l'import.</b>
+    <code>wished_at</code> = le jour de l'import, avec <code>origin = import</code>. Les envies importées sont <b>exclues du
+    compteur</b> « J'ai résisté » : sans quoi le mois de l'import afficherait « J'ai résisté à 85 livres ». Aucune
+    résistance rétroactive dans un mois clos.</p>
+  <p class="warn" style="border-left-color:var(--green)"><b style="color:var(--green)">✅ Tranché par Prem le 27/12/2026 (review #374) — I6 · Google Books au tap seulement.</b>
+    La règle de <code>proto-catalog-search.html</code> vaut partout : BnF, OpenLibrary et GCD local à la frappe ; Google
+    Books <b>jamais à la frappe</b>, seulement au tap « Chercher plus loin ». Deux compteurs distincts : un
+    <b>sous-plafond global</b> de 100 appels par jour pour toute l'app, pris sur les 900 du scan, et le quota <b>par compte</b>
+    <code>catalog_search</code> (<code>consume_action_quota</code>). Le cadran D et la ligne « Recherche titre + auteur » plus bas
+    suivent cette règle.</p>
+  <p class="warn" style="border-left-color:var(--green)"><b style="color:var(--green)">✅ Tranché par Prem le 27/12/2026 — I7 · une envie s'affiche, sans compter ni manquer.</b>
+    Dans la recherche globale, une envie porte le badge « ♡ Envie » ; au scan d'un livre déjà en envie, « ♡ sur ta liste ».
+    Elle ne compte <b>jamais</b> dans le seuil d'une série (2 livres, §4.17) et ne déclenche <b>jamais</b> « il te manque le T.2 ».
+    Et « ta bibliothèque » dans la recherche = l'index <b>en mémoire</b> de la loupe, multi-champs, avec le même prédicat
+    partout. Proto de référence unifié : <code>proto-search-wishlist.html</code>.</p>
   <ol>
     <li><b>Zéro point, barème intact.</b> Une envie ne rapporte rien et ne coûte rien. Le moteur de score
       <b>ne lit jamais</b> <code>wishlist_items</code>, avec la même garantie que pour <code>ownerships</code> (§7).
@@ -596,7 +593,12 @@
       pré-sélectionné quand on vient d'Envies, « Je commence » quand on vient du Scanner).</li>
     <li><b>Une envie sans code</b> rescannée plus tard : l'app <b>propose</b> le rapprochement par titre normalisé,
       parmi les envies sans code de l'utilisateur seulement. Si on accepte, le code se rattache à la fiche
-      (même règle que <code>merge_books</code>). Rien n'est jamais automatique.</li>
+      (même règle que <code>merge_books</code>). Rien n'est jamais automatique.
+      <p class="warn" style="margin-top:8px"><b>⚖️ Point ouvert (review #376, S1).</b> Ce rapprochement n'existe pas :
+      <code>findOrCreateBook</code> (<code>lib/books/actions.ts</code>) ne retrouve une fiche que par <code>barcode_raw</code>, et la
+      recherche « déjà dans ta biblio » du scan (<code>lib/books/library-lookup.ts</code>) par <code>barcode_raw</code> ou <code>isbn</code>.
+      Une envie <b>sans code</b> scannée plus tard crée donc une <b>seconde fiche</b>. À prévoir : un rapprochement série + numéro
+      (ou titre + auteur) au scan, qui propose la fusion par <code>merge_books</code> (§4.12). Le cadran E montre la cible, pas l'existant.</p></li>
     <li><b>Le prix, deux colonnes, deux sens.</b> Le <b>prix éditeur</b> est rangé sur le livre (source BnF, ou
       saisi). C'est lui qui sert à « ta pile vaut » et « pas dépensé ». Le <b>prix payé</b> est rangé sur l'achat :
       facultatif, pré-rempli avec le prix éditeur, corrigeable, vidé par « Je ne sais pas ». Il sert à « dépensé
@@ -624,7 +626,7 @@
     <tbody>
       <tr><td><b>Table <code>wishlist_items</code></b> <span class="pill new">nouveau</span></td>
         <td><code>id</code>, <code>user_id</code> (cascade sur <code>profiles</code>), <code>book_id</code>, <code>wished_at</code> <b>date</b>,
-          <code>origin</code> (scan | title_search | manual), <code>note</code> (borné), <code>purchase_id</code> (nul tant que non acheté),
+          <code>origin</code> (scan | title_search | manual | release | import), <code>note</code> (borné), <code>purchase_id</code> (nul tant que non acheté),
           <code>dropped_at</code> date, <code>created_at</code>, <code>deleted_at</code>. Un index unique partiel « une envie active par livre ». RLS own.
           C'est la règle « une table par action » de §4.1, et la migration demande <code>npm run db:types</code>.</td>
         <td>Aucune table wishlist ni colonne prix aujourd'hui (grep <code>wishlist|price</code> : rien dans <code>components/</code>
@@ -641,11 +643,11 @@
         <td><code>components/scan/sheet-intents.ts</code> (pur, testé) et <code>book-action-sheet.tsx</code> (switch exhaustif :
           une intention sans branche casse le build).</td></tr>
       <tr><td><b>Recherche titre + auteur</b> <span class="pill new">nouveau</span></td>
-        <td>Une action <code>searchBooksByTitle</code> sous quota (nouveau <code>kind</code> de <code>consume_action_quota</code>),
-          avec 4 sources en parallèle sous budget :
-          <b>BnF SRU</b> <code>bib.title</code> / <code>bib.author</code> (VF) ; <b>Google Books</b> <code>intitle:</code>/<code>inauthor:</code>
-          (clé existante, <b>quota global 900/j partagé avec le scan</b>) ; <b>OpenLibrary</b> <code>search.json</code> ;
-          <b>GCD local</b> pour les comics (zéro quota). L'édition choisie donne un ISBN, qui repart dans le lookup existant.</td>
+        <td>Une action <code>searchBooksByTitle</code> sous le quota <b>par compte</b> <code>catalog_search</code> (nouveau <code>kind</code> de <code>consume_action_quota</code>),
+          avec, à la frappe, <b>BnF SRU</b> <code>bib.title</code> / <code>bib.author</code> (VF), <b>OpenLibrary</b>
+          <code>search.json</code> et <b>GCD local</b> pour les comics (zéro quota) ; <b>Google Books</b>
+          <code>intitle:</code>/<code>inauthor:</code> seulement au tap « Chercher plus loin », sous un sous-plafond <b>global</b> (toute l'app) de 100/jour
+          pris sur les 900 partagés avec le scan (arbitrage du 27/12/2026 ; nouveau kind de <code>consume_global_quota</code>, à créer). L'édition choisie donne un ISBN, qui repart dans le lookup existant.</td>
         <td>Le CQL BnF titre/auteur existe dans <code>searchSeriesFloors</code> (<code>providers/bnf.ts</code>), mais il ne rend
           que des planchers de série, avec des pages de 100 et « ~20 s pour 3 pages » : <b>une page courte en interactif est à mesurer</b>.
           Google Books n'utilise que <code>q=isbn:</code>. OpenLibrary : <code>searchEditionCovers</code> rend déjà
@@ -698,10 +700,11 @@
 
   <h2>Ce que le code complique</h2>
   <ul>
-    <li class="warn"><b>Le segment Séries compterait une envie.</b> <code>loadSeriesSegment</code> charge <b>tous</b> les livres
+    <li class="warn"><b>Le segment Séries verrait une envie.</b> <code>loadSeriesSegment</code> charge <b>tous</b> les livres
       reliés à une série, et <code>deriveSeriesProgress</code> range un livre sans lecture ni pile en état
-      <code>"other"</code>. Une envie reliée à une série compterait donc dans le seuil des 2 livres
-      (<code>MIN_BOOKS_TO_SHOW_SERIES</code>) et ferait apparaître une série que je ne possède pas. Il faut l'exclure, ou
+      <code>"other"</code>. Le seuil des 2 livres (<code>MIN_BOOKS_TO_SHOW_SERIES</code>) ne compte que lus + pile, donc pas
+      l'envie (corrigé en review #376) ; mais <code>isVisible</code> est aussi vrai dès qu'un fait partagé ou un plancher existe,
+      et une série dont je n'ai qu'une envie apparaîtrait alors, à 0 lu et 0 en pile. Il faut l'exclure, ou
       mieux lui donner un 4ᵉ état « ♡ convoité » dans la grille (<code>lib/series/queries.ts</code>, <code>derive-series.ts</code>).
       Même fuite dans <code>proto-search-scan-context.html</code> (recherche globale, carte de série au scan) : voir le rappel I7 en tête des décisions.</li>
     <li class="warn"><b>La recherche par titre n'existe pas pour ajouter un livre.</b> On ne réutilise que des morceaux : le CQL
@@ -1126,33 +1129,46 @@
       <div class="field"><div class="flbl">Titre</div><input class="finput" data-t value="${esc(title)}" placeholder="ex. Projet Dernière Chance"></div>
       <div class="field"><div class="flbl">Auteur·ice <small style="color:var(--ink3);font-weight:400">(facultatif)</small></div><input class="finput" data-a value="${esc(author)}" placeholder="ex. Andy Weir"></div>
       <button class="btn grad block" style="margin-top:12px" data-go>Chercher</button>
-      <div class="srcchips"><span class="srcchip">BnF · VF</span><span class="srcchip">Google Books</span><span class="srcchip">OpenLibrary</span><span class="srcchip">GCD · comics</span></div>
+      <div class="srcchips" data-chips><span class="srcchip">BnF · VF</span><span class="srcchip">OpenLibrary</span><span class="srcchip">GCD · comics</span></div>
       <div data-res></div>`);
     const go = () => searchD(s.querySelector("[data-t]").value, s.querySelector("[data-a]").value);
     s.querySelector("[data-go]").onclick = go;
     s.querySelectorAll("input").forEach((i) => i.onkeydown = (e) => { if (e.key === "Enter") go(); });
     if (run) searchD(title, author, true);
   }
-  function searchD(title, author, instant) {
+  /* Arbitrage du 27/12/2026 : Google Books n'est JAMAIS interrogé à la frappe.
+     Les trois sources gratuites répondent d'abord ; Google ne s'ajoute qu'au tap
+     « Chercher plus loin » (deep = true), sous le sous-plafond GLOBAL de 100/jour. */
+  function searchD(title, author, instant, deep) {
     const res = document.querySelector("#pD [data-res]");
+    const chips = document.querySelector("#pD [data-chips]");
+    chips.innerHTML = `<span class="srcchip">BnF · VF</span><span class="srcchip">OpenLibrary</span><span class="srcchip">GCD · comics</span>`
+      + (deep ? `<span class="srcchip" style="color:var(--cyan)">+ Google Books</span>` : "");
     const tq = norm(title).split(/\s+/).filter(Boolean), aq = norm(author).split(/\s+/).filter(Boolean);
     if (!tq.length && !aq.length) { res.innerHTML = `<p class="emptymsg">Un titre ou un auteur, et on cherche.</p>`; return; }
-    res.innerHTML = `<div class="loading" style="padding:30px 10px"><div class="spinner"></div>On interroge les quatre sources…</div>`;
+    res.innerHTML = `<div class="loading" style="padding:30px 10px"><div class="spinner"></div>${deep ? "On demande aussi à Google Books…" : "On interroge les trois sources…"}</div>`;
+    const further = `<button class="btn ghost block" style="margin-top:12px" data-further>🔭 Chercher plus loin · Google Books</button>
+      <p class="sub" style="margin-top:6px;font-size:.74rem;color:var(--ink3)">Un appel au tap, pris sur le plafond <b>commun à toute l'app</b> (100 recherches par jour).</p>`;
     setTimeout(() => {
-      const hits = CATALOG.filter((b) => tq.every((w) => norm(b.t).includes(w)) && aq.every((w) => norm(b.a).includes(w)));
+      const hits = CATALOG.filter((b) => (deep || b.src !== "Google Books") && tq.every((w) => norm(b.t).includes(w)) && aq.every((w) => norm(b.a).includes(w)));
       if (!hits.length) {
         res.innerHTML = `<div class="emptymsg"><span class="big">🔎</span>Rien trouvé à ce titre — la BnF et ses voisines ne connaissent pas tout.<br>
-          <b style="color:var(--ink)">Saisis-le à la main</b> : il rejoindra ta liste quand même.<br><button class="btn ghost" style="margin-top:12px" data-man>Saisie manuelle</button></div>`;
+          <b style="color:var(--ink)">Saisis-le à la main</b> : il rejoindra ta liste quand même.<br><button class="btn ghost" style="margin-top:12px" data-man>Saisie manuelle</button></div>${deep ? "" : further}`;
         res.querySelector("[data-man]").onclick = () => toast("pD", "La saisie manuelle existante → cadran C");
+        const f0 = res.querySelector("[data-further]");
+        if (f0) f0.onclick = () => searchD(title, author, false, true);
         return;
       }
       res.innerHTML = `<div class="section-label">${hits.length} édition${hits.length > 1 ? "s" : ""} — choisis la tienne</div>
         <div class="rows" style="margin-top:0">${hits.map((b, i) => `<button class="result" data-pick="${i}"><div class="cover">${esc(b.t[0])}</div><div>
           <div class="title">${esc(b.t)}</div><div class="meta">${esc(b.a)}</div>
           <div class="meta">${esc(b.pub)} · ${b.year}${b.fmt ? " · " + b.fmt : ""} · <span class="src">${b.src}</span>${b.price !== null ? " · " + money(b.price) : ""}</div></div></button>`).join("")}</div>
+        ${deep ? "" : further}
         <button class="linkbtn" style="margin-top:10px" data-man>Aucune ne correspond — saisie manuelle</button>`;
       res.querySelectorAll("[data-pick]").forEach((x) => x.onclick = () => pickD(hits[+x.dataset.pick], title, author));
       res.querySelector("[data-man]").onclick = () => toast("pD", "La saisie manuelle existante → cadran C");
+      const f = res.querySelector("[data-further]");
+      if (f) f.onclick = () => searchD(title, author, false, true);
     }, instant || REDUCED ? 0 : 650);
   }
   function pickD(b, title, author) {
