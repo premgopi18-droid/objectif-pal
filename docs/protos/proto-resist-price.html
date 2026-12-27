@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proto « J'ai résisté » &amp; le prix de la PAL</title>
+<style>
+  /* ── Tokens « nuit du plateau » (globals.css, design-specs §2) ─────────── */
+  :root {
+    --bg0: #120826; --bg1: #1b0f38; --card: #221345; --card2: #2b1a55;
+    --line: rgba(255,255,255,.08);
+    --ink: #f4effc; --ink2: #b3a5d6; --ink3: #9083bc;
+    --magenta: #f32fb6; --violet: #8c5cf6; --cyan: #2bd7f0;
+    --green: #3be596; --amber: #ffb63b; --red: #ff5470;
+    --grad: linear-gradient(100deg, #f32fb6, #8c5cf6 45%, #2bd7f0 75%, #3be596);
+    --page: #0a0614; /* le sol du proto, plus profond que l'app, pour détacher les cadrans */
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--page); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: 32px 20px 64px; min-height: 100vh;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  input, select, textarea { font: inherit; }
+  code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .92em; color: var(--ink2); }
+
+  /* ── Chrome du proto (autour des téléphones) ──────────────────────────── */
+  .intro { max-width: 900px; margin: 0 auto 40px; }
+  .intro h1 { font-size: 1.35rem; font-weight: 800; letter-spacing: -.01em; }
+  .intro p { margin-top: 10px; font-size: .92rem; line-height: 1.55; color: var(--ink2); max-width: 66ch; }
+  .intro p b { color: var(--ink); font-weight: 700; }
+  .intro .hint { color: var(--ink3); font-size: .84rem; margin-top: 6px; }
+  .answer {
+    margin-top: 16px; max-width: 66ch; background: var(--card); border: 1px solid var(--line);
+    border-left: 3px solid var(--magenta); border-radius: 14px; padding: 12px 16px;
+    font-size: .9rem; line-height: 1.55; color: var(--ink2);
+  }
+  .answer b { color: var(--ink); }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; font-size: .8rem; color: var(--ink3); align-items: center; }
+
+  .protos { display: flex; flex-wrap: wrap; gap: 40px 32px; justify-content: center; max-width: 1400px; margin: 0 auto; }
+  .proto { width: 390px; max-width: 100%; }
+  .proto > .tag {
+    display: inline-block; font-size: .7rem; font-weight: 700; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--cyan);
+    border: 1px solid color-mix(in srgb, var(--cyan) 35%, transparent);
+    background: color-mix(in srgb, var(--cyan) 10%, transparent);
+    padding: 3px 10px; border-radius: 999px; margin-bottom: 8px;
+  }
+  .proto > h2 { font-size: 1.02rem; font-weight: 700; margin-bottom: 6px; text-wrap: balance; }
+  .proto > .note { font-size: .84rem; line-height: 1.5; color: var(--ink3); margin-bottom: 8px; min-height: 5.2em; }
+  .proto > .note b { color: var(--ink2); font-weight: 600; }
+  .replay {
+    font-size: .8rem; color: var(--ink3); text-decoration: underline; text-underline-offset: 2px;
+    margin-bottom: 10px; display: inline-block;
+  }
+  .replay:hover { color: var(--ink2); }
+  .variants { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .variants button {
+    font-size: .76rem; font-weight: 700; padding: 5px 10px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink3);
+  }
+  .variants button.on { color: var(--ink); border-color: color-mix(in srgb, var(--cyan) 55%, transparent); background: var(--card2); }
+
+  /* NOUVEAU / EXISTANT — la consigne : montrer ce qui est à construire */
+  .pill { display: inline-block; font-size: 9.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; vertical-align: middle; white-space: nowrap; }
+  .pill.new { background: color-mix(in srgb, var(--magenta) 22%, transparent); color: color-mix(in srgb, var(--magenta) 55%, var(--ink)); }
+  .pill.old { background: color-mix(in srgb, var(--green) 14%, transparent); color: color-mix(in srgb, var(--green) 70%, var(--ink)); }
+  .pill.later { background: color-mix(in srgb, var(--amber) 16%, transparent); color: color-mix(in srgb, var(--amber) 75%, var(--ink)); }
+
+  /* ── Le cadran ────────────────────────────────────────────────────────── */
+  .phone {
+    position: relative; height: 730px; border-radius: 28px; overflow: hidden;
+    background: linear-gradient(175deg, var(--bg1), var(--bg0) 38%);
+    border: 1px solid rgba(255,255,255,.12);
+    box-shadow: 0 18px 48px rgba(0,0,0,.55);
+  }
+  .screen { position: absolute; inset: 0; overflow-y: auto; padding: 18px 16px 110px; scrollbar-width: none; }
+  .screen::-webkit-scrollbar { display: none; }
+
+  .apptitle { font-size: 1.28rem; font-weight: 800; letter-spacing: -.01em; }
+  .apptitle .gw { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .subtitle { font-size: .84rem; color: var(--ink2); margin-top: 4px; line-height: 1.45; }
+  .seg { display: flex; gap: 3px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px; margin-top: 14px; }
+  .seg button { flex: 1; padding: 7px 0; border-radius: 999px; font-size: .76rem; font-weight: 700; color: var(--ink3); white-space: nowrap; }
+  .seg button.on { background: var(--card2); color: var(--ink); box-shadow: inset 0 -2px 0 0 transparent; }
+  .seg button.on.new { outline: 1px dashed color-mix(in srgb, var(--magenta) 60%, transparent); outline-offset: -1px; }
+
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 13px 15px; text-align: left; width: 100%; }
+  .tile.wide { grid-column: 1 / -1; }
+  .tile .lbl { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ink3); display: flex; gap: 6px; align-items: center; }
+  .tile .val { font-size: 27px; font-weight: 900; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .tile .val.bad { color: var(--red); }
+  .tile .val.good { color: var(--green); }
+  .tile .val.muted { color: var(--ink3); }
+  .tile .hint { font-size: 11.5px; color: var(--ink2); margin-top: 2px; line-height: 1.4; }
+  button.tile:active { transform: scale(.98); }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .search {
+    flex: 1; min-width: 130px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 12px; padding: 9px 12px; font-size: 16px; color: var(--ink);
+  }
+  .search::placeholder { color: var(--ink3); }
+
+  /* Boutons (button.tsx) */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    border-radius: 12px; font-weight: 700; font-size: .85rem; padding: 9px 14px;
+    transition: transform .1s; white-space: nowrap;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn.grad { background: var(--grad); color: var(--bg0); box-shadow: 0 4px 16px color-mix(in srgb, var(--violet) 40%, transparent); }
+  .btn.ghost { background: var(--card2); color: var(--ink); border: 1px solid var(--line); }
+  .btn.small { padding: 7px 11px; font-size: .78rem; }
+  .btn.block { width: 100%; padding: 13px 16px; font-size: .95rem; }
+  .btn[disabled] { opacity: .45; pointer-events: none; }
+  .linkbtn { font-size: .82rem; color: var(--ink3); text-decoration: underline; text-underline-offset: 2px; padding: 4px 0; }
+
+  /* Ligne de livre (book-row.tsx) */
+  .rows { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; list-style: none; }
+  .row {
+    display: flex; align-items: center; gap: 11px; background: var(--card);
+    border: 1px solid var(--line); border-radius: 20px; padding: 11px;
+  }
+  .row.muted { opacity: .62; }
+  .cover {
+    width: 42px; height: 60px; flex: none; border-radius: 7px;
+    background: var(--grad); color: var(--bg0);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 1.15rem;
+  }
+  .cover.big { width: 74px; height: 106px; font-size: 1.8rem; border-radius: 9px; }
+  .cover.photo { background: var(--card2); color: var(--ink3); font-size: 1.2rem; border: 1px dashed var(--ink3); }
+  .cover.photo.taken { background: linear-gradient(160deg, #5b3b2a, #2a1a3a 70%); color: #f4e3c8; border: 0; font-size: .62rem; font-weight: 800; text-align: center; padding: 4px; line-height: 1.15; }
+  .row .mid { min-width: 0; flex: 1; }
+  .row .title { font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .meta { font-size: 12px; color: var(--ink2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .meta .d { color: var(--ink3); }
+  .row .meta .lk { color: var(--ink3); text-decoration: underline; text-underline-offset: 2px; font-size: 12px; padding: 0; }
+  .row .act { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .badge { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+  .badge.read { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); }
+  .badge.buy { background: color-mix(in srgb, var(--red) 16%, transparent); color: color-mix(in srgb, var(--red) 70%, var(--ink)); }
+  .badge.wish { background: color-mix(in srgb, var(--magenta) 18%, transparent); color: color-mix(in srgb, var(--magenta) 55%, var(--ink)); }
+  .badge.gone { background: var(--card2); color: var(--ink3); }
+  .emptymsg { padding: 22px 10px; text-align: center; font-size: .86rem; color: var(--ink2); line-height: 1.55; }
+  .emptymsg .big { font-size: 2rem; display: block; margin-bottom: 6px; }
+  .section-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--ink3); margin: 18px 2px 8px; display: flex; align-items: center; gap: 7px; }
+  details.past { margin-top: 14px; }
+  details.past summary { cursor: pointer; font-size: .84rem; color: var(--ink2); font-weight: 600; list-style: none; padding: 4px 2px; }
+  details.past summary::-webkit-details-marker { display: none; }
+
+  /* Carte générique */
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 14px; }
+  .bookcard { display: flex; gap: 13px; }
+  .bookcard .info { min-width: 0; flex: 1; }
+  .tinput {
+    width: 100%; border-radius: 12px; border: 1px solid var(--line); background: var(--card2);
+    padding: 9px 11px; color: var(--ink); font-size: 16px; font-weight: 600;
+  }
+  .tinput:focus, .finput:focus { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  .bookcard p { font-size: .82rem; color: var(--ink2); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bookcard p.code { font-family: ui-monospace, Consolas, monospace; font-size: .72rem; color: var(--ink3); }
+
+  /* Bandeau « sur ta liste » */
+  .banner {
+    background: color-mix(in srgb, var(--magenta) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--magenta) 35%, transparent);
+    border-radius: 16px; padding: 11px 13px; font-size: .84rem; line-height: 1.45; color: var(--ink2); margin-bottom: 12px;
+  }
+  .banner b { color: var(--ink); }
+  .banner .acts { display: flex; gap: 8px; margin-top: 9px; }
+
+  /* Feuille d'actions (book-action-sheet.tsx) */
+  .legend2 { font-size: .84rem; font-weight: 600; color: var(--ink2); margin: 16px 0 8px; }
+  .cats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .cats button {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 9px 4px; font-size: .8rem; font-weight: 700; color: var(--ink2);
+  }
+  .cats button.on { background: var(--card2); color: var(--ink); border-color: var(--cyan); }
+  .daterow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; font-size: .86rem; }
+  .daterow .l { font-weight: 600; color: var(--ink2); }
+  .daterow .l small { font-weight: 400; color: var(--ink3); font-size: .8rem; }
+  .dinput {
+    border-radius: 12px; border: 1px solid var(--line); background: var(--card2); color: var(--ink);
+    font-size: 16px; padding: 7px 10px; color-scheme: dark; width: 150px;
+  }
+  .dinput:disabled { opacity: .4; }
+  .reserved { min-height: 24px; margin-top: 8px; font-size: .84rem; color: var(--ink2); display: flex; align-items: center; gap: 8px; }
+  .reserved.warn { color: var(--amber); }
+  .reserved input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--cyan); }
+
+  /* Le créneau prix — hauteur RÉSERVÉE (#165 : la liste ne bouge jamais sous le doigt) */
+  .priceslot {
+    min-height: 66px; margin-top: 10px; padding: 9px 12px; border-radius: 14px;
+    background: color-mix(in srgb, var(--card) 70%, transparent); border: 1px dashed color-mix(in srgb, var(--magenta) 40%, transparent);
+    display: flex; flex-direction: column; justify-content: center; gap: 4px;
+  }
+  .priceslot .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: .86rem; }
+  .priceslot .top .l { font-weight: 600; color: var(--ink2); }
+  .priceslot .src { font-size: .74rem; color: var(--ink3); line-height: 1.35; }
+  .priceslot .src b { color: var(--ink2); font-weight: 600; }
+  .money { display: inline-flex; align-items: center; gap: 6px; }
+  .money input {
+    width: 92px; text-align: right; border-radius: 12px; border: 1px solid var(--line); background: var(--card2);
+    color: var(--ink); font-size: 16px; padding: 7px 10px; font-variant-numeric: tabular-nums;
+  }
+  .money input:disabled { opacity: .4; }
+  .money span { color: var(--ink2); font-weight: 700; }
+
+  .intents { display: flex; flex-direction: column; gap: 7px; }
+  .intent {
+    display: flex; gap: 11px; align-items: flex-start; width: 100%; text-align: left;
+    background: var(--card); border: 1px solid var(--line); border-radius: 13px; padding: 10px 12px;
+  }
+  .intent .radio { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ink3); margin-top: 2px; display: flex; align-items: center; justify-content: center; }
+  .intent.on { border-color: var(--cyan); background: var(--card2); }
+  .intent.on .radio { border-color: var(--cyan); }
+  .intent.on .radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); }
+  .intent .t { font-size: .87rem; font-weight: 600; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .intent .h { font-size: .74rem; color: var(--ink3); margin-top: 2px; display: block; line-height: 1.35; }
+  .intent.isnew:not(.on) { border-color: color-mix(in srgb, var(--magenta) 40%, transparent); }
+  .inote { min-height: 60px; font-size: .84rem; color: var(--ink3); margin-top: 12px; line-height: 1.45; }
+  .cancel { display: block; width: 100%; text-align: center; padding: 10px; font-size: .86rem; color: var(--ink3); }
+
+  /* Fiche-récit d'un livre (convoité → acheté → lu) */
+  .timeline { list-style: none; margin-top: 12px; position: relative; padding-left: 4px; }
+  .timeline li { display: flex; gap: 12px; padding: 8px 0; position: relative; }
+  .timeline li::before { content: ""; position: absolute; left: 13px; top: 34px; bottom: -8px; width: 2px; background: var(--line); }
+  .timeline li:last-child::before { display: none; }
+  .timeline .dot { flex: none; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: .9rem; background: var(--card2); border: 1px solid var(--line); }
+  .timeline .dot.on { background: color-mix(in srgb, var(--magenta) 22%, var(--card2)); }
+  .timeline .tt { font-size: .88rem; font-weight: 700; }
+  .timeline .td { font-size: .78rem; color: var(--ink2); margin-top: 2px; }
+  .timeline li.todo .tt { color: var(--ink3); font-weight: 600; }
+
+  /* Les trois portes */
+  .door {
+    display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left;
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 13px 14px; margin-top: 10px;
+  }
+  .door .ic { font-size: 1.4rem; flex: none; width: 34px; text-align: center; }
+  .door .t { font-size: .92rem; font-weight: 700; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .door .d { font-size: .78rem; color: var(--ink2); margin-top: 3px; line-height: 1.4; display: block; }
+  .door:active { transform: scale(.99); }
+
+  /* Formulaires */
+  .field { margin-top: 12px; }
+  .field .flbl { font-size: .82rem; font-weight: 600; color: var(--ink2); margin-bottom: 6px; }
+  .finput {
+    width: 100%; background: var(--card2); border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 12px; font-size: 16px; color: var(--ink);
+  }
+  .finput::placeholder { color: var(--ink3); }
+  .fpair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .photo-zone { display: flex; gap: 12px; align-items: center; }
+  .photo-zone .txt { font-size: .78rem; color: var(--ink2); line-height: 1.45; }
+
+  /* Recherche par titre */
+  .srcchips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+  .srcchip { font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--card2); color: var(--ink2); border: 1px solid var(--line); }
+  .result { display: flex; gap: 11px; align-items: center; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px; }
+  .result:active { transform: scale(.99); }
+  .result .title { font-size: .9rem; font-weight: 700; }
+  .result .meta { font-size: .76rem; color: var(--ink2); margin-top: 2px; }
+  .result .meta .src { color: var(--cyan); font-weight: 700; }
+  .loading { text-align: center; padding: 60px 10px; color: var(--ink2); font-size: .88rem; line-height: 1.5; }
+  .spinner { width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--card2); border-top-color: var(--cyan); margin: 0 auto 14px; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Bilan */
+  .monthnav { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+  .monthnav button { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink2); font-size: 1.1rem; }
+  .monthnav button[disabled] { opacity: .3; }
+  .monthnav h3 { font-size: 17px; font-weight: 800; text-transform: capitalize; }
+  .hero { text-align: center; padding: 22px 10px; margin-top: 12px; }
+  .hero .score { font-size: 52px; font-weight: 900; font-style: italic; line-height: 1; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero .cap { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink3); margin-top: 8px; }
+  .drow { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 2px; border-top: 1px solid var(--line); font-size: .88rem; }
+  .drow:first-child { border-top: 0; }
+  .drow .u { font-size: .74rem; color: var(--ink3); margin-left: 6px; }
+  .drow .p { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .drow .p.pos { color: var(--green); } .drow .p.neg { color: var(--red); } .drow .p.zero { color: var(--ink3); }
+  .flow { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: 4px; text-align: center; }
+  .flow .n { font-size: 26px; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .flow .k { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ink3); margin-top: 2px; }
+  .flow .s { font-size: 10.5px; color: var(--ink2); margin-top: 2px; min-height: 1.3em; }
+  .flow .arrow { color: var(--ink3); font-size: .9rem; }
+  .resist { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; gap: 11px; align-items: flex-start; }
+  .resist .ic { font-size: 1.5rem; }
+  .resist .t { font-size: .95rem; font-weight: 800; }
+  .resist .d { font-size: .76rem; color: var(--ink2); margin-top: 3px; line-height: 1.4; }
+  .moneyline { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: .86rem; }
+  .moneyline b { font-size: 1rem; font-variant-numeric: tabular-nums; }
+  .moneyline small { display: block; font-size: .72rem; color: var(--ink3); margin-top: 2px; }
+  .offscore { font-size: .72rem; color: var(--ink3); margin-top: 10px; text-align: center; }
+  pre.antenna {
+    margin-top: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px;
+    font-family: ui-monospace, Consolas, monospace; font-size: .74rem; line-height: 1.55; color: var(--ink); white-space: pre-wrap;
+  }
+  pre.antenna .added { color: color-mix(in srgb, var(--magenta) 55%, var(--ink)); }
+  .switchrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; font-size: .84rem; color: var(--ink2); }
+  .switch { width: 42px; height: 24px; border-radius: 999px; background: var(--card2); border: 1px solid var(--line); position: relative; flex: none; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--ink3); transition: left .15s, background .15s; }
+  .switch.on { background: color-mix(in srgb, var(--cyan) 30%, var(--card2)); }
+  .switch.on::after { left: 20px; background: var(--cyan); }
+
+  /* Ventilation de la valeur de PAL */
+  .brk { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .82rem; }
+  .brk td { padding: 7px 2px; border-top: 1px solid var(--line); }
+  .brk td.n { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink2); }
+  .brk td.v { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .brk tr.unk td { color: var(--ink3); }
+  .bar { height: 6px; border-radius: 999px; background: var(--card2); margin-top: 10px; overflow: hidden; }
+  .bar > span { display: block; height: 100%; background: var(--grad); }
+
+  /* Barre d'onglets (bottom-navigation.tsx) */
+  .tabbar {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
+    display: flex; align-items: flex-end; justify-content: space-around;
+    background: color-mix(in srgb, var(--bg0) 92%, black); border-top: 1px solid var(--line);
+    padding: 8px 4px 12px;
+  }
+  .tabbar .tb { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; font-weight: 600; color: var(--ink3); width: 62px; }
+  .tabbar .tb.on { color: var(--ink); }
+  .tabbar .tb .ic { font-size: 18px; line-height: 1; }
+  .tabbar .tb .ind { width: 14px; height: 3px; border-radius: 999px; background: transparent; }
+  .tabbar .tb.on .ind { background: var(--grad); }
+  .tabbar .fabwrap { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; font-weight: 700; color: var(--ink); width: 70px; margin-top: -24px; }
+  .tabbar .scanfab {
+    width: 56px; height: 56px; border-radius: 50%; background: var(--grad);
+    display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 900;
+    box-shadow: 0 4px 16px color-mix(in srgb, var(--violet) 40%, transparent);
+    border: 4px solid var(--bg0); color: var(--bg0);
+  }
+
+  /* Feuille (sheet-in de globals.css) */
+  .backdrop { position: absolute; inset: 0; z-index: 5; background: rgba(6,3,14,.62); display: none; animation: fade .18s; }
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: none; max-height: 92%; overflow-y: auto;
+    background: var(--bg1); border-top: 1px solid var(--line); scrollbar-width: none;
+    border-radius: 22px 22px 0 0; padding: 18px 18px 22px;
+    animation: rise .22s ease-out;
+  }
+  .sheet::-webkit-scrollbar { display: none; }
+  .phone.sheet-open .backdrop, .phone.sheet-open .sheet { display: block; }
+  @keyframes rise { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  .sheet .grip { width: 38px; height: 4px; border-radius: 999px; background: var(--ink3); opacity: .5; margin: 0 auto 14px; }
+  .sheet h3 { font-size: 1.02rem; font-weight: 800; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .sheet .sub { font-size: .82rem; color: var(--ink2); margin-top: 4px; line-height: 1.45; }
+  .sheet .sub b { color: var(--ink); }
+  .sheet .cta { margin-top: 16px; }
+
+  /* Toast */
+  .toast {
+    position: absolute; left: 50%; transform: translateX(-50%) translateY(8px);
+    bottom: 96px; z-index: 8; background: var(--card2); border: 1px solid var(--line);
+    color: var(--ink); font-size: .82rem; font-weight: 700; padding: 10px 14px;
+    border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.5);
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s;
+    width: max-content; max-width: 92%; text-align: center; line-height: 1.4;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+  .toast .ok { color: var(--green); }
+  .toast .tact { margin-left: 8px; color: var(--cyan); text-decoration: underline; text-underline-offset: 2px; font-weight: 700; }
+
+  /* Pied : décisions & coûts */
+  .foot { max-width: 980px; margin: 64px auto 0; }
+  .foot h2 { font-size: 1.15rem; font-weight: 800; margin-top: 36px; }
+  .foot ol, .foot ul { margin-top: 12px; padding-left: 22px; color: var(--ink2); font-size: .9rem; line-height: 1.6; }
+  .foot li { margin-top: 8px; }
+  .foot li b { color: var(--ink); }
+  .foot table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: .84rem; }
+  .foot th { text-align: left; color: var(--ink3); font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; padding: 8px; border-bottom: 1px solid var(--line); }
+  .foot td { padding: 9px 8px; border-bottom: 1px solid var(--line); color: var(--ink2); vertical-align: top; line-height: 1.5; }
+  .foot td b { color: var(--ink); }
+  .foot p { margin-top: 12px; color: var(--ink2); font-size: .9rem; line-height: 1.6; }
+  .foot .warn { border-left: 3px solid var(--amber); background: var(--card); border-radius: 10px; padding: 10px 14px; }
+  footer { max-width: 980px; margin: 48px auto 0; font-size: .8rem; color: var(--ink3); line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>♡ « J'ai résisté » — la wishlist version émission, et le prix de la PAL</h1>
+  <p>
+    En librairie, je scanne le livre qui me fait de l'œil… <b>et je le repose</b>. Aujourd'hui ce geste
+    ne laisse aucune trace. Ici il en laisse une : le livre rejoint mes <b>envies</b>, et
+    <b>« ce mois-ci, j'ai résisté à 5 livres »</b> devient une stat d'antenne. <b>Zéro point</b> : le
+    barème ne bouge pas, c'est un récit — <i>repéré → acheté → lu</i> —, celui que les specs §12 promettent
+    (« ce que je convoite vs ce que j'achète vs ce que je lis »). Et le jour où j'achète un livre de ma liste,
+    l'app le sait : « sur ta liste depuis 3 mois ».
+  </p>
+  <p>
+    Deuxième moitié : <b>le prix</b>, facultatif à l'achat, pré-rempli quand la BnF le connaît (le prix
+    du dépôt légal, zone UNIMARC 010 $d). On en tire trois chiffres honnêtes, toujours avec leur
+    couverture : <b>« dépensé ce mois-ci »</b>, <b>« ta pile vaut »</b> et <b>« pas dépensé »</b> grâce à
+    la liste.
+  </p>
+  <div class="answer">
+    <b>« On peut pas faire une wishlist si on n'a pas l'ISBN, non ? »</b> — Si, on peut. Dans la base, <code>books.isbn</code> et
+    <code>books.barcode_raw</code> sont <b>nullables</b> (<code>lib/supabase/database.types.ts</code>), et un livre
+    sans code existe déjà : la <b>saisie manuelle</b> et la <b>photo de couverture</b> le créent tous les jours.
+    Deux limites quand même. La photo <b>n'identifie rien</b> : pas d'OCR, specs §4.13. Et chercher
+    un livre par titre ou par auteur dans un catalogue pour l'<b>ajouter</b>, l'app ne sait pas encore le faire. La seule
+    recherche par titre du code (<code>searchEditionCovers</code>, OpenLibrary) ne sert qu'à proposer des
+    couvertures d'autres éditions (#277). Le cadran C montre les trois portes, le cadran D la nouvelle recherche.
+  </div>
+  <div class="legend">
+    <span><span class="pill new">Nouveau</span> à construire</span>
+    <span><span class="pill old">Existant</span> déjà dans l'app, réutilisé tel quel</span>
+    <span><span class="pill later">Plus tard</span> piste, pas dans la v1</span>
+  </div>
+  <p class="hint">Tout vit en mémoire, et tout se manipule : les cartes d'intention, le prix, les boutons
+  « Je l'ai acheté » / « Plus envie », la recherche, le partage du bilan. Les chiffres sont du décor
+  (design-specs §6). Sous chaque titre, « ↺ Rejouer » remet le cadran à zéro.</p>
+</div>
+
+<div class="protos">
+
+  <!-- ═══ A · la feuille du scan ═══ -->
+  <section class="proto">
+    <span class="tag">A · Scan</span>
+    <h2>Une carte de plus dans la feuille : « Je résiste »</h2>
+    <p class="note">C'est la feuille des cinq gestes (#165), <b>inchangée</b> à une carte près : « Je résiste ·
+    sur ma liste », rangée <b>juste sous « J'achète »</b>, sa jumelle de librairie. La date (« Repéré le ») est
+    obligatoire, aujourd'hui par défaut. Le <b>créneau prix</b> garde sa hauteur quelle que soit la carte
+    choisie, pour que la liste ne bouge pas sous le doigt.</p>
+    <button class="replay" onclick="resetA()">↺ Rejouer</button>
+    <div class="phone" id="pA"></div>
+  </section>
+
+  <!-- ═══ B · la liste des envies ═══ -->
+  <section class="proto">
+    <span class="tag">B · Biblio › Envies</span>
+    <h2>La liste vit dans un 4ᵉ segment de la Biblio</h2>
+    <p class="note">On a <b>Pile · Tous · Séries · Envies</b>. La Biblio reste l'inventaire de ce que je
+    possède (#152) : une envie n'entre jamais dans « Tous » ni dans la Pile. Elle a son volet à part,
+    à côté. Les deux tuiles sont l'antenne. « <b>Je l'ai acheté</b> » enregistre l'achat sur la même fiche,
+    sans rescan. « <b>Plus envie</b> » la retire de la liste, mais la résistance reste comptée dans son mois.</p>
+    <button class="replay" onclick="resetB()">↺ Rejouer</button>
+    <div class="phone" id="pB"></div>
+  </section>
+
+  <!-- ═══ C · les trois portes ═══ -->
+  <section class="proto">
+    <span class="tag">C · Sans ISBN</span>
+    <h2>Trois portes pour ajouter une envie</h2>
+    <p class="note">Ça part de « + Ajouter » dans Envies. Le <b>scan</b> et la <b>photo + saisie</b> existent
+    déjà. La <b>recherche par titre ou auteur</b> est nouvelle (cadran D). La photo est présentée
+    <b>honnêtement</b> : elle garde la couverture, mais c'est toi qui tapes le titre. La reconnaissance
+    (OCR, puis recherche) est une piste pour plus tard.</p>
+    <button class="replay" onclick="resetC()">↺ Rejouer</button>
+    <div class="phone" id="pC"></div>
+  </section>
+
+  <!-- ═══ D · recherche par titre ═══ -->
+  <section class="proto">
+    <span class="tag">D · Recherche</span>
+    <h2>Le livre entendu dans un podcast : titre + auteur</h2>
+    <p class="note"><b>Nouvelle capacité.</b> On cherche par titre et/ou auteur dans quatre sources gratuites,
+    interrogées en parallèle. On choisit l'<b>édition</b>, qui donne l'ISBN. L'ISBN repasse par la <b>cascade du
+    scan</b>, qui existe déjà : la fiche arrive complète, prix BnF compris, dans <b>la même feuille</b>. Essaie
+    « weir » en auteur, « saga », ou un titre inventé pour voir l'état vide.</p>
+    <button class="replay" onclick="resetD()">↺ Rejouer</button>
+    <div class="phone" id="pD"></div>
+  </section>
+
+  <!-- ═══ E · acheter un livre convoité ═══ -->
+  <section class="proto">
+    <span class="tag">E · Le craquage</span>
+    <h2>J'achète un livre de ma liste : l'app s'en souvient</h2>
+    <p class="note">Je rescanne un livre de ma liste : même code, même fiche. Un bandeau le dit, et
+    « <b>J'achète</b> » est pré-sélectionné. Le CTA répète toujours l'intention, donc aucun risque de se
+    tromper. Pour une envie <b>saisie sans code</b>, l'app <b>propose</b> le rapprochement par titre ; elle ne
+    l'impose jamais.</p>
+    <div class="variants" id="vE">
+      <button class="on" onclick="setE('code')">Envie scannée (même code)</button>
+      <button onclick="setE('nocode')">Envie saisie sans code</button>
+    </div>
+    <div class="phone" id="pE"></div>
+  </section>
+
+  <!-- ═══ F · la feuille d'achat avec prix ═══ -->
+  <section class="proto">
+    <span class="tag">F · Le prix</span>
+    <h2>Le prix à l'achat : facultatif, pré-rempli, corrigeable</h2>
+    <p class="note">Le champ « <b>Prix payé</b> » est pré-rempli avec le <b>prix éditeur</b> quand la BnF le
+    donne (zone 010 $d, mesurée sur 8 notices sur 8). La source est écrite dessous. On le corrige pour une
+    promo ou un livre d'occasion. « Je ne sais pas » le vide. Un comics VO n'a souvent aucune source : le
+    champ reste vide, <b>sans rien bloquer</b>. Le prix ne touche <b>jamais</b> aux points.</p>
+    <div class="variants" id="vF">
+      <button class="on" onclick="setF('vf')">Manga VF (prix BnF)</button>
+      <button onclick="setF('vo')">Fascicule VO (aucun prix)</button>
+      <button onclick="setF('used')">Occasion</button>
+    </div>
+    <div class="phone" id="pF"></div>
+  </section>
+
+  <!-- ═══ G · le Bilan ═══ -->
+  <section class="proto">
+    <span class="tag">G · Bilan</span>
+    <h2>Le récit du mois : repéré → acheté → lu</h2>
+    <p class="note">Le score et le détail au barème <b>ne bougent pas</b>. Le récit arrive dessous,
+    marqué hors barème. « <b>J'ai résisté</b> » se fige <b>à la clôture</b>, comme le malus : un livre repéré
+    puis acheté dans le même mois ne compte pas. Le texte d'antenne gagne <b>une ligne</b>, qu'on peut
+    désactiver. Les montants n'y figurent que si on le demande.</p>
+    <button class="replay" onclick="resetG()">↺ Rejouer</button>
+    <div class="phone" id="pG"></div>
+  </section>
+
+  <!-- ═══ H · ta pile vaut ═══ -->
+  <section class="proto">
+    <span class="tag">H · Pile</span>
+    <h2>« Ta pile vaut… » sur les livres dont on connaît le prix</h2>
+    <p class="note">Une tuile pleine largeur sous les deux tuiles de santé (#241). C'est une <b>somme de prix
+    éditeur connus</b>, <b>jamais extrapolée</b>, avec sa couverture (« 38 livres sur 52 »). Un tap ouvre la
+    ventilation par catégorie et les livres sans prix, chacun avec sa raison. Le prix se complète
+    dans l'édition de fiche (#100).</p>
+    <button class="replay" onclick="resetH()">↺ Rejouer</button>
+    <div class="phone" id="pH"></div>
+  </section>
+
+  <!-- ═══ I · états vides & cas limites ═══ -->
+  <section class="proto">
+    <span class="tag">I · États vides</span>
+    <h2>Quand il n'y a rien à raconter</h2>
+    <p class="note">L'app <b>constate, elle ne fait pas la morale</b>. Pas d'envie ce mois-ci : pas de
+    « 0 résistance » à l'antenne, la ligne disparaît. Aucun prix connu : pas de « 0 € », une phrase calme
+    qui dit d'où viendra le prix. Un livre <b>déjà sur la liste</b> rescanné garde sa date d'origine.</p>
+    <div class="variants" id="vI">
+      <button class="on" onclick="setI('empty')">Liste vide</button>
+      <button onclick="setI('noprice')">Aucun prix connu</button>
+      <button onclick="setI('nowish')">Mois sans envie</button>
+      <button onclick="setI('already')">Déjà sur ta liste</button>
+    </div>
+    <div class="phone" id="pI"></div>
+  </section>
+
+</div>
+
+<div class="foot">
+  <h2>Décisions proposées <span class="pill new">à valider par Prem</span></h2>
+  <ol>
+    <li><b>Zéro point, barème intact.</b> Une envie ne rapporte rien et ne coûte rien. Le moteur de score
+      <b>ne lit jamais</b> <code>wishlist_items</code>, avec la même garantie que pour <code>ownerships</code> (§7).
+      Le prix non plus : c'est un fait, pas un score.</li>
+    <li><b>Une 6ᵉ carte dans la feuille du scan</b> : « Je résiste · sur ma liste », placée juste sous
+      « J'achète ». Date « Repéré le » obligatoire, aujourd'hui par défaut (c'est un geste en direct, en
+      librairie). CTA « Noter sur ma liste ♡ ». Clé <code>wish</code> réservée à la feuille, comme <code>start</code>.</li>
+    <li><b>La liste vit dans la Biblio, au segment « Envies »</b> (Pile · Tous · Séries · Envies). C'est hors
+      inventaire : une envie n'apparaît jamais dans Tous, ni dans la Pile, ni comme tome « dans la pile » d'une série.
+      Le libellé est « Envies », la stat s'appelle « J'ai résisté ».</li>
+    <li><b>« J'ai résisté » = repéré dans le mois et pas acheté à la clôture du mois.</b> C'est la même mécanique
+      que le malus (§3 règle 3), en miroir. Repéré en mars et acheté en avril : la résistance de mars reste acquise, et
+      l'achat tombe en avril. Repéré et acheté en mars : pas de résistance en mars. Le mois courant est provisoire.</li>
+    <li><b>Acheter un livre de la liste</b> : l'achat pointe le même <code>book_id</code> (aucune nouvelle fiche),
+      l'envie passe à « achetée » avec un lien vers l'achat, et le −1 s'applique normalement. Au rescan, un bandeau
+      affiche « sur ta liste depuis… » et « J'achète » est pré-sélectionné à la place de « Je commence ». On peut le
+      faire sans risque : le CTA répète l'intention.</li>
+    <li><b>« Plus envie »</b> clôt l'envie (datée, rien n'est supprimé) sans confirmation, avec « Annuler »
+      dans le toast. La résistance reste comptée dans son mois.</li>
+    <li><b>Les trois portes</b> sont le scan (existant), la recherche titre + auteur (nouvelle) et la photo + saisie
+      (existante, <b>sans reconnaissance</b>). La recherche est une <b>porte d'entrée du scan</b>, pas une
+      fonction de la wishlist. Elle débouche sur <b>la même feuille des 6 gestes</b> (avec « Je résiste »
+      pré-sélectionné quand on vient d'Envies, « Je commence » quand on vient du Scanner).</li>
+    <li><b>Une envie sans code</b> rescannée plus tard : l'app <b>propose</b> le rapprochement par titre normalisé,
+      parmi les envies sans code de l'utilisateur seulement. Si on accepte, le code se rattache à la fiche
+      (même règle que <code>merge_books</code>). Rien n'est jamais automatique.</li>
+    <li><b>Le prix, deux colonnes, deux sens.</b> Le <b>prix éditeur</b> est rangé sur le livre (source BnF, ou
+      saisi). C'est lui qui sert à « ta pile vaut » et « pas dépensé ». Le <b>prix payé</b> est rangé sur l'achat :
+      facultatif, pré-rempli avec le prix éditeur, corrigeable, vidé par « Je ne sais pas ». Il sert à « dépensé
+      ce mois-ci ».</li>
+    <li><b>Jamais d'extrapolation.</b> Tout montant affiche sa couverture (« sur 38 livres sur 52 dont le prix est
+      connu »). Aucun prix connu : pas de « 0 € », une phrase. C'est la règle des pages (§4.5, « sur N livres où
+      c'est connu »).</li>
+    <li><b>Les montants restent à moi.</b> Ils n'apparaissent pas dans le texte d'antenne par défaut (un
+      interrupteur dans la feuille de partage), pas dans la carte image, et jamais dans les agrégats du cercle (§4.14).
+      La liste d'envies non plus en v1.</li>
+    <li><b>Le texte d'antenne</b> gagne une ligne après le score : « J'ai résisté à N livres repérés ce mois-ci
+      (hors barème) ». Elle est absente quand N = 0. Activée par défaut, désactivable.</li>
+    <li><b>Pas de priorité ni de note dans la feuille en v1.</b> L'ordre de la liste suit l'ancienneté. Une note
+      facultative (« conseillé par Léna à l'antenne ») s'édite depuis la ligne, hors du chemin du scan (leçon §13 :
+      pas de friction au scan).</li>
+    <li><b>Lot 2</b> : « Envie » comme intention de <b>rafale</b>, pour faire le tour de la librairie (valeur
+      <code>wish</code> dans l'enum <code>scan_intent</code>, et la boîte de finition la gère). Puis « ♡ Ajouter à mes
+      envies » sur le tome suivant d'une fiche série. Et, plus tard, l'OCR de la photo.</li>
+  </ol>
+
+  <h2>Ce que ça demande</h2>
+  <p>Toutes les affirmations ci-dessous ont été vérifiées dans le code. « À mesurer » veut dire « pas vérifiable sans essai ».</p>
+  <table>
+    <thead><tr><th>Brique</th><th>Ce qu'il faut</th><th>Vérifié dans le code</th></tr></thead>
+    <tbody>
+      <tr><td><b>Table <code>wishlist_items</code></b> <span class="pill new">nouveau</span></td>
+        <td><code>id</code>, <code>user_id</code> (cascade sur <code>profiles</code>), <code>book_id</code>, <code>wished_at</code> <b>date</b>,
+          <code>origin</code> (scan | title_search | manual), <code>note</code> (borné), <code>purchase_id</code> (nul tant que non acheté),
+          <code>dropped_at</code> date, <code>created_at</code>, <code>deleted_at</code>. Un index unique partiel « une envie active par livre ». RLS own.
+          C'est la règle « une table par action » de §4.1, et la migration demande <code>npm run db:types</code>.</td>
+        <td>Aucune table wishlist ni colonne prix aujourd'hui (grep <code>wishlist|price</code> : rien dans <code>lib/</code>,
+          <code>components/</code>, <code>app/</code>). <code>purchases</code> a <code>user_id … on delete cascade</code>
+          (<code>20260713170000_initial_schema.sql</code>) : on suit le même patron.</td></tr>
+      <tr><td><b>Le livre hors inventaire</b> <span class="pill old">existant</span></td>
+        <td>L'envie crée ou réutilise la fiche via <code>findOrCreateBook</code>, comme l'achat. Une fiche sans achat, sans
+          possession et sans lecture <b>n'est pas dans l'inventaire</b> : elle est invisible dans Pile et Tous sans rien changer.</td>
+        <td><code>isInInventory</code> (<code>lib/library/derive-library.ts</code>). <code>recordPurchase</code> appelle
+          <code>findOrCreateBook</code> (<code>lib/books/actions.ts</code>).</td></tr>
+      <tr><td><b>La feuille du scan</b></td>
+        <td>Ajouter <code>wish</code> à <code>SHEET_INTENTS</code> et <code>SHEET_INTENT_ORDER</code>, et étendre le type
+          (<code>ScanIntent | "start" | "wish"</code>). Une action serveur <code>recordWish</code>. Le créneau prix a une hauteur réservée.</td>
+        <td><code>components/scan/sheet-intents.ts</code> (pur, testé) et <code>book-action-sheet.tsx</code> (switch exhaustif :
+          une intention sans branche casse le build).</td></tr>
+      <tr><td><b>Recherche titre + auteur</b> <span class="pill new">nouveau</span></td>
+        <td>Une action <code>searchBooksByTitle</code> sous quota (nouveau <code>kind</code> de <code>consume_action_quota</code>),
+          avec 4 sources en parallèle sous budget :
+          <b>BnF SRU</b> <code>bib.title</code> / <code>bib.author</code> (VF) ; <b>Google Books</b> <code>intitle:</code>/<code>inauthor:</code>
+          (clé existante, <b>quota global 900/j partagé avec le scan</b>) ; <b>OpenLibrary</b> <code>search.json</code> ;
+          <b>GCD local</b> pour les comics (zéro quota). L'édition choisie donne un ISBN, qui repart dans le lookup existant.</td>
+        <td>Le CQL BnF titre/auteur existe dans <code>searchSeriesFloors</code> (<code>providers/bnf.ts</code>), mais il ne rend
+          que des planchers de série, avec des pages de 100 et « ~20 s pour 3 pages » : <b>une page courte en interactif est à mesurer</b>.
+          Google Books n'utilise que <code>q=isbn:</code>. OpenLibrary : <code>searchEditionCovers</code> rend déjà
+          <code>isbn13</code>/éditeur/année, mais l'action est liée à un <code>bookId</code> et ne sert qu'aux couvertures (#277).
+          GCD : <b>aucun index sur <code>gcd_series.name</code></b>, il faudra en créer un (pg_trgm ou préfixe) ; la latence est à mesurer.</td></tr>
+      <tr><td><b>Photo + saisie</b> <span class="pill old">existant</span></td>
+        <td>On réutilise la saisie manuelle et la photo de couverture telles quelles, avec <code>barcode_raw</code> nul.</td>
+        <td><code>components/scan/manual-entry-form.tsx</code> ; <code>burst-photo-capture.tsx</code> : « La photo n'IDENTIFIE pas
+          le livre (pas d'OCR, §4.13) ». Les photos sont gardées par la purge tant que <code>books.cover_url</code> les
+          référence (<code>scripts/maintenance-purge.mts</code>).</td></tr>
+      <tr><td><b>Prix éditeur</b> <span class="pill new">nouveau</span></td>
+        <td><code>books.list_price_cents</code> + <code>list_price_currency</code> + <code>list_price_source</code>. Le même couple
+          sur <code>barcode_cache</code>, pour qu'un 2ᵉ scan du même ISBN ne le perde pas. Le parseur BnF doit lire <b>010 $d</b>
+          (« 6,90 EUR » → 690 + EUR).</td>
+        <td>Le provider BnF lit 100, 200, 210/214, 215, 461 et 700/701, <b>pas 010</b> (en-tête de <code>providers/bnf.ts</code>).
+          Les <b>8 fixtures</b> de <code>providers/fixtures/bnf/</code> portent toutes un 010 $d (17 EUR, 7,30, 15,50, 6,90, 6,90,
+          10,90, 2,99, 36 EUR). Le <b>taux sur le parc réel est à mesurer</b>.</td></tr>
+      <tr><td><b>Prix payé</b> <span class="pill new">nouveau</span></td>
+        <td><code>purchases.price_cents</code> nullable + devise. <code>recordPurchase</code> prend un prix facultatif, et l'export ajoute
+          la colonne.</td>
+        <td><code>purchases.Row</code> = <code>book_id, created_at, deleted_at, id, purchased_at, user_id</code>, sans prix.
+          L'export liste ses colonnes en dur (<code>app/api/export/route.ts</code>, entrée <code>purchases</code>).</td></tr>
+      <tr><td><b>Rattrapage des prix</b></td>
+        <td>Relire la BnF pour les ISBN déjà en base, avec un débit contrôlé et une reprise sur 429.</td>
+        <td>Le patron existe : <code>scripts/books-published-date-backfill.mts</code> (BnF, <code>RATE_LIMITS</code>, mémoire dans
+          <code>data/</code>).</td></tr>
+      <tr><td><b>Prix VO</b> <span class="pill later">plus tard</span></td>
+        <td>Le dump GCD a une colonne <code>price</code> sur <code>gcd_issue</code>, non importée. Le taux de remplissage et le format
+          (« 3.99 USD; … ») sont à mesurer.</td>
+        <td>La colonne <code>price</code> figure dans le <code>CREATE TABLE gcd_issue</code> du dump. Elle est absente de <code>COLUMNS</code>
+          (<code>scripts/gcd-export.mjs</code>).</td></tr>
+      <tr><td><b>Formatage monétaire</b></td>
+        <td>Ça passe par le module de locale : aucun « € » ni virgule posé à la main (§4.18).</td>
+        <td>⚠️ <code>lib/locale.ts</code> <b>n'existe pas encore</b> (lot 0 i18n #329). Le formateur de prix sera son premier client,
+          ou le créera.</td></tr>
+      <tr><td><b>Dérivations</b></td>
+        <td>Une fonction pure <code>deriveWishStory(month)</code> (repérés, achetés dont de la liste, résistés figés à la clôture),
+          plus <code>pileValue</code>, <code>spentInMonth</code> et <code>notSpent</code>, chacune avec sa couverture. Testées sous Vitest, comme
+          <code>lib/stats/</code>. La ligne d'antenne va dans <code>reportToText</code>.</td>
+        <td><code>lib/scoring/report-text.ts</code> (format vérifié dans son test). <code>lib/pal/</code> pour la règle de pile.</td></tr>
+      <tr><td><b>Coût</b></td>
+        <td><b>0 €.</b> La BnF est gratuite et sans clé, OpenLibrary gratuit, GCD local. Google Books reste sous son plafond
+          global existant. Aucun fournisseur nouveau, aucune clé nouvelle.</td>
+        <td>§10 « Coûts » ; <code>lib/resolution/global-quota.ts</code> (900/jour Google Books).</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Ce que le code complique</h2>
+  <ul>
+    <li class="warn"><b>Le segment Séries compterait une envie.</b> <code>loadSeriesSegment</code> charge <b>tous</b> les livres
+      reliés à une série, et <code>deriveSeriesProgress</code> range un livre sans lecture ni pile en état
+      <code>"other"</code>. Une envie reliée à une série compterait donc dans le seuil des 2 livres
+      (<code>MIN_BOOKS_TO_SHOW_SERIES</code>) et ferait apparaître une série que je ne possède pas. Il faut l'exclure, ou
+      mieux lui donner un 4ᵉ état « ♡ convoité » dans la grille (<code>lib/series/queries.ts</code>, <code>derive-series.ts</code>).</li>
+    <li class="warn"><b>La recherche par titre n'existe pas pour ajouter un livre.</b> On ne réutilise que des morceaux : le CQL
+      BnF du job de nuit, l'appel OpenLibrary du sélecteur de couverture, le quota global Google Books. L'orchestration,
+      le dédoublonnage par ISBN et l'écran sont neufs.</li>
+    <li class="warn"><b>La photo n'identifie rien.</b> Une envie « photo » est une fiche saisie à la main avec une image.
+      Le rapprochement au rescan (décision 8) repose donc sur le titre tapé.</li>
+    <li class="warn"><b>Une envie créée par recherche doit poser <code>barcode_raw</code> = l'ISBN-13</b> (c'est l'EAN d'un livre),
+      sinon le rescan en librairie ne la retrouvera pas par la contrainte <code>(user_id, barcode_raw)</code> (§7).</li>
+  </ul>
+</div>
+
+<footer>
+  Proto sans logique réelle, <code>docs/protos/proto-resist-price.html</code>. Les tokens viennent de <code>app/globals.css</code>,
+  la feuille de <code>components/scan/book-action-sheet.tsx</code> + <code>sheet-intents.ts</code>, la nav de
+  <code>components/bottom-navigation.tsx</code>, les segments de <code>app/(app)/bibliotheque/page.tsx</code> et le Bilan de
+  <code>components/bilan/monthly-report-view.tsx</code>.
+</footer>
+
+<script>
+  "use strict";
+  const TODAY = "2026-12-27";
+  const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const EUR = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+  const money = (cents) => EUR.format(cents / 100);
+  const frDate = (iso) => { const [y, m, d] = iso.split("-"); return `${d}/${m}/${y}`; };
+  const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  const longDate = (iso) => { const [y, m, d] = iso.split("-").map(Number); return `${d === 1 ? "1er" : d} ${MONTHS[m - 1]}${y !== 2026 ? " " + y : ""}`; };
+  function since(iso) {
+    const a = new Date(iso + "T12:00:00"), b = new Date(TODAY + "T12:00:00");
+    const days = Math.round((b - a) / 86400000);
+    if (days <= 0) return "aujourd'hui";
+    if (days < 31) return days === 1 ? "1 jour" : `${days} jours`;
+    const months = Math.floor(days / 30.4);
+    return months === 1 ? "1 mois" : `${months} mois`;
+  }
+  const norm = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  /* ── Châssis commun ─────────────────────────────────────────────────── */
+  function tabbar(active) {
+    const tab = (key, ic, label) => `<button class="tb ${active === key ? "on" : ""}" data-off><span class="ic">${ic}</span>${label}<span class="ind"></span></button>`;
+    return `<nav class="tabbar" aria-label="Navigation principale">
+      ${tab("journal", "📖", "Journal")}${tab("biblio", "📚", "Biblio")}
+      <button class="fabwrap" data-off><span class="scanfab">▣</span>Scanner</button>
+      ${tab("bilan", "📊", "Bilan")}${tab("profil", "👤", "Profil")}
+    </nav>`;
+  }
+  function frame(phoneId, activeTab) {
+    const p = document.getElementById(phoneId);
+    p.innerHTML = `<div class="screen"></div>${tabbar(activeTab)}<div class="backdrop"></div><div class="sheet"></div><div class="toast" role="status"></div>`;
+    p.querySelector(".backdrop").onclick = () => closeSheet(phoneId);
+    p.querySelectorAll("[data-off]").forEach((b) => b.onclick = () => toast(phoneId, "Le proto s'arrête ici 🙂"));
+    return p;
+  }
+  /* Repeint l'écran en gardant le défilement (sinon chaque tap remonterait en haut). */
+  function paint(phoneId, html) {
+    const s = document.querySelector(`#${phoneId} .screen`);
+    const top = s.scrollTop;
+    s.innerHTML = html;
+    s.scrollTop = top;
+    return s;
+  }
+  function openSheet(phoneId, html) {
+    const p = document.getElementById(phoneId);
+    const sh = p.querySelector(".sheet");
+    sh.innerHTML = `<div class="grip"></div>${html}`;
+    sh.scrollTop = 0;
+    p.classList.add("sheet-open");
+    return sh;
+  }
+  function closeSheet(phoneId) { document.getElementById(phoneId).classList.remove("sheet-open"); }
+  function toast(phoneId, html, action) {
+    const t = document.querySelector(`#${phoneId} .toast`);
+    t.innerHTML = html + (action ? ` <button class="tact">${action.label}</button>` : "");
+    if (action) t.querySelector(".tact").onclick = () => { t.classList.remove("show"); action.run(); };
+    t.classList.add("show");
+    clearTimeout(t._h);
+    t._h = setTimeout(() => t.classList.remove("show"), action ? 5000 : 2800);
+  }
+  function confetti(phoneId, target) {
+    if (REDUCED) return;
+    const phone = document.getElementById(phoneId);
+    const pr = phone.getBoundingClientRect(), tr = target.getBoundingClientRect();
+    const x = tr.left - pr.left + tr.width / 2, y = tr.top - pr.top + tr.height / 2;
+    const colors = ["#f32fb6", "#8c5cf6", "#2bd7f0", "#3be596"];
+    for (let i = 0; i < 14; i++) {
+      const c = document.createElement("div");
+      c.style.cssText = `position:absolute;width:7px;height:7px;border-radius:2px;z-index:9;pointer-events:none;left:${x}px;top:${y}px;background:${colors[i % 4]}`;
+      phone.appendChild(c);
+      const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 70;
+      c.animate([{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d - 30}px) rotate(300deg)`, opacity: 0 }],
+        { duration: 700 + Math.random() * 300, easing: "cubic-bezier(.15,.6,.4,1)" }).onfinish = () => c.remove();
+    }
+  }
+
+  /* ── La feuille d'actions (book-action-sheet.tsx + sheet-intents.ts) ── */
+  const PENALTY = 1; /* SCORING_SCALE.unreadPurchasePenalty — dans l'app, lu du barème */
+  const INTENT_ORDER = ["start", "purchase", "wish", "own", "own_read", "read"];
+  const INTENTS = {
+    start: { label: "Je commence la lecture", hint: "Lance juste une lecture — n'ajoute rien à la PAL ni à la Biblio",
+      note: "Ne fait que ça : créer la lecture. Déjà dans ta PAL ou ta Biblio ? Rien d'autre ne bouge.", dateLabel: "Commencé le", opt: false, cta: "Commencer la lecture" },
+    purchase: { label: `J'achète · −${PENALTY} pt`, hint: "Le retour de librairie — il entre dans la pile",
+      note: `−${PENALTY} point immédiat, effacé si tu le termines dans le mois.`, dateLabel: "Acheté le", opt: false, cta: `Enregistrer l'achat · −${PENALTY} pt` },
+    wish: { label: "Je résiste · sur ma liste", hint: "Repéré, pas acheté — il rejoint tes envies", isNew: true,
+      note: "Aucun point, la pile ne bouge pas : ça se compte dans « J'ai résisté ». Et si tu l'achètes un jour, l'app s'en souviendra.", dateLabel: "Repéré le", opt: false, cta: "Noter sur ma liste ♡" },
+    own: { label: "Je le possède déjà", hint: "L'étagère d'avant l'app — entre dans la pile",
+      note: "Aucun effet sur le score — avec une date, l'entrée alimente la courbe de PAL.", dateLabel: "À moi depuis", opt: true, cta: "Ajouter à ma bibliothèque" },
+    own_read: { label: "Possédé, déjà lu", hint: "À moi et déjà terminé — va en Biblio, pas en PAL",
+      note: "Date connue : les points tombent dans le bilan de ce mois-là. Sans date : aucun point.", dateLabel: "Terminé le", opt: true, cta: "Marquer comme lu" },
+    read: { label: "Lu — emprunt", hint: "Médiathèque, prêt — je ne le possède pas",
+      note: "Aucune possession — le livre n'entre jamais dans la pile.", dateLabel: "Terminé le", opt: true, cta: "Enregistrer la lecture (emprunt)" },
+  };
+  const CATS = [["issue", "Issue"], ["manga", "Manga"], ["bd", "BD"], ["comics", "Comics"], ["omnibus", "Omnibus"], ["roman", "Roman"]];
+
+  /**
+   * Monte la feuille dans `host` (un écran ou une feuille). opts :
+   *  book {title, sub, pages, authors, code, cat, listPrice (centimes|null), priceSource}
+   *  intent (pré-sélection), banner (html), onWishAlready (bool), onSubmit(intent, state, ctaEl), onCancel
+   */
+  function mountActionSheet(host, opts) {
+    const st = {
+      intent: opts.intent || "start", cat: opts.book.cat, date: TODAY,
+      dateUnknown: INTENTS[opts.intent || "start"].opt,
+      price: opts.book.listPrice, priceUnknown: false, priceEdited: false,
+    };
+    const b = opts.book;
+    function intentConf(key) {
+      const c = { ...INTENTS[key] };
+      if (key === "wish" && opts.alreadyWished) {
+        c.label = "Je résiste encore"; c.hint = "Il est déjà sur ta liste — la date d'origine est gardée";
+        c.note = `Déjà sur ta liste depuis le ${frDate(opts.alreadyWished)} : rien ne change, et la résistance reste comptée dans son mois.`;
+        c.cta = "Le laisser sur ma liste ♡";
+      }
+      return c;
+    }
+    function priceSlot() {
+      const known = b.listPrice !== null;
+      if (st.intent === "purchase") {
+        const val = st.priceUnknown || st.price === null ? "" : (st.price / 100).toFixed(2).replace(".", ",");
+        const src = st.priceUnknown ? "Prix inconnu — aucun montant ne sera compté pour cet achat."
+          : st.priceEdited ? "Prix corrigé par toi — c'est lui qui compte dans « dépensé »."
+          : known ? `Pré-rempli : <b>prix éditeur</b> ${b.priceSource} · corrige si promo, occasion…`
+          : "Aucune source ne donne le prix de ce livre — laisse vide si tu ne sais plus.";
+        return `<div class="priceslot"><div class="top"><span class="l">Prix payé <small style="color:var(--ink3);font-weight:400">(facultatif)</small> <span class="pill new">nouveau</span></span>
+          <span class="money"><input inputmode="decimal" aria-label="Prix payé en euros" placeholder="—" value="${val}" ${st.priceUnknown ? "disabled" : ""} data-price><span>€</span></span></div>
+          <div class="src"><span data-srctext>${src}</span> ${st.priceUnknown ? `<button class="linkbtn" data-punk style="font-size:.74rem;padding:0">Je le connais</button>` : `<button class="linkbtn" data-punk style="font-size:.74rem;padding:0">Je ne sais pas</button>`}</div></div>`;
+      }
+      const label = st.intent === "wish" ? "compte dans « pas dépensé » tant que tu résistes" : "rangé sur la fiche";
+      return `<div class="priceslot"><div class="top"><span class="l">Prix éditeur <span class="pill new">nouveau</span></span>
+        <b style="font-variant-numeric:tabular-nums">${known ? money(b.listPrice) : "—"}</b></div>
+        <div class="src">${known ? `${b.priceSource} · ${label}` : "Inconnu — il se complète dans la fiche, plus tard, si tu veux."}</div></div>`;
+    }
+    function render() {
+      const c = intentConf(st.intent);
+      const optRow = c.opt
+        ? `<label class="reserved"><input type="checkbox" data-unk ${st.dateUnknown ? "checked" : ""}> Je ne sais plus quand</label>`
+        : `<p class="reserved warn" style="visibility:${st.date ? "hidden" : "visible"}">Il faut une date pour ce geste.</p>`;
+      host.innerHTML = `
+        ${opts.banner || ""}
+        <div class="card bookcard">
+          <div class="cover big">${esc(b.title[0])}</div>
+          <div class="info">
+            <input class="tinput" aria-label="Titre" value="${esc(b.title)}">
+            <p>${esc(b.sub)}</p>${b.pages ? `<p>${b.pages} pages</p>` : ""}${b.authors ? `<p>${esc(b.authors)}</p>` : ""}
+            ${b.code ? `<p class="code">${b.code} · ${b.code.length} chiffres</p>` : `<p class="code">sans code-barres</p>`}
+          </div>
+        </div>
+        <div class="legend2">Catégorie (proposée — corrige si besoin)</div>
+        <div class="cats">${CATS.map(([k, l]) => `<button data-cat="${k}" class="${st.cat === k ? "on" : ""}" aria-pressed="${st.cat === k}">${l}</button>`).join("")}</div>
+        <div class="daterow"><span class="l">${c.dateLabel}${c.opt ? ` <small>(facultatif)</small>` : ""}</span>
+          <input type="date" class="dinput" value="${st.date}" max="${TODAY}" ${c.opt && st.dateUnknown ? "disabled" : ""} data-date></div>
+        ${optRow}
+        ${priceSlot()}
+        <div class="legend2">On en fait quoi ?</div>
+        <div class="intents" role="radiogroup">
+          ${INTENT_ORDER.map((k) => { const o = intentConf(k); return `<button class="intent ${st.intent === k ? "on" : ""} ${o.isNew ? "isnew" : ""}" role="radio" aria-checked="${st.intent === k}" data-intent="${k}">
+            <span class="radio"></span><span><span class="t">${o.label}${o.isNew ? ` <span class="pill new">nouveau</span>` : ""}</span><span class="h">${o.hint}</span></span></button>`; }).join("")}
+        </div>
+        <p class="inote">${c.note}</p>
+        <button class="btn grad block" data-cta ${!st.date && !c.opt ? "disabled" : ""}>${c.cta}</button>
+        <button class="cancel" data-cancel>Annuler</button>`;
+      host.querySelectorAll("[data-cat]").forEach((x) => x.onclick = () => { st.cat = x.dataset.cat; render(); });
+      host.querySelectorAll("[data-intent]").forEach((x) => x.onclick = () => {
+        st.intent = x.dataset.intent; st.dateUnknown = INTENTS[st.intent].opt; render();
+      });
+      const d = host.querySelector("[data-date]"); d.onchange = () => { st.date = d.value; render(); };
+      const u = host.querySelector("[data-unk]"); if (u) u.onchange = () => { st.dateUnknown = u.checked; render(); };
+      const pr = host.querySelector("[data-price]");
+      if (pr) pr.oninput = () => {
+        const n = parseFloat(pr.value.replace(",", "."));
+        st.price = isNaN(n) ? null : Math.round(n * 100); st.priceEdited = true;
+        host.querySelector("[data-srctext]").textContent = "Prix corrigé par toi — c'est lui qui compte dans « dépensé ».";
+      };
+      const pu = host.querySelector("[data-punk]");
+      if (pu) pu.onclick = () => { st.priceUnknown = !st.priceUnknown; if (!st.priceUnknown && st.price === null) st.price = b.listPrice; render(); };
+      host.querySelector("[data-cta]").onclick = (e) => opts.onSubmit(st.intent, st, e.currentTarget);
+      host.querySelector("[data-cancel]").onclick = () => opts.onCancel && opts.onCancel();
+      if (opts.afterRender) opts.afterRender(host, st);
+    }
+    render();
+    return st;
+  }
+
+  /* ═════════ A — la feuille du scan ═════════ */
+  const BOOK_BLACKSAD = { title: "Blacksad T.7", sub: "Blacksad · T.7 · Dargaud", pages: 56, authors: "Juan Díaz Canales, Juanjo Guarnido",
+    code: "9782505117813", cat: "bd", listPrice: 1700, priceSource: "au dépôt légal (BnF)" };
+  let resistCountA;
+  function resetA() {
+    resistCountA = 4;
+    frame("pA", "scan");
+    showSheetA();
+  }
+  function showSheetA() {
+    const s = paint("pA", "");
+    mountActionSheet(s, {
+      book: BOOK_BLACKSAD, intent: "start",
+      onCancel: () => scannerA(),
+      onSubmit: (intent, st, cta) => {
+        if (intent === "wish") {
+          resistCountA += 1;
+          scannerA();
+          toast("pA", `♡ Noté sur ta liste — <b>${resistCountA}ᵉ résistance</b> du mois`, { label: "Voir mes envies", run: () => toast("pA", "→ cadran B") });
+        } else if (intent === "purchase") {
+          scannerA();
+          toast("pA", `Achat enregistré (−1, effaçable)${st.priceUnknown || st.price === null ? "" : " · " + money(st.price)}.`);
+        } else {
+          scannerA();
+          toast("pA", intent === "start" ? "Lecture commencée !" : "C'est noté ✓");
+        }
+      },
+    });
+  }
+  /* Retour immédiat au viseur (#332) : la feuille a disparu, le toast porte la confirmation. */
+  function scannerA() {
+    paint("pA", `
+      <div class="apptitle">Scanner <span class="gw">un bouquin</span></div>
+      <p class="subtitle">Vise le code-barres, le reste suit.</p>
+      <div style="margin-top:16px;height:300px;border-radius:20px;background:#07040f;border:1px solid var(--line);position:relative;display:flex;align-items:center;justify-content:center;color:var(--ink3);font-size:.84rem">
+        <span style="position:absolute;inset:40px 30px;border:3px solid transparent;border-image:var(--grad) 1;opacity:.8"></span>
+        caméra en veille — prête
+      </div>
+      <button class="btn ghost block" style="margin-top:14px" onclick="showSheetA()">Rescanner le Blacksad (rejouer la feuille)</button>`);
+  }
+
+  /* ═════════ B — la liste des envies ═════════ */
+  const INITIAL_WISHES = [
+    { id: 1, t: "Blacksad T.7", cat: "BD", pub: "Dargaud", price: 1700, wished: "2026-09-14", origin: "scan" },
+    { id: 2, t: "Frieren T.12", cat: "Manga", pub: "Ki-oon", price: 720, wished: "2026-12-20", origin: "scan" },
+    { id: 3, t: "Projet Dernière Chance", cat: "Roman", pub: "Bragelonne", price: 2590, wished: "2026-12-11", origin: "title", note: "conseillé par Léna à l'antenne" },
+    { id: 4, t: "Saga T.11", cat: "Comics", pub: "Urban Comics", price: 1550, wished: "2026-12-05", origin: "scan" },
+    { id: 5, t: "Le Sommet des dieux T.1", cat: "Manga", pub: "Kana", price: 1500, wished: "2026-12-02", origin: "scan" },
+    { id: 6, t: "Les Nuits de Mortemer", cat: "BD", pub: "auto-édition (festival)", price: null, wished: "2026-12-14", origin: "photo" },
+    { id: 7, t: "Chainsaw Man T.18", cat: "Manga", pub: "Kazé", price: 720, wished: "2026-11-08", origin: "scan" },
+    { id: 8, t: "One Piece T.109", cat: "Manga", pub: "Glénat", price: 690, wished: "2026-12-03", origin: "scan", bought: "2026-12-10" },
+    { id: 9, t: "Monstress T.9", cat: "Comics", pub: "Delcourt", price: 1595, wished: "2026-10-02", origin: "scan", bought: "2026-12-18" },
+    { id: 10, t: "Le Château des animaux T.4", cat: "BD", pub: "Casterman", price: 1595, wished: "2026-10-21", origin: "scan", dropped: "2026-11-20" },
+  ];
+  const ORIGIN = { scan: "▣ scanné en librairie", title: "🔎 trouvé par titre", photo: "📷 photo + saisie" };
+  const CUR_MONTH = TODAY.slice(0, 7);
+  let wishes;
+  function resetB() { wishes = INITIAL_WISHES.map((w) => ({ ...w })); frame("pB", "biblio"); renderB(); }
+  function wishStats(list) {
+    const pending = list.filter((w) => !w.bought && !w.dropped);
+    const notBought = list.filter((w) => !w.bought);
+    const known = notBought.filter((w) => w.price !== null);
+    const spotted = list.filter((w) => w.wished.startsWith(CUR_MONTH));
+    const resisted = spotted.filter((w) => !(w.bought && w.bought.startsWith(CUR_MONTH)));
+    return { pending, notBought, known, notSpent: known.reduce((a, w) => a + w.price, 0), spotted, resisted };
+  }
+  function bibSeg(on) {
+    const b = (k, l, extra = "") => `<button class="${on === k ? "on" : ""} ${extra}" ${on === k ? "" : "data-seg"}>${l}</button>`;
+    return `<div class="seg" role="tablist">${b("pile", "Pile (PAL)")}${b("tous", "Tous")}${b("series", "Séries")}${b("envies", "Envies ♡", "new")}</div>`;
+  }
+  function renderB() {
+    const s = wishStats(wishes);
+    const row = (w) => `<li><div class="row">
+        <div class="cover ${w.origin === "photo" ? "photo taken" : ""}">${w.origin === "photo" ? "MORTE-<br>MER" : esc(w.t[0])}</div>
+        <div class="mid"><div class="title">${esc(w.t)}</div>
+          <div class="meta">${w.cat} · ${esc(w.pub)} · ${w.price !== null ? money(w.price) : "prix inconnu"}</div>
+          <div class="meta"><span class="d">Sur ta liste depuis ${since(w.wished)} · ${ORIGIN[w.origin]}</span></div>
+          ${w.note ? `<div class="meta"><span class="d">« ${esc(w.note)} »</span></div>` : ""}
+        </div>
+        <div class="act"><button class="btn ghost small" data-buy="${w.id}">Je l'ai acheté</button><button class="linkbtn" style="font-size:.76rem" data-drop="${w.id}">Plus envie</button></div>
+      </div></li>`;
+    const past = wishes.filter((w) => w.bought || w.dropped);
+    const pastRow = (w) => `<li><div class="row muted"><div class="cover">${esc(w.t[0])}</div><div class="mid"><div class="title">${esc(w.t)}</div>
+        <div class="meta">${w.bought ? `Acheté le ${frDate(w.bought)} · après ${daysBetween(w.wished, w.bought)} sur ta liste` : `Plus envie depuis le ${frDate(w.dropped)}`}</div></div>
+        <div class="act">${w.bought ? `<span class="badge buy">Acheté</span>` : `<span class="badge gone">Plus envie</span>`}</div></div></li>`;
+    const sc = paint("pB", `
+      <div class="apptitle">Bibliothèque</div>
+      ${bibSeg("envies")}
+      <div class="tiles">
+        <div class="tile"><div class="lbl">J'ai résisté <span class="pill new">nouveau</span></div><div class="val good">${s.resisted.length}</div>
+          <div class="hint">ce mois-ci · ${s.spotted.length} repéré${s.spotted.length > 1 ? "s" : ""}</div></div>
+        <div class="tile"><div class="lbl">Pas dépensé</div><div class="val">${money(s.notSpent).replace(/,00/, "")}</div>
+          <div class="hint">sur ${s.known.length} envie${s.known.length > 1 ? "s" : ""} au prix connu (${s.notBought.length})</div></div>
+      </div>
+      <div class="toolbar"><input class="search" type="search" placeholder="Rechercher…" aria-label="Rechercher dans mes envies" data-q>
+        <button class="btn grad" data-add>+ Ajouter</button></div>
+      <ul class="rows" data-list>${s.pending.map(row).join("")}</ul>
+      ${past.length ? `<details class="past"><summary>▸ Passées — ${past.filter((w) => w.bought).length} achetée(s), ${past.filter((w) => w.dropped).length} plus envie</summary><ul class="rows">${past.map(pastRow).join("")}</ul></details>` : ""}
+    `);
+    sc.querySelectorAll("[data-seg]").forEach((x) => x.onclick = () => toast("pB", "Les autres volets ne changent pas 🙂"));
+    sc.querySelector("[data-add]").onclick = () => toast("pB", "Les trois portes → cadran C");
+    sc.querySelector("[data-q]").oninput = (e) => {
+      const q = norm(e.target.value);
+      sc.querySelector("[data-list]").innerHTML = s.pending.filter((w) => norm(w.t + " " + w.pub).includes(q)).map(row).join("") || `<li class="emptymsg">Aucune envie ne correspond.</li>`;
+      bindRowsB(sc);
+    };
+    bindRowsB(sc);
+  }
+  function daysBetween(a, b) {
+    const d = Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 86400000);
+    return d < 31 ? `${d} jour${d > 1 ? "s" : ""}` : `${Math.floor(d / 30.4)} mois`;
+  }
+  function bindRowsB(sc) {
+    sc.querySelectorAll("[data-buy]").forEach((x) => x.onclick = () => openBuyB(+x.dataset.buy));
+    sc.querySelectorAll("[data-drop]").forEach((x) => x.onclick = () => {
+      const w = wishes.find((y) => y.id === +x.dataset.drop);
+      w.dropped = TODAY; renderB();
+      toast("pB", `${esc(w.t)} quitte ta liste — la résistance reste comptée.`, { label: "Annuler", run: () => { delete w.dropped; renderB(); } });
+    });
+  }
+  function openBuyB(id) {
+    const w = wishes.find((y) => y.id === id);
+    const sh = openSheet("pB", `
+      <h3>J'ai acheté ${esc(w.t)}</h3>
+      <p class="sub">Sur ta liste depuis le <b>${frDate(w.wished)}</b> (${since(w.wished)}). L'achat pointe <b>la même fiche</b> — rien à rescanner.</p>
+      <div class="daterow"><span class="l">Acheté le</span><input type="date" class="dinput" value="${TODAY}" max="${TODAY}" data-d></div>
+      <div class="priceslot"><div class="top"><span class="l">Prix payé <small style="color:var(--ink3);font-weight:400">(facultatif)</small></span>
+        <span class="money"><input inputmode="decimal" aria-label="Prix payé en euros" placeholder="—" value="${w.price !== null ? (w.price / 100).toFixed(2).replace(".", ",") : ""}" data-p><span>€</span></span></div>
+        <div class="src">${w.price !== null ? "Pré-rempli : <b>prix éditeur</b> (BnF) · corrige si besoin" : "Prix inconnu — laisse vide si tu ne sais plus."}</div></div>
+      <p class="inote">−${PENALTY} point immédiat, effacé si tu le termines dans le mois — comme tout achat.</p>
+      <button class="btn grad block" data-ok>Enregistrer l'achat · −${PENALTY} pt</button>
+      <button class="cancel" data-x>Annuler</button>`);
+    sh.querySelector("[data-x]").onclick = () => closeSheet("pB");
+    sh.querySelector("[data-ok]").onclick = () => {
+      const d = sh.querySelector("[data-d]").value || TODAY;
+      w.bought = d; closeSheet("pB"); renderB();
+      toast("pB", `Achat enregistré (−1, effaçable) · <b>${daysBetween(w.wished, d)}</b> sur ta liste`);
+    };
+  }
+
+  /* ═════════ C — les trois portes ═════════ */
+  function resetC() {
+    frame("pC", "biblio");
+    paint("pC", `
+      <div class="apptitle">Bibliothèque</div>
+      ${bibSeg("envies")}
+      <div class="tiles" style="opacity:.5"><div class="tile"><div class="lbl">J'ai résisté</div><div class="val good">5</div></div><div class="tile"><div class="lbl">Pas dépensé</div><div class="val">103,75 €</div></div></div>
+      <ul class="rows" style="opacity:.5"><li><div class="row"><div class="cover">F</div><div class="mid"><div class="title">Frieren T.12</div><div class="meta">Manga · Ki-oon · 7,20 €</div></div></div></li></ul>`);
+    doorsC();
+  }
+  function doorsC() {
+    const sh = openSheet("pC", `
+      <h3>Ajouter une envie</h3>
+      <p class="sub">Pas d'ISBN ? Pas grave : un livre sans code existe déjà dans l'app. Choisis la porte qui va avec la situation.</p>
+      <button class="door" data-door="scan"><span class="ic">▣</span><span><span class="t">Scanner le code-barres <span class="pill old">existant</span></span>
+        <span class="d">En librairie, le livre en main — le plus sûr : fiche, couverture et prix arrivent seuls.</span></span></button>
+      <button class="door" data-door="title"><span class="ic">🔎</span><span><span class="t">Chercher par titre ou auteur <span class="pill new">nouveau</span></span>
+        <span class="d">Entendu dans un podcast, vu chez un ami — on choisit l'édition, la fiche se remplit.</span></span></button>
+      <button class="door" data-door="photo"><span class="ic">📷</span><span><span class="t">Photo + saisie à la main <span class="pill old">existant</span></span>
+        <span class="d">Le zine du festival, le livre qu'aucune base ne connaît. La photo garde la couverture ; le titre, c'est toi qui le tapes.</span></span></button>
+      <p class="sub" style="margin-top:12px;font-size:.76rem;color:var(--ink3)"><span class="pill later">plus tard</span> Lire le titre sur la photo (OCR) pour lancer la recherche tout seul.</p>`);
+    sh.querySelector('[data-door="scan"]').onclick = () => { closeSheet("pC"); toast("pC", "Le scanner s'ouvre, « Je résiste » pré-sélectionné → cadran A"); setTimeout(doorsC, 2600); };
+    sh.querySelector('[data-door="title"]').onclick = () => { closeSheet("pC"); toast("pC", "La recherche → cadran D"); setTimeout(doorsC, 2600); };
+    sh.querySelector('[data-door="photo"]').onclick = () => manualC();
+  }
+  function manualC() {
+    let photo = false;
+    const draw = () => {
+      const sh = openSheet("pC", `
+        <h3>Saisie manuelle <span class="pill old">existant</span></h3>
+        <p class="sub">Le formulaire d'aujourd'hui (<code>manual-entry-form.tsx</code>), tel quel. Seul le CTA change : l'envie part sur ta liste.</p>
+        <div class="field photo-zone">
+          <div class="cover big photo ${photo ? "taken" : ""}">${photo ? "LES NUITS<br>DE<br>MORTEMER" : "📷"}</div>
+          <div class="txt">${photo
+            ? "Couverture gardée ✓<br><span style='color:var(--ink3)'>Elle ne remplit aucun champ : pas de reconnaissance (§4.13).</span>"
+            : "La couverture en photo (#33)<br><button class='btn ghost small' style='margin-top:6px' data-shot>📷 Prendre la photo</button>"}</div>
+        </div>
+        <div class="field"><div class="flbl">Titre *</div><input class="finput" data-t placeholder="Le titre sur la couverture"></div>
+        <div class="field fpair"><div><div class="flbl">Série</div><input class="finput"></div><div><div class="flbl">N°</div><input class="finput"></div></div>
+        <div class="field fpair"><div><div class="flbl">Auteur·ice·s</div><input class="finput"></div><div><div class="flbl">Éditeur</div><input class="finput"></div></div>
+        <div class="legend2">Catégorie</div>
+        <div class="cats">${CATS.map(([k, l]) => `<button data-c="${k}" class="${k === "bd" ? "on" : ""}">${l}</button>`).join("")}</div>
+        <button class="btn grad block cta" data-ok>Noter sur ma liste ♡</button>
+        <button class="cancel" data-x>Retour aux portes</button>`);
+      const shot = sh.querySelector("[data-shot]");
+      if (shot) shot.onclick = () => { photo = true; const t = sh.querySelector("[data-t]").value; draw(); document.querySelector("#pC .sheet [data-t]").value = t; };
+      sh.querySelectorAll("[data-c]").forEach((x) => x.onclick = () => { sh.querySelectorAll("[data-c]").forEach((y) => y.classList.remove("on")); x.classList.add("on"); });
+      sh.querySelector("[data-x]").onclick = () => doorsC();
+      sh.querySelector("[data-ok]").onclick = () => {
+        const t = sh.querySelector("[data-t]").value.trim();
+        if (!t) { toast("pC", "Il manque le titre 🙂"); return; }
+        closeSheet("pC");
+        toast("pC", `♡ « ${esc(t)} » est sur ta liste — sans code-barres, et c'est très bien.`);
+      };
+    };
+    draw();
+  }
+
+  /* ═════════ D — recherche par titre ═════════ */
+  const CATALOG = [
+    { t: "Projet Dernière Chance", a: "Andy Weir", pub: "Bragelonne", year: "2021", fmt: "grand format", src: "BnF", cat: "roman", price: 2590, pages: 496 },
+    { t: "Projet Dernière Chance", a: "Andy Weir", pub: "Milady", year: "2023", fmt: "poche", src: "BnF", cat: "roman", price: 990, pages: 576 },
+    { t: "Project Hail Mary", a: "Andy Weir", pub: "Ballantine Books", year: "2021", fmt: "VO", src: "OpenLibrary", cat: "roman", price: null, pages: 496 },
+    { t: "Seul sur Mars", a: "Andy Weir", pub: "Bragelonne", year: "2014", fmt: "grand format", src: "Google Books", cat: "roman", price: 2000, pages: 400 },
+    { t: "Saga T.1", a: "Brian K. Vaughan, Fiona Staples", pub: "Urban Comics", year: "2013", fmt: "", src: "BnF", cat: "comics", price: 1500, pages: 160 },
+    { t: "Saga #1", a: "Brian K. Vaughan, Fiona Staples", pub: "Image Comics", year: "2012", fmt: "fascicule VO", src: "GCD", cat: "issue", price: null, pages: 44 },
+    { t: "Frieren T.1", a: "Kanehito Yamada, Tsukasa Abe", pub: "Ki-oon", year: "2021", fmt: "", src: "BnF", cat: "manga", price: 720, pages: 192 },
+    { t: "Blacksad T.1 — Quelque part entre les ombres", a: "Juan Díaz Canales, Juanjo Guarnido", pub: "Dargaud", year: "2000", fmt: "", src: "BnF", cat: "bd", price: 1450, pages: 48 },
+  ];
+  function resetD() {
+    frame("pD", "scan");
+    formD("projet dernière chance", "", true);
+  }
+  function formD(title, author, run) {
+    const s = paint("pD", `
+      <div class="apptitle">Chercher <span class="gw">par titre</span> <span class="pill new">nouveau</span></div>
+      <p class="subtitle">Un livre entendu, pas tenu : on trouve l'édition, l'app fait le reste.</p>
+      <div class="field"><div class="flbl">Titre</div><input class="finput" data-t value="${esc(title)}" placeholder="ex. Projet Dernière Chance"></div>
+      <div class="field"><div class="flbl">Auteur·ice <small style="color:var(--ink3);font-weight:400">(facultatif)</small></div><input class="finput" data-a value="${esc(author)}" placeholder="ex. Andy Weir"></div>
+      <button class="btn grad block" style="margin-top:12px" data-go>Chercher</button>
+      <div class="srcchips"><span class="srcchip">BnF · VF</span><span class="srcchip">Google Books</span><span class="srcchip">OpenLibrary</span><span class="srcchip">GCD · comics</span></div>
+      <div data-res></div>`);
+    const go = () => searchD(s.querySelector("[data-t]").value, s.querySelector("[data-a]").value);
+    s.querySelector("[data-go]").onclick = go;
+    s.querySelectorAll("input").forEach((i) => i.onkeydown = (e) => { if (e.key === "Enter") go(); });
+    if (run) searchD(title, author, true);
+  }
+  function searchD(title, author, instant) {
+    const res = document.querySelector("#pD [data-res]");
+    const tq = norm(title).split(/\s+/).filter(Boolean), aq = norm(author).split(/\s+/).filter(Boolean);
+    if (!tq.length && !aq.length) { res.innerHTML = `<p class="emptymsg">Un titre ou un auteur, et on cherche.</p>`; return; }
+    res.innerHTML = `<div class="loading" style="padding:30px 10px"><div class="spinner"></div>On interroge les quatre sources…</div>`;
+    setTimeout(() => {
+      const hits = CATALOG.filter((b) => tq.every((w) => norm(b.t).includes(w)) && aq.every((w) => norm(b.a).includes(w)));
+      if (!hits.length) {
+        res.innerHTML = `<div class="emptymsg"><span class="big">🔎</span>Rien trouvé à ce titre — la BnF et ses voisines ne connaissent pas tout.<br>
+          <b style="color:var(--ink)">Saisis-le à la main</b> : il rejoindra ta liste quand même.<br><button class="btn ghost" style="margin-top:12px" data-man>Saisie manuelle</button></div>`;
+        res.querySelector("[data-man]").onclick = () => toast("pD", "La saisie manuelle existante → cadran C");
+        return;
+      }
+      res.innerHTML = `<div class="section-label">${hits.length} édition${hits.length > 1 ? "s" : ""} — choisis la tienne</div>
+        <div class="rows" style="margin-top:0">${hits.map((b, i) => `<button class="result" data-pick="${i}"><div class="cover">${esc(b.t[0])}</div><div>
+          <div class="title">${esc(b.t)}</div><div class="meta">${esc(b.a)}</div>
+          <div class="meta">${esc(b.pub)} · ${b.year}${b.fmt ? " · " + b.fmt : ""} · <span class="src">${b.src}</span>${b.price !== null ? " · " + money(b.price) : ""}</div></div></button>`).join("")}</div>
+        <button class="linkbtn" style="margin-top:10px" data-man>Aucune ne correspond — saisie manuelle</button>`;
+      res.querySelectorAll("[data-pick]").forEach((x) => x.onclick = () => pickD(hits[+x.dataset.pick], title, author));
+      res.querySelector("[data-man]").onclick = () => toast("pD", "La saisie manuelle existante → cadran C");
+    }, instant || REDUCED ? 0 : 650);
+  }
+  function pickD(b, title, author) {
+    paint("pD", `<div class="loading"><div class="spinner"></div>On récupère la fiche par l'ISBN…<br><span style="color:var(--ink3);font-size:.8rem">la même cascade que le scan — GCD, BnF, couvertures</span></div>`);
+    setTimeout(() => {
+      const s = paint("pD", "");
+      s.scrollTop = 0;
+      mountActionSheet(s, {
+        book: { title: b.t, sub: `${b.pub} · ${b.year}`, pages: b.pages, authors: b.a, code: null, cat: b.cat, listPrice: b.price,
+          priceSource: b.src === "BnF" ? "au dépôt légal (BnF)" : `(${b.src})` },
+        intent: "wish",
+        banner: `<div class="banner">🔎 Trouvé chez <b>${b.src}</b> par « ${esc(title || author)} ». Le code-barres de la fiche sera l'ISBN-13 : le jour où tu le scannes en librairie, l'app le reconnaît.</div>`,
+        onCancel: () => formD(title, author, true),
+        onSubmit: (intent) => {
+          formD("", "", false);
+          toast("pD", intent === "wish" ? `♡ « ${esc(b.t)} » est sur ta liste` : "C'est noté ✓ — la feuille fait tous les gestes");
+        },
+      });
+    }, REDUCED ? 0 : 700);
+  }
+
+  /* ═════════ E — acheter un livre convoité ═════════ */
+  let modeE = "code";
+  function setE(m) {
+    modeE = m;
+    document.querySelectorAll("#vE button").forEach((b, i) => b.classList.toggle("on", (i === 0) === (m === "code")));
+    resetE();
+  }
+  function resetE() {
+    frame("pE", "scan");
+    if (modeE === "code") sheetE(true);
+    else matchE();
+  }
+  function sheetE(matched, bookOverride) {
+    const book = bookOverride || BOOK_BLACKSAD;
+    const wishedOn = bookOverride ? "2026-11-02" : "2026-09-14";
+    const s = paint("pE", "");
+    s.scrollTop = 0;
+    mountActionSheet(s, {
+      book, intent: "purchase", alreadyWished: wishedOn,
+      banner: `<div class="banner">♡ <b>Sur ta liste depuis le ${longDate(wishedOn)}</b> — ${since(wishedOn)} de résistance. <span class="pill new">nouveau</span>
+        <br><span style="font-size:.78rem;color:var(--ink3)">${bookOverride ? "Saisi à la main · le code scanné se rattache à ta fiche." : "Scanné en librairie · même code, même fiche."}</span></div>`,
+      onCancel: () => resetE(),
+      onSubmit: (intent, st, cta) => {
+        if (intent === "purchase") { confetti("pE", cta); storyE(book, wishedOn, st); }
+        else if (intent === "wish") { toast("pE", "♡ Toujours sur ta liste — date d'origine gardée"); }
+        else toast("pE", "C'est noté ✓");
+      },
+    });
+  }
+  /* Le récit d'un livre : repéré → acheté → lu, sur la fiche (Biblio › Tous). */
+  function storyE(book, wishedOn, st) {
+    const paid = st.priceUnknown || st.price === null ? "prix non renseigné" : money(st.price);
+    const s = paint("pE", `
+      <div class="apptitle">${esc(book.title)}</div>
+      <p class="subtitle">${esc(book.sub)}</p>
+      <div class="card bookcard" style="margin-top:14px"><div class="cover big">${esc(book.title[0])}</div>
+        <div class="info"><span class="badge buy">Dans la PAL</span><p style="margin-top:8px">Le récit de ce livre <span class="pill new">nouveau</span></p></div></div>
+      <ul class="timeline">
+        <li><span class="dot on">♡</span><div><div class="tt">Repéré le ${frDate(wishedOn)}</div><div class="td">${modeE === "code" ? "scanné en librairie" : "saisi à la main"} · « Je résiste »</div></div></li>
+        <li><span class="dot on">🛒</span><div><div class="tt">Acheté le ${frDate(st.date)}</div><div class="td">${paid} · ${daysBetween(wishedOn, st.date)} sur ta liste · −1 (effaçable ce mois-ci)</div></div></li>
+        <li class="todo"><span class="dot">📖</span><div><div class="tt">Pas encore lu</div><div class="td">Terminé en décembre ? Le −1 s'efface.</div></div></li>
+      </ul>
+      <p class="inote">La résistance de <b>${MONTHS[Number(wishedOn.slice(5, 7)) - 1]}</b> reste comptée : le mois est clos. L'achat, lui, tombe en décembre.</p>
+      <button class="btn ghost block" data-again>Rejouer le scan</button>`);
+    s.querySelector("[data-again]").onclick = () => resetE();
+    toast("pE", `Achat enregistré (−1, effaçable) · il a tenu <b>${daysBetween(wishedOn, st.date)}</b> sur ta liste`);
+  }
+  /* Envie saisie sans code : l'app PROPOSE le rapprochement par titre, jamais d'office. */
+  function matchE() {
+    const book = { title: "Les Indes fourbes", sub: "Delcourt · 2019", pages: 160, authors: "Alain Ayroles, Juanjo Guarnido", code: "9782413008197", cat: "bd", listPrice: 3495, priceSource: "au dépôt légal (BnF)" };
+    const s = paint("pE", `
+      <div class="banner" style="margin-top:4px">🤔 <b>Ça ressemble à une envie de ta liste</b> <span class="pill new">nouveau</span>
+        <div class="row" style="margin-top:10px;background:var(--card2)"><div class="cover">L</div><div class="mid"><div class="title">Les Indes fourbes</div>
+          <div class="meta">Saisie à la main le 02/11/2026 · sans code-barres</div></div></div>
+        <p style="margin-top:8px">C'est le même livre ? Si oui, le code scanné rejoint ta fiche.</p>
+        <div class="acts"><button class="btn grad small" data-yes>Oui, c'est lui</button><button class="btn ghost small" data-no>Non, un autre</button></div></div>
+      <div style="opacity:.45;pointer-events:none"><div class="card bookcard"><div class="cover big">L</div><div class="info">
+        <input class="tinput" value="Les Indes fourbes" aria-label="Titre"><p>Delcourt · 2019</p><p class="code">9782413008197 · 13 chiffres</p></div></div></div>`);
+    s.querySelector("[data-yes]").onclick = () => sheetE(true, book);
+    s.querySelector("[data-no]").onclick = () => {
+      const s2 = paint("pE", "");
+      mountActionSheet(s2, { book, intent: "start", onCancel: () => resetE(), onSubmit: () => toast("pE", "Nouvelle fiche — ton envie reste à part") });
+      toast("pE", "D'accord : deux livres différents, rien n'est rattaché.");
+    };
+  }
+
+  /* ═════════ F — la feuille d'achat avec prix ═════════ */
+  const F_BOOKS = {
+    vf: { title: "One Piece T.110", sub: "One Piece · T.110 · Glénat", pages: 192, authors: "Eiichirō Oda", code: "9782344067362", cat: "manga", listPrice: 690, priceSource: "au dépôt légal (BnF)" },
+    vo: { title: "Absolute Batman #4", sub: "Absolute Batman · #4 · DC Comics", pages: 32, authors: "Scott Snyder, Nick Dragotta", code: "76194138606700411", cat: "issue", listPrice: null, priceSource: "" },
+    used: { title: "Watchmen", sub: "Urban Comics · édition intégrale", pages: 464, authors: "Alan Moore, Dave Gibbons", code: "9782365778407", cat: "comics", listPrice: 3500, priceSource: "au dépôt légal (BnF)" },
+  };
+  let modeF = "vf";
+  function setF(m) {
+    modeF = m;
+    document.querySelectorAll("#vF button").forEach((b, i) => b.classList.toggle("on", ["vf", "vo", "used"][i] === m));
+    resetF();
+  }
+  function resetF() {
+    frame("pF", "scan");
+    const s = paint("pF", "");
+    s.scrollTop = 0;
+    const st = mountActionSheet(s, {
+      book: F_BOOKS[modeF], intent: "purchase",
+      onCancel: () => resetF(),
+      onSubmit: (intent, state) => {
+        if (intent !== "purchase") { toast("pF", "Ce cadran parle du prix : choisis « J'achète » 🙂"); return; }
+        const p = state.priceUnknown || state.price === null ? null : state.price;
+        toast("pF", `Achat enregistré (−1, effaçable)${p !== null ? ` · <b>${money(p)}</b> dans « dépensé ce mois-ci »` : " · sans prix — rien n'est compté, rien n'est bloqué"}`);
+      },
+    });
+    if (modeF === "used") {
+      /* L'occasion : on simule la correction — 35 € éditeur, payé 12 € en bouquinerie. */
+      const inp = s.querySelector("[data-price]");
+      inp.value = "12,00"; st.price = 1200; st.priceEdited = true;
+      s.querySelector("[data-srctext]").textContent = "Prix corrigé par toi (bouquinerie) — le prix éditeur reste sur la fiche, à 35 €.";
+    }
+  }
+
+  /* ═════════ G — le Bilan ═════════ */
+  const MONTH_DATA = {
+    "2026-12": { label: "décembre 2026", lines: [["Manga", 3, 1], ["BD", 1, 2], ["Comics", 1, 3], ["Roman", 1, 5]], unread: 2,
+      spotted: 6, bought: 4, boughtFromList: 2, read: 6, resisted: 5, provisional: true, spent: 3275, spentKnown: 3, purchases: 4 },
+    "2026-11": { label: "novembre 2026", lines: [["Manga", 2, 1], ["BD", 1, 2], ["Roman", 1, 5]], unread: 2,
+      spotted: 4, bought: 2, boughtFromList: 0, read: 4, resisted: 3, provisional: false, spent: 2190, spentKnown: 2, purchases: 2 },
+  };
+  let monthG, shareG;
+  function resetG() { monthG = "2026-12"; shareG = { resist: true, amounts: false }; frame("pG", "bilan"); renderG(); }
+  const fmtPts = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + String(Math.abs(n)).replace(".", ",");
+  function scoreOf(m) { return m.lines.reduce((a, [, c, p]) => a + c * p, 0) - m.unread * PENALTY; }
+  function renderG(data) {
+    const m = data || MONTH_DATA[monthG];
+    const total = scoreOf(m);
+    const s = paint("pG", `
+      <div class="apptitle">Bilan</div>
+      <div class="seg"><button class="on">Bilan</button><button data-off2>Stats</button></div>
+      <div class="monthnav"><button data-prev aria-label="Mois précédent" ${monthG === "2026-11" || data ? "disabled" : ""}>‹</button><h3>${m.label}</h3><button data-next aria-label="Mois suivant" ${monthG === "2026-12" || data ? "disabled" : ""}>›</button></div>
+      <div class="card hero"><div class="score">${fmtPts(total)} ${Math.abs(total) >= 2 ? "pts" : "pt"}</div><div class="cap">Score du mois</div></div>
+      <div class="section-label">Le détail <span class="pill old">inchangé</span></div>
+      <div class="card" style="padding:6px 14px">
+        ${m.lines.map(([l, c, p]) => `<div class="drow"><span>${c} ${l}<span class="u">${fmtPts(p)}/livre</span></span><span class="p pos">${fmtPts(c * p)}</span></div>`).join("") || `<div class="drow"><span style="color:var(--ink2)">Aucune lecture terminée ce mois-ci.</span></div>`}
+        <div class="drow"><span>${m.unread} achat${m.unread > 1 ? "s" : ""} non lu${m.unread > 1 ? "s" : ""}<span class="u">−1/livre</span></span><span class="p ${m.unread ? "neg" : "zero"}">${m.unread ? "−" + m.unread : "0"}</span></div>
+      </div>
+      <div class="section-label">Le récit du mois <span class="pill new">nouveau</span></div>
+      <div class="card">
+        <div class="flow">
+          <div><div class="n">${m.spotted}</div><div class="k">♡ Repérés</div><div class="s">&nbsp;</div></div><span class="arrow">→</span>
+          <div><div class="n">${m.bought}</div><div class="k">🛒 Achetés</div><div class="s">${m.boughtFromList ? `dont ${m.boughtFromList} de ta liste` : "&nbsp;"}</div></div><span class="arrow">→</span>
+          <div><div class="n">${m.read}</div><div class="k">📖 Lus</div><div class="s">&nbsp;</div></div>
+        </div>
+        ${m.spotted ? `<div class="resist"><span class="ic">🛡️</span><div><div class="t">J'ai résisté à ${m.resisted} livre${m.resisted > 1 ? "s" : ""}</div>
+          <div class="d">Repérés ce mois-ci, pas achetés${m.provisional ? " — <b style='color:var(--ink)'>provisoire</b>, le compte se fige à la clôture, comme le malus." : " — <b style='color:var(--ink)'>figé</b> : le mois est clos."}</div></div></div>`
+          : `<div class="resist"><span class="ic">🌙</span><div><div class="t" style="font-weight:600;color:var(--ink2)">Rien repéré ce mois-ci</div><div class="d">Rien à résister — la ligne n'ira pas à l'antenne.</div></div></div>`}
+        <div class="moneyline"><span>Dépensé ce mois-ci<small>${m.purchases ? `sur ${m.spentKnown} achat${m.spentKnown > 1 ? "s" : ""} au prix connu (${m.purchases})` : "aucun achat"}</small></span><b>${m.spentKnown ? money(m.spent) : "—"}</b></div>
+        <p class="offscore">Hors barème — rien ici ne bouge le score.</p>
+      </div>
+      <button class="btn grad block" style="margin-top:16px" data-share>⇪ Partager mon bilan</button>`);
+    s.querySelector("[data-off2]").onclick = () => toast("pG", "Les Stats ne changent pas ici 🙂");
+    const prev = s.querySelector("[data-prev]"), next = s.querySelector("[data-next]");
+    prev.onclick = () => { monthG = "2026-11"; renderG(); };
+    next.onclick = () => { monthG = "2026-12"; renderG(); };
+    s.querySelector("[data-share]").onclick = () => shareSheetG(m);
+  }
+  function antennaText(m, opts) {
+    const total = scoreOf(m);
+    const lines = [`Objectif PAL — bilan de ${m.label}`];
+    m.lines.forEach(([l, c, p]) => lines.push(`${l} : ${c} (${fmtPts(c * p)})`));
+    lines.push(`Achats non lus : ${m.unread} (${m.unread ? "−" + m.unread : "0"})`);
+    lines.push(`Score du mois : ${fmtPts(total)}`);
+    const added = [];
+    if (opts.resist && m.spotted && m.resisted) added.push(`J'ai résisté à ${m.resisted} livre${m.resisted > 1 ? "s" : ""} repéré${m.resisted > 1 ? "s" : ""} ce mois-ci (hors barème)`);
+    if (opts.amounts && m.spentKnown) added.push(`Dépensé : ${money(m.spent)} (sur ${m.spentKnown} achat${m.spentKnown > 1 ? "s" : ""} au prix connu)`);
+    return { base: lines.join("\n"), added };
+  }
+  function shareSheetG(m) {
+    const draw = () => {
+      const txt = antennaText(m, shareG);
+      const sh = openSheet("pG", `
+        <h3>Partager mon bilan</h3>
+        <div class="seg" style="margin-top:12px"><button class="on">Texte</button><button data-img>Image</button></div>
+        <pre class="antenna">${esc(txt.base)}${txt.added.map((l) => `\n<span class="added">${esc(l)}</span>`).join("")}</pre>
+        <div class="switchrow"><span>Ajouter « J'ai résisté » <span class="pill new">nouveau</span></span><button class="switch ${shareG.resist ? "on" : ""}" role="switch" aria-checked="${shareG.resist}" data-sw="resist"></button></div>
+        <div class="switchrow"><span>Ajouter les montants <span class="pill new">nouveau</span></span><button class="switch ${shareG.amounts ? "on" : ""}" role="switch" aria-checked="${shareG.amounts}" data-sw="amounts"></button></div>
+        <p class="sub" style="font-size:.76rem;color:var(--ink3);margin-top:8px">Les montants sont à toi : jamais dans la carte image ni chez ton cercle.</p>
+        <button class="btn grad block cta" data-copy>Copier le texte</button>`);
+      sh.querySelectorAll("[data-sw]").forEach((x) => x.onclick = () => { shareG[x.dataset.sw] = !shareG[x.dataset.sw]; draw(); });
+      sh.querySelector("[data-img]").onclick = () => toast("pG", "La carte image (§4.15) ne change pas en v1");
+      sh.querySelector("[data-copy]").onclick = async () => {
+        const all = [txt.base, ...txt.added].join("\n");
+        try { await navigator.clipboard.writeText(all); } catch (e) { /* proto : on ne force pas */ }
+        closeSheet("pG"); toast("pG", "Bilan copié ✓");
+      };
+    };
+    draw();
+  }
+
+  /* ═════════ H — ta pile vaut ═════════ */
+  const PILE_BREAKDOWN = [
+    { cat: "Manga", n: 21, known: 18, sum: 13150 },
+    { cat: "BD", n: 9, known: 9, sum: 14350 },
+    { cat: "Comics", n: 6, known: 5, sum: 8200 },
+    { cat: "Omnibus", n: 4, known: 2, sum: 6900 },
+    { cat: "Roman", n: 4, known: 4, sum: 4790 },
+    { cat: "Issue", n: 8, known: 0, sum: 0 },
+  ];
+  const PILE_ROWS = [
+    { t: "Berserk T.12", m: "Manga · Glénat", d: "Acheté le 12/12/2026", price: 790 },
+    { t: "Le Problème à trois corps", m: "Roman · Actes Sud", d: "Possédé depuis le 20/07/2026", price: 2380 },
+    { t: "Absolute Batman #2", m: "Issue · DC Comics", d: "Acheté le 03/12/2026", price: null, why: "fascicule VO" },
+    { t: "Astérix chez les Pictes", m: "BD · Albert René", d: "Déjà dans ma bibliothèque", price: 1050 },
+    { t: "Les Nuits de Mortemer", m: "BD · auto-édition", d: "Acheté le 14/12/2026", price: null, why: "saisi à la main" },
+  ];
+  function resetH() { frame("pH", "biblio"); renderH(); }
+  function pileTotals() {
+    const n = PILE_BREAKDOWN.reduce((a, r) => a + r.n, 0), known = PILE_BREAKDOWN.reduce((a, r) => a + r.known, 0);
+    return { n, known, sum: PILE_BREAKDOWN.reduce((a, r) => a + r.sum, 0) };
+  }
+  function renderH() {
+    const t = pileTotals();
+    const s = paint("pH", `
+      <div class="apptitle">Bibliothèque</div>
+      ${bibSeg("pile")}
+      <div class="tiles">
+        <div class="tile"><div class="lbl">Dans la pile</div><div class="val">${t.n}</div><div class="hint">livres non lus</div></div>
+        <div class="tile"><div class="lbl">Pile ce mois-ci</div><div class="val bad">+2 livres</div><div class="hint">6 entrées · 4 sorties</div></div>
+        <button class="tile wide" data-value aria-label="Valeur de la pile : détail">
+          <div class="lbl">Ta pile vaut <span class="pill new">nouveau</span></div>
+          <div class="val">${money(t.sum)}</div>
+          <div class="hint">sur <b style="color:var(--ink)">${t.known} livres sur ${t.n}</b> dont le prix est connu · prix éditeur · touche pour le détail</div>
+          <div class="bar"><span style="width:${Math.round((t.known / t.n) * 100)}%"></span></div>
+        </button>
+      </div>
+      <ul class="rows">${PILE_ROWS.map((r) => `<li><div class="row"><div class="cover">${esc(r.t[0])}</div><div class="mid"><div class="title">${esc(r.t)}</div>
+        <div class="meta">${r.m} · ${r.price !== null ? money(r.price) : `<button class="lk" data-fill>prix inconnu — l'ajouter</button>`}</div>
+        <div class="meta"><span class="d">${r.d}</span></div></div><div class="act"><button class="btn grad small" data-start>Je commence</button></div></div></li>`).join("")}</ul>`);
+    s.querySelector("[data-value]").onclick = () => valueSheetH();
+    s.querySelectorAll("[data-fill]").forEach((x) => x.onclick = () => toast("pH", "Ouvre l'édition de fiche (#100) — champ « Prix éditeur »"));
+    s.querySelectorAll("[data-start]").forEach((x) => x.onclick = () => toast("pH", "Lecture démarrée ✓"));
+  }
+  function valueSheetH() {
+    const t = pileTotals();
+    const sh = openSheet("pH", `
+      <h3>Ta pile vaut ${money(t.sum)}</h3>
+      <p class="sub">La somme des <b>prix éditeur</b> de ${t.known} livres sur ${t.n}. Les ${t.n - t.known} autres n'ont pas de prix connu :
+        on ne les devine pas. La vraie valeur est donc <b>au moins</b> celle-ci.</p>
+      <table class="brk">${PILE_BREAKDOWN.map((r) => `<tr class="${r.known ? "" : "unk"}"><td>${r.cat}</td><td class="n">${r.known}/${r.n} au prix connu</td><td class="v">${r.known ? money(r.sum) : "—"}</td></tr>`).join("")}</table>
+      <div class="section-label" style="margin-top:16px">Pourquoi ${t.n - t.known} livres n'ont pas de prix</div>
+      <ul style="list-style:none;font-size:.82rem;color:var(--ink2);line-height:1.6">
+        <li>• <b style="color:var(--ink)">8 fascicules VO</b> — la BnF ne les connaît pas (le prix GCD : plus tard)</li>
+        <li>• <b style="color:var(--ink)">4 saisies à la main</b> — complétables dans la fiche</li>
+        <li>• <b style="color:var(--ink)">2 notices BnF</b> sans prix au dépôt légal</li>
+      </ul>
+      <div class="moneyline"><span>Pas dépensé grâce à ta liste<small>8 envies non achetées, prix connu pour 7</small></span><b style="color:var(--green)">103,75 €</b></div>
+      <button class="btn ghost block cta" data-x>Fermer</button>`);
+    sh.querySelector("[data-x]").onclick = () => closeSheet("pH");
+  }
+
+  /* ═════════ I — états vides & cas limites ═════════ */
+  let modeI = "empty";
+  function setI(m) {
+    modeI = m;
+    document.querySelectorAll("#vI button").forEach((b, i) => b.classList.toggle("on", ["empty", "noprice", "nowish", "already"][i] === m));
+    renderI();
+  }
+  function renderI() {
+    if (modeI === "empty") {
+      frame("pI", "biblio");
+      const s = paint("pI", `
+        <div class="apptitle">Bibliothèque</div>${bibSeg("envies")}
+        <div class="card emptymsg" style="margin-top:18px"><span class="big">♡</span>
+          <b style="color:var(--ink)">Ta liste d'envies est vide.</b><br>
+          La prochaine fois en librairie, scanne ce qui te fait de l'œil <i>sans l'acheter</i> — « Je résiste » le garde ici, et ça se compte.
+          <br><button class="btn grad" style="margin-top:14px" data-add>+ Ajouter une envie</button></div>
+        <p class="offscore" style="margin-top:14px">Pas de tuiles à zéro : elles apparaissent avec la première envie.</p>`);
+      s.querySelector("[data-add]").onclick = () => toast("pI", "Les trois portes → cadran C");
+    } else if (modeI === "noprice") {
+      frame("pI", "biblio");
+      paint("pI", `
+        <div class="apptitle">Bibliothèque</div>${bibSeg("pile")}
+        <div class="tiles">
+          <div class="tile"><div class="lbl">Dans la pile</div><div class="val">14</div><div class="hint">livres non lus</div></div>
+          <div class="tile"><div class="lbl">Pile ce mois-ci</div><div class="val good">−1 livre</div><div class="hint">2 entrées · 3 sorties</div></div>
+          <div class="tile wide"><div class="lbl">Ta pile vaut</div><div class="val muted" style="font-size:18px;margin-top:4px">Pas encore de prix connu</div>
+            <div class="hint">Ta pile est surtout faite de fascicules VO et de saisies à la main. Le prix arrive tout seul avec tes prochains scans VF (BnF) — ou se pose dans la fiche.</div></div>
+        </div>
+        <p class="offscore" style="margin-top:14px">Jamais « 0 € » : ce serait faux.</p>`);
+    } else if (modeI === "nowish") {
+      frame("pI", "bilan");
+      /* Le Bilan de G, avec un mois sans envie. */
+      const m = { label: "décembre 2026", lines: [["Manga", 2, 1], ["Roman", 1, 5]], unread: 0, spotted: 0, bought: 1, boughtFromList: 0, read: 3, resisted: 0, provisional: true, spent: 0, spentKnown: 0, purchases: 1 };
+      const total = scoreOf(m);
+      const txt = antennaText(m, { resist: true, amounts: false });
+      paint("pI", `
+        <div class="apptitle">Bilan</div>
+        <div class="monthnav"><button disabled>‹</button><h3>${m.label}</h3><button disabled>›</button></div>
+        <div class="card hero"><div class="score">${fmtPts(total)} pts</div><div class="cap">Score du mois</div></div>
+        <div class="section-label">Le récit du mois</div>
+        <div class="card">
+          <div class="flow"><div><div class="n">0</div><div class="k">♡ Repérés</div></div><span class="arrow">→</span><div><div class="n">1</div><div class="k">🛒 Achetés</div></div><span class="arrow">→</span><div><div class="n">3</div><div class="k">📖 Lus</div></div></div>
+          <div class="resist"><span class="ic">🌙</span><div><div class="t" style="font-weight:600;color:var(--ink2)">Rien repéré ce mois-ci</div><div class="d">Rien à résister — la ligne n'ira pas à l'antenne.</div></div></div>
+          <div class="moneyline"><span>Dépensé ce mois-ci<small>1 achat, prix non renseigné</small></span><b>—</b></div>
+        </div>
+        <div class="section-label">Le texte d'antenne</div>
+        <pre class="antenna">${esc(txt.base)}</pre>
+        <p class="offscore">Pas de « J'ai résisté à 0 livre » : la ligne disparaît.</p>`);
+    } else {
+      frame("pI", "scan");
+      const s = paint("pI", "");
+      mountActionSheet(s, {
+        book: { ...BOOK_BLACKSAD, title: "Frieren T.12", sub: "Frieren · T.12 · Ki-oon", pages: 192, authors: "Kanehito Yamada, Tsukasa Abe", code: "9791032717890", cat: "manga", listPrice: 720 },
+        intent: "wish", alreadyWished: "2026-12-20",
+        banner: `<div class="banner">♡ <b>Déjà sur ta liste depuis le ${longDate("2026-12-20")}</b>. Re-scanner ne crée pas de doublon et ne compte pas une 2ᵉ résistance.</div>`,
+        onCancel: () => renderI(),
+        onSubmit: (intent) => toast("pI", intent === "wish" ? "♡ Toujours sur ta liste — date d'origine gardée" : "C'est noté ✓"),
+      });
+    }
+  }
+
+  resetA(); resetB(); resetC(); resetD(); resetE(); resetF(); resetG(); resetH(); renderI();
+</script>
+</body>
+</html>

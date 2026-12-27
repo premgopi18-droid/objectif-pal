@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proto — chercher un livre par titre ou auteur</title>
+<style>
+  /* ── Tokens « nuit du plateau » (globals.css, design-specs §2) ─────────── */
+  :root {
+    --bg0: #120826; --bg1: #1b0f38; --card: #221345; --card2: #2b1a55;
+    --line: rgba(255,255,255,.08);
+    --ink: #f4effc; --ink2: #b3a5d6; --ink3: #9083bc;
+    --magenta: #f32fb6; --violet: #8c5cf6; --cyan: #2bd7f0;
+    --green: #3be596; --amber: #ffb63b; --red: #ff5470;
+    --grad: linear-gradient(100deg, #f32fb6, #8c5cf6 45%, #2bd7f0 75%, #3be596);
+    --page: #0a0614; /* le sol du proto, plus profond que l'app, pour détacher les cadrans */
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  body {
+    background: var(--page); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: 32px 20px 64px; min-height: 100vh;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  input { font: inherit; }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .92em; color: var(--ink2); }
+
+  /* ── Chrome du proto (autour des téléphones) ──────────────────────────── */
+  .intro { max-width: 900px; margin: 0 auto 40px; }
+  .intro h1 { font-size: 1.35rem; font-weight: 800; letter-spacing: -.01em; }
+  .intro p { margin-top: 10px; font-size: .92rem; line-height: 1.55; color: var(--ink2); max-width: 70ch; }
+  .intro p b { color: var(--ink); font-weight: 700; }
+  .intro .hint { color: var(--ink3); font-size: .84rem; margin-top: 6px; }
+
+  .protos { display: flex; flex-wrap: wrap; gap: 40px 32px; justify-content: center; max-width: 1400px; margin: 0 auto; }
+  .proto { width: 390px; max-width: 100%; }
+  .proto > .tag {
+    display: inline-block; font-size: .7rem; font-weight: 700; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--cyan);
+    border: 1px solid color-mix(in srgb, var(--cyan) 35%, transparent);
+    background: color-mix(in srgb, var(--cyan) 10%, transparent);
+    padding: 3px 10px; border-radius: 999px; margin-bottom: 8px;
+  }
+  .proto > .tag.edge { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 35%, transparent); background: color-mix(in srgb, var(--amber) 10%, transparent); }
+  .proto > h2 { font-size: 1.02rem; font-weight: 700; margin-bottom: 6px; text-wrap: balance; }
+  .proto > .note { font-size: .84rem; line-height: 1.5; color: var(--ink3); margin-bottom: 8px; min-height: 6.6em; }
+  .proto > .note b { color: var(--ink2); font-weight: 600; }
+  .replay {
+    font-size: .8rem; color: var(--ink3); text-decoration: underline; text-underline-offset: 2px;
+    margin-bottom: 12px; display: inline-block; cursor: pointer;
+  }
+  .replay:hover { color: var(--ink2); }
+  .ctrls { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 12px; }
+  .ctrl {
+    font-size: .74rem; font-weight: 700; padding: 5px 11px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--line); color: var(--ink2);
+  }
+  .ctrl.on { background: var(--card2); color: var(--ink); border-color: color-mix(in srgb, var(--cyan) 55%, transparent); }
+
+  /* ── Le cadran ────────────────────────────────────────────────────────── */
+  .phone {
+    position: relative; height: 730px; border-radius: 28px; overflow: hidden;
+    background: linear-gradient(175deg, var(--bg1), var(--bg0) 38%);
+    border: 1px solid rgba(255,255,255,.12);
+    box-shadow: 0 18px 48px rgba(0,0,0,.55);
+  }
+  .screen, .panel { position: absolute; inset: 0; overflow-y: auto; padding: 18px 16px 104px; scrollbar-width: none; }
+  .screen::-webkit-scrollbar, .panel::-webkit-scrollbar { display: none; }
+  .panel { z-index: 2; background: linear-gradient(175deg, var(--bg1), var(--bg0) 38%); }
+
+  .apptitle { font-size: 1.28rem; font-weight: 800; letter-spacing: -.01em; }
+  .apptitle .g { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .subtitle { font-size: .84rem; color: var(--ink2); margin-top: 3px; }
+  .backline { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .backbtn { font-size: .84rem; color: var(--ink3); font-weight: 600; padding: 4px 0; }
+  .backbtn:hover { color: var(--ink2); }
+
+  .seg { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px; margin-top: 14px; }
+  .seg button { flex: 1; text-align: center; padding: 7px 0; border-radius: 999px; font-size: .82rem; font-weight: 700; color: var(--ink3); }
+  .seg button.on { background: var(--grad); color: var(--bg0); }
+
+  /* Boutons (button.tsx) */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    border-radius: 12px; font-weight: 700; font-size: .88rem; padding: 11px 14px;
+    transition: transform .1s; white-space: nowrap;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn.grad { background: var(--grad); color: var(--bg0); box-shadow: 0 4px 16px color-mix(in srgb, var(--violet) 40%, transparent); }
+  .btn.ghost { background: var(--card2); color: var(--ink); border: 1px solid var(--line); }
+  .btn.block { width: 100%; }
+  .btn.sm { padding: 8px 11px; font-size: .8rem; }
+  .btn[disabled] { opacity: .45; pointer-events: none; }
+  .newtag {
+    font-size: 9.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+    padding: 2px 6px; border-radius: 999px; background: var(--grad); color: var(--bg0);
+  }
+  .linkbtn { font-size: .84rem; color: var(--ink3); text-decoration: underline; text-underline-offset: 2px; padding: 6px 0; }
+  .linkbtn:hover { color: var(--ink2); }
+
+  /* Le scanner (barcode-scanner.tsx) — cadre factice */
+  .vf {
+    position: relative; height: 210px; margin-top: 14px; border-radius: 20px; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 40%, #2a2140, #0d0818 75%); border: 1px solid var(--line);
+  }
+  .vf::before {
+    content: ""; position: absolute; inset: 46px 54px; border-radius: 12px;
+    border: 2px solid color-mix(in srgb, var(--cyan) 55%, transparent);
+  }
+  .vf .laser { position: absolute; left: 62px; right: 62px; top: 50%; height: 2px; background: var(--magenta); box-shadow: 0 0 12px var(--magenta); animation: laser 2.2s ease-in-out infinite alternate; }
+  @keyframes laser { from { transform: translateY(-46px); } to { transform: translateY(46px); } }
+  .vf .vfhint { position: absolute; bottom: 10px; left: 0; right: 0; text-align: center; font-size: .74rem; color: var(--ink3); }
+  .codeform {
+    display: flex; align-items: center; gap: 8px; margin-top: 14px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 7px 8px 7px 14px;
+  }
+  .codeform input { flex: 1; min-width: 0; background: transparent; border: 0; color: var(--ink); font-size: 14px; }
+  .codeform input::placeholder { color: var(--ink3); }
+  .codeform input:focus { outline: none; }
+  .codeform .go { font-size: .84rem; font-weight: 700; color: var(--ink2); padding: 6px 10px; border-radius: 8px; opacity: .45; }
+  .stack { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+  .entrybtn {
+    display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+    background: var(--card2); border-radius: 14px; padding: 12px 14px; font-weight: 700; font-size: .9rem;
+    border: 1px solid color-mix(in srgb, var(--magenta) 45%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--violet) 25%, transparent), 0 4px 16px color-mix(in srgb, var(--violet) 25%, transparent);
+  }
+  .entrybtn .em { font-size: 1.1rem; }
+  .entrybtn .tx { flex: 1; }
+  .entrybtn .tx small { display: block; font-weight: 500; font-size: .76rem; color: var(--ink3); margin-top: 2px; }
+
+  /* Champs (manual-entry-form.tsx) */
+  .field { margin-top: 12px; }
+  .flbl { font-size: .82rem; font-weight: 600; color: var(--ink2); margin-bottom: 6px; display: block; }
+  .finput {
+    width: 100%; background: var(--card2); border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 12px; font-size: 16px; color: var(--ink);
+  }
+  .finput::placeholder { color: var(--ink3); }
+  .finput:focus { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  .fpair { display: grid; grid-template-columns: 1fr 76px; gap: 10px; }
+  .fpair2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .catpick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .catpick button {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 9px 4px; font-size: .82rem; font-weight: 700; color: var(--ink2);
+  }
+  .catpick button.on { background: var(--card2); color: var(--ink); border-color: color-mix(in srgb, var(--cyan) 55%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--cyan) 55%, transparent); }
+  .catpick button.on.guess::after { content: " ?"; color: var(--amber); }
+  .guessnote { font-size: .74rem; color: var(--ink3); margin-top: 6px; }
+  .guessnote b { color: var(--amber); font-weight: 700; }
+
+  /* Bannières (« Tu l'as déjà lu — tu le relis ? ») */
+  .banner {
+    border-radius: 16px; border: 1px solid color-mix(in srgb, var(--amber) 40%, transparent);
+    background: color-mix(in srgb, var(--amber) 10%, transparent);
+    padding: 11px 13px; font-size: .84rem; line-height: 1.45; color: var(--ink); margin-bottom: 12px;
+  }
+  .banner.info { border-color: color-mix(in srgb, var(--cyan) 35%, transparent); background: color-mix(in srgb, var(--cyan) 8%, transparent); }
+  .banner .bacts { display: flex; gap: 8px; margin-top: 10px; }
+  .banner .bacts .btn { flex: 1; padding: 9px 8px; font-size: .8rem; }
+
+  /* ── La recherche ─────────────────────────────────────────────────────── */
+  .sbox {
+    display: flex; align-items: center; gap: 8px; margin-top: 2px;
+    background: var(--card); border: 1px solid color-mix(in srgb, var(--cyan) 45%, transparent);
+    border-radius: 14px; padding: 4px 6px 4px 12px;
+  }
+  .sbox .lens { color: var(--ink3); font-size: .95rem; }
+  .sbox input { flex: 1; min-width: 0; background: transparent; border: 0; color: var(--ink); font-size: 16px; padding: 8px 0; }
+  .sbox input::placeholder { color: var(--ink3); }
+  .sbox input:focus { outline: none; }
+  .sbox .clr { color: var(--ink3); font-size: 1rem; padding: 4px 8px; }
+  .demo { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; align-items: center; }
+  .demo .dl { font-size: .7rem; color: var(--ink3); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; margin-right: 2px; }
+  .demo button { font-size: .72rem; color: var(--ink2); background: var(--card); border: 1px dashed rgba(255,255,255,.16); border-radius: 999px; padding: 3px 9px; }
+  .parsed { font-size: .74rem; color: var(--ink3); margin-top: 8px; }
+  .parsed b { color: var(--cyan); font-weight: 700; }
+
+  .srcs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+  .src {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: .7rem; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--line); color: var(--ink3);
+  }
+  .src.ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 30%, transparent); }
+  .src.wait { color: var(--cyan); border-color: color-mix(in srgb, var(--cyan) 30%, transparent); }
+  .src.ko { color: var(--red); border-color: color-mix(in srgb, var(--red) 35%, transparent); }
+  .src.quota { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 35%, transparent); }
+  .spin { width: 9px; height: 9px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .sec { margin-top: 18px; }
+  .sechead { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+  .sechead h4 { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .09em; color: var(--ink3); }
+  .sechead .n { font-size: .72rem; color: var(--ink3); }
+
+  .rows { display: flex; flex-direction: column; gap: 8px; list-style: none; }
+  .row {
+    display: flex; align-items: center; gap: 11px; width: 100%; text-align: left;
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 10px;
+    transition: border-color .15s, transform .1s;
+  }
+  button.row:active { transform: scale(.99); }
+  button.row:hover { border-color: rgba(255,255,255,.16); }
+  .row.best { border-color: color-mix(in srgb, var(--cyan) 50%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--cyan) 35%, transparent); }
+  .row .mid { min-width: 0; flex: 1; }
+  .row .title { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .meta { font-size: 11.5px; color: var(--ink2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .meta2 { font-size: 11px; color: var(--ink3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .chev { color: var(--ink3); font-size: 1.1rem; flex: none; }
+  .row.fresh { animation: fresh .9s ease-out; }
+  @keyframes fresh { from { box-shadow: 0 0 0 2px var(--cyan); } to { box-shadow: 0 0 0 0 transparent; } }
+
+  .badge { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px; vertical-align: 1px; }
+  .badge.read { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); }
+  .badge.pile { background: color-mix(in srgb, var(--magenta) 15%, transparent); color: color-mix(in srgb, var(--magenta) 55%, white); }
+  .badge.cat { background: var(--card2); color: var(--ink2); }
+  .badge.lang { background: color-mix(in srgb, var(--violet) 22%, transparent); color: color-mix(in srgb, var(--violet) 45%, var(--ink)); }
+  .badge.manual { background: color-mix(in srgb, var(--amber) 14%, transparent); color: var(--amber); }
+  .dots { display: inline-flex; gap: 4px; }
+  .dot { font-size: 9.5px; font-weight: 700; color: var(--ink3); background: var(--card2); padding: 1px 6px; border-radius: 6px; }
+
+  /* Couvertures factices : dégradé par hash + initiale (le placeholder maison) */
+  .cov {
+    flex: none; border-radius: 7px; color: var(--bg0);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; overflow: hidden; position: relative;
+  }
+  .cov.s { width: 40px; height: 58px; font-size: 1.05rem; }
+  .cov.m { width: 56px; height: 80px; font-size: 1.4rem; }
+  .cov.l { width: 84px; height: 120px; font-size: 2rem; border-radius: 10px; }
+  .cov.photo { background: var(--card2) !important; color: var(--ink3); border: 1px dashed var(--ink3); font-size: 1.1rem; }
+  .cov .vo { position: absolute; bottom: 3px; right: 3px; font-size: 8px; font-weight: 800; background: rgba(18,8,38,.75); color: var(--ink); padding: 1px 3px; border-radius: 3px; }
+
+  .skel { display: flex; gap: 11px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 10px; }
+  .skel .sc { width: 40px; height: 58px; border-radius: 7px; }
+  .skel .sl { height: 10px; border-radius: 5px; margin-top: 7px; }
+  .shimmer { background: linear-gradient(90deg, var(--card2) 0%, #3a2870 50%, var(--card2) 100%); background-size: 200% 100%; animation: shim 1.2s linear infinite; }
+  @keyframes shim { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  .skel .st { font-size: .76rem; color: var(--ink3); margin-top: 8px; }
+
+  .emptybox { text-align: center; padding: 22px 10px 6px; }
+  .emptybox .big { font-size: 1.9rem; }
+  .emptybox h5 { font-size: .98rem; font-weight: 800; margin-top: 8px; }
+  .emptybox p { font-size: .82rem; color: var(--ink2); line-height: 1.5; margin-top: 6px; }
+  .foot { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+  .foot .why { font-size: .74rem; color: var(--ink3); line-height: 1.45; text-align: center; }
+  .foot .why.amber { color: var(--amber); }
+
+  /* ── La feuille d'une œuvre (sheet-in de globals.css) ─────────────────── */
+  .backdrop { position: absolute; inset: 0; z-index: 5; background: rgba(6,3,14,.62); display: none; animation: fade .18s; }
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: none;
+    max-height: 90%; overflow-y: auto; scrollbar-width: none;
+    background: var(--bg1); border-top: 1px solid var(--line);
+    border-radius: 22px 22px 0 0; padding: 14px 16px 22px;
+    animation: rise .22s ease-out;
+  }
+  .sheet::-webkit-scrollbar { display: none; }
+  .phone.sheet-open .backdrop, .phone.sheet-open .sheet { display: block; }
+  @keyframes rise { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  .grip { width: 38px; height: 4px; border-radius: 999px; background: var(--ink3); opacity: .5; margin: 0 auto 12px; }
+  .whead { display: flex; gap: 12px; align-items: flex-start; }
+  .whead h3 { font-size: 1.05rem; font-weight: 800; line-height: 1.25; }
+  .whead .wa { font-size: .8rem; color: var(--ink2); margin-top: 3px; }
+  .whead .wb { margin-top: 6px; display: flex; gap: 5px; flex-wrap: wrap; }
+  .whead .x { margin-left: auto; font-size: 1.2rem; color: var(--ink3); padding: 0 4px; }
+  .glabel { display: flex; align-items: baseline; justify-content: space-between; margin: 16px 0 8px; }
+  .glabel h4 { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .09em; color: var(--ink3); }
+  .glabel .gsub { font-size: .74rem; color: var(--ink3); }
+  .jump { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .jump label { font-size: .78rem; color: var(--ink2); font-weight: 600; }
+  .jump input { width: 74px; background: var(--card2); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); font-size: 16px; padding: 5px 9px; }
+  .tgrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; max-height: 214px; overflow-y: auto; scrollbar-width: thin; padding: 2px; }
+  .tile {
+    position: relative; height: 40px; border-radius: 10px; background: var(--card); border: 1px solid var(--line);
+    font-size: .84rem; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums;
+  }
+  .tile:hover { border-color: rgba(255,255,255,.2); }
+  .tile.read { border-color: color-mix(in srgb, var(--green) 45%, transparent); color: var(--green); }
+  .tile.read::after { content: "✓"; position: absolute; top: 1px; right: 4px; font-size: 9px; }
+  .tile.pile { border-color: color-mix(in srgb, var(--magenta) 45%, transparent); }
+  .tile.pile::after { content: "●"; position: absolute; top: 1px; right: 4px; font-size: 8px; color: var(--magenta); }
+  .tile.unk { background: transparent; border-style: dashed; color: var(--ink3); pointer-events: none; font-weight: 600; }
+  .tile.ko { background: transparent; border-style: dashed; border-color: color-mix(in srgb, var(--red) 40%, transparent); color: var(--red); pointer-events: none; }
+  .tile.hl { box-shadow: 0 0 0 2px var(--cyan); }
+  .legend { font-size: .72rem; color: var(--ink3); margin-top: 7px; line-height: 1.5; }
+  .legend .g { color: var(--green); } .legend .m { color: var(--magenta); }
+
+  /* ── La fiche = la feuille d'actions (book-action-sheet.tsx) ──────────── */
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 13px; }
+  .fcard { display: flex; gap: 13px; }
+  .fcard .ft { flex: 1; min-width: 0; }
+  .fcard .tinput { width: 100%; background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 9px; color: var(--ink); font-size: 15px; font-weight: 700; }
+  .fcard .tinput:focus { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  .fcard p { font-size: .8rem; color: var(--ink2); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fcard .mono { font-family: ui-monospace, Consolas, monospace; font-size: .7rem; color: var(--ink3); margin-top: 6px; white-space: normal; }
+  .legend2 { font-size: .82rem; font-weight: 600; color: var(--ink2); margin: 16px 0 8px; }
+  .daterow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; font-size: .84rem; }
+  .daterow span { color: var(--ink2); font-weight: 600; }
+  .daterow span i { font-style: normal; font-weight: 400; color: var(--ink3); }
+  .daterow input { background: var(--card2); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); font-size: 15px; padding: 6px 9px; color-scheme: dark; }
+  .daterow input:disabled { opacity: .45; }
+  .unknown { display: flex; align-items: center; gap: 9px; font-size: .84rem; color: var(--ink2); margin-top: 9px; }
+  .unknown input { width: 17px; height: 17px; accent-color: var(--cyan); }
+  .intents { display: flex; flex-direction: column; gap: 7px; }
+  .intent {
+    display: flex; gap: 11px; align-items: flex-start; width: 100%; text-align: left;
+    background: var(--card); border: 1px solid var(--line); border-radius: 13px; padding: 10px 12px;
+  }
+  .intent .radio { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ink3); margin-top: 2px; display: flex; align-items: center; justify-content: center; }
+  .intent.on { border-color: color-mix(in srgb, var(--cyan) 55%, transparent); background: color-mix(in srgb, var(--cyan) 6%, var(--card)); }
+  .intent.on .radio { border-color: var(--cyan); }
+  .intent.on .radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); }
+  .intent .il { display: block; font-size: .86rem; font-weight: 700; }
+  .intent .ih { display: block; font-size: .74rem; color: var(--ink3); margin-top: 2px; }
+  .intent.soon { border-style: dashed; opacity: .6; cursor: default; }
+  .intent.soon .il::after { content: " · bientôt"; font-weight: 600; color: var(--amber); }
+  .inote { font-size: .8rem; color: var(--ink3); line-height: 1.45; margin-top: 10px; min-height: 3.2em; }
+
+  /* Barre du bas — la vraie : Journal · Biblio · Scanner (FAB) · Bilan · Profil */
+  .tabbar {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
+    display: flex; align-items: flex-end; justify-content: space-around;
+    background: color-mix(in srgb, var(--bg0) 95%, black); border-top: 1px solid var(--line);
+    padding: 8px 6px 12px;
+  }
+  .tb { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; font-weight: 600; color: var(--ink3); width: 60px; }
+  .tb .ic { font-size: 18px; line-height: 1; }
+  .tb.on { color: var(--ink); }
+  .tb .bar { width: 14px; height: 3px; border-radius: 999px; background: transparent; }
+  .tb.on .bar { background: var(--grad); }
+  .tb.fab { font-weight: 700; color: var(--ink); margin-top: -26px; }
+  .tb.fab .ic {
+    width: 54px; height: 54px; border-radius: 50%; background: var(--grad);
+    display: flex; align-items: center; justify-content: center; font-size: 22px; color: var(--bg0);
+    border: 4px solid var(--bg0); box-shadow: 0 4px 16px color-mix(in srgb, var(--violet) 40%, transparent);
+  }
+
+  /* Toast */
+  .toast {
+    position: absolute; left: 50%; transform: translateX(-50%) translateY(8px);
+    bottom: 92px; z-index: 9; background: var(--card2); border: 1px solid var(--line);
+    color: var(--ink); font-size: .8rem; font-weight: 700; padding: 10px 16px;
+    border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.5); text-align: center;
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; width: max-content; max-width: 90%;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Biblio (fond du cadran d'entrée) */
+  .libsearch { width: 100%; margin-top: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; font-size: 16px; color: var(--ink); }
+  .libsearch::placeholder { color: var(--ink3); }
+  .libsearch:focus { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  .bridge {
+    margin-top: 12px; padding: 14px; border-radius: 18px; background: var(--card);
+    border: 1px dashed color-mix(in srgb, var(--cyan) 40%, transparent); text-align: center;
+  }
+  .bridge p { font-size: .84rem; color: var(--ink2); line-height: 1.45; margin-bottom: 10px; }
+  .suggest {
+    display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; margin-top: 8px;
+    background: color-mix(in srgb, var(--cyan) 8%, var(--card)); border: 1px solid color-mix(in srgb, var(--cyan) 35%, transparent);
+    border-radius: 12px; padding: 9px 11px; font-size: .8rem; color: var(--ink2);
+  }
+  .suggest b { color: var(--ink); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
+
+  /* ── Pied : décisions & ce que ça demande ─────────────────────────────── */
+  footer { max-width: 900px; margin: 60px auto 0; font-size: .88rem; color: var(--ink2); line-height: 1.6; }
+  footer h2 { font-size: 1.12rem; font-weight: 800; color: var(--ink); margin: 34px 0 12px; }
+  footer ol, footer ul { padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+  footer li b { color: var(--ink); }
+  footer .warn { color: var(--amber); font-weight: 700; }
+  footer table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: .82rem; }
+  footer th, footer td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  footer th { color: var(--ink3); font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; }
+  footer td b { color: var(--ink); }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>🔎 Chercher un livre par titre ou auteur — l'ajouter sans code-barres</h1>
+  <p>Aujourd'hui, un livre sans code-barres sous la main (entendu au podcast, vu chez un ami, la liseuse,
+  l'étagère trop haute) finit en <b>saisie manuelle</b> : on tape tout, titre, série, numéro, auteur, éditeur,
+  pages. La seule recherche par titre du code sert à <b>changer une couverture</b> (#277). Ce proto propose
+  une <b>recherche catalogue</b> : je tape « blacksad canales », « frieren 4 » ou « la horde du contrevent »,
+  je choisis <b>l'œuvre</b> puis <b>l'édition</b> (VF ou VO, tome ou intégrale, éditeur, année), et la fiche
+  arrive pré-remplie dans la feuille d'actions de toujours (je commence, j'achète, je possède…).</p>
+  <p>Le principe : <b>une recherche, trois étages</b> — ta bibliothèque, puis ce que l'app connaît déjà
+  (séries partagées, cache des scans, GCD importé en base : instantané, zéro quota), puis les catalogues
+  en ligne gratuits (BnF, OpenLibrary), et Google Books seulement sur demande. Et une règle :
+  <b>on montre des œuvres, pas des éditions</b>. Pas 40 lignes « One Piece », une seule carte, et dedans
+  la grille des tomes.</p>
+  <p class="hint">Tout se manipule : tape dans le champ (les résultats se filtrent, les catalogues arrivent
+  après une courte pause, comme en vrai), ouvre les œuvres, choisis un tome, valide un geste. Les données
+  sont des exemples : années approximatives, <b>ISBN factices</b>, latences simulées. « ↺ Rejouer » remet
+  un cadran à zéro.</p>
+</div>
+
+<div class="protos">
+
+  <section class="proto">
+    <span class="tag">1 · Entrée</span>
+    <h2>Trois portes, un seul écran de recherche</h2>
+    <p class="note">Au <b>Scanner</b>, « Pas de code-barres ? Cherche-le » prend la place du bouton « Saisie
+    manuelle », qui passe en pied de recherche, toujours visible. Deux passerelles en plus : la <b>saisie
+    manuelle</b> propose la recherche dès 3 lettres de titre, et la <b>Biblio</b> la propose quand sa propre
+    recherche ne trouve rien (cf. <code>proto-search-scan-context.html</code>).</p>
+    <span class="replay" data-replay="1">↺ Rejouer</span>
+    <div class="ctrls" data-ctrls="1">
+      <button class="ctrl on" data-base="scan">Scanner</button>
+      <button class="ctrl" data-base="manual">Saisie manuelle</button>
+      <button class="ctrl" data-base="biblio">Biblio</button>
+    </div>
+    <div class="phone" id="p1"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag">2 · La frappe</span>
+    <h2>Les résultats en cascade, chaque source dit où elle en est</h2>
+    <p class="note">Le local répond <b>à chaque lettre</b> : ta biblio, puis ce que l'app connaît déjà.
+    Les catalogues ne partent qu'après une <b>pause de 600 ms</b> et 3 caractères : on n'interroge pas la BnF
+    à chaque frappe. Les pastilles disent la vérité, source par source. Les œuvres déjà affichées
+    <b>s'enrichissent</b> sans sauter de place.</p>
+    <span class="replay" data-replay="2">↺ Rejouer la frappe</span>
+    <div class="phone" id="p2"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag">3 · Œuvre → éditions</span>
+    <h2>Une carte par œuvre, les éditions rangées dedans</h2>
+    <p class="note">La feuille de l'œuvre trie <b>VF / VO</b>, puis <b>tomes</b> (une grille, pas une liste),
+    <b>intégrales</b>, <b>autres éditions</b>. Tes tomes y sont marqués (✓ lu, ● dans ta pile). Les tomes 6-7
+    arrivent avec la BnF : en pointillé tant qu'elle n'a pas répondu. Tape un tome ou une édition :
+    la fiche s'ouvre.</p>
+    <span class="replay" data-replay="3">↺ Rejouer</span>
+    <div class="phone" id="p3"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag">4 · Un tome précis</span>
+    <h2>« one piece 104 » : le tome d'abord, pas la série</h2>
+    <p class="note">Un nombre en fin de requête (« 104 », « t104 », « tome 104 ») est lu comme <b>un tome</b>
+    (le parseur de tomes existe déjà). Le raccourci « Tome 104 » passe en tête, <b>VF d'abord</b>, la VO
+    dessous. Ton T.103, dans ta pile, est rappelé. Tape « one piece 999 » : on dit le dernier tome connu,
+    sans rien inventer.</p>
+    <span class="replay" data-replay="4">↺ Rejouer</span>
+    <div class="phone" id="p4"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag">5 · La fiche</span>
+    <h2>La feuille d'actions de toujours, pré-remplie</h2>
+    <p class="note">Choisir une édition revient à <b>taper son ISBN</b> : on passe par la résolution existante
+    (couverture, date, série), puis la <b>même feuille</b> qu'au scan. La catégorie est <b>proposée, un tap
+    la corrige</b>, avec un « ? » quand c'est une devinette d'éditeur (§5.5). « Corriger les autres infos »
+    ouvre la saisie manuelle pré-remplie.</p>
+    <span class="replay" data-replay="5">↺ Rejouer</span>
+    <div class="phone" id="p5"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag">6 · Déjà à moi</span>
+    <h2>« Tu l'as déjà, lu en août »</h2>
+    <p class="note">Ce que tu as déjà sort <b>en premier</b>, avec son état réel : « Lu en août », « Dans ta pile ».
+    Dans la grille des tomes, tes tomes sont marqués. Ouvrir un livre déjà lu affiche la <b>bannière actuelle</b>
+    de la feuille : « Tu l'as déjà lu, tu le relis ? ». C'est le même livre, pas un doublon.</p>
+    <span class="replay" data-replay="6">↺ Rejouer</span>
+    <div class="phone" id="p6"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag edge">7 · Fiche à la main</span>
+    <h2>Ma fiche saisie à la main retrouve son édition</h2>
+    <p class="note">Tu avais saisi « La Horde du contrevent » à la main (pas d'ISBN). La recherche te la montre,
+    et quand tu choisis une édition du même titre, on <b>demande</b> : « C'est ce livre-là ? ». Si oui, ta fiche
+    reçoit l'ISBN, l'éditeur et les pages, <b>la pile et les lectures ne bougent pas</b>. Et la BD d'Henninot
+    reste une <b>autre œuvre</b>.</p>
+    <span class="replay" data-replay="7">↺ Rejouer</span>
+    <div class="phone" id="p7"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag edge">8 · Rien trouvé</span>
+    <h2>Introuvable : on garde ce que tu as tapé</h2>
+    <p class="note">Ni l'app, ni la BnF, ni OpenLibrary : on le dit, puis on propose la <b>saisie manuelle
+    pré-remplie</b> avec la frappe (si un tome a été tapé, il va dans Série + N°). Google Books reste à un tap,
+    et la photo de couverture (#33) aussi. Rien n'échoue sèchement (§5.3).</p>
+    <span class="replay" data-replay="8">↺ Rejouer</span>
+    <div class="phone" id="p8"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag edge">9 · Panne &amp; quotas</span>
+    <h2>BnF en panne, quota Google Books atteint : le local répond toujours</h2>
+    <p class="note">Panne ≠ absence (#175) : une source qui ne répond pas passe en <b>rouge</b> au bout de
+    4 s (le délai des providers). Une bannière explique que ce que l'app connaît reste là. Quota Google Books
+    du jour atteint : bouton grisé, « revient demain ». Bascule les pannes ci-dessous.</p>
+    <span class="replay" data-replay="9">↺ Rejouer</span>
+    <div class="ctrls" data-ctrls="9">
+      <button class="ctrl on" data-flag="bnfDown">BnF en panne</button>
+      <button class="ctrl" data-flag="olDown">OpenLibrary en panne</button>
+      <button class="ctrl on" data-flag="gbQuota">Quota Google Books atteint</button>
+      <button class="ctrl" data-flag="userQuota">Trop de recherches (quota perso)</button>
+    </div>
+    <div class="phone" id="p9"></div>
+  </section>
+
+</div>
+
+<footer>
+  <h2>Décisions proposées</h2>
+  <ol>
+    <li><b>Un seul champ libre</b> (titre, auteur, série, tome : « frieren 4 »), pas de formulaire titre/auteur
+      séparé. Un nombre en fin de requête est lu comme un tome par <code>parseVolumeNumber</code>, le parseur
+      partagé. La requête est normalisée par <code>lib/search/entry-search.ts</code> (accents, œ/æ), comme la recherche
+      de la Biblio.</li>
+    <li><b>Entrée principale au Scanner</b> : « Pas de code-barres ? Cherche-le » remplace le bouton « Pas de
+      code-barres ? Saisie manuelle ». La saisie manuelle descend en pied de la recherche, toujours visible.
+      Deux passerelles : la saisie manuelle propose la recherche dès 3 lettres de titre, et la Biblio la propose
+      quand sa propre recherche ne trouve rien. La recherche est un <b>état de l'écran Scanner</b>, pas une
+      nouvelle page (le scanner reste monté, en pause, comme pour les autres étapes).</li>
+    <li><b>Trois étages, toujours dans cet ordre</b> : <i>Ta bibliothèque</i> → <i>Connu dans l'app</i>
+      (référentiel <code>series</code>, cache <code>barcode_cache</code>, GCD importé) → <i>Catalogues</i> (BnF,
+      OpenLibrary). Le local répond à la frappe (anti-rebond ~150 ms, 2 caractères). Les catalogues partent
+      après une pause de 600 ms et 3 caractères. Chaque source affiche son état (en cours, ✓ n, ne répond pas).</li>
+    <li><b>Google Books jamais à la frappe</b> : seulement au tap « Chercher plus loin », un appel par
+      recherche. Son quota de 900 appels par jour est partagé par tous les comptes et sert d'abord au scan.</li>
+    <li><b>On liste des œuvres, jamais des éditions.</b> Une œuvre = titre de série (ou titre) + auteur·ice
+      principal·e + catégorie. Deux homonymes (le roman de Damasio, la BD d'Henninot) restent deux cartes.
+      La feuille de l'œuvre range VF/VO, puis tomes (grille + « aller au tome »), intégrales et coffrets,
+      autres éditions (poche, grand format), puis fascicules (GCD, sans ISBN).</li>
+    <li><b>Ordre de tri.</b> Entre étages : biblio → app → catalogues. Entre œuvres : celles qui ont une
+      édition connue en local d'abord, puis celles dont le titre <i>commence</i> par la requête, puis par ordre
+      alphabétique. Dans une œuvre : VF avant VO, tomes par numéro, autres éditions de la plus récente à la plus
+      ancienne. Avec un tome dans la requête, le bloc « Tome N » passe devant tout le reste, sauf ta biblio.
+      Une œuvre déjà affichée ne change pas de place quand un catalogue répond : elle s'enrichit sur place.</li>
+    <li><b>Anti-doublon : même ISBN-13 = même livre.</b> À l'affichage, les sources qui renvoient le même
+      ISBN (ISBN-10 converti) fusionnent en une seule édition. Les champs suivent cette priorité : cache de l'app, puis GCD,
+      BnF, Google Books, OpenLibrary. À l'écriture, choisir une édition revient à <b>taper son ISBN</b> dans le champ
+      code du Scanner : le livre passe par <code>/api/lookup/[barcode]</code> et la vérification « déjà dans ta
+      biblio » (<code>barcode_raw</code> OU <code>isbn</code>). La garde #40 vient avec : sur une fiche déjà
+      à toi, <code>scannedCode: null</code> évite le doublon. Un fascicule GCD sans ISBN passe par
+      <code>/api/lookup/gcd/[gcdId]</code>, qui existe déjà.</li>
+    <li><b>La fiche = la feuille d'actions existante, inchangée</b> (<code>book-action-sheet.tsx</code>) :
+      titre éditable, « Catégorie (proposée — corrige si besoin) », date, « On en fait quoi ? ». On ajoute un
+      seul lien, « Corriger les autres infos », qui ouvre la saisie manuelle pré-remplie. Le « ? » de devinette
+      reprend celui de la rafale.</li>
+    <li><b>Déjà à moi</b> : un badge sur le résultat (« Lu en août », « Dans ta pile »), la marque sur la grille,
+      puis la bannière actuelle de la feuille. Une fiche saisie à la main <b>sans ISBN</b> et du même titre
+      déclenche une question, jamais une fusion automatique : « C'est ce livre-là ? ». Si oui, la fiche reçoit
+      ISBN, éditeur, pages et couverture. Lectures, possession et points restent intacts.</li>
+    <li><b>Rien trouvé</b> → saisie manuelle pré-remplie avec la frappe. Si un tome a été tapé, il va dans
+      Série + N°. La photo de couverture (#33) est proposée. Google Books reste à un tap.</li>
+    <li><b>Dégradation</b> : une source en panne ou en 429 passe en « ne répond pas » au bout du délai des
+      providers (4 s). Une bannière dit que le local répond toujours. Le quota perso dépassé affiche le message
+      existant (« Trop de recherches d'un coup… »). Quota Google Books atteint : bouton grisé, « revient demain ».</li>
+    <li><b>La wishlist</b> sera la 6ᵉ intention de la feuille, avec le proto « J'ai résisté »
+      (<code>proto-resist-price.html</code>). La recherche est sa porte naturelle : un livre entendu au podcast
+      n'est pas dans ta main, il n'a pas de code-barres à scanner.</li>
+  </ol>
+
+  <h2>Ce que ça demande</h2>
+  <table>
+    <tr><th>Étage / brique</th><th>État vérifié dans le code</th><th>À faire</th></tr>
+    <tr><td><b>Ta bibliothèque</b></td>
+      <td>Livres de l'utilisateur (RLS). Normalisation partagée <code>lib/search/entry-search.ts</code>. Colonne
+      <code>search_text</code> (unaccent) dans la vue <code>journal_entries</code>.</td>
+      <td>Un <code>ilike</code> borné sur titre + série. Pas d'appel externe, pas de quota.</td></tr>
+    <tr><td><b>Séries partagées</b></td>
+      <td><code>searchSeries</code> (<code>lib/series/actions.ts</code>) : recherche <b>par préfixe</b> sur
+      <code>series.name_normalized</code> (index btree), 8 résultats, sans quota.</td>
+      <td>Le préfixe ne trouve pas « piece » dans « One Piece » : il faut une recherche par mot (voir l'index ci-dessous).</td></tr>
+    <tr><td><b>Cache des scans</b></td>
+      <td><code>barcode_cache</code> est lisible par tout compte connecté (policy <code>using (true)</code>) et
+      porte titre, série, numéro, auteurs, éditeur, pages, couverture. <b>Pas de catégorie</b> (re-devinée
+      par éditeur). <b>Aucun index sur le titre.</b></td>
+      <td>Migration : colonne normalisée + index. Le cache ne contient que des données publiques de livres,
+      sans <code>user_id</code> : la recherche n'expose personne.</td></tr>
+    <tr><td><b>GCD local</b></td>
+      <td><code>gcd_series</code> (121 308 séries : <code>name</code>, <code>publisher</code>,
+      <code>language_id</code>, <code>year_began</code>) et <code>gcd_issues</code> (559 516 lignes, index sur
+      code-barres, ISBN, <code>gcd_id</code>, <code>(series_id, number)</code>). <b>Aucun index sur
+      <code>gcd_series.name</code></b>. L'extension <code>pg_trgm</code> n'est activée dans aucune migration (seule
+      <code>unaccent</code> l'est).</td>
+      <td>Activer <code>pg_trgm</code> + index GIN trigramme, ou colonne normalisée + btree sur le modèle de
+      <code>series</code>. <span class="warn">L'index doit survivre au rechargement mensuel</span>, qui charge
+      une copie à côté puis bascule dessus (<code>npm run gcd:load</code>) : à vérifier dans le script.
+      Temps de réponse à mesurer.</td></tr>
+    <tr><td><b>BnF SRU</b></td>
+      <td>Gratuit, sans clé, déjà branché. <code>searchSeriesFloors</code> fait déjà une requête
+      <code>bib.title all … and bib.author all …</code>, mais <code>parseBnfSearchPage</code> ne garde que les
+      tomes rattachés à une série (zone 461). Le commentaire du code note une lenteur :
+      <span class="warn">« One Piece : 3 pages, ~20 s »</span> (100 notices par page), réservé au job de nuit.</td>
+      <td>Un parseur de notices complet (titre, auteurs, éditeur, ISBN, date, zone 461) en réutilisant
+      <code>readDataFields</code>. Des pages courtes (≈ 20 notices) avec le délai de 4 s des providers. Index
+      <code>bib.anywhere</code> pour un champ libre : à vérifier. <b>Temps de réponse à mesurer avant de
+      s'engager.</b></td></tr>
+    <tr><td><b>OpenLibrary</b></td>
+      <td><code>searchEditionCovers</code> (<code>open-library.ts</code>) fait déjà <i>œuvre → éditions</i>
+      (<code>search.json</code> puis <code>/works/…/editions.json</code>), mais <b>écarte les éditions sans
+      couverture</b>. Mesuré en §5.2 : 0 sur 6 en BD française.</td>
+      <td>Une variante qui garde toutes les éditions avec ISBN. Utile surtout pour la VO et les romans.
+      <span class="warn">À valider avec §13</span> : on y a écarté « Open Library comme troisième source » d'<i>identification</i>.
+      Ici c'est un étage de recherche, et l'identification repasse par la cascade ISBN.</td></tr>
+    <tr><td><b>Google Books</b></td>
+      <td>Clé obligatoire, quota global <code>google_books_daily</code> = <b>900/jour</b> pour tous les comptes
+      (<code>consume_global_quota</code>), consommé à chaque appel HTTP. Épuisé =
+      <code>ProviderUnavailableError</code>.</td>
+      <td>Un appel <code>q=intitle:…+inauthor:…</code> au tap seulement. Proposition : un compteur séparé
+      plafonné à 100/jour pris <i>sur</i> les 900, pour que la recherche n'affame jamais le scan. Usage réel à mesurer.</td></tr>
+    <tr><td><b>Quota perso</b></td>
+      <td><code>consume_action_quota(kind)</code> : <code>lookup</code> 60/min, <code>cover_candidates</code>
+      10/min, etc. Message <code>LOOKUP_RATE_LIMIT_MESSAGE</code>.</td>
+      <td>Nouveau kind <code>catalog_search</code> (≈ 20/min, une recherche externe = une action), en
+      élargissant la contrainte <code>lookup_rate_limits_kind_check</code>. Le local ne consomme rien.</td></tr>
+    <tr><td><b>Choisir une édition</b></td>
+      <td><code>resolveScannedCode</code> via <code>/api/lookup/[barcode]</code> (quota <code>lookup</code>,
+      cache, couverture différée, garde #40). <code>resolveGcdIssue</code> via <code>/api/lookup/gcd/[gcdId]</code>.</td>
+      <td>Rien de nouveau : la recherche ne fait que produire un ISBN (ou un <code>gcd_id</code>).</td></tr>
+    <tr><td><b>Compléter une fiche à la main</b></td>
+      <td><code>lib/books/book-edit.ts</code> rend <code>barcode_raw</code> et <code>isbn</code>
+      <b>non éditables, volontairement</b>. <code>merge_books</code> transfère le code au livre conservé quand il
+      n'en a pas (#100).</td>
+      <td>« Oui, c'est lui » = créer la fiche de l'édition puis la fusionner dans la fiche à la main.
+      <span class="warn">À faire dans une seule transaction</span> (RPC dédiée), sinon une erreur au milieu laisse
+      un doublon.</td></tr>
+  </table>
+  <p style="margin-top:14px">
+    <b>Coût : 0 €.</b> BnF et OpenLibrary sont gratuits et sans clé. GCD et le cache sont déjà dans notre base.
+    Google Books reste dans son quota gratuit. Aucun nouveau service. Les deux nouveaux index restent loin de la
+    limite de stockage de Supabase gratuit (taille à mesurer). Attribution GCD inchangée (CC BY-SA, déjà créditée).
+  </p>
+</footer>
+
+<script>
+"use strict";
+
+/* ── Référentiels du proto ─────────────────────────────────────────────── */
+const CAT_ORDER = ["issue", "manga", "bd", "comics", "omnibus", "roman"];
+const CAT_LABELS = { issue: "Issue", manga: "Manga", bd: "BD", comics: "Comics", omnibus: "Omnibus", roman: "Roman" };
+const SRC_LABELS = { app: "Dans l'app", gcd: "GCD", bnf: "BnF", ol: "OpenLibrary", gb: "Google Books" };
+const SRC_VIA = { app: "le cache de l'app", gcd: "GCD (local)", bnf: "la BnF", ol: "OpenLibrary", gb: "Google Books" };
+const LOCAL_SOURCES = ["app", "gcd"];
+const PENALTY = 1; // SCORING_SCALE.unreadPurchasePenalty = −1 (lib/scoring/scale.ts)
+const TODAY = "2026-12-27";
+const LOCAL_DEBOUNCE_MS = 150;
+const CATALOG_PAUSE_MS = 600;
+const PROVIDER_TIMEOUT_MS = 4000; // PROVIDER_REQUEST_TIMEOUT_MILLISECONDS
+const LATENCY = { bnf: 1100, ol: 1800, gb: 900 };
+
+/* Les intentions — copie des libellés réels (components/scan/sheet-intents.ts) */
+const INTENTS = {
+  start: { label: "Je commence la lecture", hint: "Lance juste une lecture — n'ajoute rien à la PAL ni à la Biblio",
+    note: "Ne fait que ça : créer la lecture. Déjà dans ta PAL ou ta Biblio ? Rien d'autre ne bouge.",
+    dateLabel: "Commencé le", optional: false, cta: "Commencer la lecture", done: "Lecture commencée 📖" },
+  purchase: { label: `J'achète · −${PENALTY} pt`, hint: "Le retour de librairie — il entre dans la pile",
+    note: `−${PENALTY} point immédiat, effacé si tu le termines dans le mois.`,
+    dateLabel: "Acheté le", optional: false, cta: `Enregistrer l'achat · −${PENALTY} pt`, done: `Achat enregistré · −${PENALTY} pt` },
+  own: { label: "Je le possède déjà", hint: "L'étagère d'avant l'app — entre dans la pile",
+    note: "Aucun effet sur le score — avec une date, l'entrée alimente la courbe de PAL.",
+    dateLabel: "À moi depuis", optional: true, cta: "Ajouter à ma bibliothèque", done: "Ajouté à ta bibliothèque" },
+  own_read: { label: "Possédé, déjà lu", hint: "À moi et déjà terminé — va en Biblio, pas en PAL",
+    note: "Date connue : les points tombent dans le bilan de ce mois-là. Sans date : aucun point.",
+    dateLabel: "Terminé le", optional: true, cta: "Marquer comme lu", done: "Marqué comme lu ✓" },
+  read: { label: "Lu — emprunt", hint: "Médiathèque, prêt — je ne le possède pas",
+    note: "Aucune possession — le livre n'entre jamais dans la pile.",
+    dateLabel: "Terminé le", optional: true, cta: "Enregistrer la lecture (emprunt)", done: "Lecture enregistrée (emprunt)" },
+};
+const INTENT_ORDER = ["start", "purchase", "own", "own_read", "read"];
+
+/* Couvertures factices : 6 dégradés dérivés de la palette, choisis par hash */
+const GRADS = [
+  "linear-gradient(135deg,#f32fb6,#8c5cf6)", "linear-gradient(135deg,#8c5cf6,#2bd7f0)",
+  "linear-gradient(135deg,#2bd7f0,#3be596)", "linear-gradient(135deg,#f32fb6,#2bd7f0)",
+  "linear-gradient(135deg,#ffb63b,#f32fb6)", "linear-gradient(135deg,#3be596,#8c5cf6)",
+];
+const hash = (s) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+/* La normalisation de lib/search/entry-search.ts : œ/æ mappés, diacritiques retirés */
+const norm = (s) => String(s).toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae")
+  .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const STOP = new Set(["de", "du", "la", "le", "les", "des", "l", "d", "et", "a", "au", "aux", "un", "une", "the", "of"]);
+
+function coverHTML(seed, size, initial, isVO) {
+  return `<div class="cov ${size}" style="background:${GRADS[hash(seed) % GRADS.length]}">${esc(initial)}${isVO ? '<span class="vo">VO</span>' : ""}</div>`;
+}
+/* ISBN-13 factice mais bien formé (clé de contrôle calculée) */
+function fakeIsbn(base9, n) {
+  const d12 = base9 + String(n).padStart(3, "0");
+  let sum = 0;
+  for (let i = 0; i < 12; i++) sum += Number(d12[i]) * (i % 2 ? 3 : 1);
+  return d12 + ((10 - (sum % 10)) % 10);
+}
+const range = (n, mk) => Array.from({ length: n }, (_, i) => mk(i + 1));
+
+/* ── Le catalogue factice — œuvres et leurs éditions ───────────────────── */
+function buildCatalog() {
+  const blacksadAlbums = ["Quelque part entre les ombres", "Arctic-Nation", "Âme rouge", "L'Enfer, le silence", "Amarillo", "Alors, tout tombe (1)", "Alors, tout tombe (2)"];
+  const works = [
+    { id: "blacksad", title: "Blacksad", authors: "Juan Díaz Canales, Juanjo Guarnido", cat: "bd",
+      keys: "blacksad juan diaz canales juanjo guarnido dargaud",
+      editions: [
+        ...blacksadAlbums.map((sub, i) => ({ lang: "VF", group: "tome", tome: i + 1, sub, publisher: "Dargaud",
+          year: [2000, 2003, 2005, 2010, 2013, 2021, 2023][i], pages: [48, 48, 56, 56, 56, 64, 64][i],
+          src: i < 5 ? "gcd" : "bnf", isbn: fakeIsbn("978220504", i + 1) })),
+        { lang: "VF", group: "integrale", sub: "L'intégrale (T.1 à 5)", publisher: "Dargaud", year: 2014, pages: 288, src: "bnf", isbn: fakeIsbn("978220507", 1) },
+        { lang: "VO", group: "edition", label: "Blacksad", sub: "Recueil T.1 à 3 (anglais)", publisher: "Dark Horse", year: 2010, pages: 184, src: "ol", cat: "comics", isbn: fakeIsbn("978159582", 393) },
+        { lang: "VO", group: "edition", label: "Blacksad: They All Fall Down", sub: "Part One (anglais)", publisher: "Dark Horse", year: 2022, pages: 64, src: "gb", cat: "comics", isbn: fakeIsbn("978150672", 104) },
+      ] },
+    { id: "frieren", title: "Frieren", authors: "Kanehito Yamada, Tsukasa Abe", cat: "manga",
+      keys: "frieren kanehito yamada tsukasa abe sousou ki oon",
+      editions: [
+        ...range(14, (t) => ({ lang: "VF", group: "tome", tome: t, publisher: "Ki-oon", year: 2021 + Math.floor((t - 1) / 3.2), pages: 192, src: t <= 8 ? "app" : "bnf", isbn: fakeIsbn("979103270", t) })),
+        ...range(12, (t) => ({ lang: "VO", group: "tome", tome: t, label: "Frieren: Beyond Journey's End", publisher: "Viz Media", year: 2021 + Math.floor((t - 1) / 3), pages: 192, src: "ol", isbn: fakeIsbn("978197472", t) })),
+      ] },
+    { id: "horde", title: "La Horde du Contrevent", authors: "Alain Damasio", cat: "roman",
+      keys: "la horde du contrevent alain damasio la volte folio",
+      editions: [
+        { lang: "VF", group: "edition", sub: "Poche", publisher: "Folio SF", year: 2007, pages: 736, src: "app", isbn: fakeIsbn("978207034", 693) },
+        { lang: "VF", group: "edition", sub: "Grand format", publisher: "La Volte", year: 2004, pages: 528, src: "bnf", isbn: fakeIsbn("978291451", 200) },
+      ] },
+    { id: "horde-bd", title: "La Horde du Contrevent", authors: "Éric Henninot, d'après Alain Damasio", cat: "bd",
+      keys: "la horde du contrevent eric henninot alain damasio delcourt",
+      editions: range(4, (t) => ({ lang: "VF", group: "tome", tome: t, publisher: "Delcourt", year: [2017, 2019, 2021, 2023][t - 1], pages: 56, src: "bnf", isbn: fakeIsbn("978241302", t) })) },
+    { id: "onepiece", title: "One Piece", authors: "Eiichirō Oda", cat: "manga",
+      keys: "one piece eiichiro oda glenat",
+      editions: [
+        ...range(109, (t) => ({ lang: "VF", group: "tome", tome: t, publisher: "Glénat", year: 2000 + Math.round((t - 1) * 23 / 103), pages: 208, src: t <= 60 || (t >= 100 && t <= 105) ? "app" : "bnf", isbn: fakeIsbn("978272342", t) })),
+        ...range(107, (t) => ({ lang: "VO", group: "tome", tome: t, label: "One Piece (anglais)", publisher: "Viz Media", year: 2003 + Math.round((t - 1) * 21 / 106), pages: 200, src: "ol", isbn: fakeIsbn("978142151", t) })),
+      ] },
+    { id: "watchmen", title: "Watchmen", authors: "Alan Moore, Dave Gibbons", cat: "comics",
+      keys: "watchmen alan moore dave gibbons urban dc",
+      editions: [
+        { lang: "VF", group: "edition", sub: "Édition intégrale", publisher: "Urban Comics", year: 2012, pages: 448, src: "app", isbn: fakeIsbn("978236577", 47) },
+        { lang: "VO", group: "integrale", label: "Absolute Watchmen", sub: "Grand format relié", publisher: "DC Comics", year: 2005, pages: 464, src: "ol", cat: "omnibus", isbn: fakeIsbn("978140120", 713) },
+        { lang: "VO", group: "edition", label: "Watchmen", sub: "Trade paperback", publisher: "DC Comics", year: 2019, pages: 416, src: "gb", cat: "comics", isbn: fakeIsbn("978140129", 245) },
+        ...range(12, (t) => ({ lang: "VO", group: "issue", tome: t, label: "Watchmen", sub: `Fascicule #${t}`, publisher: "DC Comics", year: t <= 4 ? 1986 : 1987, pages: 32, src: "gcd", cat: "issue", gcdId: 40200 + t })),
+      ] },
+  ];
+  for (const w of works) w.editions.forEach((e, i) => { e.id = `${w.id}-${i}`; e.workId = w.id; });
+  const byTome = (wid, lang, t) => works.find((w) => w.id === wid).editions.find((e) => e.lang === lang && e.tome === t);
+  // Ma bibliothèque (factice)
+  byTome("blacksad", "VF", 1).mine = { state: "read", label: "Lu en août" };
+  byTome("blacksad", "VF", 2).mine = { state: "pile", label: "Dans ta pile" };
+  byTome("frieren", "VF", 1).mine = { state: "read", label: "Lu en juin" };
+  byTome("frieren", "VF", 2).mine = { state: "read", label: "Lu en juillet" };
+  byTome("frieren", "VF", 3).mine = { state: "read", label: "Lu en septembre" };
+  byTome("onepiece", "VF", 103).mine = { state: "pile", label: "Dans ta pile" };
+  const manual = [{ id: "manual-horde", workId: "horde", title: "La Horde du contrevent", authors: "Damasio", state: "pile", label: "Dans ta pile" }];
+  return { works, manual };
+}
+
+/* ── La requête ─────────────────────────────────────────────────────────── */
+function parseQuery(raw) {
+  const words = norm(raw).split(" ").filter(Boolean);
+  let tome = null;
+  const last = words[words.length - 1] || "";
+  if (words.length > 1 && /^\d{1,4}$/.test(last)) { tome = Number(last); words.pop(); }
+  else if (words.length > 1 && /^t\d{1,4}$/.test(last)) { tome = Number(last.slice(1)); words.pop(); }
+  if (tome !== null && ["t", "tome", "vol", "volume", "n", "no"].includes(words[words.length - 1])) words.pop();
+  const meaningful = words.filter((w) => !STOP.has(w));
+  return { raw: raw.trim(), words: meaningful.length ? meaningful : words, tome, length: norm(raw).length };
+}
+function workMatches(w, p) {
+  if (!p.words.length) return false;
+  const hay = norm(`${w.title} ${w.authors} ${w.keys}`).split(" ");
+  return p.words.every((x) => hay.some((h) => h.startsWith(x)));
+}
+const editionTitle = (e, w) => e.group === "tome" ? `${e.label || w.title} T.${e.tome}` : e.group === "issue" ? `${e.label} #${e.tome}` : (e.label || w.title);
+const editionMeta = (e) => [e.sub && e.group === "tome" ? e.sub : null, e.group !== "tome" && e.sub ? e.sub : null, e.publisher, e.year].filter(Boolean).join(" · ");
+const editionCat = (e, w) => e.cat || w.cat;
+const isGuess = (e) => e.src !== "gcd"; // GCD porte un vrai type ; ailleurs, c'est l'éditeur qui parle (§5.5)
+
+/* ── Un cadran ─────────────────────────────────────────────────────────── */
+function createPhone(root, preset) {
+  const data = buildCatalog();
+  const flags = Object.assign({ bnfDown: false, olDown: false, gbQuota: false, userQuota: false }, preset.flags || {});
+  const st = {
+    base: preset.base || "scan", view: "base", q: "", p: parseQuery(""),
+    arrived: new Set(), loading: new Set(), failed: {}, scheduled: false,
+    timers: [], localTimer: null, prevWorkIds: new Set(),
+    work: null, lang: "VF", fiche: null, manual: null, mergeAsked: new Set(),
+  };
+
+  root.innerHTML = `
+    <div class="screen" data-base></div>
+    <div class="panel" data-search hidden></div>
+    <div class="panel" data-fiche hidden></div>
+    <div class="panel" data-manual hidden></div>
+    <div class="tabbar" data-tabbar></div>
+    <div class="backdrop" data-close-sheet></div>
+    <div class="sheet" data-sheet></div>
+    <div class="toast" data-toast></div>`;
+  const $ = (sel) => root.querySelector(sel);
+
+  function toast(msg) {
+    const t = $("[data-toast]");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(t._h);
+    t._h = setTimeout(() => t.classList.remove("show"), 2800);
+  }
+  function renderTabbar() {
+    const active = st.base === "biblio" && st.view === "base" ? "biblio" : "scan";
+    const tab = (k, ic, lbl) => `<button class="tb${active === k ? " on" : ""}" data-tab="${k}"><span class="ic">${ic}</span>${lbl}<span class="bar"></span></button>`;
+    $("[data-tabbar]").innerHTML = tab("journal", "📖", "Journal") + tab("biblio", "📚", "Biblio")
+      + `<button class="tb fab" data-tab="scan"><span class="ic">▣</span>Scanner</button>`
+      + tab("bilan", "📊", "Bilan") + tab("profil", "👤", "Profil");
+  }
+  function show(view) {
+    st.view = view;
+    $("[data-search]").hidden = view !== "search";
+    $("[data-fiche]").hidden = view !== "fiche";
+    $("[data-manual]").hidden = view !== "manual";
+    renderTabbar();
+  }
+
+  /* ── Les fonds : Scanner, saisie manuelle, Biblio ── */
+  function renderBase() {
+    const el = $("[data-base]");
+    if (st.base === "scan") {
+      el.innerHTML = `
+        <div class="apptitle">Scanner <span class="g">un bouquin</span></div>
+        <div class="subtitle">Vise le code-barres, le reste suit.</div>
+        <div class="vf"><div class="laser"></div><div class="vfhint">Caméra (factice)</div></div>
+        <div class="codeform"><input inputmode="numeric" placeholder="Ou tape le code-barres…" aria-label="Code-barres"><span class="go">Chercher</span></div>
+        <div class="stack">
+          <button class="entrybtn" data-open-search>
+            <span class="em">🔎</span>
+            <span class="tx">Pas de code-barres ? Cherche-le<small>Par titre, auteur ou série — « frieren 4 »</small></span>
+            <span class="newtag">nouveau</span>
+          </button>
+          <button class="btn ghost block" data-noop="Mode rafale — inchangé">Scanner une étagère (rafale)</button>
+        </div>`;
+    } else if (st.base === "manual") {
+      el.innerHTML = `
+        <div class="apptitle">Saisie manuelle</div>
+        <label class="field"><span class="flbl">Titre *</span><input class="finput" data-manual-base-title placeholder="ex. frieren"></label>
+        <div data-suggest></div>
+        <div class="field fpair"><label><span class="flbl">Série</span><input class="finput"></label><label><span class="flbl">N°</span><input class="finput"></label></div>
+        <div class="field fpair2"><label><span class="flbl">Auteur·ice·s</span><input class="finput"></label><label><span class="flbl">Éditeur</span><input class="finput"></label></div>
+        <label class="field" style="display:block;width:120px"><span class="flbl">Pages</span><input class="finput" type="number"></label>
+        <p class="guessnote" style="margin-top:14px">Tape un titre : dès 3 lettres, l'app propose d'aller le chercher au lieu de tout remplir.</p>`;
+    } else {
+      el.innerHTML = `
+        <div class="apptitle">Bibliothèque</div>
+        <div class="seg"><button class="on">Pile (PAL)</button><button>Tous</button><button>Séries</button></div>
+        <input class="libsearch" type="search" data-lib-search placeholder="Rechercher…" aria-label="Rechercher dans la bibliothèque">
+        <ul class="rows" data-lib-rows style="margin-top:12px"></ul>`;
+      renderLibRows("");
+    }
+    renderTabbar();
+  }
+  function myBooks() {
+    const out = [];
+    for (const w of data.works) for (const e of w.editions) if (e.mine) out.push({ title: editionTitle(e, w), meta: `${e.publisher} · ${CAT_LABELS[editionCat(e, w)]}`, mine: e.mine, seed: e.isbn || e.id });
+    for (const m of data.manual) out.push({ title: m.title, meta: "Saisi à la main · Roman", mine: m, seed: m.id });
+    return out;
+  }
+  function renderLibRows(q) {
+    const box = $("[data-lib-rows]");
+    if (!box) return;
+    const n = norm(q);
+    const rows = myBooks().filter((b) => !n || norm(b.title).includes(n));
+    if (rows.length === 0) {
+      box.innerHTML = `<li class="bridge"><p>Rien dans ta bibliothèque pour <b>« ${esc(q)} »</b>.</p>
+        <button class="btn grad" data-open-search="${esc(q)}">Le chercher dans les catalogues →</button></li>`;
+      return;
+    }
+    box.innerHTML = rows.map((b) => `<li class="row">${coverHTML(b.seed, "s", b.title[0])}<div class="mid"><div class="title">${esc(b.title)}</div><div class="meta">${esc(b.meta)}</div></div><span class="badge ${b.mine.state === "read" ? "read" : "pile"}">${esc(b.mine.label)}</span></li>`).join("")
+      + (n.length >= 3 ? `<li class="bridge" style="margin-top:4px"><p>Pas celui que tu cherches ?</p><button class="btn ghost sm" data-open-search="${esc(q)}">Chercher « ${esc(q)} » dans les catalogues →</button></li>` : "");
+  }
+
+  /* ── La recherche ── */
+  function openSearch(q) {
+    show("search");
+    const panel = $("[data-search]");
+    panel.innerHTML = `
+      <div class="backline"><button class="backbtn" data-back-base>‹ Retour</button></div>
+      <div class="apptitle" style="margin-bottom:10px">Chercher <span class="g">un livre</span></div>
+      <div class="sbox"><span class="lens">🔎</span>
+        <input data-q type="search" enterkeyhint="search" autocomplete="off" placeholder="Titre, auteur, série… « frieren 4 »" aria-label="Titre, auteur ou série">
+        <button class="clr" data-clear aria-label="Effacer">✕</button></div>
+      <div class="demo"><span class="dl">Pour la démo</span>
+        ${["blacksad canales", "frieren 4", "la horde du contrevent", "one piece 104", "watchmen", "les enfants de la nuit verte"].map((d) => `<button data-demo="${esc(d)}">${esc(d)}</button>`).join("")}</div>
+      <div data-results></div>`;
+    const input = $("[data-q]");
+    input.value = q || "";
+    setQuery(input.value, { immediate: true });
+  }
+  function clearTimers() { st.timers.forEach(clearTimeout); st.timers = []; clearTimeout(st.localTimer); }
+  function setQuery(q, opts = {}) {
+    clearTimers();
+    st.q = q;
+    st.p = parseQuery(q);
+    st.arrived = new Set(LOCAL_SOURCES);
+    st.loading = new Set();
+    st.failed = {};
+    st.scheduled = false;
+    st.prevWorkIds = new Set();
+    const runLocal = () => {
+      render();
+      if (st.p.length < 3) return;
+      if (flags.userQuota) { st.failed.user = true; render(); return; }
+      st.scheduled = true;
+      render();
+      st.timers.push(setTimeout(() => {
+        for (const s of ["bnf", "ol"]) {
+          st.loading.add(s);
+          const down = flags[s + "Down"];
+          st.timers.push(setTimeout(() => {
+            st.loading.delete(s);
+            if (down) st.failed[s] = "down"; else st.arrived.add(s);
+            render();
+          }, down ? PROVIDER_TIMEOUT_MS : LATENCY[s]));
+        }
+        render();
+      }, CATALOG_PAUSE_MS));
+    };
+    if (opts.immediate) runLocal(); else st.localTimer = setTimeout(runLocal, LOCAL_DEBOUNCE_MS);
+  }
+  function requestGoogleBooks() {
+    if (flags.gbQuota) { st.failed.gb = "quota"; render(); return; }
+    st.loading.add("gb");
+    render();
+    st.timers.push(setTimeout(() => { st.loading.delete("gb"); st.arrived.add("gb"); render(); }, LATENCY.gb));
+  }
+  const pending = (src) => st.loading.has(src) || (src !== "gb" && st.scheduled && !st.arrived.has(src) && !st.failed[src]);
+  const visible = (w) => w.editions.filter((e) => st.arrived.has(e.src));
+
+  function summary(eds) {
+    const parts = [];
+    for (const lang of ["VF", "VO"]) {
+      const l = eds.filter((e) => e.lang === lang);
+      if (!l.length) continue;
+      const tomes = l.filter((e) => e.group === "tome").length;
+      const integ = l.filter((e) => e.group === "integrale").length;
+      const other = l.filter((e) => e.group === "edition").length;
+      const issues = l.filter((e) => e.group === "issue").length;
+      const bits = [];
+      if (tomes) bits.push(tomes === 1 ? "1 tome" : `${tomes} tomes`);
+      if (integ) bits.push(integ === 1 ? "1 intégrale" : `${integ} intégrales`);
+      if (other) bits.push(other === 1 ? "1 édition" : `${other} éditions`);
+      if (issues) bits.push(`${issues} fascicules`);
+      parts.push(`${lang} : ${bits.join(", ")}`);
+    }
+    return parts.join(" · ");
+  }
+
+  function srcChip(key, label) {
+    if (key === "user") return "";
+    if (st.failed[key] === "down") return `<span class="src ko">✕ ${label} ne répond pas</span>`;
+    if (st.failed[key] === "quota") return `<span class="src quota">⏸ ${label} · quota du jour</span>`;
+    if (st.loading.has(key) || (key !== "gb" && pending(key))) return `<span class="src wait"><span class="spin"></span>${label}</span>`;
+    if (st.arrived.has(key)) {
+      const n = data.works.filter((w) => workMatches(w, st.p)).reduce((acc, w) => acc + w.editions.filter((e) => e.src === key).length, 0);
+      return `<span class="src ok">✓ ${label}${n ? " " + n : ""}</span>`;
+    }
+    if (key === "gb") return `<span class="src">${label} · au tap</span>`;
+    if (flags.userQuota && st.failed.user) return `<span class="src quota">⏸ ${label}</span>`;
+    return `<span class="src">${label}</span>`;
+  }
+
+  function render() {
+    const box = $("[data-results]");
+    if (!box) return;
+    const p = st.p;
+    if (p.length < 2) {
+      box.innerHTML = `<div class="emptybox"><div class="big">📚</div><h5>Un titre, un auteur, une série…</h5>
+        <p>Ajoute un tome en fin de recherche pour aller droit au but : « one piece 104 ».<br>Ce que tu possèdes déjà sort toujours en premier.</p></div>
+        <div class="foot"><button class="linkbtn" data-manual-from-query>Je préfère le saisir à la main</button></div>`;
+      return;
+    }
+    const works = data.works.filter((w) => workMatches(w, p));
+    let html = "";
+    if (p.tome !== null) html += `<div class="parsed">Lu comme : <b>« ${esc(p.words.join(" "))} »</b> · <b>tome ${p.tome}</b></div>`;
+    html += `<div class="srcs"><span class="src ok">✓ Ta biblio</span><span class="src ok">✓ Dans l'app</span>${srcChip("bnf", "BnF")}${srcChip("ol", "OpenLibrary")}${srcChip("gb", "Google Books")}</div>`;
+    if (st.failed.user) {
+      html += `<div class="banner" style="margin-top:12px">Trop de recherches d'un coup — attends une minute et réessaie. En attendant, voici ce que l'app connaît déjà.</div>`;
+    } else if (st.failed.bnf || st.failed.ol) {
+      const who = [st.failed.bnf && "La BnF", st.failed.ol && "OpenLibrary"].filter(Boolean).join(" et ");
+      html += `<div class="banner" style="margin-top:12px">${who} ne ${st.failed.bnf && st.failed.ol ? "répondent" : "répond"} pas pour l'instant. Voici ce que l'app connaît déjà, et ça revient tout seul à la prochaine recherche.</div>`;
+    }
+
+    // 1 · Ta bibliothèque
+    const mineRows = [];
+    for (const w of works) for (const e of w.editions) {
+      if (!e.mine) continue;
+      if (p.tome !== null && e.tome !== p.tome && e.tome !== p.tome - 1) continue;
+      mineRows.push({ e, w });
+    }
+    const manualRows = data.manual.filter((m) => p.words.every((x) => norm(m.title + " " + m.authors).split(" ").some((h) => h.startsWith(x))));
+    if (mineRows.length || manualRows.length) {
+      html += `<div class="sec"><div class="sechead"><h4>Dans ta bibliothèque</h4><span class="n">${mineRows.length + manualRows.length}</span></div><ul class="rows">`;
+      for (const { e, w } of mineRows) {
+        html += `<li><button class="row" data-ed="${e.id}">${coverHTML(e.isbn || e.id, "s", editionTitle(e, w)[0], e.lang === "VO")}
+          <div class="mid"><div class="title">${esc(editionTitle(e, w))}</div><div class="meta">${esc(editionMeta(e))}</div></div>
+          <span class="badge ${e.mine.state === "read" ? "read" : "pile"}">${esc(e.mine.label)}</span></button></li>`;
+      }
+      for (const m of manualRows) {
+        html += `<li><div class="row">${coverHTML(m.id, "s", m.title[0])}
+          <div class="mid"><div class="title">${esc(m.title)}</div><div class="meta">Saisi à la main · sans ISBN</div>
+          <div class="meta2">Choisis son édition plus bas pour la compléter ↓</div></div>
+          <span class="badge pile">${esc(m.label)}</span></div></li>`;
+      }
+      html += `</ul></div>`;
+    }
+
+    // 2 · Le tome demandé
+    if (p.tome !== null) {
+      const tomeWorks = works.filter((w) => w.editions.some((e) => e.group === "tome"));
+      if (tomeWorks.length) {
+        html += `<div class="sec"><div class="sechead"><h4>Le tome ${p.tome}</h4></div><ul class="rows">`;
+        for (const w of tomeWorks) {
+          const hits = w.editions.filter((e) => e.group === "tome" && e.tome === p.tome).sort((a, b) => (a.lang === "VF" ? 0 : 1) - (b.lang === "VF" ? 0 : 1));
+          const shown = hits.filter((e) => st.arrived.has(e.src));
+          shown.forEach((e, i) => {
+            html += `<li><button class="row${i === 0 ? " best" : ""}" data-ed="${e.id}">${coverHTML(e.isbn, "s", w.title[0], e.lang === "VO")}
+              <div class="mid"><div class="title">${esc(editionTitle(e, w))}</div><div class="meta"><span class="badge lang">${e.lang}</span> ${esc(e.publisher)} · ${e.year} · ${e.pages} p.</div></div>
+              ${e.mine ? `<span class="badge ${e.mine.state === "read" ? "read" : "pile"}">${esc(e.mine.label)}</span>` : '<span class="chev">›</span>'}</button></li>`;
+          });
+          const waiting = hits.filter((e) => !st.arrived.has(e.src) && pending(e.src));
+          if (waiting.length) {
+            html += `<li class="skel"><div class="sc shimmer"></div><div style="flex:1"><div class="sl shimmer" style="width:70%"></div><div class="st">On cherche le T.${p.tome} chez ${[...new Set(waiting.map((e) => SRC_LABELS[e.src]))].join(" et ")}…</div></div></li>`;
+          }
+          if (!hits.length) {
+            const vf = visible(w).filter((e) => e.group === "tome" && e.lang === "VF");
+            const max = vf.length ? Math.max(...vf.map((e) => e.tome)) : null;
+            html += `<li class="banner info" style="margin:0">Pas de tome ${p.tome} connu pour <b>${esc(w.title)}</b>${max ? `, le dernier connu en VF est le T.${max}` : ""}. Pas encore paru ? Tu peux le saisir à la main.</li>`;
+          }
+        }
+        html += `</ul></div>`;
+      }
+    }
+
+    // 3 · Les œuvres
+    const shownWorks = works.filter((w) => visible(w).length > 0);
+    shownWorks.sort((a, b) => {
+      const la = visible(a).some((e) => LOCAL_SOURCES.includes(e.src)) ? 0 : 1;
+      const lb = visible(b).some((e) => LOCAL_SOURCES.includes(e.src)) ? 0 : 1;
+      if (la !== lb) return la - lb;
+      const q = p.words.join(" ");
+      const sa = norm(a.title).startsWith(q) ? 0 : 1, sb = norm(b.title).startsWith(q) ? 0 : 1;
+      if (sa !== sb) return sa - sb;
+      return a.title.localeCompare(b.title);
+    });
+    // Stabilité : une œuvre déjà affichée garde sa place, les nouvelles s'ajoutent dessous
+    const order = [...shownWorks.filter((w) => st.prevWorkIds.has(w.id)), ...shownWorks.filter((w) => !st.prevWorkIds.has(w.id))];
+    if (order.length) {
+      html += `<div class="sec"><div class="sechead"><h4>${p.tome !== null ? "Les séries" : "Œuvres"}</h4><span class="n">${order.length}</span></div><ul class="rows">`;
+      for (const w of order) {
+        const eds = visible(w);
+        const srcs = [...new Set(eds.map((e) => e.src))];
+        const fresh = !st.prevWorkIds.has(w.id) && st.prevWorkIds.size > 0;
+        html += `<li><button class="row${fresh ? " fresh" : ""}" data-work="${w.id}">${coverHTML(w.id, "m", w.title[0])}
+          <div class="mid"><div class="title">${esc(w.title)}</div><div class="meta">${esc(w.authors)}</div>
+          <div class="meta2"><span class="badge cat">${CAT_LABELS[w.cat]}</span> ${esc(summary(eds))}</div>
+          <div class="meta2" style="margin-top:4px"><span class="dots">${srcs.map((s) => `<span class="dot">${SRC_LABELS[s]}</span>`).join("")}</span></div></div>
+          <span class="chev">›</span></button></li>`;
+      }
+      html += `</ul></div>`;
+    }
+    const catalogPending = pending("bnf") || pending("ol") || st.loading.has("gb");
+    if (catalogPending && order.length < 2) {
+      html += `<div class="sec"><div class="sechead"><h4>Catalogues</h4></div><ul class="rows">
+        <li class="skel"><div class="sc shimmer"></div><div style="flex:1"><div class="sl shimmer" style="width:62%"></div><div class="sl shimmer" style="width:40%"></div></div></li>
+        <li class="skel"><div class="sc shimmer"></div><div style="flex:1"><div class="sl shimmer" style="width:54%"></div><div class="sl shimmer" style="width:34%"></div></div></li></ul></div>`;
+    }
+    st.prevWorkIds = new Set(order.map((w) => w.id));
+
+    // Rien du tout
+    const nothing = !order.length && !mineRows.length && !manualRows.length && !catalogPending && p.length >= 3 && !st.failed.user;
+    if (nothing) {
+      html += `<div class="emptybox"><div class="big">🕳️</div><h5>Rien trouvé pour « ${esc(p.raw)} »</h5>
+        <p>Ni l'app, ni la BnF, ni OpenLibrary ne le connaissent${st.arrived.has("gb") ? ", Google Books non plus" : ""}. Petit éditeur, autoédition, titre approximatif ? Saisis-le : on garde ce que tu as tapé.</p></div>`;
+    }
+
+    // Le pied — toujours là
+    const gbDone = st.arrived.has("gb");
+    let gbBtn = "";
+    if (st.failed.gb === "quota") gbBtn = `<button class="btn ghost block" disabled>Chercher plus loin · Google Books</button><p class="why amber">Quota Google Books du jour atteint : il est partagé par tous, il revient demain.</p>`;
+    else if (st.loading.has("gb")) gbBtn = `<button class="btn ghost block" disabled><span class="spin"></span> Google Books cherche…</button>`;
+    else if (!gbDone && p.length >= 3 && !st.failed.user) gbBtn = `<button class="btn ghost block" data-gb>Chercher plus loin · Google Books</button><p class="why">Un appel, seulement quand tu le demandes : son quota sert d'abord au scan.</p>`;
+    html += `<div class="foot">${gbBtn}
+      <button class="btn ${nothing ? "grad" : "ghost"} block" data-manual-from-query>✍️ ${nothing ? "Le saisir à la main" : "Pas trouvé ? Saisie manuelle"}</button></div>`;
+    box.innerHTML = html;
+    if (st.work) renderSheet(); // la feuille ouverte se remplit quand un catalogue répond
+  }
+
+  /* ── La feuille d'une œuvre ── */
+  function openWork(id) {
+    st.work = data.works.find((w) => w.id === id);
+    const langs = new Set(st.work.editions.map((e) => e.lang));
+    st.lang = langs.has("VF") ? "VF" : "VO";
+    root.classList.add("sheet-open");
+    renderSheet();
+    $("[data-sheet]").scrollTop = 0;
+  }
+  function closeSheet() { root.classList.remove("sheet-open"); st.work = null; }
+  function renderSheet() {
+    const w = st.work;
+    const all = w.editions.filter((e) => e.lang === st.lang);
+    const langs = ["VF", "VO"].filter((l) => w.editions.some((e) => e.lang === l));
+    const countVisible = (l) => w.editions.filter((e) => e.lang === l && st.arrived.has(e.src)).length;
+    let html = `<div class="grip"></div>
+      <div class="whead">${coverHTML(w.id, "m", w.title[0])}<div style="min-width:0"><h3>${esc(w.title)}</h3><div class="wa">${esc(w.authors)}</div>
+      <div class="wb"><span class="badge cat">${CAT_LABELS[w.cat]}</span></div></div><button class="x" data-close-sheet aria-label="Fermer">✕</button></div>`;
+    if (langs.length > 1) html += `<div class="seg">${langs.map((l) => `<button data-lang="${l}" class="${l === st.lang ? "on" : ""}">${l === "VF" ? "VF" : "VO"} (${countVisible(l)})</button>`).join("")}</div>`;
+    const tomes = all.filter((e) => e.group === "tome");
+    if (tomes.length) {
+      const voLabel = st.lang === "VO" && tomes[0].label ? ` · ${tomes[0].label}` : "";
+      const known = tomes.filter((e) => st.arrived.has(e.src)).length;
+      html += `<div class="glabel"><h4>Tomes${esc(voLabel)}</h4><span class="gsub">${known} connus · ${esc(tomes[0].publisher)}</span></div>`;
+      if (tomes.length > 18) html += `<div class="jump"><label for="jump-${root.id}">Aller au tome</label><input id="jump-${root.id}" data-jump type="number" min="1" inputmode="numeric" placeholder="n°"></div>`;
+      html += `<div class="tgrid">${tomes.map((e) => {
+        const has = st.arrived.has(e.src);
+        const ko = !has && st.failed[e.src];
+        const cls = !has ? (ko ? "ko" : "unk") : e.mine ? e.mine.state : "";
+        const lbl = !has ? (ko ? "✕" : (pending(e.src) ? "…" : e.tome)) : e.tome;
+        return `<button class="tile ${cls}" data-ed="${e.id}" data-tome="${e.tome}" title="${has ? esc(editionTitle(e, w)) : esc(SRC_LABELS[e.src]) + (ko ? " ne répond pas" : " en route")}">${lbl}</button>`;
+      }).join("")}</div>
+      <div class="legend"><span class="g">✓</span> lu · <span class="m">●</span> dans ta pile · <b>…</b> en route${tomes.some((e) => !st.arrived.has(e.src) && !pending(e.src) && !st.failed[e.src]) ? " · pointillé : source pas encore interrogée" : ""}${tomes.some((e) => st.failed[e.src]) ? " · ✕ source qui ne répond pas" : ""}</div>`;
+    }
+    const groups = [["integrale", "Intégrales & coffrets"], ["edition", "Éditions"], ["issue", "Fascicules (GCD, sans ISBN)"]];
+    for (const [g, label] of groups) {
+      const eds = all.filter((e) => e.group === g);
+      if (!eds.length) continue;
+      const vis = eds.filter((e) => st.arrived.has(e.src)).sort((a, b) => g === "issue" ? a.tome - b.tome : b.year - a.year);
+      const hidden = eds.length - vis.length;
+      html += `<div class="glabel"><h4>${label}</h4><span class="gsub">${vis.length}</span></div><ul class="rows">`;
+      for (const e of vis.slice(0, g === "issue" ? 4 : 10)) {
+        html += `<li><button class="row" data-ed="${e.id}">${coverHTML(e.isbn || e.id, "s", editionTitle(e, w)[0], e.lang === "VO")}
+          <div class="mid"><div class="title">${esc(editionTitle(e, w))}</div><div class="meta">${esc(editionMeta(e))} · ${e.pages} p.</div>
+          <div class="meta2"><span class="dot">${SRC_LABELS[e.src]}</span> ${e.isbn ? "ISBN " + e.isbn : "GCD n°" + e.gcdId}</div></div>
+          ${e.mine ? `<span class="badge ${e.mine.state === "read" ? "read" : "pile"}">${esc(e.mine.label)}</span>` : '<span class="chev">›</span>'}</button></li>`;
+      }
+      if (g === "issue" && vis.length > 4) html += `<li class="legend">+ ${vis.length - 4} fascicules : même règle, un tap = la fiche.</li>`;
+      if (hidden) {
+        const srcs = [...new Set(eds.filter((e) => !st.arrived.has(e.src)).map((e) => e.src))];
+        const msg = srcs.map((s) => st.failed[s] ? `${SRC_LABELS[s]} ne répond pas` : s === "gb" ? `Google Books en a peut-être d'autres (au tap)` : `${SRC_LABELS[s]} en route`).join(" · ");
+        html += `<li class="legend">${hidden} de plus attendu${hidden > 1 ? "s" : ""} : ${esc(msg)}</li>`;
+      }
+      html += `</ul>`;
+    }
+    html += `<div class="foot"><button class="linkbtn" data-manual-from-work>Une édition manque ? La saisir à la main (pré-remplie)</button></div>`;
+    $("[data-sheet]").innerHTML = html;
+  }
+
+  /* ── La fiche (feuille d'actions) ── */
+  function findEdition(id) {
+    for (const w of data.works) { const e = w.editions.find((x) => x.id === id); if (e) return { e, w }; }
+    return null;
+  }
+  function openFiche(e, w, fromManual) {
+    const merge = data.manual.find((m) => m.workId === w.id && !st.mergeAsked.has(m.id));
+    st.fiche = {
+      e, w, manualInput: fromManual || null,
+      title: fromManual ? fromManual.title : editionTitle(e, w),
+      cat: fromManual ? fromManual.cat : editionCat(e, w),
+      guess: fromManual ? false : isGuess(e),
+      intent: "start", dateUnknown: false, date: TODAY,
+      merge: !fromManual && merge ? merge : null,
+    };
+    closeSheet();
+    show("fiche");
+    renderFiche();
+    $("[data-fiche]").scrollTop = 0;
+  }
+  function renderFiche() {
+    const f = st.fiche, e = f.e, w = f.w, m = f.manualInput;
+    const cfg = INTENTS[f.intent];
+    const series = m ? m.series : e.group === "tome" || e.group === "issue" ? (e.label || w.title) : null;
+    const number = m ? m.number : e.group === "tome" || e.group === "issue" ? e.tome : null;
+    const subtitle = [series && number ? `${series} #${number}` : series, m ? m.publisher : e.publisher].filter(Boolean).join(" · ");
+    const pages = m ? m.pages : e.pages;
+    const authors = m ? m.authors : w.authors;
+    let html = `<div class="backline"><button class="backbtn" data-back-search>‹ Retour aux résultats</button></div>`;
+    if (f.merge) {
+      html += `<div class="banner">Tu as déjà <b>« ${esc(f.merge.title)} »</b> dans ta pile, saisi à la main, sans ISBN. <b>C'est ce livre-là ?</b>
+        <div class="bacts"><button class="btn grad" data-merge-yes>Oui, compléter ma fiche</button><button class="btn ghost" data-merge-no>Non, un autre</button></div></div>`;
+    } else if (e && e.mine) {
+      html += `<div class="banner">${e.mine.state === "read" ? "Tu l'as déjà lu — tu le relis ?" : "Déjà dans ta bibliothèque — tes infos sont pré-remplies."}</div>`;
+    }
+    html += `<div class="card fcard">${m ? coverHTML("manual", "l", (m.title || "?")[0]) : coverHTML(e.isbn || e.id, "l", w.title[0], e.lang === "VO")}
+      <div class="ft"><input class="tinput" data-ftitle value="${esc(f.title)}" aria-label="Titre">
+      <p>${esc(subtitle)}</p>${pages ? `<p>${pages} pages</p>` : ""}${authors ? `<p>${esc(authors)}</p>` : ""}
+      <p class="mono">${m ? (m.isbn ? m.isbn + " · corrigé à la main" : "Saisie manuelle · sans code") : e.isbn ? `${e.isbn} · trouvé via ${SRC_VIA[e.src]}` : `GCD n°${e.gcdId} · fascicule, pas d'ISBN`}</p></div></div>
+      ${m ? "" : `<button class="linkbtn" data-correct>Corriger les autres infos (série, n°, auteurs, pages…)</button>`}
+      <div class="legend2">Catégorie (proposée — corrige si besoin)</div>
+      <div class="catpick">${CAT_ORDER.map((c) => `<button data-cat="${c}" class="${c === f.cat ? "on" + (f.guess ? " guess" : "") : ""}">${CAT_LABELS[c]}</button>`).join("")}</div>
+      ${f.guess ? `<p class="guessnote"><b>?</b> devinée d'après l'éditeur (${esc(e.publisher)}) : un tap la corrige.</p>` : ""}
+      <label class="daterow"><span>${cfg.dateLabel}${cfg.optional ? " <i>(facultatif)</i>" : ""}</span>
+        <input type="date" data-fdate value="${f.date}" max="${TODAY}" ${cfg.optional && f.dateUnknown ? "disabled" : ""}></label>
+      ${cfg.optional ? `<label class="unknown"><input type="checkbox" data-funknown ${f.dateUnknown ? "checked" : ""}> Je ne sais plus quand</label>` : `<div class="unknown" style="visibility:hidden">·</div>`}
+      <div class="legend2">On en fait quoi ?</div>
+      <div class="intents">${INTENT_ORDER.map((k) => `<button class="intent${k === f.intent ? " on" : ""}" data-intent="${k}"><span class="radio"></span><span><span class="il">${INTENTS[k].label}</span><span class="ih">${INTENTS[k].hint}</span></span></button>`).join("")}
+        <div class="intent soon" title="Voir proto-resist-price.html"><span class="radio"></span><span><span class="il">Je le veux (wishlist)</span><span class="ih">Ce que je convoite sans l'acheter — proto « J'ai résisté »</span></span></div></div>
+      <p class="inote">${cfg.note}</p>
+      <button class="btn grad block" data-submit style="margin-top:6px">${cfg.cta}</button>`;
+    $("[data-fiche]").innerHTML = html;
+  }
+  function submitFiche() {
+    const f = st.fiche;
+    const title = $("[data-ftitle]").value.trim() || f.title;
+    if (f.e && !f.manualInput) {
+      if (f.intent === "start") f.e.mine = f.e.mine || { state: "pile", label: "En cours" };
+      if (f.intent === "purchase" || f.intent === "own") f.e.mine = { state: "pile", label: "Dans ta pile" };
+      if (f.intent === "own_read") f.e.mine = { state: "read", label: "Lu" };
+    }
+    toast(`« ${title} » · ${INTENTS[f.intent].done}`);
+    st.fiche = null;
+    st.view = "base";
+    show("base");
+    renderBase();
+  }
+
+  /* ── La saisie manuelle pré-remplie ── */
+  function openManual(prefill, context) {
+    st.manual = { prefill, context };
+    show("manual");
+    const p = prefill;
+    $("[data-manual]").innerHTML = `
+      <div class="backline"><button class="backbtn" data-back-search>‹ Retour aux résultats</button></div>
+      <div class="apptitle">Saisie manuelle</div>
+      <div class="banner info" style="margin-top:12px">${esc(context)}</div>
+      <label class="field" style="display:block"><span class="flbl">Titre *</span><input class="finput" data-m="title" value="${esc(p.title || "")}"></label>
+      <div class="field fpair"><label><span class="flbl">Série</span><input class="finput" data-m="series" value="${esc(p.series || "")}"></label><label><span class="flbl">N°</span><input class="finput" data-m="number" value="${esc(p.number || "")}"></label></div>
+      <div class="field fpair2"><label><span class="flbl">Auteur·ice·s</span><input class="finput" data-m="authors" value="${esc(p.authors || "")}"></label><label><span class="flbl">Éditeur</span><input class="finput" data-m="publisher" value="${esc(p.publisher || "")}"></label></div>
+      <label class="field" style="display:block;width:120px"><span class="flbl">Pages</span><input class="finput" type="number" data-m="pages" value="${esc(p.pages || "")}"></label>
+      <div class="legend2">Catégorie</div>
+      <div class="catpick" data-mcat>${CAT_ORDER.map((c) => `<button data-mc="${c}" class="${c === (p.cat || "bd") ? "on" : ""}">${CAT_LABELS[c]}</button>`).join("")}</div>
+      <button class="btn ghost block" data-noop="La photo de couverture (#33) : elle part avec le livre, comme aujourd'hui" style="margin-top:14px">📷 Ajouter la couverture en photo</button>
+      <div style="display:flex;gap:10px;margin-top:12px"><button class="btn grad" style="flex:1" data-manual-continue>Continuer</button><button class="linkbtn" data-back-search>Annuler</button></div>`;
+    $("[data-manual]").scrollTop = 0;
+  }
+  function manualFromQuery() {
+    const p = st.p;
+    const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+    const raw = st.q.trim();
+    if (p.tome !== null) {
+      const series = cap(raw.replace(/\s*(?:t(?:ome)?\.?\s*|vol(?:ume)?\.?\s*|#)?\d{1,4}\s*$/i, "").trim());
+      openManual({ title: `${series} T.${p.tome}`, series, number: String(p.tome) }, `On a gardé ce que tu as tapé : « ${raw} » (série + tome). Complète le reste.`);
+    } else {
+      openManual({ title: cap(raw) }, raw ? `On a gardé ce que tu as tapé : « ${raw} ». Complète le reste : c'est sous tes yeux.` : "Tout à la main, comme aujourd'hui.");
+    }
+  }
+  function continueManual() {
+    const get = (k) => (root.querySelector(`[data-m="${k}"]`) || {}).value || "";
+    const catBtn = root.querySelector("[data-mcat] .on");
+    const title = get("title").trim();
+    if (!title) { toast("Il faut au moins un titre"); return; }
+    const base = st.manual.prefill.fromEdition || null;
+    const input = { title, series: get("series").trim() || null, number: get("number").trim() || null, authors: get("authors").trim() || null,
+      publisher: get("publisher").trim() || null, pages: get("pages").trim() || null, cat: catBtn ? catBtn.dataset.mc : "bd", isbn: base ? base.e.isbn : null };
+    const pseudo = base ? base : { e: null, w: { id: "manual", title, authors: input.authors, cat: input.cat } };
+    st.fiche = null;
+    show("fiche");
+    st.fiche = { e: base ? base.e : null, w: pseudo.w, manualInput: input, title, cat: input.cat, guess: false, intent: "start", dateUnknown: false, date: TODAY, merge: null };
+    renderFiche();
+  }
+
+  /* ── Les événements (délégués) ── */
+  root.addEventListener("click", (ev) => {
+    const t = ev.target.closest("button, [data-close-sheet]");
+    if (!t || !root.contains(t)) return;
+    const d = t.dataset;
+    if ("openSearch" in d) { openSearch(d.openSearch || ""); return; }
+    if ("noop" in d) { toast(d.noop); return; }
+    if ("tab" in d) {
+      if (d.tab === "biblio") { st.base = "biblio"; show("base"); renderBase(); }
+      else if (d.tab === "scan") { st.base = "scan"; show("base"); renderBase(); }
+      else toast("Hors du proto");
+      closeSheet(); return;
+    }
+    if ("backBase" in d) { clearTimers(); show("base"); renderBase(); return; }
+    if ("clear" in d) { const i = $("[data-q]"); i.value = ""; setQuery(""); i.focus(); return; }
+    if ("demo" in d) { const i = $("[data-q]"); i.value = d.demo; setQuery(d.demo, { immediate: true }); return; }
+    if ("gb" in d) { requestGoogleBooks(); return; }
+    if ("work" in d) { openWork(d.work); return; }
+    if ("closeSheet" in d) { closeSheet(); return; }
+    if ("lang" in d) { st.lang = d.lang; renderSheet(); return; }
+    if ("ed" in d) { const r = findEdition(d.ed); if (r) openFiche(r.e, r.w); return; }
+    if ("manualFromQuery" in d) { manualFromQuery(); return; }
+    if ("manualFromWork" in d) {
+      const w = st.work; closeSheet();
+      openManual({ title: w.title, series: w.editions.some((e) => e.group === "tome") ? w.title : "", authors: w.authors, cat: w.cat }, `Pré-rempli depuis l'œuvre « ${w.title} » : ajoute ce qui distingue ton édition.`);
+      return;
+    }
+    if ("backSearch" in d) { show("search"); render(); return; }
+    if ("cat" in d) { st.fiche.cat = d.cat; st.fiche.guess = false; renderFiche(); return; }
+    if ("intent" in d) {
+      st.fiche.intent = d.intent;
+      st.fiche.dateUnknown = INTENTS[d.intent].optional; // défaut #254 : coché pour les gestes à date facultative
+      renderFiche(); return;
+    }
+    if ("submit" in d) { submitFiche(); return; }
+    if ("correct" in d) {
+      const f = st.fiche, e = f.e, w = f.w;
+      openManual({ title: $("[data-ftitle]").value, series: e.group === "tome" ? (e.label || w.title) : "", number: e.tome ? String(e.tome) : "",
+        authors: w.authors, publisher: e.publisher, pages: e.pages, cat: f.cat, fromEdition: { e, w } },
+        `Pré-rempli depuis l'édition choisie (${e.publisher}, ${e.year}) : corrige ce qui cloche, l'ISBN reste attaché.`);
+      return;
+    }
+    if ("mergeYes" in d) {
+      const f = st.fiche;
+      data.manual = data.manual.filter((m) => m.id !== f.merge.id);
+      f.e.mine = { state: "pile", label: "Dans ta pile" };
+      toast("Fiche complétée : ISBN, éditeur, pages, couverture. Ta pile n'a pas bougé.");
+      st.fiche = null;
+      show("search"); render(); return;
+    }
+    if ("mergeNo" in d) { st.mergeAsked.add(st.fiche.merge.id); st.fiche.merge = null; renderFiche(); return; }
+    if ("mc" in d) { root.querySelectorAll("[data-mcat] button").forEach((b) => b.classList.toggle("on", b === t)); return; }
+    if ("manualContinue" in d) { continueManual(); return; }
+  });
+  root.addEventListener("input", (ev) => {
+    const t = ev.target;
+    if (t.matches("[data-q]")) setQuery(t.value);
+    else if (t.matches("[data-lib-search]")) renderLibRows(t.value);
+    else if (t.matches("[data-manual-base-title]")) {
+      const v = t.value.trim();
+      const box = $("[data-suggest]");
+      const n = parseQuery(v);
+      const hits = norm(v).length >= 3 ? data.works.filter((w) => workMatches(w, n)) : [];
+      box.innerHTML = norm(v).length >= 3
+        ? `<button class="suggest" data-open-search="${esc(v)}">🔎 <span>${hits.length ? `On le connaît peut-être : <b>${hits.length} œuvre${hits.length > 1 ? "s" : ""}</b> pour « ${esc(v)} ». Voir et pré-remplir →` : `Chercher <b>« ${esc(v)} »</b> dans les catalogues avant de tout taper →`}</span></button>`
+        : "";
+    } else if (t.matches("[data-jump]")) {
+      const n = Number(t.value);
+      root.querySelectorAll(".tile.hl").forEach((x) => x.classList.remove("hl"));
+      const tile = root.querySelector(`.tile[data-tome="${n}"]`);
+      if (tile) { tile.classList.add("hl"); tile.scrollIntoView({ block: "nearest" }); }
+    } else if (t.matches("[data-fdate]")) st.fiche.date = t.value;
+  });
+  root.addEventListener("change", (ev) => {
+    if (ev.target.matches("[data-funknown]")) { st.fiche.dateUnknown = ev.target.checked; renderFiche(); }
+  });
+
+  renderBase();
+  show("base");
+  return { st, openSearch, setQuery, openWork, findEdition, openFiche, data, typeQuery, destroy: clearTimers };
+
+  /* La frappe rejouée, lettre à lettre : le local suit, les catalogues attendent la pause */
+  function typeQuery(text, done) {
+    openSearch("");
+    const input = $("[data-q]");
+    let i = 0;
+    const step = () => {
+      i += 1;
+      input.value = text.slice(0, i);
+      setQuery(input.value);
+      if (i < text.length) st.timers.push(setTimeout(step, 230));
+      else if (done) done();
+    };
+    st.timers.push(setTimeout(step, 400));
+  }
+}
+
+/* ── Les neuf cadrans ──────────────────────────────────────────────────── */
+const PHONES = {};
+const PRESETS = {
+  1: { base: "scan" },
+  2: { base: "scan", run: (ph) => ph.typeQuery("blacksad canales") },
+  3: { base: "scan", run: (ph) => { ph.openSearch("blacksad"); ph.openWork("blacksad"); } },
+  4: { base: "scan", run: (ph) => ph.openSearch("one piece 104") },
+  5: { base: "scan", run: (ph) => {
+    ph.openSearch("frieren 4");
+    const w = ph.data.works.find((x) => x.id === "frieren");
+    ph.openFiche(w.editions.find((e) => e.lang === "VF" && e.tome === 4), w);
+  } },
+  6: { base: "scan", run: (ph) => ph.openSearch("blacksad") },
+  7: { base: "scan", run: (ph) => ph.openSearch("la horde du contrevent") },
+  8: { base: "scan", run: (ph) => ph.openSearch("les enfants de la nuit verte") },
+  9: { base: "scan", flags: { bnfDown: true, gbQuota: true }, run: (ph) => ph.openSearch("frieren") },
+};
+function mount(key) {
+  if (PHONES[key]) PHONES[key].destroy();
+  const root = document.getElementById("p" + key);
+  root.className = "phone";
+  const preset = Object.assign({}, PRESETS[key]);
+  if (key === "1") {
+    const on = document.querySelector('[data-ctrls="1"] .ctrl.on');
+    preset.base = on ? on.dataset.base : "scan";
+  }
+  if (key === "9") {
+    preset.flags = {};
+    document.querySelectorAll('[data-ctrls="9"] .ctrl').forEach((b) => { preset.flags[b.dataset.flag] = b.classList.contains("on"); });
+  }
+  const ph = createPhone(root, preset);
+  PHONES[key] = ph;
+  if (preset.run) preset.run(ph);
+}
+for (const key of Object.keys(PRESETS)) mount(key);
+
+document.querySelectorAll("[data-replay]").forEach((el) => el.addEventListener("click", () => mount(el.dataset.replay)));
+document.querySelectorAll('[data-ctrls="1"] .ctrl').forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll('[data-ctrls="1"] .ctrl').forEach((x) => x.classList.toggle("on", x === b));
+  mount("1");
+}));
+document.querySelectorAll('[data-ctrls="9"] .ctrl').forEach((b) => b.addEventListener("click", () => {
+  b.classList.toggle("on");
+  mount("9");
+}));
+</script>
+</body>
+</html>

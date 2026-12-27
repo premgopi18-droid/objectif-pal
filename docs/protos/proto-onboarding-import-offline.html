@@ -1,0 +1,2058 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protos — accueil, import &amp; scan hors ligne</title>
+<style>
+  /* ── Tokens « nuit du plateau » (globals.css, design-specs §2) ─────────── */
+  :root {
+    --bg0: #120826; --bg1: #1b0f38; --card: #221345; --card2: #2b1a55;
+    --line: rgba(255,255,255,.08);
+    --ink: #f4effc; --ink2: #b3a5d6; --ink3: #9083bc;
+    --magenta: #f32fb6; --violet: #8c5cf6; --cyan: #2bd7f0;
+    --green: #3be596; --amber: #ffb63b; --red: #ff5470;
+    --grad: linear-gradient(100deg, #f32fb6, #8c5cf6 45%, #2bd7f0 75%, #3be596);
+    --page: #0a0614; /* le sol du proto, plus profond que l'app, pour détacher les cadrans */
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--page); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: 32px 20px 64px; min-height: 100vh;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  input, select { font: inherit; }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .8em; background: var(--card); color: color-mix(in srgb, var(--cyan) 70%, var(--ink)); padding: 1px 5px; border-radius: 5px; }
+
+  /* ── Chrome du proto (autour des téléphones) ──────────────────────────── */
+  .intro { max-width: 900px; margin: 0 auto 32px; }
+  .intro h1 { font-size: 1.35rem; font-weight: 800; letter-spacing: -.01em; }
+  .intro p { margin-top: 10px; font-size: .92rem; line-height: 1.55; color: var(--ink2); max-width: 70ch; }
+  .intro p b { color: var(--ink); }
+  .intro .hint { color: var(--ink3); font-size: .84rem; margin-top: 6px; }
+  .toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .toc a { font-size: .82rem; font-weight: 700; color: var(--ink2); text-decoration: none; border: 1px solid var(--line); background: var(--card); padding: 6px 12px; border-radius: 999px; }
+  .toc a:hover { color: var(--ink); }
+
+  .part { max-width: 1400px; margin: 64px auto 26px; padding: 0 8px; }
+  .part .num { font-size: .72rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--ink3); }
+  .part h2 { font-size: 1.4rem; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -.01em; margin-top: 4px; }
+  .part h2 .g, .bigtitle .g { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .part p { margin-top: 8px; font-size: .9rem; line-height: 1.55; color: var(--ink2); max-width: 86ch; }
+  .part p b { color: var(--ink); }
+
+  .protos { display: flex; flex-wrap: wrap; gap: 40px 32px; justify-content: center; max-width: 1400px; margin: 0 auto; }
+  .proto { width: 390px; max-width: 100%; border-radius: 30px; }
+  .proto.flash { animation: flash 1.2s ease-out; }
+  @keyframes flash { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--cyan) 70%, transparent); } 40% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--cyan) 25%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+  .proto > .tag {
+    display: inline-block; font-size: .7rem; font-weight: 700; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--cyan);
+    border: 1px solid color-mix(in srgb, var(--cyan) 35%, transparent);
+    background: color-mix(in srgb, var(--cyan) 10%, transparent);
+    padding: 3px 10px; border-radius: 999px; margin-bottom: 8px;
+  }
+  .proto > .tag.edge { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 35%, transparent); background: color-mix(in srgb, var(--amber) 10%, transparent); }
+  .proto > h3 { font-size: 1.02rem; font-weight: 700; margin-bottom: 6px; text-wrap: balance; }
+  .proto > .note { font-size: .84rem; line-height: 1.5; color: var(--ink3); margin-bottom: 8px; min-height: 5.2em; }
+  .proto > .note b { color: var(--ink2); font-weight: 600; }
+  .replays { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 12px; }
+  .replay { font-size: .8rem; color: var(--ink3); text-decoration: underline; text-underline-offset: 2px; display: inline-block; }
+  .replay:hover { color: var(--ink2); }
+
+  /* La bascule réseau de la partie 3 (partagée par ses quatre cadrans). */
+  .netbar {
+    position: sticky; top: 10px; z-index: 30; display: flex; align-items: center; gap: 6px;
+    width: fit-content; margin: 0 auto 28px; padding: 6px 6px 6px 16px;
+    background: var(--card2); border: 1px solid rgba(255,255,255,.14); border-radius: 999px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.5); font-size: .84rem; font-weight: 700; color: var(--ink2);
+  }
+  .netbar button { padding: 7px 14px; border-radius: 999px; font-weight: 700; color: var(--ink3); }
+  .netbar button.on { background: var(--card); color: var(--ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--cyan) 55%, transparent); }
+  .netbar .reset { font-size: .78rem; color: var(--ink3); text-decoration: underline; text-underline-offset: 2px; padding: 7px 10px; }
+
+  /* ── Le cadran ────────────────────────────────────────────────────────── */
+  .phone {
+    position: relative; height: 730px; border-radius: 28px; overflow: hidden;
+    background: linear-gradient(175deg, var(--bg1), var(--bg0) 38%);
+    border: 1px solid rgba(255,255,255,.12);
+    box-shadow: 0 18px 48px rgba(0,0,0,.55);
+  }
+  .screen { position: absolute; inset: 0; overflow-y: auto; padding: 18px 16px 132px; scrollbar-width: none; }
+  .screen.nonav { padding-bottom: 28px; }
+  .screen::-webkit-scrollbar { display: none; }
+  [hidden] { display: none !important; }
+
+  .apptitle { font-size: 1.5rem; font-weight: 700; letter-spacing: -.01em; }
+  .bigtitle { font-size: 1.7rem; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -.02em; line-height: 1.05; }
+  .subtitle { font-size: .86rem; color: var(--ink2); margin-top: 6px; line-height: 1.45; }
+  .back { font-size: .8rem; color: var(--ink3); font-weight: 600; margin-bottom: 6px; display: inline-block; }
+  .seclabel { font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--ink3); margin: 18px 0 2px; }
+  .seg { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px; margin-top: 14px; }
+  .seg button { flex: 1; padding: 7px 0; border-radius: 999px; font-size: .82rem; font-weight: 700; color: var(--ink3); }
+  .seg button.on { background: var(--grad); color: var(--bg0); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 14px; margin-top: 12px; }
+  .card p { font-size: .84rem; line-height: 1.5; color: var(--ink2); }
+  .card p + p { margin-top: 8px; }
+  .card p b { color: var(--ink); }
+  .muted { color: var(--ink3); }
+
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 12px 14px; text-align: left; width: 100%; }
+  .tile .lbl { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ink3); }
+  .tile .val { font-size: 25px; font-weight: 900; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .tile .val.good { color: var(--green); }
+  .tile .val.warn { color: var(--amber); }
+  .tile .val.pile { color: color-mix(in srgb, var(--magenta) 60%, white); }
+  .tile .hint { font-size: 11.5px; color: var(--ink2); margin-top: 2px; }
+  button.tile { transition: transform .1s; }
+  button.tile:active { transform: scale(.98); }
+  button.tile.ring { box-shadow: 0 0 0 2px var(--cyan); }
+
+  /* Boutons (button.tsx) */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    border-radius: 12px; font-weight: 700; font-size: .85rem; padding: 9px 14px;
+    transition: transform .1s; white-space: nowrap;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn.grad { background: var(--grad); color: var(--bg0); box-shadow: 0 4px 16px color-mix(in srgb, var(--violet) 40%, transparent); }
+  .btn.ghost { background: var(--card2); color: var(--ink); border: 1px solid var(--line); }
+  .btn.done { background: var(--green); color: var(--bg0); }
+  .btn.danger { background: var(--card2); color: var(--red); border: 1px solid var(--line); }
+  .btn.block { width: 100%; padding: 13px 16px; font-size: .95rem; margin-top: 10px; }
+  .btn[disabled] { opacity: .45; pointer-events: none; }
+  .linkbtn { font-size: .84rem; color: var(--ink2); text-decoration: underline; text-underline-offset: 2px; }
+
+  /* Lignes (book-row.tsx) */
+  .rows { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; list-style: none; }
+  .row {
+    display: flex; align-items: center; gap: 11px; background: var(--card);
+    border: 1px solid var(--line); border-radius: 18px; padding: 10px 11px;
+    transition: opacity .35s, box-shadow .2s;
+  }
+  .row.compact { padding: 8px 11px; border-radius: 16px; }
+  .cover {
+    width: 40px; height: 57px; flex: none; border-radius: 7px;
+    background: var(--grad); color: var(--bg0);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 1.1rem;
+  }
+  .cover.sm { width: 30px; height: 43px; font-size: .85rem; border-radius: 5px; }
+  .cover.ghostcover { background: var(--card2) !important; color: var(--ink3); border: 1px dashed var(--ink3); font-size: 1rem; }
+  .row .mid { min-width: 0; flex: 1; }
+  .row .title { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .meta { font-size: 11.5px; color: var(--ink2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .meta.wrap { white-space: normal; }
+  .row .act { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+  .row .x { flex: none; font-size: 1.2rem; color: var(--ink3); padding: 0 4px; }
+
+  .badge { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .badge.done { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); }
+  .badge.reading { background: color-mix(in srgb, var(--cyan) 16%, transparent); color: var(--cyan); }
+  .badge.pile { background: color-mix(in srgb, var(--magenta) 15%, transparent); color: color-mix(in srgb, var(--magenta) 55%, white); }
+  .badge.penalty { background: color-mix(in srgb, var(--red) 16%, transparent); color: color-mix(in srgb, var(--red) 70%, var(--ink)); }
+  .badge.idle { background: var(--card2); color: var(--ink2); }
+  .badge.wait { background: color-mix(in srgb, var(--amber) 16%, transparent); color: var(--amber); }
+  .chip { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; font-size: 11.5px; color: var(--ink2); white-space: nowrap; }
+  button.chip:active { transform: scale(.96); }
+  .chip .q { color: var(--amber); margin-left: 3px; font-weight: 800; }
+
+  /* Barre d'onglets réelle (bottom-navigation.tsx) : Journal · Biblio · Scanner · Bilan · Profil */
+  .tabbar {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
+    display: flex; align-items: flex-end; justify-content: space-around;
+    background: color-mix(in srgb, var(--bg0) 92%, black); border-top: 1px solid var(--line);
+    padding: 7px 4px 12px;
+  }
+  .tabbar .tb { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; font-weight: 600; color: var(--ink3); width: 60px; padding-top: 4px; }
+  .tabbar .tb.on { color: var(--ink); }
+  .tabbar .tb .ic { font-size: 18px; filter: grayscale(.4); }
+  .tabbar .tb.on .ic { filter: none; }
+  .tabbar .tb .bar { width: 14px; height: 3px; border-radius: 999px; background: transparent; }
+  .tabbar .tb.on .bar { background: var(--grad); }
+  .tabbar .tbscan { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; font-weight: 700; color: var(--ink); width: 64px; margin-top: -26px; }
+  .tabbar .scanfab {
+    width: 56px; height: 56px; border-radius: 50%; background: var(--grad);
+    display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 900;
+    box-shadow: 0 4px 16px color-mix(in srgb, var(--violet) 40%, transparent);
+    border: 4px solid var(--bg0); color: var(--bg0);
+  }
+
+  /* Feuille (sheet-in de globals.css) */
+  .backdrop { position: absolute; inset: 0; z-index: 5; background: rgba(6,3,14,.62); display: none; animation: fade .18s; }
+  .phone.sheet-open .backdrop { display: block; }
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: none;
+    background: var(--bg1); border-top: 1px solid var(--line);
+    border-radius: 22px 22px 0 0; padding: 16px 18px 22px; max-height: 92%; overflow-y: auto;
+    animation: rise .22s ease-out; scrollbar-width: none;
+  }
+  .sheet.open { display: block; }
+  @keyframes rise { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  .sheet .grip { width: 38px; height: 4px; border-radius: 999px; background: var(--ink3); opacity: .5; margin: 0 auto 14px; }
+  .sheet h4 { font-size: 1.02rem; font-weight: 800; }
+  .sheet .sub { font-size: .82rem; color: var(--ink2); margin-top: 4px; line-height: 1.45; }
+  .sheet .sub b { color: var(--ink); }
+
+  .opt {
+    display: flex; gap: 11px; align-items: flex-start; width: 100%; text-align: left;
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 11px 13px; margin-top: 8px;
+  }
+  .opt .radio { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--ink3); margin-top: 1px; }
+  .opt.on { box-shadow: 0 0 0 1px color-mix(in srgb, var(--cyan) 70%, transparent); border-color: transparent; }
+  .opt.on .radio { border-color: var(--cyan); border-width: 6px; }
+  .opt .t { font-size: .88rem; font-weight: 700; display: block; }
+  .opt .d { font-size: .77rem; color: var(--ink2); margin-top: 3px; line-height: 1.4; display: block; }
+  .opt .d em { color: var(--amber); font-style: normal; font-weight: 600; }
+  .dateline { font-size: .8rem; color: var(--ink2); margin: 10px 0 0 2px; }
+  .dateline b { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+  /* Toast */
+  .toast {
+    position: absolute; left: 50%; transform: translateX(-50%) translateY(8px);
+    bottom: 104px; z-index: 8; background: var(--card2); border: 1px solid var(--line);
+    color: var(--ink); font-size: .82rem; font-weight: 700; padding: 10px 16px;
+    border-radius: 18px; box-shadow: 0 8px 24px rgba(0,0,0,.5);
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s;
+    width: max-content; max-width: 90%; text-align: center; line-height: 1.4;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast .ok { color: var(--green); }
+
+  /* Dialogue de confirmation (émule le window.confirm natif — idiome Biblio) */
+  .confirmwrap { position: absolute; inset: 0; z-index: 7; display: none; align-items: center; justify-content: center; background: rgba(6,3,14,.62); animation: fade .18s; }
+  .phone.confirm-open .confirmwrap { display: flex; }
+  .confirmbox {
+    width: 84%; background: #2a2733; border: 1px solid rgba(255,255,255,.14);
+    border-radius: 14px; padding: 16px 16px 10px; box-shadow: 0 12px 32px rgba(0,0,0,.6);
+    font-family: system-ui, sans-serif; /* volontairement neutre : c'est le dialogue SYSTÈME */
+  }
+  .confirmbox .msg { font-size: .86rem; line-height: 1.45; color: #f0eef4; }
+  .confirmbox .btns { display: flex; justify-content: flex-end; gap: 4px; margin-top: 12px; }
+  .confirmbox .btns button { padding: 8px 14px; border-radius: 8px; font-size: .86rem; font-weight: 600; color: #9db7ff; }
+
+  /* ── Accueil ──────────────────────────────────────────────────────────── */
+  .loginwrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 38px; padding: 24px; }
+  .logo { position: relative; z-index: 2; font-size: 2.25rem; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -.02em; text-align: center; }
+  .logo .g { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .tagline { position: relative; z-index: 2; font-size: .86rem; color: var(--ink2); text-align: center; max-width: 260px; margin-top: 10px; line-height: 1.45; }
+  .logincard { position: relative; z-index: 2; width: 100%; max-width: 280px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 16px; }
+  .logincard .err { color: var(--red); font-size: .82rem; text-align: center; margin-top: 10px; line-height: 1.4; }
+  .deco { position: absolute; width: 9px; height: 14px; border-radius: 2px; opacity: .55; }
+
+  .gamecard { background: linear-gradient(var(--card), var(--card)) padding-box, var(--grad) border-box; border: 1.5px solid transparent; border-radius: 20px; padding: 13px 14px; margin-top: 16px; }
+  .gamecard p { font-size: .84rem; line-height: 1.5; color: var(--ink2); }
+  .gamecard p b { color: var(--ink); }
+  .gamecard .linkbtn { margin-top: 8px; display: inline-block; font-size: .8rem; }
+  .door { display: flex; gap: 12px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 13px 14px; text-align: left; width: 100%; margin-top: 10px; transition: transform .1s; }
+  .door:active { transform: scale(.98); }
+  .door .ico { font-size: 21px; width: 44px; height: 44px; border-radius: 14px; background: var(--card2); display: flex; align-items: center; justify-content: center; flex: none; }
+  .door .t { font-weight: 800; font-size: .93rem; display: block; }
+  .door .d { font-size: .78rem; color: var(--ink2); margin-top: 3px; line-height: 1.4; display: block; }
+  .door .chev { margin-left: auto; color: var(--ink3); font-size: 1.1rem; flex: none; }
+  .door.mini { padding: 10px 12px; border-radius: 16px; margin-top: 8px; }
+  .door.mini .ico { width: 34px; height: 34px; font-size: 16px; border-radius: 11px; }
+  .door.mini .t { font-size: .85rem; }
+  .scale { list-style: none; margin-top: 10px; }
+  .scale li { display: flex; justify-content: space-between; padding: 7px 2px; border-bottom: 1px solid var(--line); font-size: .86rem; }
+  .scale li b { font-variant-numeric: tabular-nums; }
+  .scale li .plus { color: var(--green); }
+  .scale li .minus { color: var(--red); }
+
+  .coach {
+    position: relative; background: color-mix(in srgb, var(--cyan) 10%, var(--card));
+    border: 1px solid color-mix(in srgb, var(--cyan) 40%, transparent);
+    border-radius: 16px; padding: 10px 34px 10px 12px; margin-top: 12px;
+    font-size: .8rem; line-height: 1.45; color: var(--ink);
+  }
+  .coach .close { position: absolute; top: 6px; right: 8px; color: var(--ink3); font-size: 1rem; }
+
+  /* Caméra factice (barcode-scanner.tsx) — un tap = un scan */
+  .camera {
+    position: relative; height: 196px; border-radius: 20px; margin-top: 12px; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 40%, #2a2340, #07040e 75%); width: 100%; display: block;
+  }
+  .camera .aim { position: absolute; left: 44px; right: 44px; top: 62px; bottom: 62px; border: 2px solid rgba(255,255,255,.55); border-radius: 12px; }
+  .camera .laser { position: absolute; left: 52px; right: 52px; top: 50%; height: 2px; background: color-mix(in srgb, var(--magenta) 80%, white); box-shadow: 0 0 10px var(--magenta); animation: scanline 1.8s ease-in-out infinite alternate; }
+  @keyframes scanline { from { transform: translateY(-22px); } to { transform: translateY(22px); } }
+  .camera .hintcam { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font-size: .74rem; color: rgba(255,255,255,.7); font-weight: 600; }
+  .camera.flashcam::after { content: ""; position: absolute; inset: 0; background: rgba(255,255,255,.35); animation: fade .25s reverse forwards; }
+  .codefield { display: flex; align-items: center; gap: 8px; margin-top: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; font-size: .86rem; color: var(--ink3); }
+  .codefield span:last-child { margin-left: auto; font-weight: 700; color: var(--ink3); opacity: .6; }
+  .intentbox { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 10px; margin-top: 12px; }
+  .intentseg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .intentseg button { background: var(--card2); color: var(--ink2); border-radius: 12px; padding: 8px 6px; font-size: .78rem; font-weight: 600; }
+  .intentseg button.on { background: color-mix(in srgb, var(--cyan) 15%, transparent); color: var(--ink); box-shadow: 0 0 0 1px var(--cyan); }
+  .checkline { display: flex; align-items: center; gap: 9px; font-size: .82rem; color: var(--ink2); margin-top: 10px; padding-left: 2px; }
+  .checkline input { width: 16px; height: 16px; accent-color: var(--cyan); }
+  .counter { font-size: .84rem; color: var(--ink2); margin-top: 12px; }
+  .counter b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .pendinglink { display: block; width: 100%; text-align: center; font-size: .82rem; color: var(--ink2); margin-top: 12px; text-decoration: underline; text-underline-offset: 2px; }
+  .pendinglink b { color: var(--amber); }
+
+  /* ── Import ───────────────────────────────────────────────────────────── */
+  .steps { list-style: none; counter-reset: s; margin-top: 8px; }
+  .steps li { counter-increment: s; position: relative; padding: 6px 0 6px 30px; font-size: .8rem; line-height: 1.45; color: var(--ink2); }
+  .steps li::before { content: counter(s); position: absolute; left: 0; top: 6px; width: 20px; height: 20px; border-radius: 50%; background: var(--card2); color: var(--ink); font-size: .72rem; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  .steps li b { color: var(--ink); }
+  .steps li.warn { color: var(--amber); }
+  .dropzone { width: 100%; border: 2px dashed color-mix(in srgb, var(--ink3) 60%, transparent); border-radius: 20px; padding: 26px 16px; text-align: center; margin-top: 14px; display: block; }
+  .dropzone .big { font-size: 1.7rem; }
+  .dropzone .t { font-weight: 800; font-size: .92rem; margin-top: 6px; display: block; }
+  .dropzone .d { font-size: .78rem; color: var(--ink2); margin-top: 4px; display: block; }
+  .filechip { display: flex; gap: 10px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 11px 13px; margin-top: 14px; }
+  .filechip .fi { font-size: 1.4rem; }
+  .filechip .t { font-size: .86rem; font-weight: 700; }
+  .filechip .d { font-size: .76rem; color: var(--ink2); margin-top: 2px; }
+  .checks { list-style: none; margin-top: 6px; }
+  .checks li { display: flex; gap: 9px; font-size: .8rem; line-height: 1.4; color: var(--ink2); padding: 5px 0; border-bottom: 1px solid var(--line); }
+  .checks li:last-child { border-bottom: 0; }
+  .checks li .k { flex: none; width: 16px; font-weight: 900; }
+  .checks li .k.ok { color: var(--green); }
+  .checks li .k.no { color: var(--amber); }
+  .checks li b { color: var(--ink); font-weight: 700; }
+  .privacy { font-size: .78rem; color: var(--ink2); background: color-mix(in srgb, var(--green) 8%, var(--card)); border: 1px solid color-mix(in srgb, var(--green) 30%, transparent); border-radius: 14px; padding: 9px 12px; margin-top: 12px; line-height: 1.45; }
+  .errbox { font-size: .8rem; color: var(--ink); background: color-mix(in srgb, var(--red) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--red) 45%, transparent); border-radius: 14px; padding: 9px 12px; margin-top: 12px; line-height: 1.45; }
+  .warnbox { font-size: .8rem; color: var(--ink); background: color-mix(in srgb, var(--amber) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--amber) 40%, transparent); border-radius: 14px; padding: 9px 12px; margin-top: 12px; line-height: 1.45; }
+  .progress { height: 10px; border-radius: 999px; background: var(--card2); overflow: hidden; margin-top: 14px; }
+  .progress > div { height: 100%; background: var(--grad); width: 0; transition: width .15s linear; }
+  .progresslbl { display: flex; justify-content: space-between; font-size: .8rem; color: var(--ink2); margin-top: 7px; font-variant-numeric: tabular-nums; }
+  .progresslbl b { color: var(--ink); }
+  .log { list-style: none; margin-top: 12px; min-height: 84px; }
+  .log li { font-size: .78rem; color: var(--ink2); padding: 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: fade .3s; }
+  .log li .k { display: inline-block; width: 18px; font-weight: 900; }
+  .bulkbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; font-size: .78rem; color: var(--ink2); }
+  .bulkbar button { background: var(--card2); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: .76rem; font-weight: 700; color: var(--ink); }
+  .catseg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
+  .catseg button { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 4px; font-size: .82rem; font-weight: 700; color: var(--ink2); }
+  .catseg button.on { background: var(--card2); color: var(--ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--cyan) 70%, transparent); }
+  .catseg button small { display: block; font-size: .7rem; color: var(--ink3); font-weight: 600; margin-top: 2px; }
+
+  .block2 { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 12px 13px; margin-top: 10px; }
+  .block2 .h { font-size: .86rem; font-weight: 800; }
+  .block2 .h span { color: var(--ink3); font-weight: 600; }
+  .block2 .q { font-size: .78rem; color: var(--ink2); margin-top: 3px; line-height: 1.4; }
+  .block2 .seg { margin-top: 9px; }
+  .block2 .seg button { font-size: .76rem; padding: 6px 0; }
+  .block2 .fine { font-size: .74rem; color: var(--ink3); margin-top: 7px; line-height: 1.4; }
+  .timeline { display: flex; gap: 3px; margin-top: 10px; height: 30px; }
+  .timeline .zone { border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: .68rem; font-weight: 800; letter-spacing: .02em; }
+  .timeline .off { flex: 1; background: repeating-linear-gradient(135deg, var(--card2) 0 7px, color-mix(in srgb, var(--card2) 60%, var(--bg0)) 7px 14px); color: var(--ink2); }
+  .timeline .cur { width: 74px; background: var(--grad); color: var(--bg0); }
+  .tllabels { display: flex; justify-content: space-between; font-size: .68rem; color: var(--ink3); margin-top: 4px; }
+  .countlist { list-style: none; margin-top: 8px; }
+  .countlist li { display: flex; gap: 8px; align-items: baseline; font-size: .78rem; line-height: 1.4; color: var(--ink2); padding: 5px 0; border-bottom: 1px solid var(--line); }
+  .countlist li:last-child { border-bottom: 0; }
+  .countlist li .n { flex: none; min-width: 34px; font-weight: 900; color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; }
+  .countlist li .p { margin-left: auto; flex: none; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .countlist li .p.plus { color: var(--green); }
+  .countlist li .p.zero { color: var(--ink3); }
+  .callout { font-size: .8rem; line-height: 1.45; color: var(--ink); border-left: 3px solid; border-image: var(--grad) 1; padding: 6px 0 6px 11px; margin-top: 10px; }
+  .sumrow { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .84rem; color: var(--ink2); }
+  .sumrow:last-child { border-bottom: 0; }
+  .sumrow b { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sumrow b.plus { color: var(--green); }
+  .importrow { display: flex; align-items: center; gap: 10px; }
+  .importrow .t { font-size: .86rem; font-weight: 700; }
+  .importrow .d { font-size: .76rem; color: var(--ink2); margin-top: 2px; }
+  .importrow .t.undone { text-decoration: line-through; color: var(--ink3); }
+
+  /* ── Hors ligne ───────────────────────────────────────────────────────── */
+  .offband { display: flex; gap: 9px; align-items: flex-start; background: color-mix(in srgb, var(--amber) 13%, var(--card)); border: 1px solid color-mix(in srgb, var(--amber) 42%, transparent); border-radius: 14px; padding: 9px 12px; margin-bottom: 12px; font-size: .8rem; line-height: 1.4; }
+  .offband .ic { font-size: 1rem; }
+  .offband b { color: var(--amber); }
+  .onband { display: flex; gap: 9px; align-items: center; background: color-mix(in srgb, var(--green) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--green) 35%, transparent); border-radius: 14px; padding: 9px 12px; margin-bottom: 12px; font-size: .8rem; }
+  .spin { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ink3); border-top-color: var(--cyan); animation: spin .8s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .waitbig { text-align: center; padding: 40px 10px 10px; color: var(--ink2); font-size: .86rem; line-height: 1.5; }
+  .waitbig .ic { font-size: 2.2rem; display: block; margin-bottom: 8px; }
+
+  @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  .confetto { position: absolute; width: 7px; height: 7px; border-radius: 2px; z-index: 9; pointer-events: none; }
+
+  /* ── Pied : décisions et coûts ─────────────────────────────────────────── */
+  .decisions { max-width: 980px; margin: 72px auto 0; }
+  .decisions h2 { font-size: 1.25rem; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -.01em; margin-top: 40px; }
+  .decisions h3 { font-size: .95rem; font-weight: 800; color: var(--ink); margin-top: 22px; }
+  .decisions > p, .decisions li { font-size: .88rem; line-height: 1.55; color: var(--ink2); }
+  .decisions ol { margin: 10px 0 0 22px; }
+  .decisions ol li { margin-top: 8px; padding-left: 4px; }
+  .decisions ol li b, .decisions ul li b, .decisions > p b, .decisions td b { color: var(--ink); }
+  .decisions ul { margin: 10px 0 0 20px; }
+  .decisions ul li { margin-top: 6px; }
+  .decisions table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .82rem; }
+  .decisions th { text-align: left; color: var(--ink3); font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,.14); }
+  .decisions td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--ink2); line-height: 1.5; }
+  .decisions td:first-child { color: var(--ink); font-weight: 600; width: 22%; }
+  .measure { color: var(--amber); font-weight: 700; }
+  footer { max-width: 980px; margin: 56px auto 0; font-size: .8rem; color: var(--ink3); line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Protos — l'accueil des nouveaux comptes, l'import de lectures, et le scan hors ligne</h1>
+  <p>L'app s'ouvre à une centaine de lecteurs (tout compte Google entre, jauge 100). Aujourd'hui, un compte neuf
+  atterrit <b>sur le scanner, caméra allumée, sans un mot</b> ; son historique de lecteur est ailleurs (Goodreads,
+  StoryGraph, League of Comic Geeks) et ne peut entrer qu'un livre à la fois ; et un scan sans réseau, à la cave
+  ou en librairie, <b>se perd</b>. Trois maquettes pour les trois trous, dans l'identité « nuit du plateau ».</p>
+  <p>Le fil rouge des trois : <b>l'étagère d'avant ne touche jamais au jeu</b> (§4.13) — et un import ou une synchro
+  ne réécrivent jamais tout seuls un mois clos, déjà lu à l'antenne.</p>
+  <p class="hint">Données factices, tout vit en mémoire, mais tout se manipule : taps sur les portes, sur le viseur
+  (= un scan), feuilles, segments, bascule réseau. « ↺ Rejouer » remet un cadran à zéro. Les chiffres de l'import
+  sont ceux d'un export Goodreads d'exemple (412 lignes), au 27/12/2026.</p>
+  <nav class="toc">
+    <a href="#partie-accueil">1 · Accueil (4 cadrans)</a>
+    <a href="#partie-import">2 · Import CSV (6 cadrans)</a>
+    <a href="#partie-offline">3 · Scan hors ligne (4 cadrans)</a>
+    <a href="#decisions">Décisions proposées</a>
+    <a href="#demande">Ce que ça demande</a>
+  </nav>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     PARTIE 1 — L'ACCUEIL
+     ══════════════════════════════════════════════════════════════════════ -->
+<div class="part" id="partie-accueil">
+  <div class="num">Partie 1</div>
+  <h2>L'accueil — <span class="g">trois portes</span></h2>
+  <p>Au premier login, un compte neuf passe par <b>/bienvenue</b> au lieu du scanner : la caméra ne demande sa
+  permission qu'une fois la porte choisie. Une phrase de jeu, trois portes, une sortie « plus tard ». Ensuite, les
+  états vides de Journal, Biblio et Bilan rouvrent les mêmes portes.</p>
+</div>
+<div class="protos">
+
+  <!-- A1 — Connexion -->
+  <section class="proto" id="pA1">
+    <span class="tag">A1 · Connexion</span>
+    <h3>La vraie page de connexion, inchangée</h3>
+    <p class="note">On reprend <b>/login</b> tel quel (logo, confettis, « Continuer avec Google »). Seul le
+    <b>retour</b> change : <code>/auth/callback</code> envoie un compte <b>jamais accueilli</b> vers /bienvenue,
+    un compte connu vers le scanner, comme aujourd'hui.</p>
+    <div class="replays">
+      <button class="replay" onclick="resetA1()">↺ Rejouer</button>
+      <button class="replay" onclick="showFull()">Voir le refus « complet »</button>
+    </div>
+    <div class="phone" id="phA1">
+      <div class="loginwrap" id="a1Deco">
+        <div>
+          <div class="logo">Objectif <span class="g">PAL</span></div>
+          <p class="tagline">Scanne tes lectures, fais fondre ta pile à lire, et donne tes chiffres à l'antenne.</p>
+        </div>
+        <div class="logincard">
+          <button class="btn grad" style="width:100%;padding:13px" id="a1Btn" onclick="a1Login()">Continuer avec Google</button>
+          <p class="err" id="a1Err" hidden></p>
+        </div>
+      </div>
+      <div class="toast"></div>
+    </div>
+  </section>
+
+  <!-- A2 — Bienvenue -->
+  <section class="proto" id="pA2">
+    <span class="tag">A2 · Bienvenue</span>
+    <h3>Une phrase de jeu, trois portes</h3>
+    <p class="note">Plein décor comme le login, <b>sans barre d'onglets</b> : on choisit d'abord. Le jeu tient en
+    une phrase ; le barème complet est à un tap (« Comment ça compte ? », lu depuis <code>SCORING_SCALE</code>).
+    Choisir une porte ou « Plus tard » marque le compte comme accueilli — on ne revoit jamais l'écran de force.</p>
+    <div class="replays"><button class="replay" onclick="resetA2()">↺ Rejouer</button></div>
+    <div class="phone" id="phA2">
+      <div class="screen nonav">
+        <div class="bigtitle" style="margin-top:8px">Bienvenue<br>dans <span class="g">ta pile</span></div>
+        <p class="subtitle">Ici, on raconte ta pile à lire : ce qui y entre, ce qui en sort, et ce que tu en as pensé.</p>
+        <div class="gamecard">
+          <p><b>Le jeu, en une phrase :</b> chaque livre terminé rapporte des points selon sa catégorie, chaque
+          achat pas encore lu en coûte un. Ce qui dort déjà sur tes étagères ne compte pas — seul ce qui se passe
+          à partir d'aujourd'hui joue.</p>
+          <button class="linkbtn" onclick="openSheet('phA2','a2Scale')">Comment ça compte ?</button>
+        </div>
+        <div class="seclabel">Par où commencer ?</div>
+        <button class="door" onclick="door(1)">
+          <span class="ico">📚</span>
+          <span><span class="t">Scanne ton étagère</span>
+          <span class="d">Le mode rafale : tu enchaînes les codes-barres, chaque livre entre dans ta bibliothèque. Aucun point en jeu.</span></span>
+          <span class="chev">›</span>
+        </button>
+        <button class="door" onclick="door(2)">
+          <span class="ico">⇪</span>
+          <span><span class="t">Importe tes lectures</span>
+          <span class="d">Goodreads, StoryGraph ou League of Comic Geeks : ton historique en un fichier, sans toucher au score.</span></span>
+          <span class="chev">›</span>
+        </button>
+        <button class="door" onclick="door(3)">
+          <span class="ico">📖</span>
+          <span><span class="t">Commence par ton livre en cours</span>
+          <span class="d">Scanne-le : il entre au Journal, et le jour où tu le termines, il marque.</span></span>
+          <span class="chev">›</span>
+        </button>
+        <div style="text-align:center;margin-top:18px">
+          <button class="linkbtn" onclick="door(0)">Plus tard — aller au scanner</button>
+        </div>
+      </div>
+      <div class="backdrop" onclick="closeSheets('phA2')"></div>
+      <div class="sheet" id="a2Scale">
+        <div class="grip"></div>
+        <h4>Comment ça compte ?</h4>
+        <p class="sub">Les points tombent <b>le mois où tu termines</b> le livre. Commencer ne rapporte rien.</p>
+        <ul class="scale" id="a2ScaleList"></ul>
+        <p class="sub" style="margin-top:12px">Ta <b>PAL</b>, c'est ce que tu possèdes et n'as pas encore lu. Le but de
+        l'émission : la faire fondre. Les livres d'avant l'app (« je possède », « déjà lu ») n'ont jamais de malus.</p>
+        <button class="btn ghost block" onclick="closeSheets('phA2')">Compris</button>
+      </div>
+      <div class="toast"></div>
+    </div>
+  </section>
+
+  <!-- A3 — Après la porte -->
+  <section class="proto" id="pA3">
+    <span class="tag">A3 · Après la porte</span>
+    <h3 id="a3Title">Porte 1 — la rafale, premier pas</h3>
+    <p class="note" id="a3Note"></p>
+    <div class="replays">
+      <button class="replay" onclick="setA3('burst')">↺ Porte 1 — l'étagère</button>
+      <button class="replay" onclick="setA3('start')">↺ Porte 3 — le livre en cours</button>
+    </div>
+    <div class="phone" id="phA3">
+      <!-- Porte 1 : la rafale (burst-mode.tsx) -->
+      <div class="screen" id="a3Burst">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+          <div>
+            <div class="apptitle">Scanner une étagère</div>
+            <p class="subtitle">Enchaîne les livres — chaque scan est enregistré aussitôt, rien ne se perd.</p>
+          </div>
+          <button class="btn ghost" onclick="toast('phA3','La session est close — direction la Biblio')">Terminer</button>
+        </div>
+        <div class="coach" id="a3Coach">
+          Premier conseil : commence par une étagère de livres <b>pas encore lus</b>. Ils forment ta PAL — sans un
+          point de malus. Un tap sur le viseur = un scan.
+          <button class="close" aria-label="Fermer le conseil" onclick="this.parentElement.hidden=true">×</button>
+        </div>
+        <div class="intentbox">
+          <div class="intentseg" id="a3Intents"></div>
+          <label class="checkline"><input type="checkbox" onchange="toast('phA3', this.checked ? 'Date de session : 27/12/2026' : 'Date inconnue — les livres comptent dans le stock, pas dans les flux')"> Je connais la date</label>
+        </div>
+        <button class="camera" onclick="a3Scan(this)" aria-label="Simuler un scan">
+          <span class="aim"></span><span class="laser"></span><span class="hintcam">Touche le viseur pour scanner</span>
+        </button>
+        <button class="btn ghost block" onclick="toast('phA3','Photo de couverture → boîte de finition (#108)')">Pas de code-barres — photographier</button>
+        <p class="counter" id="a3Counter"></p>
+        <div class="card" id="a3Done" hidden>
+          <p><b id="a3DoneN">3 livres</b> dans ta PAL, sans un point de malus. Continue — ou va voir ta pile.</p>
+          <button class="btn grad block" onclick="toast('phA3','→ Biblio · segment Pile (PAL)')">Voir ma pile</button>
+        </div>
+        <ul class="rows" id="a3Rows"></ul>
+      </div>
+      <!-- Porte 3 : le scanner, feuille pré-réglée sur « Je commence » -->
+      <div class="screen" id="a3Start" hidden>
+        <div class="apptitle">Scanner <span style="background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent">un bouquin</span></div>
+        <p class="subtitle">Vise le code-barres, le reste suit.</p>
+        <div class="coach" id="a3Coach2">
+          Vise le livre que tu lis <b>en ce moment</b>. Il entrera au Journal — et quand tu le termineras, il
+          marquera dans le bilan du mois.
+          <button class="close" aria-label="Fermer le conseil" onclick="this.parentElement.hidden=true">×</button>
+        </div>
+        <button class="camera" onclick="a3StartScan(this)" aria-label="Simuler un scan">
+          <span class="aim"></span><span class="laser"></span><span class="hintcam">Touche le viseur pour scanner</span>
+        </button>
+        <div class="codefield"><span>Ou tape le code-barres…</span><span>Chercher</span></div>
+        <button class="btn ghost block" onclick="toast('phA3','Saisie manuelle — inchangée')">Pas de code-barres ? Saisie manuelle</button>
+        <div class="card" id="a3StartDone" hidden>
+          <p><b>Ton premier livre est au Journal.</b> Le jour où tu le termines : <b style="color:var(--green)">+1 pt</b>
+          (manga) dans le bilan du mois. D'ici là, rien ne bouge au score.</p>
+          <button class="btn ghost block" onclick="toast('phA3','→ Journal')">Voir mon journal</button>
+        </div>
+      </div>
+      <div class="tabbar" data-active="scan"></div>
+      <div class="backdrop" onclick="closeSheets('phA3')"></div>
+      <div class="sheet" id="a3Sheet">
+        <div class="grip"></div>
+        <div style="display:flex;gap:12px;align-items:center">
+          <div class="cover" style="background:linear-gradient(150deg,#2bd7f0,#8c5cf6)">F</div>
+          <div><h4>Frieren T.4</h4><p class="sub">Kanehito Yamada, Tsukasa Abe · Ki-oon · <span class="chip">Manga</span></p></div>
+        </div>
+        <div id="a3SheetOpts"></div>
+        <p class="dateline" id="a3SheetDate"></p>
+        <button class="btn grad block" id="a3SheetCta" onclick="a3StartConfirm()">Commencer la lecture</button>
+      </div>
+      <div class="toast"></div>
+    </div>
+  </section>
+
+  <!-- A4 — États vides -->
+  <section class="proto" id="pA4">
+    <span class="tag">A4 · États vides</span>
+    <h3>Journal, Biblio, Bilan : les portes reviennent</h3>
+    <p class="note">La <b>nav marche</b> : chaque onglet vide raconte ce qui le remplira et rouvre la bonne
+    porte. On <b>garde</b> les phrases existantes quand elles sont justes (« Ta pile est vide — soit tu es un
+    paliste modèle… ») et on y ajoute les portes, une carte partagée.</p>
+    <div class="replays"><button class="replay" onclick="navA4('journal')">↺ Rejouer</button></div>
+    <div class="phone" id="phA4">
+      <div class="screen" id="a4Journal">
+        <div class="apptitle">Journal</div>
+        <div class="card" style="margin-top:16px">
+          <p><b>Ton journal est vide.</b> Il se remplit quand tu commences un livre — ou d'un coup, si tu importes
+          tes lectures d'une autre app.</p>
+          <button class="door mini" onclick="door(3)"><span class="ico">📖</span><span><span class="t">Commencer mon livre en cours</span></span><span class="chev">›</span></button>
+          <button class="door mini" onclick="door(2)"><span class="ico">⇪</span><span><span class="t">Importer mes lectures</span></span><span class="chev">›</span></button>
+        </div>
+      </div>
+      <div class="screen" id="a4Biblio" hidden>
+        <div class="apptitle">Bibliothèque</div>
+        <div class="seg"><button class="on" id="a4SegPile" onclick="a4Seg('pile')">Pile (PAL)</button><button id="a4SegTous" onclick="a4Seg('tous')">Tous</button><button id="a4SegSeries" onclick="a4Seg('series')">Séries</button></div>
+        <div id="a4Pile">
+          <div class="tiles">
+            <div class="tile"><div class="lbl">Dans la pile</div><div class="val">0</div><div class="hint">livres non lus</div></div>
+            <div class="tile"><div class="lbl">Pile ce mois-ci</div><div class="val">0</div><div class="hint">0 entrée · 0 sortie</div></div>
+          </div>
+          <div class="card">
+            <p>Ta pile est vide — soit tu es un paliste modèle, soit tu n'as pas encore scanné tes achats 🙂</p>
+            <button class="door mini" onclick="door(1)"><span class="ico">📚</span><span><span class="t">Scanner une étagère</span><span class="d">Rafale « Je possède » — aucun malus</span></span><span class="chev">›</span></button>
+            <button class="door mini" onclick="door(2)"><span class="ico">⇪</span><span><span class="t">Importer ma pile Goodreads</span></span><span class="chev">›</span></button>
+          </div>
+        </div>
+        <div id="a4Tous" hidden>
+          <div class="card">
+            <p>Aucun livre pour l'instant — scanne ton premier bouquin !</p>
+            <button class="door mini" onclick="door(1)"><span class="ico">📚</span><span><span class="t">Scanner une étagère</span></span><span class="chev">›</span></button>
+            <button class="door mini" onclick="door(2)"><span class="ico">⇪</span><span><span class="t">Importer mes lectures</span></span><span class="chev">›</span></button>
+          </div>
+        </div>
+        <div id="a4Series" hidden>
+          <div class="card"><p>Tes séries apparaissent dès <b>deux livres</b> d'une même série. Une étagère de manga scannée en rafale les fait naître d'un coup.</p>
+            <button class="door mini" onclick="door(1)"><span class="ico">📚</span><span><span class="t">Scanner une étagère</span></span><span class="chev">›</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="screen" id="a4Bilan" hidden>
+        <div class="apptitle">Bilan du mois</div>
+        <div class="seg"><button class="on" id="a4SegBilan" onclick="a4BilanSeg('bilan')">Bilan</button><button id="a4SegStats" onclick="a4BilanSeg('stats')">Stats</button></div>
+        <div id="a4BilanPane">
+          <div class="card" style="text-align:center">
+            <div class="seclabel" style="margin-top:0">Décembre 2026</div>
+            <div style="font-size:2.6rem;font-weight:900;font-variant-numeric:tabular-nums">0 pt</div>
+            <div class="seclabel" style="margin-top:2px">Score du mois</div>
+            <p style="margin-top:8px">Aucune lecture terminée ce mois-ci.</p>
+          </div>
+          <div class="card">
+            <p><b>Ton premier bilan se construit tout seul</b> : termine un livre et il marque. Un achat pas encore
+            lu coûte 1 point — effacé si tu le termines dans le mois.</p>
+            <button class="door mini" onclick="door(3)"><span class="ico">📖</span><span><span class="t">Commencer mon livre en cours</span></span><span class="chev">›</span></button>
+          </div>
+        </div>
+        <div id="a4StatsPane" hidden>
+          <div class="card">
+            <p>Les stats parlent dès que tu as quelques lectures. <b>Importer ton historique</b> les remplit d'un coup —
+            courbes depuis tes premières lectures — <b>sans toucher à aucun bilan</b>.</p>
+            <button class="door mini" onclick="door(2)"><span class="ico">⇪</span><span><span class="t">Importer mes lectures</span></span><span class="chev">›</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="tabbar" data-active="journal"></div>
+      <div class="toast"></div>
+    </div>
+  </section>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     PARTIE 2 — L'IMPORT
+     ══════════════════════════════════════════════════════════════════════ -->
+<div class="part" id="partie-import">
+  <div class="num">Partie 2</div>
+  <h2>L'import — <span class="g">ton historique en un fichier</span></h2>
+  <p>Le backlog §12 « Import rétroactif » et l'issue #97 (passerelle League of Comic Geeks). Le parcours :
+  <b>source → fichier → rapprochement → aperçu → comment ça compte → récap</b>, et rien n'est écrit avant la
+  confirmation. La règle centrale : <b>un import ne touche jamais un mois clos</b>. Tout ce qui est terminé avant
+  le mois de l'import entre dans les stats à sa vraie date, mais hors barème — les bilans déjà lus à l'antenne, et
+  ce que voit le cercle, ne bougent pas.</p>
+</div>
+<div class="protos">
+
+  <!-- B1 — Source -->
+  <section class="proto" id="pB1">
+    <span class="tag">B1 · Source</span>
+    <h3>D'où vient ton historique ?</h3>
+    <p class="note">Entrée par <b>Profil → Réglages</b> (à côté de l'export : ce qui sort doit pouvoir rentrer) et
+    par la porte 2. Chaque source a son <b>mode d'emploi</b> pour obtenir le fichier — c'est la vraie difficulté
+    pour un lecteur. LoCG reste marqué « format à figer » tant qu'on n'a pas un vrai export (#97).</p>
+    <div class="replays"><button class="replay" onclick="resetB1()">↺ Rejouer</button></div>
+    <div class="phone" id="phB1">
+      <div class="screen">
+        <span class="back">‹ Réglages</span>
+        <div class="apptitle">Importer mes lectures</div>
+        <p class="subtitle">Ton historique d'une autre app, en un fichier. Rien n'est écrit avant ta confirmation.</p>
+        <div id="b1Opts"></div>
+        <div class="seclabel">Comment récupérer ton fichier</div>
+        <ol class="steps" id="b1Steps"></ol>
+        <button class="btn grad block" onclick="b1Next()">J'ai mon fichier →</button>
+      </div>
+      <div class="tabbar" data-active="profil"></div>
+      <div class="toast"></div>
+    </div>
+  </section>
+
+  <!-- B2 — Fichier -->
+  <section class="proto" id="pB2">
+    <span class="tag">B2 · Fichier</span>
+    <h3>Le fichier est lu sur le téléphone</h3>
+    <p class="note">Le CSV est <b>lu dans le navigateur</b> : l'app vérifie les colonnes, compte les étagères, et
+    dit ce qu'elle ignore (la « Date Added » de Goodreads n'est <b>pas</b> une date d'achat). Seules les lignes à
+    identifier partiront, une par une. Un mauvais fichier est refusé avec la colonne qui manque.</p>
+    <div class="replays">
+      <button class="replay" onclick="resetB2()">↺ Rejouer</button>
+      <button class="replay" onclick="b2Bad()">Tester un mauvais fichier</button>
+    </div>
+    <div class="phone" id="phB2">
+      <div class="screen">
+        <span class="back">‹ Importer</span>
+        <div class="apptitle" id="b2Title">Importer · Goodreads</div>
+        <button class="dropzone" id="b2Drop" onclick="b2Pick()">
+          <span class="big">📄</span>
+          <span class="t">Choisir le fichier .csv</span>
+          <span class="d" id="b2DropHint">goodreads_library_export.csv — dans tes Téléchargements</span>
+        </button>
+        <div id="b2File" hidden>
+          <div class="filechip"><span class="fi">📄</span><div style="min-width:0;flex:1"><div class="t" id="b2FileName"></div><div class="d" id="b2FileMeta"></div></div><button class="linkbtn" onclick="resetB2()">Changer</button></div>
+          <div class="seclabel">Ce que l'app a reconnu</div>
+          <ul class="checks" id="b2Checks"></ul>
+          <div class="privacy">🔒 Le fichier reste sur ton téléphone. Seuls les codes ISBN à identifier partent, une ligne à la fois ; rien n'est écrit avant l'aperçu.</div>
+          <button class="btn grad block" onclick="b2Next()">Lancer le rapprochement</button>
+        </div>
+        <div class="errbox" id="b2Err" hidden></div>
+      </div>
+      <div class="tabbar" data-active="profil"></div>
+      <div class="toast"></div>
+    </div>
+  </section>
+
+  <!-- B3 — Rapprochement -->
+  <section class="proto" id="pB3">
+    <span class="tag">B3 · Rapprochement</span>
+    <h3>Les sources gratuites, à débit poli</h3>
+    <p class="note">Chaque ISBN passe dans la cascade existante, mais <b>sans Google Books</b> : cache partagé, GCD
+    (chez nous) et BnF (gratuite, sans clé). <b>~40 recherches/min</b>, sous les 60/min du quota de l'utilisateur
+    — un scan reste possible en parallèle. On peut <b>fermer l'app</b> : l'import reprend à sa ligne.</p>
+    <div class="replays">
+      <button class="replay" onclick="b3Start()">↺ Rejouer</button>
+      <button class="replay" onclick="b3Interrupt()">Fermer l'app en plein milieu</button>
+    </div>
+    <div class="phone" id="phB3">
+      <div class="screen">
+        <span class="back">‹ Importer</span>
+        <div class="apptitle">Rapprochement</div>
+        <p class="subtitle" id="b3Sub">goodreads_library_export.csv · 412 lignes</p>
+        <div class="progress"><div id="b3Bar"></div></div>
+        <div class="progresslbl"><span><b id="b3Done">0</b> / 412 lignes</span><span id="b3Eta">≈ 10 min</span></div>
+        <div class="warnbox" id="b3Pause" hidden>⏸ Pause d'une minute — on ménage les sources. Ça reprend tout seul.</div>
+        <div class="tiles">
+          <div class="tile"><div class="lbl">Trouvés par ISBN</div><div class="val good" id="b3c1">0</div></div>
+          <div class="tile"><div class="lbl">Repris du fichier</div><div class="val" id="b3c2">0</div></div>
+          <div class="tile"><div class="lbl">À compléter</div><div class="val warn" id="b3c3">0</div></div>
+          <div class="tile"><div class="lbl">Déjà là</div><div class="val" id="b3c4">0</div></div>
+        </div>
+        <ul class="log" id="b3Log"></ul>
+        <div class="card" id="b3Interrupted" hidden>
+          <p><b>Import interrompu à la ligne <span id="b3At"></span>.</b> Rien n'est perdu : à la réouverture, la
+          carte « Import en cours » t'attend dans les Réglages.</p>
+          <button class="btn grad block" onclick="b3Resume()">Reprendre l'import</button>
+        </div>
+        <div id="b3Finished" hidden>
+          <div class="card"><p><b>Rapprochement terminé.</b> Rien n'est encore écrit : regarde l'aperçu, corrige ce qui doit l'être, puis confirme.</p></div>
+          <button class="btn grad block" onclick="go('pB4')">Voir l'aperçu →</button>
+        </div>
+      </div>
+      <div class="tabbar" data-active="profil"></div>
+      <div class="toast"></div>
+    </div>
+  </section>
+
+  <!-- B4 — Aperçu -->
+  <section class="proto" id="pB4">
+    <span class="tag">B4 · Aperçu</span>
+    <h3>Trouvés, repris du fichier, à compléter, déjà là</h3>
+    <p class="note">Les tuiles filtrent. « <b>Repris du fichier</b> » : aucune source gratuite ne connaît l'ISBN (romans
+    VO, éditions liseuse) — la fiche est bâtie avec le titre, l'auteur et l'éditeur du CSV, catégorie devinée
+    marquée « ? », <b>corrigeable en lot</b>. « À compléter » part en <b>boîte de finition</b>, étagère gardée.
+    Tap sur une catégorie pour la corriger.</p>
+    <div class="replays"><button class="replay" onclick="resetB4()">↺ Rejouer</button></div>
+    <div class="phone" id="phB4">
+      <div class="screen">
+        <span class="back">‹ Importer</span>
+        <div class="apptitle">Aperçu de l'import</div>
+        <p class="subtitle">Rien n'est écrit tant que tu n'as pas confirmé.</p>
+        <div class="tiles" id="b4Tiles"></div>
+        <div id="b4Head"></div>
+        <ul class="rows" id="b4Rows"></ul>
+        <p class="subtitle" id="b4More" style="text-align:center"></p>
+        <button class="btn grad block" onclick="go('pB5')">Continuer →</button>
+      </div>
+      <div class="tabbar" data-active="profil"></div>
+      <div class="backdrop" onclick="closeSheets('phB4')"></div>
+      <div class="sheet" id="b4CatSheet">
+        <div class="grip"></div>
+        <h4 id="b4CatTitle">Catégorie</h4>
+        <p class="sub">C'est la catégorie qui fait les points, le jour où tu le termines.</p>
+        <div class="catseg" id="b4CatSeg"></div>
+      </div>
+      <div class="toast"></div>
+    </div>
+  </section>
+
+  <!-- B5 — Comment ça compte -->
+  <section class="proto" id="pB5">
+    <span class="tag">B5 · Comment ça compte</span>
+    <h3>Où va chaque étagère, et quels points</h3>
+    <p class="note">Deux questions seulement, parce que Goodreads ne sait pas ce que tu possèdes (« Owned Copies »
+    est rarement rempli). Puis <b>la règle des points</b>, affichée avant de confirmer : avant décembre = stats
+    seulement ; décembre (le mois de l'import, encore ouvert) = compte normalement ; sans date = lecture passée.</p>
+    <div class="replays"><button class="replay" onclick="resetB5()">↺ Rejouer</button></div>
+    <div class="phone" id="phB5">
+      <div class="screen">
+        <span class="back">‹ Aperçu</span>
+        <div class="apptitle">Ce qui entre, et comment ça compte</div>
+
+        <div class="block2">
+          <div class="h">Étagère « read » <span>· 285 lectures terminées</span></div>
+          <div class="q">Ces livres, tu les as chez toi ?</div>
+          <div class="seg"><button class="on" id="b5ReadOnly" onclick="b5Set('readOwned', false)">Lecture seule</button><button id="b5ReadOwn" onclick="b5Set('readOwned', true)">Je les possède</button></div>
+          <div class="fine">61 portent « Owned Copies » : ceux-là sont possédés quoi qu'il arrive. Lus, ils vont en Biblio, jamais dans la PAL.</div>
+        </div>
+
+        <div class="block2">
+          <div class="h">Étagère « to-read » <span>· 101 livres</span></div>
+          <div class="q">Sur Goodreads, « à lire », c'était plutôt…</div>
+          <div class="seg"><button class="on" id="b5Wish" onclick="b5Set('toReadPile', false)">Des envies</button><button id="b5Pile" onclick="b5Set('toReadPile', true)">Ma pile — je les ai</button></div>
+          <div class="fine" id="b5WishFine"></div>
+        </div>
+
+        <div class="block2">
+          <div class="h">Étagère « currently-reading » <span>· 3</span></div>
+          <div class="q">Lectures en cours au Journal, début inconnu. Terminées dans l'app, elles marquent normalement.</div>
+        </div>
+
+        <div class="block2">
+          <div class="h">Les points</div>
+          <div class="timeline"><div class="zone off">hors barème · stats seulement</div><div class="zone cur">au barème</div></div>
+          <div class="tllabels"><span>2016 (ta 1ʳᵉ lecture datée)</span><span>nov. 2026 │ déc. 2026</span></div>
+          <ul class="countlist">
+            <li><span class="n">228</span><span>terminées avant décembre — dans tes stats et tes courbes, à leur vraie date</span><span class="p zero">0 pt</span></li>
+            <li><span class="n">5</span><span>terminées en décembre — le mois en cours, comme si tu les déclarais aujourd'hui</span><span class="p plus" id="b5DecPts"></span></li>
+            <li><span class="n">52</span><span>sans date — lectures passées, comme « déjà lu » sans date</span><span class="p zero">0 pt</span></li>
+          </ul>
+          <div class="callout">Un mois clos ne bouge jamais : ni son score, ni ses terminés, ni ce que voit ton cercle. Ton bilan de novembre reste celui que tu as lu à l'antenne.</div>
+          <button class="linkbtn" style="margin-top:8px;font-size:.78rem" onclick="openSheet('phB5','b5DecSheet')">Voir les 5 lectures de décembre</button>
+        </div>
+
+        <label class="checkline" style="margin-top:12px"><input type="checkbox" id="b5Ratings" checked onchange="b5Render()"> Reprendre mes notes (★) et mes avis</label>
+
+        <div class="card">
+          <div class="sumrow"><span>Au Journal</span><b id="b5sJournal"></b></div>
+          <div class="sumrow"><span>Dans ta PAL</span><b id="b5sPal"></b></div>
+          <div class="sumrow"><span>En Biblio (possédés, lus)</span><b id="b5sBiblio"></b></div>
+          <div class="sumrow"><span>Mises de côté (envies)</span><b id="b5sWish"></b></div>
+          <div class="sumrow"><span>Boîte de finition</span><b>9</b></div>
+          <div class="sumrow"><span>Bilan de décembre</span><b class="plus" id="b5sPts"></b></div>
+        </div>
+        <button class="btn grad block" id="b5Cta" onclick="b5Import()"></button>
+      </div>
+      <div class="tabbar" data-active="profil"></div>
+      <div class="backdrop" onclick="closeSheets('phB5')"></div>
+      <div class="sheet" id="b5DecSheet">
+        <div class="grip"></div>
+        <h4>Ce qui compte en décembre</h4>
+        <p class="sub">Terminées ce mois-ci selon ton fichier : elles entrent au bilan de décembre, objectif du mois compris.</p>
+        <ul class="rows" id="b5DecRows"></ul>
+        <button class="btn ghost block" onclick="closeSheets('phB5')">Fermer</button>
+      </div>
+      <div class="toast"></div>
+    </div>
+  </section>
+
+  <!-- B6 — Récap + annulation -->
+  <section class="proto" id="pB6">
+    <span class="tag">B6 · Récap &amp; annulation</span>
+    <h3>Ce qui est entré, et le retour en arrière</h3>
+    <p class="note">Le récap reprend les choix de B5. L'import reste <b>annulable à tout moment</b> depuis Réglages →
+    Imports : tout ce qu'il a créé est <b>marqué</b> supprimé (jamais effacé en dur, §1) ; ce que tu as touché
+    depuis est gardé. Réimporter le même fichier ne crée rien.</p>
+    <div class="replays">
+      <button class="replay" onclick="resetB6()">↺ Rejouer</button>
+      <button class="replay" onclick="b6Reimport()">Réimporter le même fichier</button>
+    </div>
+    <div class="phone" id="phB6">
+      <div class="screen">
+        <div class="bigtitle" style="font-size:1.45rem">Import <span class="g">terminé</span></div>
+        <p class="subtitle">Goodreads · 27/12/2026 · 412 lignes</p>
+        <div class="card">
+          <div class="sumrow"><span>Lectures au Journal</span><b id="b6Journal"></b></div>
+          <div class="sumrow"><span>Dont dans tes stats, depuis 2016</span><b>228</b></div>
+          <div class="sumrow"><span>Dans ta PAL</span><b id="b6Pal"></b></div>
+          <div class="sumrow"><span>En Biblio (possédés, lus)</span><b id="b6Biblio"></b></div>
+          <div class="sumrow"><span>Envies mises de côté</span><b id="b6Wish"></b></div>
+          <div class="sumrow"><span>Bilan de décembre</span><b class="plus" id="b6Pts"></b></div>
+        </div>
+        <p class="subtitle">Les couvertures arrivent au fil de l'eau, à mesure que tu parcours ta Biblio.</p>
+        <button class="btn ghost block" onclick="toast('phB6','→ /finition · 9 livres, étagère conservée')">Compléter les 9 livres</button>
+        <button class="btn grad block" onclick="toast('phB6','→ Bilan · segment Stats')">Voir mes stats</button>
+
+        <div class="seclabel" style="margin-top:22px">Réglages · Imports</div>
+        <div class="card" style="margin-top:6px">
+          <div class="importrow">
+            <span style="font-size:1.3rem">📄</span>
+            <div style="flex:1;min-width:0"><div class="t" id="b6RowTitle">Goodreads — 27/12/2026</div><div class="d" id="b6RowMeta"></div></div>
+          </div>
+          <button class="btn danger block" id="b6Undo" onclick="b6AskUndo()">Annuler cet import</button>
+        </div>
+      </div>
+      <div class="tabbar" data-active="profil"></div>
+      <div class="confirmwrap" onclick="if (event.target === this) closeConfirm('phB6')">
+        <div class="confirmbox" role="alertdialog" aria-modal="true">
+          <div class="msg" id="b6ConfirmMsg"></div>
+          <div class="btns"><button onclick="closeConfirm('phB6')">Annuler</button><button onclick="b6DoUndo()">OK</button></div>
+        </div>
+      </div>
+      <div class="toast"></div>
+    </div>
+  </section>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     PARTIE 3 — LE SCAN HORS LIGNE
+     ══════════════════════════════════════════════════════════════════════ -->
+<div class="part" id="partie-offline">
+  <div class="num">Partie 3</div>
+  <h2>Le scan <span class="g">hors ligne</span></h2>
+  <p>Le TBD §11. Périmètre proposé : <b>la capture seulement</b> — scan unitaire et rafale, photo comprise. Le
+  scanner décode déjà sans réseau (WASM en cache depuis #60) ; ce qui manque, c'est de <b>garder</b> le scan. Les
+  quatre cadrans partagent la même file : scanne hors ligne en C1 et C2, regarde-la en C3, rétablis le réseau
+  et regarde C4 synchroniser.</p>
+</div>
+<div class="offwrap">
+<div class="netbar" role="group" aria-label="Réseau du téléphone">
+  Réseau du téléphone :
+  <button id="netOn" onclick="setNet(true)">📶 En ligne</button>
+  <button id="netOff" class="on" onclick="setNet(false)">✈️ Hors ligne</button>
+  <button class="reset" onclick="resetC()">↺ Rejouer la partie</button>
+</div>
+<div class="protos">
+
+  <!-- C1 — Scanner hors ligne -->
+  <section class="proto" id="pC1">
+    <span class="tag">C1 · Scan unitaire</span>
+    <h3>Pas de fiche, mais l'intention tout de suite</h3>
+    <p class="note">Hors ligne, un bandeau le dit. Un tap sur le viseur = un scan : sans réseau, pas de fiche — mais
+    c'est <b>le seul moment où l'on connaît l'intention</b>, alors on la demande (les 5 gestes de la feuille,
+    mêmes libellés). La date est celle <b>du scan</b>, jamais celle de la synchro.</p>
+    <div class="phone" id="phC1">
+      <div class="screen">
+        <div class="offband" data-off><span class="ic">📡</span><span><b>Hors ligne</b> — tes scans sont gardés sur ce téléphone et partiront tout seuls au retour du réseau.</span></div>
+        <div class="apptitle">Scanner <span style="background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent">un bouquin</span></div>
+        <p class="subtitle">Vise le code-barres, le reste suit.</p>
+        <button class="camera" onclick="c1Scan(this)" aria-label="Simuler un scan">
+          <span class="aim"></span><span class="laser"></span><span class="hintcam">Touche le viseur pour scanner</span>
+        </button>
+        <div class="codefield"><span>Ou tape le code-barres…</span><span>Chercher</span></div>
+        <button class="btn ghost block" onclick="c1Manual()">Pas de code-barres ? Saisie manuelle</button>
+        <button class="btn ghost block" onclick="go('pC2')">Scanner une étagère (rafale)</button>
+        <button class="pendinglink" id="c1Pending" onclick="go('pC3')"></button>
+      </div>
+      <div class="tabbar" data-active="scan"></div>
+      <div class="backdrop" onclick="closeSheets('phC1')"></div>
+      <div class="sheet" id="c1Sheet">
+        <div class="grip"></div>
+        <div style="display:flex;gap:12px;align-items:center">
+          <div class="cover ghostcover">?</div>
+          <div><h4 id="c1Code">Code 978…</h4><p class="sub">Hors ligne : on garde le code, la fiche arrivera au retour du réseau. Dis juste ce que tu en fais.</p></div>
+        </div>
+        <div id="c1Opts"></div>
+        <p class="dateline" id="c1Date"></p>
+        <button class="btn grad block" onclick="c1Keep()">Garder ce scan</button>
+      </div>
+      <div class="toast"></div>
+    </div>
+  </section>
+
+  <!-- C2 — Rafale hors ligne -->
+  <section class="proto" id="pC2">
+    <span class="tag">C2 · Rafale</span>
+    <h3>L'étagère de la cave, sans réseau</h3>
+    <p class="note">La rafale avait déjà découplé capture et résolution (§4.13) : hors ligne, la ligne apparaît
+    « <b>En attente</b> » au lieu de tomber en erreur. Photo sans code-barres comprise (compressée sur le téléphone,
+    ~60-150 Ko). Le compteur sépare « ajoutés » et « en attente de réseau ».</p>
+    <div class="phone" id="phC2">
+      <div class="screen">
+        <div class="offband" data-off><span class="ic">📡</span><span><b>Hors ligne</b> — la rafale continue, chaque scan est gardé sur ce téléphone.</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+          <div><div class="apptitle">Scanner une étagère</div><p class="subtitle">Enchaîne les livres — chaque scan est enregistré aussitôt, rien ne se perd.</p></div>
+          <button class="btn ghost" onclick="toast('phC2','Session close — la file, elle, reste')">Terminer</button>
+        </div>
+        <div class="intentbox"><div class="intentseg" id="c2Intents"></div></div>
+        <button class="camera" onclick="c2Scan(this)" aria-label="Simuler un scan">
+          <span class="aim"></span><span class="laser"></span><span class="hintcam">Touche le viseur pour scanner</span>
+        </button>
+        <button class="btn ghost block" onclick="c2Photo()">Pas de code-barres — photographier</button>
+        <p class="counter" id="c2Counter"></p>
+        <ul class="rows" id="c2Rows"></ul>
+      </div>
+      <div class="tabbar" data-active="scan"></div>
+      <div class="toast"></div>
+    </div>
+  </section>
+
+  <!-- C3 — En attente -->
+  <section class="proto" id="pC3">
+    <span class="tag">C3 · En attente de réseau</span>
+    <h3>La file, sur le téléphone</h3>
+    <p class="note">Ouverte depuis la pastille du scanner. Chaque scan dit son intention et <b>son heure de
+    capture</b> ; on peut en retirer un. La file vit sur le téléphone (elle survit à la fermeture de l'app) —
+    donc <b>se déconnecter la vide</b>, et l'app prévient avant.</p>
+    <div class="phone" id="phC3">
+      <div class="screen">
+        <span class="back">‹ Scanner</span>
+        <div class="apptitle">En attente de réseau</div>
+        <p class="subtitle" id="c3Sub"></p>
+        <ul class="rows" id="c3Rows"></ul>
+        <button class="btn grad block" id="c3Sync" onclick="c3SyncNow()">Synchroniser maintenant</button>
+        <div class="warnbox">⚠️ Se déconnecter efface cette file (appareil partagé) : « Se déconnecter » préviendra s'il reste des scans en attente.</div>
+      </div>
+      <div class="tabbar" data-active="scan"></div>
+      <div class="toast"></div>
+    </div>
+  </section>
+
+  <!-- C4 — Retour du réseau -->
+  <section class="proto" id="pC4">
+    <span class="tag">C4 · Retour du réseau</span>
+    <h3>La synchro, et ce qui part en finition</h3>
+    <p class="note">Au retour du réseau (ou à l'ouverture de l'app), la file part <b>seule</b>, par la même chaîne
+    que la rafale. Résultat ligne à ligne. Partent en <b>boîte de finition</b> : l'introuvable, la photo, et
+    <b>un achat capté dans un mois clos entre-temps</b> (le −1 d'un mois déjà lu ne s'écrit pas tout seul).</p>
+    <div class="phone" id="phC4">
+      <div class="screen">
+        <div id="c4Wait">
+          <div class="offband"><span class="ic">📡</span><span><b>Hors ligne</b> — rien ne part tant que le réseau n'est pas revenu.</span></div>
+          <div class="waitbig"><span class="ic">⏳</span><span id="c4WaitText"></span></div>
+          <button class="btn grad block" onclick="setNet(true)">📶 Rétablir le réseau</button>
+        </div>
+        <div id="c4Run" hidden>
+          <div class="onband" id="c4Band"><span class="spin" id="c4Spin"></span><span id="c4BandText">Réseau revenu — synchronisation…</span></div>
+          <div class="apptitle" id="c4Title">Synchronisation</div>
+          <ul class="rows" id="c4Rows"></ul>
+          <div class="card" id="c4Result" hidden>
+            <div class="sumrow"><span>Ajoutés</span><b id="c4Added"></b></div>
+            <div class="sumrow"><span>Déjà là (rien de créé)</span><b id="c4Dup"></b></div>
+            <div class="sumrow"><span>Boîte de finition</span><b id="c4Inbox"></b></div>
+            <button class="btn ghost block" onclick="toast('phC4','→ /finition — intention et date de capture conservées')">Ouvrir la boîte de finition</button>
+          </div>
+        </div>
+      </div>
+      <div class="tabbar" data-active="scan"></div>
+      <div class="toast"></div>
+    </div>
+  </section>
+</div>
+</div><!-- /.offwrap : la bascule réseau reste collante sur la seule partie 3 -->
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     DÉCISIONS PROPOSÉES — CE QUE ÇA DEMANDE
+     ══════════════════════════════════════════════════════════════════════ -->
+<div class="decisions">
+  <h2 id="decisions">Décisions proposées</h2>
+  <p>Tranchées pour pouvoir dire oui ou non une par une. À valider par Prem (et Léna pour ce qui touche
+  l'antenne : 8, 10).</p>
+
+  <h3>Accueil</h3>
+  <ol>
+    <li><b>Un compte neuf passe par <code>/bienvenue</code>, pas par le scanner.</b> La caméra ne demande sa
+    permission qu'après le choix d'une porte. Détection : colonne <code>profiles.onboarded_at</code> (nulle =
+    jamais accueilli), lue <b>une seule fois</b>, dans <code>/auth/callback</code> — zéro coût sur <code>/</code>,
+    la page chaude. Les comptes existants sont remplis à leur <code>created_at</code> : ils ne verront jamais l'écran.</li>
+    <li><b>La page est plein décor, sans barre d'onglets</b> (comme /login) : une phrase de jeu, trois portes,
+    « Plus tard ». Toute sortie (porte ou « Plus tard ») pose <code>onboarded_at</code> — l'écran n'est jamais
+    imposé deux fois ; les états vides prennent le relais.</li>
+    <li><b>La phrase de jeu :</b> « chaque livre terminé rapporte des points selon sa catégorie, chaque achat pas
+    encore lu en coûte un. Ce qui dort déjà sur tes étagères ne compte pas ». Le barème complet est dans une feuille
+    lue depuis <code>SCORING_SCALE</code>, jamais recopié.</li>
+    <li><b>Porte 1 = la rafale existante</b>, intention par défaut « Je possède » (déjà le défaut du code), avec une
+    bulle de conseil fermable. <b>Porte 3 = le scanner</b>, feuille pré-réglée sur « Je commence la lecture ».
+    Porte 2 = l'import (partie 2).</li>
+    <li><b>États vides :</b> on garde les phrases actuelles quand elles sont justes, on y ajoute une carte de portes
+    partagée (Journal, Biblio Pile/Tous/Séries, Bilan/Stats). Aucun nouveau texte ne fait la morale.</li>
+  </ol>
+
+  <h3>Import</h3>
+  <ol start="6">
+    <li><b>Le CSV est lu sur le téléphone</b> (parseur maison, aucune dépendance). Seuls les ISBN à identifier
+    partent, une ligne à la fois. Goodreads, StoryGraph au lancement ; <b>LoCG après avoir figé le format</b> sur
+    un vrai export de Prem (#97, travail préparatoire).</li>
+    <li><b>Rien n'est écrit avant « Importer »</b> : rapprochement → aperçu en 4 paquets (trouvés par ISBN · repris
+    du fichier · à compléter · déjà là) → « comment ça compte » → confirmation.</li>
+    <li><b>Identification sur les sources gratuites seulement</b> : cache partagé, GCD, BnF. Google Books n'est
+    <b>jamais</b> sollicité par un import (il partage 900 appels/jour entre tous les comptes). Ce que ces sources ne
+    connaissent pas est <b>repris du fichier</b> (titre, auteur, éditeur, pages), catégorie devinée marquée « ? »,
+    corrigeable en lot. Les métadonnées d'un fichier <b>ne nourrissent pas</b> le cache partagé : c'est le fichier
+    d'un lecteur, pas une source.</li>
+    <li><b>Débit :</b> file à 3 en vol, ~40 recherches/min (sous les 60/min du quota <code>lookup</code>, pour qu'un
+    scan reste possible pendant l'import), pause et reprise sur 429 comme la rafale, <b>reprise après fermeture</b>
+    depuis l'état des lignes en base.</li>
+    <li><b>LA règle de points : un import ne touche jamais un mois clos.</b> Lecture importée terminée <b>avant le
+    mois de l'import</b> = hors barème : dans les stats et les courbes à sa vraie date, 0 point, absente des bilans
+    et du cercle. Terminée <b>dans le mois de l'import</b> = compte normalement (c'est comme la déclarer aujourd'hui).
+    <b>Sans date</b> = lecture passée (0 point, §4.13). La règle est <b>dérivée</b> (import + mois de l'import), pas
+    une colonne de points.</li>
+    <li><b>Le geste unitaire ne change pas</b> : « Possédé, déjà lu » avec une date choisie à la main crédite
+    toujours son mois (c'est un choix conscient sur un livre). Seul le volume d'un import justifie la règle 10.</li>
+    <li><b>Étagères :</b> read → lecture terminée, <b>lecture seule par défaut</b> (possédé si Owned Copies ≥ 1, ou
+    bascule « je les possède ») ; to-read → PAL si Owned Copies ≥ 1, sinon <b>mises de côté comme envies par
+    défaut</b> (85 livres convoités dans la PAL fausseraient la stat centrale de l'émission) ; currently-reading →
+    lecture en cours, début inconnu ; StoryGraph did-not-finish → lecture abandonnée. La « Date Added » n'est
+    <b>jamais</b> une date d'acquisition : la possession importée est non datée (stock, pas de pic de flux).</li>
+    <li><b>Notes et avis repris</b> (case cochée par défaut) : Goodreads en étoiles entières (0 = pas notée) ;
+    StoryGraph au quart d'étoile, arrondi au demi le plus proche (3,75 → 4). « My Review » devient le commentaire.</li>
+    <li><b>Correction de #97 :</b> l'entrée LoCG dans la PAL est une <b>possession</b> (« je possède »), jamais un
+    achat — le ticket dit « entrée dans la PAL (achat) », ce qui ferait −1 × chaque album.</li>
+    <li><b>Les « à compléter » vont dans la boîte de finition</b> avec leur étagère et leur rattachement à l'import :
+    la règle 10 les suit jusqu'à la finition.</li>
+    <li><b>Annulation à tout moment</b> (Réglages → Imports) : suppression douce de tout ce que l'import a créé ; une
+    lecture importée touchée depuis dans l'app (ex. terminée) est gardée et comptée dans le message.
+    <b>Réimporter le même fichier ne crée rien</b> (clé : source + identifiant de ligne).</li>
+    <li><b>Les envies mises de côté sont gardées</b> dans les lignes de l'import, prêtes pour la wishlist (§12) le jour
+    où elle existe — l'ISBN y est presque toujours, ce qui règle la question « une wishlist sans ISBN ? » pour ce
+    cas.</li>
+  </ol>
+
+  <h3>Hors ligne</h3>
+  <ol start="17">
+    <li><b>Périmètre : la capture seulement</b> (scan unitaire, rafale, photo). Journal, Biblio, Bilan restent en
+    ligne et le disent honnêtement ; on ne construit pas une base locale.</li>
+    <li><b>La file vit sur le téléphone</b> (stockage local durable, elle survit à la fermeture de l'app) : code,
+    intention, date et heure de capture, photo compressée.</li>
+    <li><b>Hors ligne, le scan unitaire demande l'intention tout de suite</b>, sans fiche — mêmes 5 gestes, mêmes
+    libellés. Dates : celle du scan pour « Je commence » et « J'achète » ; inconnue par défaut pour les trois
+    gestes de l'étagère d'avant (comme aujourd'hui, #254).</li>
+    <li><b>Synchro automatique</b> au retour du réseau et à l'ouverture de l'app, par la même chaîne que la rafale
+    (3 en vol, pause sur 429). Un scan ne quitte la file <b>qu'après l'accusé du serveur</b>. Pas de
+    synchronisation en arrière-plan app fermée (absente de Safari iOS).</li>
+    <li><b>La date est celle de la capture, toujours.</b> Seule exception : <b>un achat capté dans un mois clos
+    entre-temps</b> part en boîte de finition au lieu de s'écrire (même principe que la règle 10). Introuvables et
+    photos y vont comme aujourd'hui ; « déjà dans ta PAL » est un refus doux (pas de −2).</li>
+    <li><b>Se déconnecter avec des scans en attente → avertissement</b>, puis la file est vidée avec les caches (la
+    purge de déconnexion existe déjà pour la coquille).</li>
+  </ol>
+
+  <h2 id="demande">Ce que ça demande</h2>
+  <p>Tout est vérifié dans le code au 27/12/2026, sauf ce qui est marqué <span class="measure">à mesurer</span>.
+  Coût récurrent des trois chantiers : <b>0 €</b> — aucun service nouveau, aucune clé, aucune dépendance npm.</p>
+
+  <h3>Accueil</h3>
+  <table>
+    <tr><th>Quoi</th><th>Détail</th></tr>
+    <tr><td>Base</td><td>Migration : <code>profiles.onboarded_at timestamptz</code> + remplissage à <code>created_at</code> pour les comptes existants. <code>npm run db:types</code> après.</td></tr>
+    <tr><td>Retour de login</td><td><code>app/auth/callback/route.ts</code> redirige aujourd'hui toujours vers <code>/</code> après <code>exchangeCodeForSession</code> : une lecture du profil (le client Supabase est déjà là) et une branche vers <code>/bienvenue</code>.</td></tr>
+    <tr><td>Page</td><td><code>app/bienvenue/page.tsx</code>, hors du layout <code>(app)</code> (pas de nav), protégée par l'auth ; réutilise <code>Button</code>, <code>Card</code>, <code>SceneConfetti</code> (de <code>app/login/</code>) et <code>SCORING_SCALE</code>. URL en français, gelée comme les autres (§4.18).</td></tr>
+    <tr><td>Portes</td><td>Rafale : l'intention par défaut de <code>BurstMode</code> est déjà <code>"own"</code> (<code>useState&lt;ScanIntent&gt;(restored?.intent ?? "own")</code>) — reste la bulle et un moyen d'ouvrir le scanner directement en rafale. Porte 3 : <code>SHEET_INTENTS.start</code> existe (« Je commence la lecture ») — il faut une présélection passée au scanner.</td></tr>
+    <tr><td>États vides</td><td>Textes actuels relevés : <code>journal-list.tsx</code> (« Ton journal est vide — scanne ton premier bouquin… »), <code>library-view.tsx</code> (« Aucun livre pour l'instant… »), <code>pal-view.tsx</code> (« Ta pile est vide — soit tu es un paliste modèle… »), <code>monthly-report-view.tsx</code> (« Aucune lecture terminée ce mois-ci. »). Une carte <code>EmptyDoors</code> partagée, copy dans un fichier de copy (§4.18).</td></tr>
+  </table>
+
+  <h3>Import</h3>
+  <table>
+    <tr><th>Quoi</th><th>Détail</th></tr>
+    <tr><td>Tables</td><td><code>imports</code> (source, nom de fichier, nombre de lignes, dates de début/fin/annulation) et <code>import_rows</code> (numéro et clé de ligne — l'idempotence —, ligne brute en jsonb bornée, paquet, <code>book_id</code>). RLS propriétaire, à ajouter au test d'isolation quotidien en CI. Colonne <code>import_id</code> sur <code>books</code>, <code>readings</code>, <code>ownerships</code>, <code>scan_inbox</code> (toutes ont déjà <code>deleted_at</code> : l'annulation est une suppression douce). Export §4.10 : ajouter les deux tables.</td></tr>
+    <tr><td>Parseur</td><td><code>lib/import/</code> pur et testé : CSV RFC 4180, déballage des <code>="978…"</code> de Goodreads, mapping par source. Aucune lib CSV dans <code>package.json</code> (vérifié) et le budget de bundle est contrôlé en CI : maison, chargé sur la seule page d'import. Chemins des menus d'export Goodreads/StoryGraph : <span class="measure">à revérifier au chantier</span> (les sites bougent). Format LoCG : <span class="measure">à figer sur un export réel</span>.</td></tr>
+    <tr><td>Identification</td><td>On passe par <code>/api/lookup/[barcode]?defer=cover</code> (le paramètre existe : identité d'abord, couverture différée). ⚠️ Même différée, la cascade appelle <b>Google Books pour identifier</b> quand la BnF rate (cran 4 de <code>lib/resolution/resolve.ts</code>) : il faut une option « sources gratuites seulement » qui saute ce cran. Taux de match BnF/GCD sur un vrai export : <span class="measure">à mesurer</span> (BnF mesurée à 95 % sur de la BD/manga VF, mais un Goodreads est riche en romans VO).</td></tr>
+    <tr><td>Quotas</td><td><code>consume_action_quota('lookup')</code> = 60/min par compte (migration <code>20260914100000_series.sql</code>) ; <code>consume_global_quota('google_books_daily')</code> = 900/jour pour tous. Débit proposé 40/min ⇒ ~10 min pour 400 lignes. Politesse de la BnF à ce débit : <span class="measure">à mesurer</span> (pas de quota global BnF aujourd'hui).</td></tr>
+    <tr><td>Écritures</td><td>Mêmes portes et mêmes gardes que les gestes unitaires : <code>recordOwnership</code>, <code>recordOwnedPastReading</code>, <code>recordPastReading</code> (<code>lib/books/actions.ts</code>), plan pur façon <code>planBulkRead</code> (doublon même date ⇒ refus doux). <code>MAX_BULK_BOOKS = 100</code> borne le geste groupé : l'import a sa propre action, par lots.</td></tr>
+    <tr><td>Règle 10</td><td><code>lib/scoring/</code> reste pur : le filtre « hors barème » se pose à l'entrée, là où les <code>ReadingFact</code> sont construits pour le Bilan — <code>lib/bilan/report-sync.ts</code> et <code>scripts/materialize-monthly-reports.mts</code> (les deux référencent <code>ReadingFact</code>). Les stats (<code>lib/stats/</code>) gardent les lectures. Sans la règle, chaque lecture datée d'un mois clos ferait bouger son bilan : le trigger <code>readings_bump_fact_version</code> rematérialise les mois clos que voit le cercle.</td></tr>
+    <tr><td>Couvertures</td><td>Après coup, par la réparation existante et métrée (<code>cover_repair</code> 5/min). Elle passe d'abord par Google Books (900/jour partagés) puis replie sur les crans gratuits ; temps pour 70 livres « repris du fichier » : <span class="measure">à mesurer</span>.</td></tr>
+  </table>
+
+  <h3>Hors ligne</h3>
+  <table>
+    <tr><th>Quoi</th><th>Détail</th></tr>
+    <tr><td>Ce qui marche déjà</td><td><code>public/sw.js</code> (v5) met en cache <code>/</code>, les icônes et <code>/wasm/zxing_reader.wasm</code> ; les navigations retombent sur <code>/</code> sans réseau ; <code>/api/*</code> n'est jamais touché. Le décodage est local (WASM dans un worker).</td></tr>
+    <tr><td>Ce qui manque (constaté)</td><td>Scan unitaire : l'échec du lookup affiche « La recherche a échoué — réessaie ou saisis à la main. » et <b>le code est perdu</b> (<code>scan-screen.tsx</code>). Rafale : le lookup échoue, puis le filet <code>addToScanInbox</code> (server action) échoue aussi ⇒ ligne « À compléter » avec « Impossible de joindre le serveur… », gardée seulement en <code>sessionStorage</code> (<code>burst-session.ts</code>, morte avec l'onglet), <b>sans nouvel essai</b>. Le seul test <code>navigator.onLine</code> de l'app est dans <code>use-cover-candidates.ts</code>.</td></tr>
+    <tr><td>Service worker</td><td>Le SW ne sert pas <code>/_next/static/*</code> : le JS du scanner et du worker de décodage dépend du cache HTTP du navigateur hors ligne — <span class="measure">à mesurer</span> (iOS évince). Proposé : cache-first sur <code>/_next/static/</code> (fichiers hachés, immuables), comme <code>/wasm/</code>, et <code>CACHE_NAME</code> v6.</td></tr>
+    <tr><td>File locale</td><td>Un module <code>lib/scan/offline-queue.ts</code> sur IndexedDB (API native, aucune dépendance). Photo : déjà compressée côté client par <code>fileToWebpBlob</code> (WebP 800 px, qualité 0,8, ~60-150 Ko) ; elle s'envoie à la synchro, chemin <code>inbox-{uuid}.webp</code> existant.</td></tr>
+    <tr><td>Synchro</td><td>Réutilise la file de résolution de la rafale (<code>createTaskQueue(3)</code>, pause 429) et <code>addToScanInbox</code>, qui prend déjà <code>intent</code>, <code>ownedSince</code> et <code>finishedAt</code> : la date de capture y passe telle quelle. Idempotence sur un rejeu après coupure : <code>scan_inbox</code> n'a pas de clé client ; les gardes « déjà là » couvrent les livres identifiés, une clé de capture unique couvrirait le reste — <span class="measure">à mesurer</span>. Session Supabase expirée pendant une longue coupure : <span class="measure">à mesurer</span> (la file doit rester intacte sur un 401).</td></tr>
+    <tr><td>Déconnexion</td><td><code>components/logout-button.tsx</code> purge déjà tous les caches : y ajouter la file et l'avertissement si elle n'est pas vide.</td></tr>
+  </table>
+
+  <h3>Ce que le code complique (découvert en préparant le proto)</h3>
+  <ul>
+    <li><b>#97 contredit §4.13</b> : « entrée dans la PAL (achat) » coûterait −1 par album importé. Corrigé par la décision 14.</li>
+    <li><b>Le geste unitaire « Possédé, déjà lu » daté crédite déjà un mois clos</b> (<code>sheet-intents.ts</code> : « Date connue : les points tombent dans le bilan de ce mois-là »). Sans la règle 10, un import en masse rejouerait ce comportement des centaines de fois — et réécrirait les mois révélés au cercle.</li>
+    <li><b><code>?defer=cover</code> n'empêche pas Google Books</b> : le cran 4 identifie les romans étrangers par Google. Un export Goodreads ordinaire viderait une bonne part des 900 appels quotidiens partagés par les 100 comptes.</li>
+    <li><b>La rafale a 4 intentions, pas 3</b> : « J'achète · −1/livre » existe depuis #120. La porte 1 doit rester sur « Je possède » — c'est déjà le défaut.</li>
+    <li><b>La boîte de finition porte une date de fin</b> (<code>scan_inbox.finished_at</code>) : compléter un « à compléter » importé et daté écrirait une lecture datée d'un mois clos ⇒ la boîte doit porter <code>import_id</code> pour que la règle 10 suive.</li>
+    <li><b>Hors ligne, aujourd'hui, un scan se perd deux fois</b> : unitaire (aucune trace) et rafale (le filet est lui-même un appel serveur).</li>
+  </ul>
+</div>
+
+<footer>
+  Proto sans logique réelle — <code>docs/protos/proto-onboarding-import-offline.html</code>. Tokens et composants :
+  <code>app/globals.css</code>, <code>components/ui/</code> ; nav : <code>components/bottom-navigation.tsx</code> ;
+  règles : <code>docs/product-specs.md</code> §3, §4.13, §11, §12 ; issue #97.
+</footer>
+
+<script>
+  /* ═════════ Communs ═════════ */
+  const $ = (id) => document.getElementById(id);
+  const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const GRAD_COLORS = ["#f32fb6", "#8c5cf6", "#2bd7f0", "#3be596"];
+  const COVER_BG = [
+    "var(--grad)",
+    "linear-gradient(150deg,#f32fb6,#8c5cf6)",
+    "linear-gradient(150deg,#2bd7f0,#8c5cf6)",
+    "linear-gradient(150deg,#3be596,#2bd7f0)",
+    "linear-gradient(150deg,#ffb63b,#f32fb6)",
+    "linear-gradient(150deg,#8c5cf6,#2bd7f0)",
+  ];
+  /* Le proto recopie le barème pour l'affichage — dans l'app, il vient de SCORING_SCALE. */
+  const CATEGORIES = { issue: "Issue", manga: "Manga", bd: "BD", comics: "Comics", omnibus: "Omnibus", roman: "Roman" };
+  const POINTS = { issue: 0.5, manga: 1, bd: 2, comics: 3, omnibus: 5, roman: 5 };
+  const PENALTY = 1;
+  const OBJECTIVE_BONUS = 3;
+
+  function fmtNum(n) { return String(n).replace(".", ","); }
+  function fmtPts(n) {
+    const sign = n > 0 ? "+" : n < 0 ? "−" : "";
+    const abs = Math.abs(n);
+    return sign + fmtNum(abs) + " pt" + (abs >= 2 ? "s" : "");
+  }
+  function initial(title) { return title.replace(/^(L'|Le |La |Les )/, "").charAt(0).toUpperCase(); }
+  function cover(title, index, extra) {
+    return `<div class="cover ${extra || ""}" style="background:${COVER_BG[index % COVER_BG.length]}">${initial(title)}</div>`;
+  }
+  function toast(phoneId, html) {
+    const t = $(phoneId).querySelector(".toast");
+    t.innerHTML = html;
+    t.classList.add("show");
+    clearTimeout(t._h);
+    t._h = setTimeout(() => t.classList.remove("show"), 2800);
+  }
+  function openSheet(phoneId, sheetId) {
+    const phone = $(phoneId);
+    phone.querySelectorAll(".sheet").forEach((s) => s.classList.toggle("open", s.id === sheetId));
+    phone.classList.add("sheet-open");
+  }
+  function closeSheets(phoneId) {
+    const phone = $(phoneId);
+    phone.classList.remove("sheet-open");
+    phone.querySelectorAll(".sheet").forEach((s) => s.classList.remove("open"));
+  }
+  function closeConfirm(phoneId) { $(phoneId).classList.remove("confirm-open"); }
+  function go(protoId) {
+    const el = $(protoId);
+    el.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" });
+    el.classList.remove("flash");
+    void el.offsetWidth;
+    el.classList.add("flash");
+  }
+  function flashCamera(cam) {
+    cam.classList.remove("flashcam");
+    void cam.offsetWidth;
+    cam.classList.add("flashcam");
+  }
+  /* Confettis (#73) — WAAPI, coupés si prefers-reduced-motion, comme dans l'app. */
+  function burstConfetti(phoneId, anchor) {
+    if (REDUCED) return;
+    const phone = $(phoneId);
+    const p = phone.getBoundingClientRect();
+    const a = anchor.getBoundingClientRect();
+    const x = a.left - p.left + a.width / 2;
+    const y = a.top - p.top;
+    for (let i = 0; i < 14; i++) {
+      const c = document.createElement("div");
+      c.className = "confetto";
+      c.style.background = GRAD_COLORS[i % 4];
+      c.style.left = x + "px";
+      c.style.top = y + "px";
+      phone.appendChild(c);
+      const angle = (Math.PI * 2 * i) / 14;
+      const dist = 50 + Math.random() * 40;
+      c.animate(
+        [{ transform: "translate(0,0) rotate(0)", opacity: 1 },
+         { transform: `translate(${Math.cos(angle) * dist}px, ${Math.sin(angle) * dist - 30}px) rotate(${Math.random() * 360}deg)`, opacity: 0 }],
+        { duration: 700, easing: "cubic-bezier(.2,.7,.3,1)" },
+      ).onfinish = () => c.remove();
+    }
+  }
+
+  /* La barre d'onglets réelle : Journal · Biblio · Scanner (central) · Bilan · Profil */
+  const TABS = [["journal", "📖", "Journal"], ["biblio", "📚", "Biblio"], ["scan", "▣", "Scanner"], ["bilan", "📊", "Bilan"], ["profil", "👤", "Profil"]];
+  function buildTabbar(bar) {
+    const phoneId = bar.closest(".phone").id;
+    const active = bar.dataset.active;
+    bar.innerHTML = TABS.map(([key, icon, label]) => key === "scan"
+      ? `<button class="tbscan" onclick="tabTap('${phoneId}','${key}')"><span class="scanfab">${icon}</span>${label}</button>`
+      : `<button class="tb ${active === key ? "on" : ""}" onclick="tabTap('${phoneId}','${key}')"><span class="ic">${icon}</span>${label}<span class="bar"></span></button>`).join("");
+  }
+  function tabTap(phoneId, key) {
+    if (phoneId === "phA4") { navA4(key); return; }
+    toast(phoneId, "Le proto s'arrête ici 🙂");
+  }
+
+  /* ═════════ A1 — Connexion ═════════ */
+  function decorate() {
+    const wrap = $("a1Deco");
+    const spots = [[8, 12, 20], [82, 9, -25], [14, 78, 40], [88, 70, 15], [20, 22, -10], [80, 26, 30], [50, 88, -35], [92, 44, 50], [6, 52, 12], [60, 6, -40]];
+    spots.forEach(([x, y, r], i) => {
+      const d = document.createElement("span");
+      d.className = "deco";
+      d.style.left = x + "%";
+      d.style.top = y + "%";
+      d.style.transform = `rotate(${r}deg)`;
+      d.style.background = GRAD_COLORS[i % 4];
+      wrap.appendChild(d);
+    });
+  }
+  function resetA1() {
+    $("a1Btn").disabled = false;
+    $("a1Btn").textContent = "Continuer avec Google";
+    $("a1Err").hidden = true;
+  }
+  function showFull() {
+    resetA1();
+    $("a1Err").textContent = "L'app affiche complet — la jauge des 100 lecteurs est atteinte. Réessaie plus tard, des places peuvent se libérer.";
+    $("a1Err").hidden = false;
+  }
+  function a1Login() {
+    $("a1Err").hidden = true;
+    $("a1Btn").disabled = true;
+    $("a1Btn").textContent = "Redirection…";
+    setTimeout(() => {
+      toast("phA1", "Compte neuf → /bienvenue (cadran suivant)");
+      resetA1();
+      resetA2();
+      go("pA2");
+    }, 900);
+  }
+
+  /* ═════════ A2 — Bienvenue ═════════ */
+  function renderScale() {
+    const rows = Object.keys(CATEGORIES).map((key) =>
+      `<li><span>${CATEGORIES[key]} terminé${key === "bd" || key === "issue" ? "e" : ""}</span><b class="plus">${fmtPts(POINTS[key])}</b></li>`);
+    rows.push(`<li><span>Acheté et pas encore lu<br><small class="muted">effacé si tu le termines dans le mois</small></span><b class="minus">${fmtPts(-PENALTY)}</b></li>`);
+    rows.push(`<li><span>Objectif du mois atteint</span><b class="plus">${fmtPts(OBJECTIVE_BONUS)}</b></li>`);
+    $("a2ScaleList").innerHTML = rows.join("");
+  }
+  function resetA2() {
+    closeSheets("phA2");
+    $("phA2").querySelector(".screen").scrollTop = 0;
+  }
+  function door(n) {
+    if (n === 0) { toast("phA2", "Le scanner — et les états vides prennent le relais (A4)"); go("pA4"); return; }
+    if (n === 1) { setA3("burst"); go("pA3"); return; }
+    if (n === 2) { resetB1(); go("pB1"); return; }
+    if (n === 3) { setA3("start"); go("pA3"); }
+  }
+
+  /* ═════════ A3 — Après la porte ═════════ */
+  /* Les 4 intentions réelles de la rafale (burst-mode.tsx, INTENT_OPTIONS) */
+  const BURST_INTENTS = [
+    ["own", "Je possède"], ["own_read", "Possédé, déjà lu"],
+    ["read", "Lu — emprunt"], ["purchase", `J'achète · −${PENALTY}/livre`],
+  ];
+  const ADDED_BADGE = {
+    own: ["Dans la PAL", "pile"], own_read: ["Lu", "done"],
+    read: ["Emprunt lu", "done"], purchase: [`Acheté −${PENALTY}`, "penalty"],
+  };
+  const SHELF = [
+    ["Les Vieux Fourneaux T.1", "bd"], ["Blue Lock T.1", "manga"], ["L'Arabe du futur T.2", "bd"],
+    ["La Horde du Contrevent", "roman"], ["Spider-Man : Kraven's Last Hunt", "comics"], ["Dragon Ball Perfect Edition T.1", "omnibus"],
+    ["Les Carnets de l'apothicaire T.1", "manga"], ["Le Château des animaux T.1", "bd"],
+  ];
+  let a3Intent, a3Items;
+  function renderSeg(containerId, current, handler, list) {
+    $(containerId).innerHTML = list.map(([key, label]) =>
+      `<button class="${key === current ? "on" : ""}" onclick="${handler}('${key}')">${label}</button>`).join("");
+  }
+  function a3SetIntent(key) {
+    a3Intent = key;
+    renderSeg("a3Intents", a3Intent, "a3SetIntent", BURST_INTENTS);
+    if (key === "purchase") toast("phA3", "La seule intention qui touche au score : −1 par livre, affiché");
+  }
+  function setA3(mode) {
+    closeSheets("phA3");
+    const burst = mode === "burst";
+    $("a3Burst").hidden = !burst;
+    $("a3Start").hidden = burst;
+    $("a3Title").textContent = burst ? "Porte 1 — la rafale, premier pas" : "Porte 3 — le livre en cours";
+    $("a3Note").innerHTML = burst
+      ? "La <b>vraie rafale</b>, intention « Je possède » (déjà le défaut). Une <b>bulle</b> unique donne le bon premier geste. Après 3 livres, une carte montre la PAL qui naît — <b>sans malus</b>. Tape le viseur pour scanner."
+      : "Le <b>scanner normal</b>, une bulle, et la feuille <b>pré-réglée</b> sur « Je commence la lecture » (les 5 gestes restent là). Le premier livre entre au Journal ; le score ne bouge qu'à la fin. Tape le viseur.";
+    a3Items = [];
+    a3Intent = "own";
+    renderSeg("a3Intents", a3Intent, "a3SetIntent", BURST_INTENTS);
+    $("a3Coach").hidden = false;
+    $("a3Coach2").hidden = false;
+    $("a3Done").hidden = true;
+    $("a3StartDone").hidden = true;
+    renderA3();
+    $("a3Burst").scrollTop = 0;
+    $("a3Start").scrollTop = 0;
+  }
+  function renderA3() {
+    const added = a3Items.length;
+    $("a3Counter").innerHTML = `<b>${added}</b> ajouté${added > 1 ? "s" : ""}`;
+    $("a3Rows").innerHTML = a3Items.map((it, i) => {
+      const [label, state] = ADDED_BADGE[it.intent];
+      return `<li class="row compact">${cover(it.t, i, "sm")}<div class="mid"><div class="title">${it.t}</div></div><span class="chip">${CATEGORIES[it.c]}</span><span class="badge ${state}">${label}</span></li>`;
+    }).join("");
+    const inPile = a3Items.filter((it) => it.intent === "own" || it.intent === "purchase").length;
+    if (inPile >= 3) {
+      $("a3Done").hidden = false;
+      $("a3DoneN").textContent = inPile + " livres";
+    }
+  }
+  function a3Scan(cam) {
+    flashCamera(cam);
+    const [t, c] = SHELF[a3Items.length % SHELF.length];
+    a3Items.unshift({ t, c, intent: a3Intent });
+    renderA3();
+  }
+  /* Les 5 gestes de la feuille (sheet-intents.ts, SHEET_INTENTS) */
+  const SHEET_INTENTS = [
+    ["start", "Je commence la lecture", "Lance juste une lecture — n'ajoute rien à la PAL ni à la Biblio", "Commencé le", "Commencer la lecture"],
+    ["purchase", `J'achète · −${PENALTY} pt`, "Le retour de librairie — il entre dans la pile", "Acheté le", `Enregistrer l'achat · −${PENALTY} pt`],
+    ["own", "Je le possède déjà", "L'étagère d'avant l'app — entre dans la pile", "À moi depuis", "Ajouter à ma bibliothèque"],
+    ["own_read", "Possédé, déjà lu", "À moi et déjà terminé — va en Biblio, pas en PAL", "Terminé le", "Marquer comme lu"],
+    ["read", "Lu — emprunt", "Médiathèque, prêt — je ne le possède pas", "Terminé le", "Enregistrer la lecture (emprunt)"],
+  ];
+  const DATED_BY_DEFAULT = { start: true, purchase: true, own: false, own_read: false, read: false };
+  function intentOptions(current, handler) {
+    return SHEET_INTENTS.map(([key, label, hint]) =>
+      `<button class="opt ${key === current ? "on" : ""}" onclick="${handler}('${key}')"><span class="radio"></span><span><span class="t">${label}</span><span class="d">${hint}</span></span></button>`).join("");
+  }
+  let a3SheetIntent = "start";
+  function a3PickIntent(key) {
+    a3SheetIntent = key;
+    const config = SHEET_INTENTS.find((x) => x[0] === key);
+    $("a3SheetOpts").innerHTML = intentOptions(key, "a3PickIntent");
+    $("a3SheetDate").innerHTML = DATED_BY_DEFAULT[key]
+      ? `${config[3]} <b>27/12/2026</b>`
+      : `${config[3]} : <b>je ne sais plus quand</b> <span class="muted">(case cochée par défaut, #254)</span>`;
+    $("a3SheetCta").textContent = config[4];
+  }
+  function a3StartScan(cam) {
+    flashCamera(cam);
+    a3PickIntent("start");
+    setTimeout(() => openSheet("phA3", "a3Sheet"), REDUCED ? 0 : 250);
+  }
+  function a3StartConfirm() {
+    closeSheets("phA3");
+    if (a3SheetIntent === "start") {
+      toast("phA3", '<span class="ok">✓</span> Lecture démarrée — Frieren T.4');
+      $("a3StartDone").hidden = false;
+    } else {
+      toast("phA3", '<span class="ok">✓</span> ' + SHEET_INTENTS.find((x) => x[0] === a3SheetIntent)[4] + " — fait");
+    }
+  }
+
+  /* ═════════ A4 — États vides ═════════ */
+  function navA4(key) {
+    if (key === "scan") { toast("phA4", "Le scanner — porte 3 en A3"); return; }
+    if (key === "profil") { toast("phA4", "Profil — l'import vit dans Réglages (B1)"); return; }
+    $("a4Journal").hidden = key !== "journal";
+    $("a4Biblio").hidden = key !== "biblio";
+    $("a4Bilan").hidden = key !== "bilan";
+    const bar = $("phA4").querySelector(".tabbar");
+    bar.dataset.active = key;
+    buildTabbar(bar);
+    if (key === "biblio") a4Seg("pile");
+    if (key === "bilan") a4BilanSeg("bilan");
+  }
+  function a4Seg(key) {
+    $("a4SegPile").classList.toggle("on", key === "pile");
+    $("a4SegTous").classList.toggle("on", key === "tous");
+    $("a4SegSeries").classList.toggle("on", key === "series");
+    $("a4Pile").hidden = key !== "pile";
+    $("a4Tous").hidden = key !== "tous";
+    $("a4Series").hidden = key !== "series";
+  }
+  function a4BilanSeg(key) {
+    $("a4SegBilan").classList.toggle("on", key === "bilan");
+    $("a4SegStats").classList.toggle("on", key === "stats");
+    $("a4BilanPane").hidden = key !== "bilan";
+    $("a4StatsPane").hidden = key !== "stats";
+  }
+
+  /* ═════════ B1 — Source ═════════ */
+  const SOURCES = {
+    goodreads: {
+      name: "Goodreads", hint: "Export CSV officiel — lectures, notes, avis, étagères",
+      file: "goodreads_library_export.csv", size: "186 Ko",
+      steps: [
+        "Sur <b>goodreads.com</b> (le site, pas l'appli) : <b>My Books</b>.",
+        "Tout en bas à gauche, <b>Tools → Import and export</b>.",
+        "« <b>Export Library</b> », puis attends que le lien apparaisse — quelques minutes pour une grosse bibliothèque.",
+        "Télécharge <b>goodreads_library_export.csv</b> et garde-le dans tes fichiers.",
+      ],
+      checks: [
+        ["ok", "<b>ISBN / ISBN13</b> — 377 lignes avec ISBN, 35 sans (éditions liseuse)"],
+        ["ok", "<b>Title, Author, Publisher, Number of Pages</b>"],
+        ["ok", "<b>Exclusive Shelf</b> — read 302 · to-read 107 · currently-reading 3"],
+        ["ok", "<b>Date Read</b> — 241 lectures datées"],
+        ["ok", "<b>My Rating, My Review</b> — 198 notes, 41 avis"],
+        ["ok", "<b>Owned Copies</b> — 85 lignes renseignées"],
+        ["no", "<b>Date Added</b> — ignorée : c'est la date d'ajout sur Goodreads, pas une date d'achat"],
+      ],
+    },
+    storygraph: {
+      name: "StoryGraph", hint: "Export CSV — lectures, notes au quart d'étoile, abandons",
+      file: "storygraph_export.csv", size: "142 Ko",
+      steps: [
+        "Sur <b>app.thestorygraph.com</b> : ton profil → <b>Manage Account</b>.",
+        "« <b>Export StoryGraph Library</b> » → génère l'export.",
+        "Le fichier apparaît dans la page (ou arrive par e-mail) : télécharge le <b>.csv</b>.",
+      ],
+      checks: [
+        ["ok", "<b>ISBN/UID</b> — un identifiant maison quand il n'y a pas d'ISBN"],
+        ["ok", "<b>Title, Authors, Format</b>"],
+        ["ok", "<b>Read Status</b> — read · to-read · currently-reading · did-not-finish (→ abandonnée)"],
+        ["ok", "<b>Last Date Read</b>"],
+        ["ok", "<b>Star Rating</b> — au quart d'étoile, arrondi au demi (3,75 → 4)"],
+        ["ok", "<b>Owned?</b> — Yes / No"],
+        ["no", "<b>Moods, Pace, Tags</b> — ignorés : pas de place dans nos faits"],
+      ],
+    },
+    locg: {
+      name: "League of Comic Geeks", hint: "Export de collection — comics VO, format à figer (#97)",
+      file: "locg_collection.csv", size: "64 Ko",
+      steps: [
+        "Sur <b>leagueofcomicgeeks.com</b> : ta collection (<b>My Collection</b>).",
+        "Le menu d'export de la collection (CSV ou Excel).",
+        "<span class=\"warn\">⚠️ Format exact à figer sur un vrai export de Prem (#97, travail préparatoire) : le proto suppose UPC/ISBN + série + numéro.</span>",
+      ],
+      checks: [
+        ["ok", "<b>UPC / ISBN</b> — match GCD par code complet ou par préfixe (chez nous, gratuit)"],
+        ["ok", "<b>Série, numéro, éditeur</b> — pour les choix de numéro (comme au scan)"],
+        ["no", "<b>« Lu » / date de lecture</b> — à vérifier sur l'export réel"],
+        ["no", "<b>Date d'achat</b> — probablement absente ⇒ possession non datée"],
+      ],
+    },
+  };
+  let source = "goodreads";
+  function renderB1() {
+    $("b1Opts").innerHTML = Object.entries(SOURCES).map(([key, s]) =>
+      `<button class="opt ${key === source ? "on" : ""}" onclick="b1Pick('${key}')"><span class="radio"></span><span><span class="t">${s.name}</span><span class="d">${s.hint}</span></span></button>`).join("");
+    $("b1Steps").innerHTML = SOURCES[source].steps.map((s) => `<li>${s}</li>`).join("");
+  }
+  function b1Pick(key) { source = key; renderB1(); }
+  function resetB1() { source = "goodreads"; renderB1(); $("phB1").querySelector(".screen").scrollTop = 0; }
+  function b1Next() { resetB2(); go("pB2"); }
+
+  /* ═════════ B2 — Fichier ═════════ */
+  function resetB2() {
+    const s = SOURCES[source];
+    $("b2Title").textContent = "Importer · " + s.name;
+    $("b2DropHint").textContent = s.file + " — dans tes Téléchargements";
+    $("b2Drop").hidden = false;
+    $("b2File").hidden = true;
+    $("b2Err").hidden = true;
+  }
+  function b2Pick() {
+    const s = SOURCES[source];
+    $("b2Drop").hidden = true;
+    $("b2Err").hidden = true;
+    $("b2File").hidden = false;
+    $("b2FileName").textContent = s.file;
+    $("b2FileMeta").textContent = s.size + " · 412 lignes lues sur ton téléphone";
+    $("b2Checks").innerHTML = s.checks.map(([k, html]) => `<li><span class="k ${k}">${k === "ok" ? "✓" : "–"}</span><span>${html}</span></li>`).join("");
+  }
+  function b2Bad() {
+    resetB2();
+    $("b2Drop").hidden = false;
+    $("b2Err").hidden = false;
+    const col = source === "storygraph" ? "Read Status" : source === "locg" ? "UPC" : "Exclusive Shelf";
+    $("b2Err").innerHTML = `<b>Ce fichier ne ressemble pas à un export ${SOURCES[source].name}</b> — la colonne « ${col} » est introuvable. Vérifie que c'est bien le fichier téléchargé depuis le site, sans retouche dans un tableur.`;
+  }
+  function b2Next() { go("pB3"); b3Start(); }
+
+  /* ═════════ B3 — Rapprochement ═════════ */
+  const TOTAL_ROWS = 412;
+  const FINAL = { found: 318, file: 71, inbox: 9, dup: 14 };
+  const LOG_SAMPLES = [
+    ["✓", "One Piece T.1 — BnF"], ["✓", "Watchmen — GCD"], ["≈", "Project Hail Mary — repris du fichier"],
+    ["✓", "Le Petit Prince — cache partagé"], ["✓", "L'Arabe du futur T.1 — GCD"], ["≈", "Klara and the Sun — sans ISBN, repris du fichier"],
+    ["?", "Saga #12 — plusieurs numéros, à compléter"], ["✓", "Persepolis — BnF"], ["=", "Blacksad T.1 — déjà dans ta Biblio"],
+    ["✓", "Le Seigneur des Anneaux T.1 — BnF"], ["≈", "Mistborn: The Final Empire — repris du fichier"], ["✓", "L'Attaque des Titans T.1 — BnF"],
+  ];
+  let b3Timer = null, b3Progress = 0, b3Paused = false, b3PauseDone = false;
+  function b3Render() {
+    const ratio = b3Progress / TOTAL_ROWS;
+    $("b3Bar").style.width = (ratio * 100).toFixed(1) + "%";
+    $("b3Done").textContent = b3Progress;
+    const remaining = Math.ceil((TOTAL_ROWS - b3Progress) / 40);
+    $("b3Eta").textContent = b3Progress >= TOTAL_ROWS ? "terminé" : `≈ ${remaining} min restantes`;
+    $("b3c1").textContent = Math.round(FINAL.found * ratio);
+    $("b3c2").textContent = Math.round(FINAL.file * ratio);
+    $("b3c3").textContent = Math.round(FINAL.inbox * ratio);
+    $("b3c4").textContent = Math.round(FINAL.dup * ratio);
+  }
+  function b3Tick() {
+    if (b3Paused) return;
+    b3Progress = Math.min(TOTAL_ROWS, b3Progress + 7);
+    const log = $("b3Log");
+    const [k, text] = LOG_SAMPLES[Math.floor(b3Progress / 7) % LOG_SAMPLES.length];
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="k">${k}</span>${text}`;
+    log.prepend(li);
+    while (log.children.length > 4) log.lastChild.remove();
+    b3Render();
+    /* La pause quota, une fois, vers 60 % : la file marque le pas puis repart (mécanique de la rafale). */
+    if (!b3PauseDone && b3Progress > TOTAL_ROWS * 0.6) {
+      b3PauseDone = true;
+      b3Paused = true;
+      $("b3Pause").hidden = false;
+      setTimeout(() => { b3Paused = false; $("b3Pause").hidden = true; }, 1600);
+    }
+    if (b3Progress >= TOTAL_ROWS) {
+      clearInterval(b3Timer);
+      b3Timer = null;
+      $("b3Finished").hidden = false;
+    }
+  }
+  function b3Run() {
+    clearInterval(b3Timer);
+    b3Timer = setInterval(b3Tick, REDUCED ? 20 : 70);
+  }
+  function b3Start() {
+    b3Progress = 0; b3Paused = false; b3PauseDone = false;
+    $("b3Log").innerHTML = "";
+    $("b3Pause").hidden = true;
+    $("b3Finished").hidden = true;
+    $("b3Interrupted").hidden = true;
+    $("b3Sub").textContent = SOURCES[source].file + " · 412 lignes";
+    b3Render();
+    b3Run();
+  }
+  function b3Interrupt() {
+    if (b3Progress === 0 || b3Progress >= TOTAL_ROWS) { b3Start(); setTimeout(b3Interrupt, REDUCED ? 200 : 1500); return; }
+    clearInterval(b3Timer);
+    b3Timer = null;
+    $("b3Pause").hidden = true;
+    b3Paused = false;
+    $("b3At").textContent = b3Progress;
+    $("b3Interrupted").hidden = false;
+    toast("phB3", "App fermée — l'état de chaque ligne est en base");
+  }
+  function b3Resume() {
+    $("b3Interrupted").hidden = true;
+    toast("phB3", `Reprise à la ligne ${b3Progress + 1} — rien n'est refait`);
+    b3Run();
+  }
+
+  /* ═════════ B4 — Aperçu ═════════ */
+  const B4_INITIAL = {
+    found: [
+      { t: "One Piece T.1", a: "Eiichirō Oda", s: "BnF", shelf: ["Lu · 03/2019", "done"], c: "manga" },
+      { t: "Watchmen", a: "Alan Moore, Dave Gibbons", s: "GCD", shelf: ["Lu · 11/2021", "done"], c: "comics" },
+      { t: "L'Arabe du futur T.1", a: "Riad Sattouf", s: "GCD", shelf: ["Lu · sans date", "done"], c: "bd" },
+      { t: "Le Petit Prince", a: "Antoine de Saint-Exupéry", s: "cache partagé", shelf: ["Lu · 06/2016", "done"], c: "roman" },
+      { t: "Persepolis — Intégrale", a: "Marjane Satrapi", s: "BnF", shelf: ["À lire · possédé", "pile"], c: "omnibus" },
+      { t: "Le Seigneur des Anneaux T.1", a: "J.R.R. Tolkien", s: "BnF", shelf: ["En cours", "reading"], c: "roman" },
+      { t: "L'Attaque des Titans T.1", a: "Hajime Isayama", s: "BnF", shelf: ["À lire · envie", "idle"], c: "manga" },
+    ],
+    file: [
+      { t: "Project Hail Mary", a: "Andy Weir", s: "fichier · Ballantine", shelf: ["Lu · 08/2023", "done"], c: "roman", g: true },
+      { t: "Mistborn: The Final Empire", a: "Brandon Sanderson", s: "fichier · Tor", shelf: ["Lu · 02/2022", "done"], c: "roman", g: true },
+      { t: "Klara and the Sun", a: "Kazuo Ishiguro", s: "fichier · sans ISBN (liseuse)", shelf: ["Lu · 05/2024", "done"], c: "roman", g: true },
+      { t: "Monstress Vol. 1", a: "Marjorie Liu, Sana Takeda", s: "fichier · Image Comics", shelf: ["Lu · 01/2025", "done"], c: "comics", g: true },
+      { t: "Vagabond Deluxe Vol. 1", a: "Takehiko Inoue", s: "fichier · Viz", shelf: ["À lire · possédé", "pile"], c: "manga", g: true },
+    ],
+    inbox: [
+      { t: "Saga #12", a: "Brian K. Vaughan, Fiona Staples", s: "GCD · plusieurs numéros possibles", shelf: ["Lu · 04/2018", "done"] },
+      { t: "Ligne 211 — titre vide", a: "ISBN inconnu partout", s: "rien d'exploitable dans le fichier", shelf: ["À lire", "idle"] },
+      { t: "Astérix chez les Bretons", a: "Goscinny, Uderzo", s: "ISBN illisible dans le fichier", shelf: ["Lu · sans date", "done"] },
+    ],
+    dup: [
+      { t: "Blacksad T.1", a: "Díaz Canales, Guarnido", s: "déjà dans ta Biblio", shelf: ["Lu · 2020", "done"] },
+      { t: "Dune", a: "Frank Herbert", s: "déjà lu dans l'app, même date", shelf: ["Lu · 10/2026", "done"] },
+    ],
+  };
+  const BUCKETS = [
+    ["found", "Trouvés par ISBN", "good", "fiche d'une source"],
+    ["file", "Repris du fichier", "", "catégorie à vérifier"],
+    ["inbox", "À compléter", "warn", "→ boîte de finition"],
+    ["dup", "Déjà là", "", "rien ne sera créé"],
+  ];
+  let b4Data, b4Bucket, b4Editing;
+  function resetB4() {
+    b4Data = JSON.parse(JSON.stringify(B4_INITIAL));
+    b4Bucket = "found";
+    closeSheets("phB4");
+    renderB4();
+  }
+  function b4Pick(key) { b4Bucket = key; renderB4(); }
+  function renderB4() {
+    $("b4Tiles").innerHTML = BUCKETS.map(([key, label, cls, hint]) =>
+      `<button class="tile ${key === b4Bucket ? "ring" : ""}" onclick="b4Pick('${key}')"><div class="lbl">${label}</div><div class="val ${cls}">${FINAL[key]}</div><div class="hint">${hint}</div></button>`).join("");
+    const list = b4Data[b4Bucket];
+    const head = {
+      found: "",
+      file: `<div class="card"><p>Aucune de nos sources gratuites ne connaît ces ISBN : la fiche est bâtie avec <b>le titre, l'auteur et l'éditeur de ton fichier</b>. La couverture se cherchera plus tard.</p>
+        <div class="bulkbar">Tout passer en : ${["roman", "comics", "manga", "bd"].map((c) => `<button onclick="b4Bulk('${c}')">${CATEGORIES[c]}</button>`).join("")}</div></div>`,
+      inbox: `<div class="card"><p>Ils partent dans la <b>boîte de finition</b> avec leur étagère (lu, à lire…) déjà décidée : tu les complètes quand tu veux, l'import n'attend pas.</p></div>`,
+      dup: `<div class="card"><p>Déjà dans l'app : <b>rien ne sera créé</b>. C'est aussi ce qui rend l'import rejouable sans doublon.</p></div>`,
+    }[b4Bucket];
+    $("b4Head").innerHTML = head;
+    $("b4Rows").innerHTML = list.map((it, i) => {
+      const chip = it.c
+        ? `<button class="chip" onclick="b4OpenCat('${b4Bucket}', ${i})">${CATEGORIES[it.c]}${it.g ? '<span class="q">?</span>' : ""}</button>`
+        : "";
+      const coverHtml = b4Bucket === "inbox" ? '<div class="cover ghostcover">?</div>' : cover(it.t, i + (b4Bucket === "file" ? 2 : 0));
+      return `<li class="row">${coverHtml}<div class="mid"><div class="title">${it.t}</div><div class="meta">${it.a}</div><div class="meta"><span class="muted">${it.s}</span></div></div><div class="act"><span class="badge ${it.shelf[1]}">${it.shelf[0]}</span>${chip}</div></li>`;
+    }).join("");
+    const more = FINAL[b4Bucket] - list.length;
+    $("b4More").textContent = more > 0 ? `… et ${more} autres` : "";
+  }
+  function b4OpenCat(bucket, index) {
+    b4Editing = { bucket, index };
+    const it = b4Data[bucket][index];
+    $("b4CatTitle").textContent = it.t;
+    $("b4CatSeg").innerHTML = Object.keys(CATEGORIES).map((c) =>
+      `<button class="${c === it.c ? "on" : ""}" onclick="b4SetCat('${c}')">${CATEGORIES[c]}<small>${fmtPts(POINTS[c])}</small></button>`).join("");
+    openSheet("phB4", "b4CatSheet");
+  }
+  function b4SetCat(category) {
+    const it = b4Data[b4Editing.bucket][b4Editing.index];
+    it.c = category;
+    it.g = false;
+    closeSheets("phB4");
+    renderB4();
+    toast("phB4", `<span class="ok">✓</span> ${it.t} — ${CATEGORIES[category]}`);
+  }
+  function b4Bulk(category) {
+    b4Data.file.forEach((it) => { it.c = category; it.g = false; });
+    renderB4();
+    toast("phB4", `<span class="ok">✓</span> ${FINAL.file} livres en « ${CATEGORIES[category]} » — corrige ensuite l'exception`);
+  }
+
+  /* ═════════ B5 — Comment ça compte ═════════ */
+  const READ_TOTAL = 285, READ_OWNED_FLAG = 61, TO_READ_TOTAL = 101, TO_READ_OWNED_FLAG = 21, CURRENT = 3;
+  const DECEMBER = [
+    ["Les Carnets de l'apothicaire T.9", "manga", "21/12"], ["Blue Lock T.20", "manga", "18/12"],
+    ["Le Château des animaux T.4", "bd", "14/12"], ["Le Nom du vent", "roman", "09/12"], ["Saga Vol. 11", "comics", "03/12"],
+  ];
+  const DECEMBER_POINTS = DECEMBER.reduce((sum, [, c]) => sum + POINTS[c], 0);
+  let b5 = { readOwned: false, toReadPile: false };
+  function b5Numbers() {
+    const pal = TO_READ_OWNED_FLAG + (b5.toReadPile ? TO_READ_TOTAL - TO_READ_OWNED_FLAG : 0);
+    const biblio = READ_OWNED_FLAG + (b5.readOwned ? READ_TOTAL - READ_OWNED_FLAG : 0);
+    const wishes = b5.toReadPile ? 0 : TO_READ_TOTAL - TO_READ_OWNED_FLAG;
+    const books = READ_TOTAL + CURRENT + pal;
+    return { pal, biblio, wishes, books, journal: READ_TOTAL + CURRENT };
+  }
+  function b5Set(key, value) { b5[key] = value; b5Render(); }
+  function b5Render() {
+    $("b5ReadOnly").classList.toggle("on", !b5.readOwned);
+    $("b5ReadOwn").classList.toggle("on", b5.readOwned);
+    $("b5Wish").classList.toggle("on", !b5.toReadPile);
+    $("b5Pile").classList.toggle("on", b5.toReadPile);
+    $("b5WishFine").textContent = b5.toReadPile
+      ? `Les ${TO_READ_TOTAL} entrent dans ta PAL, sans date : la pile grossit d'un coup dans le stock, aucun pic dans les flux du mois.`
+      : `21 portent « Owned Copies » : ils entrent dans ta PAL d'office. Les 80 autres sont mis de côté — gardés pour la future wishlist, pas dans ta pile.`;
+    $("b5DecPts").textContent = fmtPts(DECEMBER_POINTS);
+    const n = b5Numbers();
+    $("b5sJournal").textContent = `${n.journal} lectures`;
+    $("b5sPal").textContent = n.pal;
+    $("b5sBiblio").textContent = n.biblio;
+    $("b5sWish").textContent = n.wishes;
+    $("b5sPts").textContent = fmtPts(DECEMBER_POINTS);
+    $("b5Cta").textContent = `Importer ${n.books} livres`;
+    $("b5DecRows").innerHTML = DECEMBER.map(([t, c, d], i) =>
+      `<li class="row compact">${cover(t, i, "sm")}<div class="mid"><div class="title">${t}</div><div class="meta">${CATEGORIES[c]} · terminé le ${d}/2026</div></div><b style="color:var(--green);font-variant-numeric:tabular-nums">${fmtPts(POINTS[c])}</b></li>`).join("");
+  }
+  function resetB5() { b5 = { readOwned: false, toReadPile: false }; $("b5Ratings").checked = true; closeSheets("phB5"); b5Render(); }
+  /* Pas de confettis ici : ils restent le rituel du « Terminé ✓ » (design-specs §5). */
+  function b5Import() {
+    renderB6(false);
+    go("pB6");
+    toast("phB6", `<span class="ok">✓</span> Import terminé — ${b5Numbers().books} livres`);
+  }
+
+  /* ═════════ B6 — Récap & annulation ═════════ */
+  let b6Undone = false;
+  function renderB6(undone) {
+    b6Undone = undone;
+    const n = b5Numbers();
+    $("b6Journal").textContent = n.journal;
+    $("b6Pal").textContent = n.pal;
+    $("b6Biblio").textContent = n.biblio;
+    $("b6Wish").textContent = n.wishes;
+    $("b6Pts").textContent = fmtPts(DECEMBER_POINTS);
+    $("b6RowTitle").classList.toggle("undone", undone);
+    $("b6RowMeta").textContent = undone
+      ? "Annulé le 27/12/2026 · tout ce qu'il a créé est marqué supprimé"
+      : `${n.books} livres · ${FINAL.inbox} en finition · ${$("b5Ratings").checked ? "notes et avis repris" : "sans les notes"}`;
+    $("b6Undo").hidden = undone;
+  }
+  function resetB6() { closeConfirm("phB6"); renderB6(false); }
+  function b6AskUndo() {
+    const n = b5Numbers();
+    $("b6ConfirmMsg").textContent =
+      `Annuler l'import Goodreads du 27/12 ? Les ${n.books} livres, leurs lectures et les ${FINAL.inbox} éléments de la boîte de finition qu'il a créés quittent l'app (marqués, jamais effacés en dur). Ce que tu as modifié depuis dans l'app est gardé.`;
+    $("phB6").classList.add("confirm-open");
+  }
+  function b6DoUndo() {
+    closeConfirm("phB6");
+    const n = b5Numbers();
+    renderB6(true);
+    toast("phB6", `<span class="ok">✓</span> Import annulé — ${n.books - 1} livres retirés · 1 lecture gardée : « Le Seigneur des Anneaux T.1 », terminée depuis dans l'app`);
+  }
+  function b6Reimport() {
+    toast("phB6", b6Undone
+      ? "Réimport possible : l'import annulé ne bloque rien"
+      : "Rien de nouveau : les 412 lignes de ce fichier sont déjà importées");
+  }
+
+  /* ═════════ C — Hors ligne (file partagée par les quatre cadrans) ═════════ */
+  /* Un pool de codes factices, chacun avec l'issue qu'il aura à la synchro. */
+  const POOL = [
+    { code: "9782505113112", t: "Frieren T.5", c: "manga", out: "ok" },
+    { code: "9782205210012", t: "Blacksad T.7", c: "bd", out: "ok" },
+    { code: "76194134180800311", t: "Absolute Batman #3", c: "issue", out: "ok" },
+    { code: "9791096119998", t: null, out: "notfound" },
+    { code: "9782266320481", t: "Dune", c: "roman", out: "dup" },
+    { code: "9782800177451", t: "Spirou — L'Espoir malgré tout T.1", c: "bd", out: "ok" },
+  ];
+  const INTENT_SHORT = { start: "Je commence", purchase: `J'achète · −${PENALTY}`, own: "Je possède", own_read: "Possédé, déjà lu", read: "Lu — emprunt" };
+  const SYNC_BADGE = {
+    start: ["Lecture commencée", "reading"], purchase: [`Acheté −${PENALTY}`, "penalty"],
+    own: ["Dans la PAL", "pile"], own_read: ["Lu", "done"], read: ["Emprunt lu", "done"],
+  };
+  let online, queue, poolIndex, nextId, c1Intent, c1Pending, c2Intent, c2Lines, syncing, syncResults;
+
+  function seedQueue() {
+    return [{
+      id: 1, kind: "code", code: "9782889217161", t: "Blue Lock T.24", c: "manga", out: "closed",
+      intent: "purchase", when: "30/11 à 23:48", whenShort: "30/11",
+    }];
+  }
+  function resetC() {
+    online = false;
+    queue = seedQueue();
+    poolIndex = 0; nextId = 2;
+    c1Intent = "start"; c1Pending = null;
+    c2Intent = "own"; c2Lines = [];
+    syncing = false; syncResults = [];
+    closeSheets("phC1");
+    renderNet();
+    renderC();
+  }
+  function shortCode(code) { return "Code " + code.slice(0, 4) + "…" + code.slice(-4); }
+  function nowLabel() {
+    const d = new Date();
+    return `27/12 à ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  }
+  function setNet(value) {
+    online = value;
+    renderNet();
+    renderC();
+    if (online && queue.length > 0 && !syncing) startSync();
+  }
+  function renderNet() {
+    $("netOn").classList.toggle("on", online);
+    $("netOff").classList.toggle("on", !online);
+    document.querySelectorAll("[data-off]").forEach((el) => { el.hidden = online; });
+  }
+  function renderC() {
+    const n = queue.length;
+    $("c1Pending").innerHTML = n > 0 ? `⏳ <b>${n}</b> en attente de réseau ›` : "";
+    renderSeg("c2Intents", c2Intent, "c2SetIntent", BURST_INTENTS);
+    const added = c2Lines.filter((l) => l.status === "added").length;
+    const waiting = c2Lines.filter((l) => l.status === "wait").length;
+    $("c2Counter").innerHTML = `<b>${added}</b> ajouté${added > 1 ? "s" : ""}` + (waiting > 0 ? ` · <b style="color:var(--amber)">${waiting}</b> en attente de réseau` : "");
+    $("c2Rows").innerHTML = c2Lines.map((l, i) => {
+      const badge = l.status === "wait" ? ["En attente", "wait"] : l.status === "inbox" ? ["À compléter", "pile"] : l.status === "dup" ? ["Déjà là", "idle"] : ADDED_BADGE[l.intent];
+      const coverHtml = l.kind === "photo" ? '<div class="cover sm ghostcover">📷</div>' : (l.t && l.status === "added" ? cover(l.t, i, "sm") : '<div class="cover sm ghostcover">?</div>');
+      return `<li class="row compact">${coverHtml}<div class="mid"><div class="title">${l.label}</div><div class="meta">${l.msg}</div></div><span class="badge ${badge[1]}">${badge[0]}</span></li>`;
+    }).join("");
+    /* C3 */
+    $("c3Sub").textContent = n === 0
+      ? "Rien en attente — tout est parti. ✓"
+      : `${n} scan${n > 1 ? "s" : ""} rangé${n > 1 ? "s" : ""} sur ce téléphone. Ils partent tout seuls dès que le réseau revient.`;
+    $("c3Rows").innerHTML = queue.map((q) => {
+      const coverHtml = q.kind === "photo" ? '<div class="cover ghostcover">📷</div>' : '<div class="cover ghostcover">▮▮</div>';
+      const label = q.kind === "photo" ? "Livre photographié" : shortCode(q.code);
+      const extra = q.kind === "photo" ? " · photo gardée (112 Ko)" : "";
+      return `<li class="row">${coverHtml}<div class="mid"><div class="title">${label}</div><div class="meta">${INTENT_SHORT[q.intent]}</div><div class="meta"><span class="muted">scanné le ${q.when}${extra}</span></div></div><button class="x" aria-label="Retirer ce scan" onclick="c3Remove(${q.id})">×</button></li>`;
+    }).join("");
+    $("c3Sync").disabled = n === 0 || syncing;
+    $("c3Sync").textContent = online ? "Synchroniser maintenant" : "Synchroniser maintenant · pas de réseau";
+    if (!online) $("c3Sync").disabled = true;
+    /* C4 : hors ligne → l'attente ; en ligne → la synchro (ou « tout est à jour »). */
+    $("c4Wait").hidden = online;
+    $("c4Run").hidden = !online;
+    if (!online) {
+      $("c4WaitText").innerHTML = n > 0
+        ? `<b>${n}</b> scan${n > 1 ? "s attendent" : " attend"} le réseau.<br>Ils partiront seuls — même si tu fermes l'app entre-temps, à la prochaine ouverture.`
+        : "Rien en attente. Scanne hors ligne en C1 ou C2.";
+    } else if (!syncing && syncResults.length === 0) {
+      $("c4Title").textContent = "Tout est à jour";
+      $("c4Rows").innerHTML = "";
+      $("c4Result").hidden = true;
+      $("c4Spin").hidden = true;
+      $("c4BandText").textContent = "En ligne — rien en attente.";
+    }
+  }
+
+  /* C1 — scan unitaire */
+  function c1Scan(cam) {
+    flashCamera(cam);
+    const item = POOL[poolIndex % POOL.length];
+    poolIndex++;
+    if (online) {
+      toast("phC1", item.t ? `En ligne : la fiche « ${item.t} » s'ouvre, comme d'habitude` : "En ligne : introuvable → saisie manuelle, comme d'habitude");
+      return;
+    }
+    c1Pending = item;
+    $("c1Code").textContent = shortCode(item.code);
+    c1PickIntent("start");
+    setTimeout(() => openSheet("phC1", "c1Sheet"), REDUCED ? 0 : 250);
+  }
+  function c1PickIntent(key) {
+    c1Intent = key;
+    $("c1Opts").innerHTML = intentOptions(key, "c1PickIntent");
+    const config = SHEET_INTENTS.find((x) => x[0] === key);
+    $("c1Date").innerHTML = DATED_BY_DEFAULT[key]
+      ? `${config[3]} <b>27/12/2026</b> — la date du scan, pas celle de la synchro`
+      : `${config[3]} : <b>je ne sais plus quand</b> <span class="muted">(modifiable à la finition)</span>`;
+  }
+  function c1Keep() {
+    queue.push({ id: nextId++, kind: "code", code: c1Pending.code, t: c1Pending.t, c: c1Pending.c, out: c1Pending.out, intent: c1Intent, when: nowLabel() });
+    closeSheets("phC1");
+    renderC();
+    toast("phC1", `<span class="ok">✓</span> Gardé — ${queue.length} en attente de réseau`);
+  }
+  function c1Manual() {
+    toast("phC1", online ? "Saisie manuelle — inchangée" : "La saisie manuelle demande le réseau — en rafale, photographie la couverture");
+  }
+
+  /* C2 — rafale */
+  function c2SetIntent(key) { c2Intent = key; renderC(); }
+  function c2Scan(cam) {
+    flashCamera(cam);
+    const item = POOL[poolIndex % POOL.length];
+    poolIndex++;
+    if (online) {
+      const status = item.out === "ok" ? "added" : item.out === "dup" ? "dup" : "inbox";
+      c2Lines.unshift({ kind: "code", label: item.t || shortCode(item.code), t: item.t, intent: c2Intent, status, msg: status === "added" ? CATEGORIES[item.c] : status === "dup" ? "Déjà dans ta bibliothèque" : "Introuvable — boîte de finition" });
+    } else {
+      const id = nextId++;
+      queue.push({ id, kind: "code", code: item.code, t: item.t, c: item.c, out: item.out, intent: c2Intent, when: nowLabel() });
+      c2Lines.unshift({ id, kind: "code", label: shortCode(item.code), t: item.t, intent: c2Intent, status: "wait", msg: "Hors ligne — identifié au retour du réseau" });
+    }
+    renderC();
+  }
+  function c2Photo() {
+    if (online) { toast("phC2", "En ligne : la photo part en boîte de finition, comme aujourd'hui (#108)"); return; }
+    const id = nextId++;
+    queue.push({ id, kind: "photo", code: null, t: null, out: "photo", intent: c2Intent, when: nowLabel() });
+    c2Lines.unshift({ id, kind: "photo", label: "Livre photographié", t: null, intent: c2Intent, status: "wait", msg: "Photo gardée sur le téléphone · 112 Ko" });
+    renderC();
+    toast("phC2", "Caméra rendue au scanner — la rafale continue");
+  }
+
+  /* C3 — la file */
+  function c3Remove(id) {
+    queue = queue.filter((q) => q.id !== id);
+    c2Lines = c2Lines.filter((l) => l.id !== id);
+    renderC();
+    toast("phC3", "Scan retiré de la file");
+  }
+  function c3SyncNow() {
+    if (!online || queue.length === 0) return;
+    startSync();
+    go("pC4");
+  }
+
+  /* C4 — la synchro */
+  function outcomeOf(q) {
+    if (q.out === "closed") return { badge: ["À compléter", "pile"], msg: `Achat capté le ${q.whenShort} : novembre est clos — à confirmer en finition`, bucket: "inbox", title: q.t };
+    if (q.out === "photo") return { badge: ["À compléter", "pile"], msg: "Photo envoyée — à identifier en finition", bucket: "inbox", title: "Livre photographié" };
+    if (q.out === "notfound") return { badge: ["À compléter", "pile"], msg: "Introuvable — boîte de finition, intention gardée", bucket: "inbox", title: shortCode(q.code) };
+    if (q.out === "dup") return {
+      badge: ["Déjà là", "idle"], bucket: "dup", title: q.t,
+      msg: q.intent === "purchase" ? "Déjà dans ta PAL — pas de −2 silencieux" : "Déjà dans ta bibliothèque — rien de créé",
+    };
+    return { badge: SYNC_BADGE[q.intent], msg: `${CATEGORIES[q.c]} · daté du ${q.when.split(" à ")[0]}`, bucket: "added", title: q.t };
+  }
+  function startSync() {
+    syncing = true;
+    syncResults = queue.map((q) => ({ q, done: false }));
+    $("c4Result").hidden = true;
+    $("c4Spin").hidden = false;
+    $("c4Title").textContent = "Synchronisation";
+    $("c4BandText").textContent = "Réseau revenu — synchronisation…";
+    renderC();
+    renderSync();
+    let i = 0;
+    const step = () => {
+      if (i >= syncResults.length) { finishSync(); return; }
+      syncResults[i].done = true;
+      const q = syncResults[i].q;
+      queue = queue.filter((x) => x.id !== q.id);
+      /* La ligne de rafale correspondante prend son vrai rangement. */
+      const line = c2Lines.find((l) => l.id === q.id);
+      if (line) {
+        const out = outcomeOf(q);
+        line.status = out.bucket === "added" ? "added" : out.bucket === "dup" ? "dup" : "inbox";
+        line.label = out.title || line.label;
+        line.msg = out.msg;
+      }
+      i++;
+      renderC();
+      renderSync();
+      setTimeout(step, REDUCED ? 30 : 480);
+    };
+    setTimeout(step, REDUCED ? 30 : 500);
+  }
+  function renderSync() {
+    $("c4Rows").innerHTML = syncResults.map(({ q, done }, i) => {
+      if (!done) {
+        const label = q.kind === "photo" ? "Livre photographié" : shortCode(q.code);
+        return `<li class="row compact"><div class="cover sm ghostcover">…</div><div class="mid"><div class="title">${label}</div><div class="meta">${INTENT_SHORT[q.intent]} · scanné le ${q.when}</div></div><span class="badge idle">…</span></li>`;
+      }
+      const out = outcomeOf(q);
+      const coverHtml = out.bucket === "added" || out.bucket === "dup" ? cover(out.title, i, "sm") : `<div class="cover sm ghostcover">${q.kind === "photo" ? "📷" : "?"}</div>`;
+      return `<li class="row compact">${coverHtml}<div class="mid"><div class="title">${out.title}</div><div class="meta wrap">${out.msg}</div></div><span class="badge ${out.badge[1]}">${out.badge[0]}</span></li>`;
+    }).join("");
+  }
+  function finishSync() {
+    syncing = false;
+    const outs = syncResults.map(({ q }) => outcomeOf(q));
+    const count = (bucket) => outs.filter((o) => o.bucket === bucket).length;
+    $("c4Added").textContent = count("added");
+    $("c4Dup").textContent = count("dup");
+    $("c4Inbox").textContent = count("inbox");
+    $("c4Result").hidden = false;
+    $("c4Spin").hidden = true;
+    $("c4Title").textContent = `${outs.length} scan${outs.length > 1 ? "s" : ""} synchronisé${outs.length > 1 ? "s" : ""}`;
+    $("c4BandText").textContent = "En ligne — la file est vide.";
+    renderC();
+    toast("phC4", `<span class="ok">✓</span> ${count("added")} ajouté${count("added") > 1 ? "s" : ""} · ${count("inbox")} à compléter`);
+  }
+
+  /* ═════════ Init ═════════ */
+  document.querySelectorAll(".tabbar").forEach(buildTabbar);
+  decorate();
+  renderScale();
+  resetA1();
+  resetA2();
+  setA3("burst");
+  navA4("journal");
+  resetB1();
+  resetB2();
+  b3Render();
+  resetB4();
+  resetB5();
+  renderB6(false);
+  resetC();
+</script>
+</body>
+</html>
