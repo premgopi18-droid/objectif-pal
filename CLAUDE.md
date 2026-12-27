@@ -132,6 +132,9 @@ Solo au lancement, modèle de données multi-utilisateur dès le départ.
 > pile, le score et le rythme viennent des moteurs existants, filtrés par année ; jamais de « PAL au 1ᵉʳ
 > janvier », les non-datés comptés à part), « Tes débuts » sous les seuils, annonce de décembre, bannière de
 > janvier et « Mes années » dans les Stats. `lib/locale.ts` naît avec elle (collation, nombres, pluriel).
+> **Le 27/12/2026 aussi, la loupe (epic #381, lot 1 #382, specs §4.20)** : `/recherche` cherche dans TOUS ses
+> livres sur l'appareil (index normalisé une fois, aucune requête par frappe), états par les règles partagées ; le
+> prédicat commun (`OWN_BOOK_SEARCH_FIELDS`) fouille désormais auteur, éditeur et codes dans la Biblio, la Pile et les séries.
 
 ## Stack
 

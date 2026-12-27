@@ -52,6 +52,12 @@ export type PalEntry = {
     | { kind: "purchase"; purchaseId: string }
     | { kind: "ownership"; ownershipId: string };
   isInProgress: boolean;
+  /** Fouillés par la recherche de la pile, comme partout ailleurs (#382, `OWN_BOOK_SEARCH_FIELDS`). */
+  authors: string | null;
+  publisher: string | null;
+  isbn: string | null;
+  barcode: string | null;
+  referenceSeriesName: string | null;
 };
 
 /**
@@ -349,6 +355,12 @@ export type PalBookRecord = Pick<
   series_id?: string | null;
   /** La date de parution (#357) — optionnelle pour la même raison. */
   published_date?: string | null;
+  /** Les champs de la recherche (#382) — optionnels pour la même raison. */
+  authors?: string | null;
+  publisher?: string | null;
+  isbn?: string | null;
+  barcode_raw?: string | null;
+  series?: Pick<Tables["series"]["Row"], "name"> | null;
 };
 
 /** Exactement ce que `PalView` consomme. */
@@ -446,6 +458,11 @@ export function derivePal(books: PalBookRecord[]): PalDerivation {
             deletedAt: reading.deleted_at,
           })),
         ).length > 0,
+      authors: book.authors ?? null,
+      publisher: book.publisher ?? null,
+      isbn: book.isbn ?? null,
+      barcode: book.barcode_raw ?? null,
+      referenceSeriesName: book.series?.name ?? null,
     });
   }
 

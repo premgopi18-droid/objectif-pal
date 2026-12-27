@@ -151,7 +151,12 @@ export const MIN_BOOKS_TO_SHOW_SERIES = 2;
  */
 export const MAX_PLAUSIBLE_VOLUMES = 5000;
 
-const volumeState = (book: SeriesBookFact): SeriesVolumeState => {
+/**
+ * L'état d'un tome VU DE SA SÉRIE — lu (toute lecture finie, même cédé ou
+ * emprunté), dans la pile (la règle de pile partagée), ou rien. Exporté pour
+ * que la loupe (#382) résume une série exactement comme sa fiche.
+ */
+export const seriesVolumeState = (book: Pick<SeriesBookFact, "purchases" | "readings" | "ownerships">): SeriesVolumeState => {
   if (finishedReadingsOf(book.readings).length > 0) return "read";
   const ownership = activeOwnershipOf(book.ownerships);
   const status = derivePileStatus({
@@ -170,7 +175,7 @@ const toVolume = (book: SeriesBookFact): SeriesVolume => {
     title: book.title,
     coverUrl: book.coverUrl,
     number: parsed === null ? null : Number(parsed),
-    state: volumeState(book),
+    state: seriesVolumeState(book),
   };
 };
 

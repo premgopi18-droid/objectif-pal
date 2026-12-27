@@ -8,6 +8,7 @@ import {
   parseJournalSort,
 } from "@/components/journal/journal-url";
 import { PageLoadError } from "@/components/page-load-error";
+import { TitleWithSearch } from "@/components/search/search-entry-link";
 import { escapeIlikePattern, normalizeForSearch } from "@/lib/search/entry-search";
 import { fetchAllRows, fetchAllRowsOrError, type PageResponse } from "@/lib/supabase/pagination";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -177,7 +178,7 @@ export default async function JournalPage({
 
   return (
     <section className="py-6">
-      <h1 className="text-2xl font-bold">Journal</h1>
+      <TitleWithSearch title="Journal" from="journal" />
       <JournalList
         entries={entries}
         filters={filters}

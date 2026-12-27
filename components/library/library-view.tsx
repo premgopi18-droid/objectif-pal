@@ -21,8 +21,9 @@ import {
   type SeriesAlignProposal,
 } from "@/lib/books/series-align";
 import { localToday } from "@/lib/dates";
+import { OWN_BOOKS_SEARCH_PLACEHOLDER } from "@/lib/search/copy";
+import { buildSearchIndex, OWN_BOOK_SEARCH_FIELDS, searchIndex } from "@/lib/search/entry-search";
 import {
-  filterLibraryEntries,
   sortLibraryEntries,
   type LibraryEntry,
   type LibrarySortOrder,
@@ -140,10 +141,9 @@ export function LibraryView({ entries: serverEntries, focusBookId = null }: Libr
     });
   }
 
-  const visible = useMemo(
-    () => sortLibraryEntries(filterLibraryEntries(entries, searchText), sortOrder),
-    [entries, searchText, sortOrder],
-  );
+  // L'index normalise une fois par chargement ; la frappe ne fait que filtrer (#382).
+  const index = useMemo(() => buildSearchIndex(entries, OWN_BOOK_SEARCH_FIELDS), [entries]);
+  const visible = useMemo(() => sortLibraryEntries(searchIndex(index, searchText), sortOrder), [index, searchText, sortOrder]);
 
   /**
    * UN seul geste de sortie (#114) : « Retirer de ma bibliothèque » = ne plus
@@ -203,7 +203,7 @@ export function LibraryView({ entries: serverEntries, focusBookId = null }: Libr
           type="search"
           value={searchText}
           onChange={(event) => setSearchText(event.target.value)}
-          placeholder="Rechercher un titre ou une série…"
+          placeholder={OWN_BOOKS_SEARCH_PLACEHOLDER}
           aria-label="Rechercher dans la bibliothèque"
           className="min-w-[12rem] flex-1 rounded-xl border border-line bg-card px-3 py-2.5 text-sm text-ink placeholder:text-ink3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
         />

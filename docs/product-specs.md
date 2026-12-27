@@ -1393,6 +1393,72 @@ abandons et reprises de `summarizeReadingEvents` — le module ne fait que filtr
 
 **Dette connue.** Une reprise est datée à `now()` : saisie après coup, elle tombe dans le mois de saisie (§4.5).
 
+### 4.20 La loupe — chercher dans tous ses livres (epic #381, lot 1 #382, livré le 27/12/2026)
+
+Proto de référence : `docs/protos/proto-search-wishlist.html`, cadran A. Les choix du proto sont repris tels quels :
+plusieurs mots tous requis, les tomes d'une série trouvée rangés dans la ligne de la série, la loupe à droite du
+titre de la Biblio et du Journal.
+
+**Le prédicat est UN** (`lib/search/entry-search.ts`). Toutes les listes de ses propres livres le partagent :
+la Biblio « Tous », la Pile, les séries et la loupe.
+- **Les livres** passent les mêmes accesseurs partout (`OWN_BOOK_SEARCH_FIELDS`), et leurs requêtes chargent les
+  mêmes champs : ce que la loupe trouve, « Tous » et la Pile le trouvent aussi (review #385, I1).
+- **Les champs** : titre, série, nom de la série **au référentiel** (en embed `series (name)` : « Blake et
+  Mortimer » trouve le tome rangé « Blake & Mortimer »), numéro (le marqueur GCD « sans numéro » exclu),
+  auteurs, éditeur et codes (`barcode_raw`, `isbn`).
+- **Les séries** du segment fouillent leur nom et l'éditeur majoritaire de leurs tomes, avec leurs propres
+  accesseurs (`SERIES_SEARCH_FIELDS`) et le même prédicat. Elles n'ont pas d'index : quelques dizaines de
+  lignes, l'aiguille comprise une fois par frappe.
+- **Plusieurs mots** : chacun doit se trouver dans au moins un champ, et un mot ne chevauche jamais deux champs.
+  « blacksad canales » trouve la série, puis l'auteur.
+- **Un code** fait de 10 à 18 chiffres, l'ISBN-10 pouvant finir par X, tirets et espaces ignorés. Il se cherche
+  dans les codes, et l'aiguille telle quelle dans les textes aussi (« 2001 2010 2020 » reste un titre possible).
+  L'ISBN-10 imprimé sur un vieux livre trouve son ISBN-13 stocké. Un UPC de 12 chiffres trouve le code-barres
+  scanné avec son supplément.
+- **La normalisation ne change pas** : c'est la parité avec `unaccent`, ligatures comprises (#222).
+- **Une fois par livre** : `buildSearchIndex` normalise au chargement, dans un `useMemo`. La frappe ne fait que
+  des `includes` (`searchIndex`), et un test compte les lectures de champs.
+- **Le Journal reste hors de la règle** : il est paginé et cherche côté SQL (`journal_entries.search_text`,
+  titre + série).
+
+**La loupe** (`/recherche`). La page charge une ligne par livre non supprimé, avec ses faits et le nom de sa
+série au référentiel, en embed plusieurs-à-un, jamais plafonné. La lecture est paginée (#377), triée sur `id` et
+filtrée `user_id`. Tout le reste se passe sur l'appareil, sans aucune requête par frappe.
+- **L'état d'un livre vient des règles partagées**, jamais recalculées : `isInInventory` (la Biblio, le scan)
+  et `bookToMovement` (la Pile, les Stats). C'est `deriveOwnBookState` dans `lib/search/library-search.ts`.
+  - Une lecture en cours domine : **En cours**.
+  - Dans l'inventaire : **Dans ta pile**, **Lu** ou **Dans ta biblio** (possédé, hors pile, pas lu).
+  - Hors inventaire : **Lu · emprunt**, **Emprunt** ou **Cédé**.
+  - Une fiche sans trace n'apparaît pas.
+  - Un livre de l'étagère déjà lu n'est jamais « dans la pile » (test).
+- **Le rangement**
+  - Une série apparaît dès que **deux** de ses tomes répondent (`MIN_BOOKS_TO_SHOW_SERIES`, le seuil du §4.17).
+    Ses tomes sont rangés dans sa ligne, par numéro.
+  - Seuls comptent les tomes que sa fiche compte, lus ou dans la pile : un cédé non lu ou un emprunt abandonné
+    ne fait pas une série (review #295).
+  - Sa ligne résume **toute** la série chez soi par la règle de la fiche elle-même (`seriesVolumeState`, exporté
+    de `lib/series/derive-series.ts`). Un emprunt en cours n'est donc jamais « dans ta pile », et un tome lu puis
+    donné reste lu (review #385, B1, un test compare la loupe à la fiche). La ligne mène à la fiche.
+  - Un **numéro tapé tel quel** (« one piece 10 ») sort son tome de la ligne de série et le place en tête : la
+    réponse précise n'est jamais avalée par le repli (review #385, I2).
+  - Les livres viennent ensuite, par état (en cours, pile, lus, possédés, emprunts, cédés), puis par série,
+    numéro et titre.
+  - La liste affiche 50 lignes, puis « Voir plus ».
+- **Où mène un résultat**
+  - Un livre de l'inventaire ouvre sa fiche dans « Tous » (`?livre=`), comme « Modifier la fiche » du Journal :
+    la fiche de la Biblio EST le formulaire d'édition (§4.12).
+  - Un emprunt mène au Journal, filtré sur son titre. Le Journal cherche dans titre + série : un titre court
+    (« Saga ») ramène aussi les autres livres qui le contiennent, assumé.
+  - Un cédé sans lecture n'a plus de fiche : sa ligne est inerte.
+- **Le retour** : la loupe s'ouvre avec `?depuis=bibliotheque|journal` et y ramène par un « ‹ ». La PWA iOS n'a
+  pas de bouton retour système. Toute autre valeur retombe sur la Biblio.
+- **Le nom de série du référentiel** est cherché en plus de celui du livre. « Blake et Mortimer » trouve le tome
+  rangé « Blake & Mortimer ».
+- **Accessibilité** : le champ vit dans un `role="search"`, avec un libellé explicite. Le compte est annoncé en
+  `aria-live` poli, le compte seulement, pas la liste. Les résultats sont des liens.
+- Les libellés vivent dans `lib/search/copy.ts`, avec les pluriels et les nombres de `lib/locale.ts` (§4.18).
+- **La place de l'envie** : « ♡ Envie » sera un état de plus (lot 3, #384), jamais de l'inventaire ni d'une série.
+
 ## 5. Le scan — architecture
 
 ### 5.1 Un seul point d'entrée : le code se route lui-même
@@ -2299,10 +2365,10 @@ sans réécrire l'app**. Le lock-in ne vient jamais de l'outil, il vient de ses 
   - **Tranché par Prem le 27/12/2026 — « ta bibliothèque » dans la recherche = l'index EN MÉMOIRE de la loupe**
     (`proto-search-scan-context.html`) : multi-champs (titre, série, auteur, éditeur, codes-barres/ISBN), et le
     **même prédicat partagé** partout où l'on cherche dans ses propres livres. Pas de requête serveur, pas de
-    full-text SQL. Vérifié dans le code : le prédicat partagé existe (`matchesSearch`, `lib/search/entry-search.ts`,
-    utilisé par la Biblio, la PAL et les séries) mais ne regarde que titre + série — il est à élargir. Le Journal,
-    paginé, filtre côté SQL (`journal_entries.search_text`, titre + série) : il reste hors de cette règle tant qu'il
-    n'a pas d'index en mémoire.
+    full-text SQL. **Lot 1 livré le 27/12/2026 (#382), voir §4.20** : le prédicat est élargi, et la loupe
+    `/recherche` est en place. Le Journal, paginé, filtre côté SQL (`journal_entries.search_text`, titre + série) :
+    il reste hors de cette règle tant qu'il n'a pas d'index en mémoire. Le catalogue (lot 2, #383) et les envies
+    (lot 3, #384) restent à faire.
 - **Mode multi** (P2) : la comparaison mensuelle est **spécifiée en §4.14** (amis, 15/08/2026) ; reste ici
   le « meilleur paliste du mois » (+5), qui touche au barème et exige un cercle de référence officiel.
 - **Notifications** : rappel de fin de mois, objectif presque atteint — et les demandes d'ami (§4.14) s'y

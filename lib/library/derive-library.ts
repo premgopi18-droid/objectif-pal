@@ -1,5 +1,5 @@
 import { bookToMovement } from "@/lib/pal/derive-pal";
-import { matchesSearch } from "@/lib/search/entry-search";
+import { buildSearchIndex, OWN_BOOK_SEARCH_FIELDS, searchIndex } from "@/lib/search/entry-search";
 import { sortEntriesBy, type EntrySortOption } from "@/lib/sort/entry-sort";
 import type { BookCategory } from "@/lib/scoring/types";
 import type { Database } from "@/lib/supabase/database.types";
@@ -36,6 +36,10 @@ export type LibraryBookRow = Pick<
   published_date?: string | null;
   /** La série du référentiel partagé (#291) — optionnel pour la même raison. */
   series_id?: string | null;
+  /** L'ISBN, cherché par la loupe et la recherche de la liste (#382) — optionnel pour la même raison. */
+  isbn?: string | null;
+  /** La série au référentiel, en embed plusieurs-à-un (#382) — optionnelle pour la même raison. */
+  series?: Pick<Tables["series"]["Row"], "name"> | null;
   // `finished_at` et `purchased_at` sont nécessaires au réducteur de pile
   // partagé (il raisonne sur des dates, pas sur des comptages).
   readings: Pick<Tables["readings"]["Row"], "status" | "started_at" | "finished_at" | "deleted_at">[] | null;
@@ -60,6 +64,8 @@ export type LibraryEntry = {
   seriesName: string | null;
   /** La série du référentiel partagé (#291), `null` tant que le livre n'y est pas relié. */
   seriesId: string | null;
+  /** Son nom au référentiel — cherché par la recherche (#382). */
+  referenceSeriesName: string | null;
   issueNumber: string | null;
   category: BookCategory;
   coverUrl: string | null;
@@ -83,6 +89,9 @@ export type LibraryEntry = {
    * seule voie de correction (#100). La vue s'en sert pour le dire.
    */
   hasBarcode: boolean;
+  /** Les codes du livre, que la recherche compare en chiffres (#382). */
+  barcode: string | null;
+  isbn: string | null;
   /**
    * La DERNIÈRE activité du livre (#146) : max de la création de fiche, des
    * débuts/fins de lecture et des achats. C'est elle qui ordonne « Récents » —
@@ -130,8 +139,6 @@ export function deriveLibrary(rows: LibraryBookRow[]): LibraryEntry[] {
     const readings = (row.readings ?? []).filter((reading) => reading.deleted_at === null);
     const purchases = (row.purchases ?? []).filter((purchase) => purchase.deleted_at === null);
 
-    const ownerships = (row.ownerships ?? []).filter((ownership) => ownership.deleted_at === null);
-
     // LA règle d'inventaire partagée (#152/#160) — voir isInInventory : une
     // fiche hors inventaire vit au Journal et au Bilan, pas ici.
     if (!isInInventory(row)) continue;
@@ -157,6 +164,7 @@ export function deriveLibrary(rows: LibraryBookRow[]): LibraryEntry[] {
       title: row.title,
       seriesName: row.series_name,
       seriesId: row.series_id ?? null,
+      referenceSeriesName: row.series?.name ?? null,
       issueNumber: row.issue_number,
       category: row.category,
       coverUrl: row.cover_url,
@@ -173,6 +181,8 @@ export function deriveLibrary(rows: LibraryBookRow[]): LibraryEntry[] {
       pageCount: row.page_count,
       publishedDate: row.published_date ?? null,
       hasBarcode: row.barcode_raw !== null,
+      barcode: row.barcode_raw,
+      isbn: row.isbn ?? null,
       lastActivityAt,
     });
   }
@@ -180,14 +190,13 @@ export function deriveLibrary(rows: LibraryBookRow[]): LibraryEntry[] {
 }
 
 /**
- * La recherche en mémoire — déléguée au module commun (#222), qui apporte à la
- * Biblio ce que sa normalisation locale (NFD seul) manquait : les ligatures —
- * « coeur » trouve désormais « Cœur » ici comme au Journal et à la PAL.
+ * La recherche en mémoire — déléguée au module commun (#222, #382) : titre,
+ * série, numéro, auteurs, éditeur et codes, avec les accents et les ligatures
+ * de la parité SQL. La vue garde l'index dans un `useMemo` ; cette forme
+ * d'un coup sert les appelants ponctuels et les tests.
  */
 export function filterLibraryEntries(entries: LibraryEntry[], searchText: string): LibraryEntry[] {
-  return entries.filter((entry) =>
-    matchesSearch(entry, searchText, { title: (item) => item.title, seriesName: (item) => item.seriesName }),
-  );
+  return searchIndex(buildSearchIndex(entries, OWN_BOOK_SEARCH_FIELDS), searchText);
 }
 
 export type LibrarySortOrder = EntrySortOption;

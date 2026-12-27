@@ -28,6 +28,19 @@ describe("filterSeriesByQueryAndCategory — recherche + catégorie", () => {
   });
 });
 
+describe("la recherche des séries par éditeur (#382)", () => {
+  it("l'éditeur majoritaire compte, plusieurs mots aussi ; une série sans éditeur ne casse rien", () => {
+    const withPublishers = [
+      { ...entry("Blake et Mortimer", "bd"), publisher: "Dargaud" },
+      { ...entry("Spirou", "bd"), publisher: "Dupuis" },
+      entry("Ippo", "manga"),
+    ];
+    expect(filterSeriesByQueryAndCategory(withPublishers, { query: "dargaud", category: "all" }).map((item) => item.name)).toEqual(["Blake et Mortimer"]);
+    expect(filterSeriesByQueryAndCategory(withPublishers, { query: "mortimer dargaud", category: "all" })).toHaveLength(1);
+    expect(filterSeriesByQueryAndCategory(withPublishers, { query: "ippo", category: "all" }).map((item) => item.name)).toEqual(["Ippo"]);
+  });
+});
+
 describe("filterSeriesProgress — les trois filtres cumulés", () => {
   it("l'état s'applique après recherche et catégorie", () => {
     expect(filterSeriesProgress(list, { query: "", category: "all", status: "complete" }).map((item) => item.name)).toEqual(["Les Sentinelles"]);

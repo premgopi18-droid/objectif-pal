@@ -1,12 +1,13 @@
 import { ALL_CATEGORIES, CATEGORY_LABELS } from "@/lib/books/categories";
 import type { BookCategory } from "@/lib/scoring/types";
-import { matchesSearch } from "@/lib/search/entry-search";
+import { matchesQuery, parseSearchQuery, toSearchable, type SearchFields, type SearchQuery } from "@/lib/search/entry-search";
 import type { SeriesProgress } from "@/lib/series/derive-series";
 import { matchesSeriesFilter, type SeriesFilter } from "@/lib/series/copy";
 
 /**
  * Les filtres du segment « Séries » (#319) — purs, testés : recherche par nom
- * (même normalisation que la Biblio, accents et casse ignorés), catégorie de
+ * et éditeur (le prédicat commun de la Biblio, #382 : accents, casse et
+ * plusieurs mots — « dargaud blake » trouve Blake et Mortimer), catégorie de
  * la série (la majorité de ses tomes), état. Les trois se cumulent.
  */
 
@@ -18,18 +19,29 @@ export type SeriesListFilters = {
   status: SeriesFilter;
 };
 
-const matchesQuery = (progress: Pick<SeriesProgress, "name">, query: string): boolean =>
-  matchesSearch(progress, query, { title: (entry) => entry.name, seriesName: () => null });
+/** Ce qu'on fouille d'une série : son nom et l'éditeur majoritaire de ses tomes, quand on l'a. */
+type SearchableSeries = Pick<SeriesProgress, "name"> & { publisher?: string | null };
+
+const SERIES_SEARCH_FIELDS: SearchFields<SearchableSeries> = {
+  title: (series) => series.name,
+  seriesName: () => null,
+  publisher: (series) => series.publisher ?? null,
+};
+
+const matchesSeriesQuery = (progress: SearchableSeries, query: SearchQuery): boolean =>
+  matchesQuery(toSearchable(progress, SERIES_SEARCH_FIELDS), query);
 
 const matchesCategory = (progress: Pick<SeriesProgress, "category">, category: SeriesCategoryFilter): boolean =>
   category === "all" || progress.category === category;
 
 /** Recherche + catégorie — ce que les chips d'état comptent ensuite. */
-export function filterSeriesByQueryAndCategory<T extends Pick<SeriesProgress, "name" | "category">>(
+export function filterSeriesByQueryAndCategory<T extends SearchableSeries & Pick<SeriesProgress, "category">>(
   list: readonly T[],
   filters: Pick<SeriesListFilters, "query" | "category">,
 ): T[] {
-  return list.filter((progress) => matchesQuery(progress, filters.query) && matchesCategory(progress, filters.category));
+  // L'aiguille comprise UNE fois, pas une fois par série.
+  const query = parseSearchQuery(filters.query);
+  return list.filter((progress) => matchesCategory(progress, filters.category) && matchesSeriesQuery(progress, query));
 }
 
 /** Les trois filtres cumulés. */

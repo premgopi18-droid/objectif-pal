@@ -19,7 +19,8 @@ import { formatDateFrench, localCurrentMonth, localToday } from "@/lib/dates";
 import type { PalEntry } from "@/lib/pal/derive-pal";
 import type { IsoDate } from "@/lib/scoring/types";
 import { computePalHealth, isMonthEntry } from "@/lib/pal/health";
-import { matchesSearch } from "@/lib/search/entry-search";
+import { buildSearchIndex, OWN_BOOK_SEARCH_FIELDS, searchIndex } from "@/lib/search/entry-search";
+import { OWN_BOOKS_SEARCH_PLACEHOLDER } from "@/lib/search/copy";
 import { ENTRY_SORT_LABELS, isPublicationSort, sortEntriesBy, type EntrySortOption } from "@/lib/sort/entry-sort";
 import { PublishedDateMeta } from "@/components/ui/published-date-meta";
 
@@ -123,14 +124,14 @@ export function PalView({
   const closeReadSheet = useCallback(() => setIsReadSheetOpen(false), []);
 
   const currentMonth = localCurrentMonth();
+  // L'index normalise une fois par chargement ; la frappe ne fait que filtrer (#382).
+  const searchableEntries = useMemo(() => buildSearchIndex(entries, OWN_BOOK_SEARCH_FIELDS), [entries]);
   const sortedEntries = useMemo(
     () =>
       sortEntriesBy(
-        entries
-          .filter((entry) => !isMonthFilterActive || isMonthEntry(entry.enteredAt, currentMonth))
-          .filter((entry) =>
-            matchesSearch(entry, searchText, { title: (item) => item.title, seriesName: (item) => item.seriesName }),
-          ),
+        searchIndex(searchableEntries, searchText).filter(
+          (entry) => !isMonthFilterActive || isMonthEntry(entry.enteredAt, currentMonth),
+        ),
         sortOption,
         {
           createdAt: (entry) => entry.createdAt,
@@ -138,7 +139,7 @@ export function PalView({
           publishedDate: (entry) => entry.publishedDate,
         },
       ),
-    [entries, searchText, sortOption, isMonthFilterActive, currentMonth],
+    [searchableEntries, searchText, sortOption, isMonthFilterActive, currentMonth],
   );
 
   /** bookId → titre, pour retraduire les échecs partiels du serveur. */
@@ -283,7 +284,7 @@ export function PalView({
                 type="search"
                 value={searchText}
                 onChange={(event) => setSearchText(event.target.value)}
-                placeholder="Rechercher un titre ou une série…"
+                placeholder={OWN_BOOKS_SEARCH_PLACEHOLDER}
                 aria-label="Rechercher dans la pile"
                 className="min-w-[12rem] flex-1 rounded-xl border border-line bg-card px-3 py-2.5 text-sm text-ink placeholder:text-ink3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
               />
