@@ -1,0 +1,184 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { ErrorAlert } from "@/components/error-alert";
+import { Button } from "@/components/ui/button";
+import { Toast } from "@/components/ui/toast";
+import { recordOwnedPastReading, recordOwnership, recordPastReading, recordPurchase, startReading } from "@/lib/books/actions";
+import { GCD_UNNUMBERED_ISSUE_NUMBER } from "@/lib/resolution/types";
+import { SCORING_SCALE } from "@/lib/scoring/scale";
+import { BookActionSheet } from "./book-action-sheet";
+import { ManualEntryForm } from "./manual-entry-form";
+import { ScreenTitle } from "./screen-title";
+import type { BookFlow } from "./use-book-flow";
+
+/**
+ * La feuille « Changer la couverture » en import DYNAMIQUE (fluidité #332,
+ * item 11) : un geste rare, dont tout le sous-arbre (candidates, partage,
+ * mutations) pesait sur le premier chargement de `/` — l'écran le plus pressé
+ * de l'app. Le chunk ne part qu'au premier rendu de la feuille ; `ssr: false`
+ * — elle ne s'ouvre qu'après un geste.
+ */
+const CoverChooserSheet = dynamic(
+  () => import("@/components/covers/cover-chooser-sheet").then((module) => module.CoverChooserSheet),
+  { ssr: false },
+);
+
+/** Le malus affiché vient du barème — jamais recopié en dur (CLAUDE.md). */
+const PENALTY_POINTS = Math.abs(SCORING_SCALE.unreadPurchasePenalty);
+
+/** Le libellé d'un numéro dans les listes de choix — « [nn] » GCD = sans numéro (issue #58). */
+const issueNumberLabel = (number: string) => (number === GCD_UNNUMBERED_ISSUE_NUMBER ? "Sans numéro" : `#${number}`);
+
+const CHOICE_CLASS =
+  "w-full rounded-xl border border-line bg-card px-4 py-3 text-left transition active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan";
+
+/**
+ * Les étapes du parcours d'un livre (`useBookFlow`) : attente, feuille
+ * d'actions, « quel numéro ? », « quelle série ? », saisie manuelle — plus le
+ * toast et la feuille couverture. Rien au repos : la porte (le viseur, la
+ * recherche) rend alors son propre écran.
+ */
+export function BookFlowSteps({ flow }: { flow: BookFlow }) {
+  const { state, performAction } = flow;
+  return (
+    <>
+      {state.step === "loading" && (
+        <div className="py-24 text-center">
+          <p className="text-sm text-ink2">Résolution en cours…</p>
+          {state.code !== null && (
+            <p className="mt-2 font-mono text-sm text-ink3">
+              {state.code} · {state.code.length} chiffres
+            </p>
+          )}
+          <div className="mt-6 flex justify-center">
+            {/* La porte de sortie : on n'attend pas la cascade. */}
+            <Button type="button" variant="ghost" onClick={() => flow.openManual(state.manualFallback)}>
+              Saisie manuelle
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {state.step === "sheet" && (
+        <div className="flex flex-col gap-3">
+          {state.error && <ErrorAlert message={state.error} />}
+          {/* La bannière ne dit que du VRAI (#160) : « ta bibliothèque » =
+              l'inventaire (règle partagée isInInventory), plus jamais la simple
+              existence d'une fiche. Fiche connue hors inventaire et jamais lue
+              (emprunt écarté, cédé sans lecture) → AUCUNE bannière : le
+              pré-remplissage est un service silencieux, pas un statut. */}
+          {state.isInLibrary && (state.isOwned || state.wasFinished) && (
+            <p className="rounded-card border border-amber/40 bg-amber/10 p-3 text-sm text-ink">
+              {state.wasFinished ? "Tu l'as déjà lu — tu le relis ?" : "Déjà dans ta bibliothèque — tes infos sont pré-remplies."}
+            </p>
+          )}
+          <BookActionSheet
+            book={state.book}
+            scannedCode={state.scannedCode}
+            isRereadingPrompt={state.wasFinished ?? false}
+            isSubmitting={false}
+            onStartReading={(input, date) => performAction(startReading, input, date, "Lecture commencée !")}
+            onPurchase={(input, date) =>
+              performAction(recordPurchase, input, date, `Achat enregistré (−${PENALTY_POINTS}, effaçable).`)
+            }
+            onOwn={(input, ownedSince) => performAction(recordOwnership, input, ownedSince, "Ajouté à ta bibliothèque.")}
+            onPastReading={(input, finishedAt) =>
+              // L'emprunt (#113) : lecture seule, aucune possession fabriquée.
+              performAction(
+                recordPastReading,
+                input,
+                finishedAt,
+                finishedAt === null ? "Marqué comme lu (emprunt)." : "Lecture d'emprunt enregistrée.",
+              )
+            }
+            onOwnedPastReading={(input, finishedAt) =>
+              // Par défaut, « déjà lu » range AUSSI le livre dans l'étagère —
+              // aligné sur la rafale et le titre de section (#113, §4.13).
+              performAction(recordOwnedPastReading, input, finishedAt, finishedAt === null ? "Marqué comme lu." : "Lecture enregistrée.")
+            }
+            onCancel={() => flow.reset()}
+          />
+        </div>
+      )}
+
+      {state.step === "pick-issue" && (
+        <section className="flex flex-col gap-3">
+          <ScreenTitle subtitle="Quel numéro ?">{state.seriesName}</ScreenTitle>
+          <ul className="flex flex-col gap-2">
+            {state.issues.map((issue) => (
+              <li key={issue.gcdId}>
+                <button type="button" onClick={() => flow.resolvePickedIssue(issue.gcdId, state.scannedCode)} className={CHOICE_CLASS}>
+                  <span className="font-semibold text-ink">{issueNumberLabel(issue.number)}</span>
+                  {issue.title && <span className="ml-2 text-sm text-ink2">{issue.title}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            onClick={() => flow.openManual({ scannedCode: state.scannedCode, initialValues: { seriesName: state.seriesName } })}
+            className="py-2 text-sm text-ink3"
+          >
+            Aucun de ceux-là — saisie manuelle
+          </button>
+        </section>
+      )}
+
+      {state.step === "pick-series" && (
+        <section className="flex flex-col gap-3">
+          <ScreenTitle>Plusieurs séries partagent ce code</ScreenTitle>
+          <ul className="flex flex-col gap-4">
+            {state.candidates.map((candidate) => (
+              <li key={candidate.seriesId}>
+                <p className="mb-1.5 font-semibold text-ink">
+                  {candidate.seriesName}
+                  {candidate.publisher && <span className="ml-2 text-sm font-normal text-ink2">{candidate.publisher}</span>}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {candidate.issues.map((issue) => (
+                    <button
+                      key={issue.gcdId}
+                      type="button"
+                      onClick={() => flow.resolvePickedIssue(issue.gcdId, state.scannedCode)}
+                      className="rounded-full border border-line bg-card px-3.5 py-1.5 text-sm text-ink transition active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
+                    >
+                      {issueNumberLabel(issue.number)}
+                    </button>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <button type="button" onClick={() => flow.openManual({ scannedCode: state.scannedCode })} className="py-2 text-sm text-ink3">
+            Aucun de ceux-là — saisie manuelle
+          </button>
+        </section>
+      )}
+
+      {state.step === "manual" && (
+        <ManualEntryForm
+          scannedCode={state.scannedCode}
+          suggestedCoverUrl={state.suggestedCoverUrl}
+          initialValues={state.initialValues}
+          onSubmit={flow.submitManual}
+          onCancel={() => flow.reset()}
+        />
+      )}
+
+      {/* La feuille couverture, ouverte depuis le toast (item 6) ; la vignette
+          changée reste dans la feuille elle-même (elle relit l'état réel). */}
+      <CoverChooserSheet
+        book={flow.coverSheetBook}
+        onClose={() => flow.setCoverSheetBook(null)}
+        onChanged={(_bookId, cover) => flow.setCoverSheetBook((previous) => (previous ? { ...previous, ...cover } : previous))}
+      />
+      <Toast
+        message={flow.toast?.message ?? null}
+        action={flow.toast?.action}
+        duration={flow.toast?.action ? 5000 : 2600}
+        onDismiss={flow.dismissToast}
+      />
+    </>
+  );
+}

@@ -1,12 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { memo, useDeferredValue, useMemo, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 import { journalSearchString, NO_JOURNAL_FILTERS } from "@/components/journal/journal-url";
+import { BookFlowSteps } from "@/components/scan/book-flow-steps";
+import { useBookFlow } from "@/components/scan/use-book-flow";
+import { CatalogSearch } from "@/components/search/catalog-search";
 import { Badge } from "@/components/ui/badge";
 import { BookRow } from "@/components/ui/book-row";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { formatBookSubtitle } from "@/lib/books/format";
+import { ownCatalogCodes } from "@/lib/catalog/choose";
+import type { CatalogBook, CatalogSeries } from "@/lib/catalog/types";
 import {
   LIBRARY_SEARCH_COPY,
   matchingVolumesLabel,
@@ -26,6 +32,11 @@ import { groupSearchResults, type SearchEntry, type SearchResult } from "@/lib/s
  * `useDeferredValue` + la liste sous `memo` gardent le champ fluide si un
  * appareil lent peine à rendre les lignes : la frappe urgente ne re-rend que
  * le champ — pas de debounce, rien ne part sur le réseau.
+ *
+ * Sous ses livres, le catalogue (#383) : ce qu'on n'a pas encore, choisi puis
+ * ajouté par le MÊME parcours que le scan (`useBookFlow`). Pendant ce
+ * parcours, la recherche est cachée, pas démontée : on y revient avec sa
+ * frappe et ses réponses.
  */
 
 /** Les lignes rendues d'un coup : au-delà, « Voir plus » — une liste de 800 lignes ne se lit pas. */
@@ -112,6 +123,25 @@ const SearchResults = memo(function SearchResults({ results }: { results: readon
 });
 
 export function LibrarySearch({ entries }: { entries: SearchEntry[] }) {
+  const router = useRouter();
+  // Un geste confirmé : la page relit ses livres — l'édition ajoutée passe dans « Ta bibliothèque ».
+  const flow = useBookFlow({ onSaved: router.refresh });
+  const isIdle = flow.state.step === "idle";
+  // Le parcours s'ouvre en haut de page, même choisi au fond d'une longue liste.
+  useEffect(() => {
+    if (!isIdle) window.scrollTo({ top: 0 });
+  }, [isIdle]);
+  const ownCodes = useMemo(() => ownCatalogCodes(entries), [entries]);
+  // Des gestes STABLES : la liste du catalogue est sous `memo`, elle ne doit pas se re-rendre à chaque lettre.
+  const { lookup, openGcdSeries, openManual } = flow;
+  const openCatalogBook = useCallback((book: CatalogBook) => void lookup(book.barcode, { fallback: book }), [lookup]);
+  const openCatalogSeries = useCallback((series: CatalogSeries) => void openGcdSeries(series), [openGcdSeries]);
+  const lookupCode = useCallback((code: string) => void lookup(code), [lookup]);
+  const openManualEntry = useCallback(
+    (title: string) => openManual({ scannedCode: null, initialValues: title ? { title } : undefined }),
+    [openManual],
+  );
+
   const [searchText, setSearchText] = useState("");
   const deferredSearchText = useDeferredValue(searchText);
   // La profondeur affichée, attachée à SON aiguille : une nouvelle frappe repart de la première page.
@@ -129,7 +159,13 @@ export function LibrarySearch({ entries }: { entries: SearchEntry[] }) {
   const visibleResults = useMemo(() => results.slice(0, visibleCount), [results, visibleCount]);
 
   return (
-    <div className="mt-4 flex flex-col gap-3">
+    <>
+    <div className={`mt-4 flex flex-col gap-3 ${isIdle ? "" : "hidden"}`} aria-hidden={!isIdle}>
+      {flow.state.step === "idle" && flow.state.notice && (
+        <p role="alert" className="rounded-card border border-amber/40 bg-amber/10 p-3 text-sm text-ink">
+          {flow.state.notice}
+        </p>
+      )}
       <form
         role="search"
         onSubmit={(event) => {
@@ -154,6 +190,10 @@ export function LibrarySearch({ entries }: { entries: SearchEntry[] }) {
         />
       </form>
 
+      {!isEmptyQuery && (
+        <h2 className="mt-1 text-[11px] font-extrabold uppercase tracking-widest text-ink3">{LIBRARY_SEARCH_COPY.ownBooksSection}</h2>
+      )}
+
       {/* L'annonce polie : le compte, pas la liste — un lecteur d'écran n'a pas à tout relire à chaque lettre. */}
       <p aria-live="polite" className="text-sm text-ink2">
         {isEmptyQuery
@@ -174,6 +214,21 @@ export function LibrarySearch({ entries }: { entries: SearchEntry[] }) {
           {LIBRARY_SEARCH_COPY.showMore}
         </button>
       )}
+
+      {!isEmptyQuery && (
+        <CatalogSearch
+          query={deferredSearchText}
+          ownCodes={ownCodes}
+          onOpenBook={openCatalogBook}
+          onOpenSeries={openCatalogSeries}
+          onLookupCode={lookupCode}
+          onManualEntry={openManualEntry}
+        />
+      )}
     </div>
+    <div className={isIdle ? "" : "mt-4"}>
+      <BookFlowSteps flow={flow} />
+    </div>
+    </>
   );
 }

@@ -12,19 +12,25 @@ export const OWN_BOOKS_SEARCH_PLACEHOLDER = "Titre, série, auteur, éditeur ou 
 
 export const SERIES_SEARCH_PLACEHOLDER = "Série ou éditeur…";
 
+/** La phrase d'accueil de la loupe ouverte depuis ses listes : ses livres d'abord, puis les catalogues (#383). */
+const OWN_BOOKS_FIRST_INTRO = "Tes livres d'abord, sur ton appareil — puis les catalogues, pour ceux que tu n'as pas encore.";
+
 /**
- * D'où l'on ouvre la loupe (`?depuis=`) : le chemin du retour. La PWA iOS
- * n'a pas de bouton retour système (review #385, S3). Toute autre valeur
- * retombe sur la Biblio — l'URL est un identifiant opaque, gelé (§4.18).
+ * D'où l'on ouvre la loupe (`?depuis=`) : le chemin du retour et la phrase
+ * d'accueil. La PWA iOS n'a pas de bouton retour système (review #385, S3).
+ * Toute autre valeur retombe sur la Biblio — l'URL est un identifiant opaque,
+ * gelé (§4.18). Le Scanner y envoie le livre sans code-barres (#383).
  */
 export const SEARCH_ORIGINS = {
-  bibliotheque: { href: "/bibliotheque", label: "Bibliothèque" },
-  journal: { href: "/journal", label: "Journal" },
+  bibliotheque: { href: "/bibliotheque", label: "Bibliothèque", intro: OWN_BOOKS_FIRST_INTRO },
+  journal: { href: "/journal", label: "Journal", intro: OWN_BOOKS_FIRST_INTRO },
+  scanner: { href: "/", label: "Scanner", intro: "Pas de code-barres : trouve l'édition, l'app fait le reste." },
 } as const;
 
 export type SearchOrigin = keyof typeof SEARCH_ORIGINS;
 
-export const parseSearchOrigin = (raw: unknown): SearchOrigin => (raw === "journal" ? "journal" : "bibliotheque");
+export const parseSearchOrigin = (raw: unknown): SearchOrigin =>
+  typeof raw === "string" && Object.hasOwn(SEARCH_ORIGINS, raw) ? (raw as SearchOrigin) : "bibliotheque";
 
 /** « Retour à la bibliothèque » — le libellé accessible du lien de retour. */
 export const backLinkLabel = (origin: SearchOrigin): string => `Retour : ${SEARCH_ORIGINS[origin].label}`;
@@ -33,9 +39,10 @@ export const LIBRARY_SEARCH_COPY = {
   title: "Recherche",
   entryLabel: "Rechercher dans tous mes livres",
   fieldLabel: "Rechercher dans tous mes livres",
-  intro: "Tous tes livres d'un coup : la pile, les lus, les emprunts — sur ton appareil, instantané.",
   emptyQuery:
     "Cherche un titre, une série, un auteur (« guarnido »), un éditeur (« dargaud ») ou colle un ISBN, avec ou sans tirets.",
+  /** Le titre de la première section : ses propres livres, avant le catalogue (#383). */
+  ownBooksSection: "Ta bibliothèque",
   showMore: "Voir plus",
   loadError: "Impossible de charger tes livres — réessaie.",
   sessionExpired: "Session expirée — reconnecte-toi.",
