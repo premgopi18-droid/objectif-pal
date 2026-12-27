@@ -110,6 +110,8 @@ export type SeriesProgress = {
   category: BookCategory;
   read: number;
   pile: number;
+  /** Tomes en envie (#384) — affichés, jamais comptés dans le seuil ni dans les manquants. */
+  wished: number;
   /** Tomes LUS sans numéro exploitable — au premier, la progression se tait. */
   unnumberedRead: number;
   readNumbers: number[];
@@ -218,6 +220,39 @@ const majority = <T>(values: readonly (T | null)[]): T | null => {
 /** La catégorie de la majorité des tomes de l'utilisateur. */
 const majorityCategory = (books: SeriesBookFact[]): BookCategory | null => majority(books.map((book) => book.category));
 
+/**
+ * Les tomes qui décident de la catégorie et de l'éditeur : les lus et ceux de la
+ * pile — une envie à la catégorie devinée ne repeint pas la série (review #395,
+ * N1). Sans eux (que des cédés), tous les tomes, comme avant.
+ */
+const decidingBooks = (books: SeriesBookFact[]): SeriesBookFact[] => {
+  const counted = books.filter((book) => {
+    const state = seriesVolumeState(book);
+    return state === "read" || state === "pile";
+  });
+  return counted.length > 0 ? counted : books;
+};
+
+/** L'ordre de priorité d'un numéro porté par plusieurs fiches : ce qui est à soi avant ce qu'on convoite. */
+const VOLUME_STATE_PRIORITY: Record<SeriesVolumeState, number> = { read: 0, pile: 1, wish: 2, other: 3 };
+
+/**
+ * Le tome affiché pour chaque numéro (review #395, M1) : deux fiches au même
+ * numéro (une envie sans code puis le livre scanné, avant le rapprochement
+ * #393), et c'est la plus avancée qui l'emporte — jamais l'ordre des `id`.
+ */
+export function volumeByNumberOf(volumes: readonly SeriesVolume[]): Map<number, SeriesVolume> {
+  const byNumber = new Map<number, SeriesVolume>();
+  for (const volume of volumes) {
+    if (volume.number === null) continue;
+    const current = byNumber.get(volume.number);
+    if (current === undefined || VOLUME_STATE_PRIORITY[volume.state] < VOLUME_STATE_PRIORITY[current.state]) {
+      byNumber.set(volume.number, volume);
+    }
+  }
+  return byNumber;
+}
+
 /** La progression d'UNE série à partir de ses tomes chez l'utilisateur. */
 export function deriveSeriesProgress(
   series: SeriesFact,
@@ -266,9 +301,10 @@ export function deriveSeriesProgress(
   return {
     seriesId: series.id,
     name: series.name,
-    category: majorityCategory(books) ?? series.category,
+    category: majorityCategory(decidingBooks(books)) ?? series.category,
     read: readVolumes.length,
     pile: pileVolumes.length,
+    wished: wishVolumes.length,
     unnumberedRead,
     readNumbers,
     pileNumbers,
@@ -283,7 +319,7 @@ export function deriveSeriesProgress(
     humanDeclaredAt: series.humanDeclaredAt,
     factLockedAt: series.factLockedAt,
     factConfirmedBy: series.factConfirmedBy,
-    publisher: majority(books.map((book) => book.publisher)),
+    publisher: majority(decidingBooks(books).map((book) => book.publisher)),
     knownMax: [...knownMax].sort((left, right) => right.value - left.value),
     gridMax,
     missing,

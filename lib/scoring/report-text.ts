@@ -1,7 +1,7 @@
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { PICK_KIND_LABELS, type PickKind } from "@/lib/books/pick-kinds";
 import { formatMonthFrench } from "@/lib/dates";
-import { pluralize } from "@/lib/locale";
+import { resistedShareLine } from "@/lib/wishlist/resisted-copy";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
 import type { BookCategory, MonthlyReport } from "@/lib/scoring/types";
 
@@ -57,7 +57,7 @@ export function reportToText(report: MonthlyReport, picks: PickLine[] = [], { re
     lines.push(`Objectif du mois : ${report.objective.achieved ? `atteint (${formatPoints(report.objective.bonus)})` : "manqué"}`);
   }
   lines.push(`Score du mois : ${formatPoints(report.total)}`);
-  if (resistedCount > 0) lines.push(`♡ J'ai résisté : ${pluralize(resistedCount, "livre repéré", "livres repérés")} (hors barème)`);
+  if (resistedCount > 0) lines.push(resistedShareLine(resistedCount));
   for (const pick of picks) {
     lines.push(`${PICK_KIND_LABELS[pick.kind]} : ${pick.title}${pick.comment ? ` — ${pick.comment}` : ""}`);
   }

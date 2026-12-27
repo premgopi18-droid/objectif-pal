@@ -18,8 +18,10 @@ import {
   nextCardCopy,
   overriddenByLabel,
   seriesBadge,
+  VOLUME_LEGEND,
+  volumeCellLabel,
 } from "@/lib/series/copy";
-import type { SeriesProgress, SeriesVolume } from "@/lib/series/derive-series";
+import { volumeByNumberOf, type SeriesProgress, type SeriesVolume } from "@/lib/series/derive-series";
 
 /**
  * La fiche d'une série (lot B, maquette cadran A) — plein cadre comme la
@@ -117,7 +119,7 @@ export function SeriesSheet({
   // Le bouton « Garder » rejoue une déclaration humaine qui existe : un total, ou « en cours » — jamais un repli inventé (review #318).
   const keepableHumanFact = progress.humanIsOngoing === true ? { isOngoing: true as const } : progress.humanTotalVolumes !== null ? { totalVolumes: progress.humanTotalVolumes } : null;
   const overridden = keepableHumanFact === null ? null : overriddenByLabel(progress, humanDeclarerLabel);
-  const volumeByNumber = new Map(progress.volumes.filter((volume) => volume.number !== null).map((volume) => [volume.number as number, volume]));
+  const volumeByNumber = volumeByNumberOf(progress.volumes);
   const unnumbered = progress.volumes.filter((volume) => volume.number === null && volume.state !== "other");
   const nextNumber = progress.next && "number" in progress.next ? progress.next.number : null;
   // Le tome d'après, convoité, s'affiche au bout de la grille sans l'élargir (#384).
@@ -239,11 +241,13 @@ export function SeriesSheet({
               return (
                 <div
                   key={number}
+                  role="img"
+                  aria-label={volumeCellLabel(number, state, volume?.title ?? null)}
                   title={volume ? volume.title : `Tome ${number}, pas possédé`}
                   className={`flex aspect-square flex-col items-center justify-center rounded-lg border text-sm font-bold tabular-nums ${CELL_STATES[state]} ${isNext ? "ring-2 ring-cyan" : ""}`}
                 >
                   {number}
-                  <span className="text-[9px] font-semibold uppercase leading-none opacity-80">
+                  <span aria-hidden className="text-[9px] font-semibold uppercase leading-none opacity-80">
                     {state === "read" ? "lu" : state === "pile" ? "pile" : state === "wish" ? "♡" : ""}
                   </span>
                 </div>
@@ -270,15 +274,18 @@ export function SeriesSheet({
               </div>
             )}
           </div>
-          {progress.gridMax > MAX_GRID_CELLS && (
+          {gridCells > MAX_GRID_CELLS && (
             <p className="text-xs text-ink3">
-              … et {progress.gridMax - MAX_GRID_CELLS} tomes de plus — les compteurs et le tome suivant les comptent.
+              … et {gridCells - MAX_GRID_CELLS} tomes de plus — les compteurs et le tome suivant les comptent.
             </p>
           )}
           <p className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ink3">
             <span><span aria-hidden className="mr-1 inline-block h-2 w-2 rounded-sm bg-green" />lu</span>
             <span><span aria-hidden className="mr-1 inline-block h-2 w-2 rounded-sm bg-amber" />dans la pile</span>
             <span><span aria-hidden className="mr-1 inline-block h-2 w-2 rounded-sm border border-dashed border-line" />pas possédé</span>
+            {progress.wished > 0 && (
+              <span><span aria-hidden className="mr-1 inline-block h-2 w-2 rounded-sm border border-magenta/60" /><span aria-hidden>♡ </span>{VOLUME_LEGEND.wish}</span>
+            )}
             {unnumbered.length > 0 && <span><span aria-hidden className="mr-1 inline-block h-2 w-2 rounded-sm bg-magenta/60" />sans numéro</span>}
           </p>
         </section>

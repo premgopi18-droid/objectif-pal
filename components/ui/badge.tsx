@@ -24,7 +24,8 @@ const STATES: Record<BadgeState, string> = {
   abandoned: "bg-line text-ink2",
   idle: "bg-amber/15 text-amber",
   penalty: "bg-red/15 text-red",
-  wish: "border border-magenta/50 text-[color:color-mix(in_srgb,var(--magenta)_62%,white)]",
+  // `ring-inset`, pas `border` : le contour ne grandit pas la pastille — même hauteur que les autres (review #395, N6).
+  wish: "ring-1 ring-inset ring-magenta/50 text-[color:color-mix(in_srgb,var(--magenta)_62%,white)]",
 };
 
 export function Badge({ state, children }: { state: BadgeState; children: ReactNode }) {

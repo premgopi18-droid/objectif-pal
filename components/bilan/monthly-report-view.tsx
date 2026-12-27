@@ -21,8 +21,8 @@ import { SCORING_SCALE } from "@/lib/scoring/scale";
 import type { BilanReadingFact } from "@/lib/scoring/closed-months";
 import type { BookCategory, MonthlyObjective, PurchaseFact } from "@/lib/scoring/types";
 import { yearReviewAnnouncement } from "@/lib/year-review/availability";
-import { RESISTED_COPY, resistedLabel } from "@/lib/wishlist/copy";
-import { countResisted, type ResistWish } from "@/lib/wishlist/derive-resisted";
+import { countResisted, firstResistMonth, type ResistWish } from "@/lib/wishlist/derive-resisted";
+import { RESISTED_COPY, resistedLabel } from "@/lib/wishlist/resisted-copy";
 
 /**
  * La vue du bilan — le décompte par catégorie, les achats non lus, l'objectif
@@ -142,6 +142,8 @@ export function MonthlyReportView({
 
   // Hors barème (#384) : à côté du bilan, jamais dedans — le moteur ne voit pas les envies.
   const resistedCount = useMemo(() => countResisted(wishes, purchases, month), [wishes, purchases, month]);
+  // La section naît avec la première envie qui compte (review #395, N2) : ni avant, ni pour une liste importée seule.
+  const resistSince = useMemo(() => firstResistMonth(wishes), [wishes]);
 
   const categoryLines = (Object.entries(report.finishedByCategory) as [BookCategory, number][]).filter(
     ([, count]) => count > 0,
@@ -278,8 +280,8 @@ export function MonthlyReportView({
         </Card>
       </div>
 
-      {/* « J'ai résisté » (#384, §4.22) — la section n'existe que pour qui note des envies. */}
-      {wishes.length > 0 && (
+      {/* « J'ai résisté » (#384, §4.22) — à partir du mois de la première envie qui compte. */}
+      {resistSince !== null && month >= resistSince && (
         <div>
           <SectionLabel>{RESISTED_COPY.label}</SectionLabel>
           <Card className="flex flex-col gap-1">

@@ -6,6 +6,7 @@ import {
   MIN_BOOKS_TO_SHOW_SERIES,
   nextInPileBookIds,
   summarizeSeries,
+  volumeByNumberOf,
   type SeriesBookFact,
   type SeriesFact,
 } from "./derive-series";
@@ -466,5 +467,33 @@ describe("les envies dans une série (#384, §4.22) — affichées, ni comptées
     const progress = deriveSeriesProgress(series(declared({ totalVolumes: 4 })), [...volumes([1, 2], "read"), volume("3", "wish")]);
     expect(summarizeSeries([progress]).nextToRead).toEqual([]);
     expect(nextInPileBookIds([progress]).size).toBe(0);
+  });
+});
+
+describe("les envies dans une série — suites de la review #395", () => {
+  it("deux fiches au même numéro : la plus avancée l'emporte dans la grille, quel que soit l'ordre (M1)", () => {
+    const wished = volume("3", "wish");
+    const inPile = volume("3", "pile");
+    for (const books of [[wished, inPile], [inPile, wished]]) {
+      const progress = deriveSeriesProgress(series(declared({ totalVolumes: 4 })), [...volumes([1, 2], "read"), ...books]);
+      expect(volumeByNumberOf(progress.volumes).get(3)?.state).toBe("pile");
+    }
+    const readAndWished = deriveSeriesProgress(series(), [volume("2", "wish"), volume("2", "read")]);
+    expect(volumeByNumberOf(readAndWished.volumes).get(2)?.state).toBe("read");
+  });
+
+  it("la pile l'emporte sur l'envie pour un même livre (une envie sur un livre possédé, par erreur)", () => {
+    const owned = { ...volume("1", "pile"), isWished: true };
+    expect(deriveSeriesProgress(series(), [owned]).volumes[0].state).toBe("pile");
+  });
+
+  it("la catégorie de la série suit les tomes lus ou dans la pile, pas les envies devinées (N1)", () => {
+    const manga = { ...volume("1", "read"), category: "manga" as const };
+    const wishes = [volume("2", "wish"), volume("3", "wish")]; // devinées « bd » par le builder
+    expect(deriveSeriesProgress(series({ category: "bd" }), [manga, ...wishes]).category).toBe("manga");
+  });
+
+  it("le décompte porte les envies à part", () => {
+    expect(deriveSeriesProgress(series(), [...volumes([1, 2], "read"), volume("3", "wish")]).wished).toBe(1);
   });
 });

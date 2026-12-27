@@ -1721,6 +1721,12 @@ arbitrages d'origine sont au §12.
     convoité) ;
   - **une série d'envies seules n'apparaît nulle part**, fait ou plancher compris, et même parmi les séries
     repliées du segment (`isWishOnly`, tranché par Prem le 27/12/2026) ;
+  - le décompte de la carte dit « N en envie », à part des « pas possédés ». La grille a une légende « ♡ en
+    envie », et chaque case annonce son numéro, son état et sa fiche aux lecteurs d'écran ;
+  - deux fiches au même numéro (une envie sans code, puis le livre scanné, avant #393) : la grille montre la plus
+    avancée, dans l'ordre lu > pile > envie > rien (`volumeByNumberOf`) ;
+  - la catégorie et l'éditeur de la série suivent les tomes lus ou dans la pile, jamais une envie à la catégorie
+    devinée (repli sur tous les tomes s'il n'y en a pas) ;
   - la Pile, les Stats et le segment chargent l'embed `wishlist_items` avec leurs livres.
 - **La loupe** (`lib/search/library-search.ts`) :
   - un livre hors inventaire avec une envie ouverte s'affiche « ♡ Envie » (badge magenta en contour). Ce qu'on
@@ -1729,10 +1735,15 @@ arbitrages d'origine sont au §12.
   - deux envies ne font pas une ligne de série ;
   - le tap mène au segment « Envies ».
 - **« J'ai résisté »** (`countResisted`, `lib/wishlist/derive-resisted.ts`, pure) : **une envie repérée dans le
-  mois résiste si le livre n'est pas acheté ce mois-là**.
-  - Repérée et achetée en décembre : rien en décembre, même pour un achat antidaté avant le repérage. Le mois de
-    l'achat décide, pas son jour. Repérée en novembre et achetée en décembre : la résistance de novembre reste
-    acquise.
+  mois résiste si le livre n'est pas acheté d'ici la fin du mois**.
+  - « Acheté » veut dire l'une de deux choses :
+    - un achat actif du livre **daté dans le mois**, même antidaté avant le repérage ;
+    - **l'achat qui a clos cette envie** (`purchase_id`), daté au plus tard à la fin du mois, même antidaté
+      avant le mois. Exemple : « J'achète » le 03/01, daté du 28/12. Le −1 tombe en décembre, et janvier n'affiche
+      pas de résistance (review #395, M3).
+  - Un achat d'un mois antérieur qui n'a pas clos l'envie est un autre épisode (acheté, cédé, puis re-convoité) :
+    il ne défait rien.
+  - Repérée en novembre, achetée en décembre : la résistance de novembre reste acquise.
   - Elle se dérive des achats actifs du livre, pas de la clôture de l'envie :
     - « Retirer » ne défait pas une résistance déjà comptée ;
     - une envie close `owned` (« je l'avais déjà », un cadeau) compte tant qu'aucun achat ne la suit (tranché
@@ -1741,7 +1752,9 @@ arbitrages d'origine sont au §12.
   - On compte des **livres** : deux envies du même livre dans le mois n'en font qu'une.
   - Exclues : `import` (§12) et `release` (S2 reste ouvert : une sortie ne se résiste qu'une fois parue).
   - Le mois courant est provisoire, « pour l'instant ».
-- **Au Bilan** : une section « Hors barème » sous le détail, présente dès qu'on a noté une envie.
+- **Au Bilan** : une section « Hors barème » sous le détail. Elle n'apparaît qu'à partir du mois de la première
+  envie qui compte (`firstResistMonth`) : jamais avant, et jamais pour une liste importée seule. Le texte de l'écran
+  et celui du partage viennent du même fichier (`lib/wishlist/resisted-copy.ts`).
   - **Le texte partagé** ajoute « ♡ J'ai résisté : N livres repérés (hors barème) » après le score, avant les
     distinctions. La ligne n'existe pas à 0.
   - Un échec de chargement des envies n'emporte pas le bilan : la section se tait.
@@ -1751,7 +1764,12 @@ arbitrages d'origine sont au §12.
 
 **Différé** :
 - **S1 → lot 3 bis (#393)** : le scan d'un livre noté en envie sans code crée une seconde fiche. Le
-  rapprochement proposera la fusion, jamais en silence.
+  rapprochement proposera la fusion, jamais en silence. D'ici là, la résistance est aussi gonflée : l'envie est
+  sur la fiche A, l'achat sur la fiche B, et le livre compte comme « résisté » le même mois (review #395, N5).
+- **Point ouvert : une envie datée dans un mois clos** (review #395, N4). « Repéré le » accepte toute date passée :
+  une envie notée aujourd'hui avec une date d'octobre ajoute une résistance au bilan d'octobre, déjà clos. Le §12
+  l'interdit pour l'import. À trancher pour la saisie : borner la date au mois courant, ou l'accepter comme on
+  accepte une lecture rétroactive.
 - « Je le veux » sur une sortie (`origin = release`, S2 encore ouvert) attend le calendrier.
 - L'import Goodreads attend son lot.
 

@@ -11,7 +11,7 @@ import {
 } from "@/lib/series/derive-series";
 import { ownershipFactOf, readingFactOf, type OwnershipRow, type ReadingRow } from "@/lib/pal/derive-pal";
 import { fetchSeriesFloors } from "@/lib/series/known-max";
-import { isWishOpen } from "@/lib/wishlist/open-wish";
+import { isWishOpen, type WishEmbedRow } from "@/lib/wishlist/open-wish";
 import { fetchAllRowsOrError } from "@/lib/supabase/pagination";
 import type { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -50,7 +50,7 @@ export type SeriesBookRow = {
   readings: ReadingRow[] | null;
   ownerships: OwnershipRow[] | null;
   /** Les envies du livre (#384) — une ouverte en fait un tome « ♡ Envie ». */
-  wishlist_items: { closed_at: string | null; deleted_at: string | null }[] | null;
+  wishlist_items: WishEmbedRow[] | null;
 };
 
 /** La sélection `books` qui produit une `SeriesBookRow` — à inclure dans les pages qui veulent partager leur lecture. */

@@ -208,7 +208,8 @@ export default async function BilanPage({
       fetchAllRows(async (from, to) => {
         const { data, error } = await supabase
           .from("wishlist_items")
-          .select("id, book_id, origin, wished_at, book:books!inner (deleted_at)")
+          // L'achat qui a clos l'envie (`purchase_id`) : antidaté avant le mois, il défait quand même la résistance (review #395, M3).
+          .select("id, book_id, origin, wished_at, book:books!inner (deleted_at), purchase:purchases (purchased_at, deleted_at)")
           .is("deleted_at", null)
           .is("book.deleted_at", null)
           .order("id", { ascending: true })
@@ -272,6 +273,7 @@ export default async function BilanPage({
     bookId: row.book_id,
     origin: row.origin,
     wishedAt: row.wished_at,
+    closingPurchasedAt: row.purchase !== null && row.purchase.deleted_at === null ? row.purchase.purchased_at : null,
   }));
 
   // En base un mois est un `date` au 1er — le moteur parle en `YYYY-MM`.
