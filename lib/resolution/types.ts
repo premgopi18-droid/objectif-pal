@@ -6,7 +6,8 @@ import type { BookCategory } from "@/lib/scoring/types";
  * geste UI différent (zéro question / un tap / deux taps / saisie manuelle).
  */
 
-export type MetadataSource = "gcd" | "bnf" | "google_books" | "metron" | "manual";
+/** `open_library` (#383) : un résultat de la recherche catalogue que la cascade ne connaissait pas. */
+export type MetadataSource = "gcd" | "bnf" | "google_books" | "metron" | "open_library" | "manual";
 
 /**
  * Timeout d'UN appel provider (BnF, Google Books, Metron) — partagé, jamais
@@ -24,6 +25,18 @@ export const PROVIDER_REQUEST_TIMEOUT_MILLISECONDS = 4000;
  * au lieu de nous bloquer en silence.
  */
 export const OUTBOUND_USER_AGENT = "objectif-pal/1.0 (+https://objectif-pal.vercel.app)";
+
+/**
+ * Une anthologie peut porter des dizaines de 701 (BnF) : au-delà, la liste
+ * dépasse le plafond de `validateBook` (1 000 caractères) et le scan
+ * refuserait un livre parfaitement identifié (review #294). Six noms suffisent
+ * à l'affichage — la règle de toutes les sources depuis la recherche catalogue
+ * (#383), qui lit aussi les auteurs d'OpenLibrary et de Google Books.
+ */
+export const MAX_LISTED_AUTHORS = 6;
+
+export const formatAuthorList = (names: readonly string[]): string =>
+  names.length > MAX_LISTED_AUTHORS ? `${names.slice(0, MAX_LISTED_AUTHORS).join(", ")} et al.` : names.join(", ");
 
 /**
  * La convention GCD pour un fascicule SANS numéro (one-shots, recueils) —

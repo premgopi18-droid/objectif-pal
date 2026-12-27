@@ -1160,6 +1160,8 @@ export type Database = {
       }
     }
     Functions: {
+      catalog_like_fragment: { Args: { value: string }; Returns: string }
+      catalog_search_key: { Args: { value: string }; Returns: string }
       consume_action_quota: { Args: { action_kind: string }; Returns: boolean }
       consume_global_quota: { Args: { action_kind: string }; Returns: boolean }
       count_pending_friend_requests: {
@@ -1256,12 +1258,38 @@ export type Database = {
         Args: { p_name: string; p_series_id: string }
         Returns: undefined
       }
+      search_barcode_cache: {
+        Args: { p_query: string }
+        Returns: {
+          authors: string
+          barcode: string
+          cover_url: string
+          issue_number: string
+          page_count: number
+          published_date: string
+          publisher: string
+          series_name: string
+          source: Database["public"]["Enums"]["metadata_source"]
+          title: string
+        }[]
+      }
       search_circle_profiles: {
         Args: { prefix: string }
         Returns: {
           avatar_url: string
           display_name: string
           id: string
+        }[]
+      }
+      search_gcd_series: {
+        Args: { p_query: string }
+        Returns: {
+          id: number
+          issue_count: number
+          language_id: number
+          name: string
+          publisher: string
+          year_began: number
         }[]
       }
       sync_series_facts_from_gcd: {
@@ -1278,7 +1306,13 @@ export type Database = {
     Enums: {
       barcode_type: "isbn" | "upc"
       book_category: "issue" | "manga" | "bd" | "comics" | "omnibus" | "roman"
-      metadata_source: "gcd" | "bnf" | "google_books" | "metron" | "manual"
+      metadata_source:
+        | "gcd"
+        | "bnf"
+        | "google_books"
+        | "metron"
+        | "manual"
+        | "open_library"
       pick_kind: "favorite" | "good_surprise" | "bad_surprise"
       reading_status: "reading" | "finished" | "abandoned"
       scan_inbox_status: "pending" | "completed"
@@ -1412,7 +1446,14 @@ export const Constants = {
     Enums: {
       barcode_type: ["isbn", "upc"],
       book_category: ["issue", "manga", "bd", "comics", "omnibus", "roman"],
-      metadata_source: ["gcd", "bnf", "google_books", "metron", "manual"],
+      metadata_source: [
+        "gcd",
+        "bnf",
+        "google_books",
+        "metron",
+        "manual",
+        "open_library",
+      ],
       pick_kind: ["favorite", "good_surprise", "bad_surprise"],
       reading_status: ["reading", "finished", "abandoned"],
       scan_inbox_status: ["pending", "completed"],

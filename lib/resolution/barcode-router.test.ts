@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyScannedCode, isbn13ToIsbn10, normalizeUpcForMetron } from "./barcode-router";
+import { classifyScannedCode, isbn13ToIsbn10, normalizeIsbn, normalizeUpcForMetron } from "./barcode-router";
 
 describe("le routage du code scanné (specs §5.1)", () => {
   it("un EAN-13 978… est un ISBN", () => {
@@ -89,6 +89,27 @@ describe("isbn13ToIsbn10", () => {
 
   it("refuse un 979", () => {
     expect(isbn13ToIsbn10("9791032700327")).toBeNull();
+  });
+});
+
+describe("normalizeIsbn (l'ISBN tel qu'une source l'écrit, #383)", () => {
+  it("les tirets et espaces des notices BnF tombent", () => {
+    expect(normalizeIsbn("978-2-35294-794-3")).toBe("9782352947943");
+    expect(normalizeIsbn("979-10-281 0402-3")).toBe("9791028104023");
+  });
+
+  it("un ISBN-10 devient son EAN-13, X final compris, en minuscule aussi", () => {
+    expect(normalizeIsbn("2811215727")).toBe("9782811215729");
+    expect(normalizeIsbn("043942089x")).toBe("9780439420891");
+  });
+
+  it("une clé fausse, une longueur fausse ou un EAN hors Bookland ne sont pas des ISBN", () => {
+    expect(normalizeIsbn("9782352947944")).toBeNull();
+    expect(normalizeIsbn("2811215728")).toBeNull();
+    expect(normalizeIsbn("3760156480012")).toBeNull();
+    expect(normalizeIsbn("97823529479")).toBeNull();
+    expect(normalizeIsbn("")).toBeNull();
+    expect(normalizeIsbn(null)).toBeNull();
   });
 });
 

@@ -1,0 +1,2480 @@
+<?xml version="1.0" encoding="UTF-8"?><srw:searchRetrieveResponse xmlns:srw="http://www.loc.gov/zing/srw/" xmlns="http://catalogue.bnf.fr/namespaces/InterXMarc" xmlns:ixm="http://catalogue.bnf.fr/namespaces/InterXMarc" xmlns:mn="http://catalogue.bnf.fr/namespaces/motsnotices" xmlns:sd="http://www.loc.gov/zing/srw/diagnostic/">
+<srw:version>1.2</srw:version>
+<srw:echoedSearchRetrieveRequest>
+<srw:version>1.2</srw:version>
+<srw:query>bib.title all "seul sur mars" and bib.doctype any "a"</srw:query>
+</srw:echoedSearchRetrieveRequest>
+<srw:numberOfRecords>18</srw:numberOfRecords>
+<srw:records>
+<srw:record>
+<srw:recordSchema>marcxchange</srw:recordSchema>
+<srw:recordPacking>xml</srw:recordPacking>
+<srw:recordData>
+<mxc:record xmlns:mxc="info:lc/xmlns/marcxchange-v2" format="UNIMARC" id="ark:/12148/cb46967902z" type="Bibliographic">
+<mxc:leader>     cam  22        450 </mxc:leader>
+<mxc:controlfield tag="001">FRBNF469679020000007</mxc:controlfield>
+<mxc:controlfield tag="003">http://catalogue.bnf.fr/ark:/12148/cb46967902z</mxc:controlfield>
+<mxc:datafield tag="010" ind1=" " ind2=" ">
+<mxc:subfield code="b">Br.</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="100" ind1=" " ind2=" ">
+<mxc:subfield code="a">20220214g2022    a  y0frey50      ba</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="101" ind1="0" ind2=" ">
+<mxc:subfield code="a">fre</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="102" ind1=" " ind2=" ">
+<mxc:subfield code="a">FR</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="105" ind1=" " ind2=" ">
+<mxc:subfield code="a">||||z   00|a|</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="106" ind1=" " ind2=" ">
+<mxc:subfield code="a">r</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">i </mxc:subfield>
+<mxc:subfield code="b">xxxe  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">txt</mxc:subfield>
+<mxc:subfield code="2">rdacontent</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">n</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">n</mxc:subfield>
+<mxc:subfield code="2">rdamedia</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="200" ind1="1" ind2=" ">
+<mxc:subfield code="a">(Presque) seul sur Mars</mxc:subfield>
+<mxc:subfield code="b">Texte imprimé</mxc:subfield>
+<mxc:subfield code="f">Christophe Lambert, Wouzit</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="214" ind1=" " ind2="0">
+<mxc:subfield code="a">Toulouse</mxc:subfield>
+<mxc:subfield code="c">Milan</mxc:subfield>
+<mxc:subfield code="d">DL 2022-</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="215" ind1=" " ind2=" ">
+<mxc:subfield code="d">21 cm</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="517" ind1="1" ind2=" ">
+<mxc:subfield code="a">Presque seul sur Mars</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="700" ind1=" " ind2="|">
+<mxc:subfield code="3">12543705</mxc:subfield>
+<mxc:subfield code="o">ISNI0000000121456750</mxc:subfield>
+<mxc:subfield code="a">Lambert</mxc:subfield>
+<mxc:subfield code="b">Christophe</mxc:subfield>
+<mxc:subfield code="f">1969-....</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="701" ind1=" " ind2="|">
+<mxc:subfield code="3">16508282</mxc:subfield>
+<mxc:subfield code="o">ISNI000000011986048X</mxc:subfield>
+<mxc:subfield code="a">Wouzit</mxc:subfield>
+<mxc:subfield code="f">1983-....</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="801" ind1=" " ind2="0">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">FR-751131015</mxc:subfield>
+<mxc:subfield code="c">20220214</mxc:subfield>
+<mxc:subfield code="g">AFNOR</mxc:subfield>
+<mxc:subfield code="h">FRBNF469679020000007</mxc:subfield>
+<mxc:subfield code="2">intermrc</mxc:subfield>
+</mxc:datafield>
+</mxc:record>      </srw:recordData>
+<srw:recordIdentifier>ark:/12148/cb46967902z</srw:recordIdentifier>
+<srw:recordPosition>1</srw:recordPosition>
+<srw:extraRecordData>
+<ixm:attr name="CreationDate">20220214</ixm:attr>
+<ixm:attr name="LastModificationDate">20220627</ixm:attr>
+<mn:score>10.674859</mn:score>
+</srw:extraRecordData>
+</srw:record>
+<srw:record>
+<srw:recordSchema>marcxchange</srw:recordSchema>
+<srw:recordPacking>xml</srw:recordPacking>
+<srw:recordData>
+<mxc:record xmlns:mxc="info:lc/xmlns/marcxchange-v2" format="UNIMARC" id="ark:/12148/cb45656967f" type="Bibliographic">
+<mxc:leader>     cam  22        450 </mxc:leader>
+<mxc:controlfield tag="001">FRBNF456569670000003</mxc:controlfield>
+<mxc:controlfield tag="003">http://catalogue.bnf.fr/ark:/12148/cb45656967f</mxc:controlfield>
+<mxc:datafield tag="010" ind1=" " ind2=" ">
+<mxc:subfield code="a">979-10-235-1160-4</mxc:subfield>
+<mxc:subfield code="b">rel.</mxc:subfield>
+<mxc:subfield code="d">13,90 EUR</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="020" ind1=" " ind2=" ">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">01922170</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="073" ind1=" " ind2="0">
+<mxc:subfield code="a">9791023511604</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="100" ind1=" " ind2=" ">
+<mxc:subfield code="a">20190124d2019    a  y0frey50      ba</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="101" ind1="1" ind2=" ">
+<mxc:subfield code="a">fre</mxc:subfield>
+<mxc:subfield code="c">eng</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="102" ind1=" " ind2=" ">
+<mxc:subfield code="a">FR</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="105" ind1=" " ind2=" ">
+<mxc:subfield code="a">||||z   00|a|</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="106" ind1=" " ind2=" ">
+<mxc:subfield code="a">r</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">i </mxc:subfield>
+<mxc:subfield code="b">xxxe  </mxc:subfield>
+<mxc:subfield code="a">b </mxc:subfield>
+<mxc:subfield code="b">xb2e  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">txt</mxc:subfield>
+<mxc:subfield code="c">sti</mxc:subfield>
+<mxc:subfield code="2">rdacontent</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">n</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">n</mxc:subfield>
+<mxc:subfield code="2">rdamedia</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="200" ind1="1" ind2=" ">
+<mxc:subfield code="a">Seul sur Mars ?</mxc:subfield>
+<mxc:subfield code="b">Texte imprimé</mxc:subfield>
+<mxc:subfield code="f">Jon Agee</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="214" ind1=" " ind2="0">
+<mxc:subfield code="a">Paris</mxc:subfield>
+<mxc:subfield code="c">Seuil jeunesse</mxc:subfield>
+<mxc:subfield code="d">DL 2019</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="214" ind1=" " ind2="3">
+<mxc:subfield code="a">impr. au Portugal</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="215" ind1=" " ind2=" ">
+<mxc:subfield code="a">1 vol. (non paginé [30] p.)</mxc:subfield>
+<mxc:subfield code="c">ill. en coul.</mxc:subfield>
+<mxc:subfield code="d">30 cm</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="321" ind1=" " ind2=" ">
+<mxc:subfield code="a">La Revue des livres pour enfants</mxc:subfield>
+<mxc:subfield code="x">0398-8384</mxc:subfield>
+<mxc:subfield code="c">306</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="321" ind1=" " ind2=" ">
+<mxc:subfield code="a">La Revue des livres pour enfants. Sélection annuelle</mxc:subfield>
+<mxc:subfield code="c">309</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="329" ind1=" " ind2=" ">
+<mxc:subfield code="c">Bravo !</mxc:subfield>
+<mxc:subfield code="a">Toute une ambiance se dégage de cet album en particulier grâce à ses belles illustrations douces aux tons sombres. Un petit garçon, héros et narrateur de cette histoire très enfantine, « amarsit » tout seul avec sa fusée, afin de trouver une preuve de vie sur la Planète rouge. Muni de ses biscuits au chocolat qu'il désire offrir au premier habitant rencontré, il part en exploration. Mais il va vite douter de la possibilité d'une vie sur cette planète hostile... sauf qu'il ne voit pas l'énorme créature débonnaire qui le suit et l'observe. On assiste à un véritable jeu de cache-cache entre les deux protagonistes qui ne peut qu'amuser le petit lecteur. La rencontre n'aura pas lieu mais le héros reviendra cependant avec une preuve de vie, une plante, et un mystère : qui a mangé les gâteaux ? Avec humour cet album questionne notre perception du monde.</mxc:subfield>
+<mxc:subfield code="d">20190401</mxc:subfield>
+<mxc:subfield code="f">JLD</mxc:subfield>
+<mxc:subfield code="2">CNLJ</mxc:subfield>
+<mxc:subfield code="k">Avis critique donné par le Centre national de la littérature pour la jeunesse</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="329" ind1=" " ind2=" ">
+<mxc:subfield code="a">Toute une ambiance se dégage de cet album très enfantin aux illustrations douces et sombres. Un petit garçon « amarsit » tout seul avec sa fusée. Muni de biscuits qu'il désire offrir au premier habitant rencontré, il part en exploration. Mais ses espoirs retombent vite : aucun Martien en vue... sauf qu'il ne voit pas l'énorme créature débonnaire qui le suit et l'observe. La rencontre n'aura pas lieu mais le héros reviendra cependant avec une preuve de vie, une plante et un mystère : qui a mangé les gâteaux ? Avec humour cet album questionne notre perception du monde.</mxc:subfield>
+<mxc:subfield code="d">20191101</mxc:subfield>
+<mxc:subfield code="2">CNLJ</mxc:subfield>
+<mxc:subfield code="k">Avis critique donné par le Centre national de la littérature pour la jeunesse</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="333" ind1=" " ind2=" ">
+<mxc:subfield code="a">À partir de 3 ans</mxc:subfield>
+<mxc:subfield code="2">CNLJ</mxc:subfield>
+<mxc:subfield code="k">Avis critique donné par le Centre national de la littérature pour la jeunesse</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="454" ind1=" " ind2="1">
+<mxc:subfield code="t">Life on Mars</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="608" ind1=" " ind2=" ">
+<mxc:subfield code="a">Albums</mxc:subfield>
+<mxc:subfield code="2">CNLJ</mxc:subfield>
+<mxc:subfield code="k">Avis critique donné par le Centre national de la littérature pour la jeunesse</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="686" ind1=" " ind2=" ">
+<mxc:subfield code="a">809</mxc:subfield>
+<mxc:subfield code="2">Cadre de classement de la Bibliographie nationale française</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="700" ind1=" " ind2="|">
+<mxc:subfield code="3">12106090</mxc:subfield>
+<mxc:subfield code="o">ISNI0000000063057806</mxc:subfield>
+<mxc:subfield code="a">Agee</mxc:subfield>
+<mxc:subfield code="b">Jon</mxc:subfield>
+<mxc:subfield code="f">1959-....</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="801" ind1=" " ind2="0">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">FR-751131015</mxc:subfield>
+<mxc:subfield code="c">20190124</mxc:subfield>
+<mxc:subfield code="g">AFNOR</mxc:subfield>
+<mxc:subfield code="h">FRBNF456569670000003</mxc:subfield>
+<mxc:subfield code="2">intermrc</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:45656967001001</mxc:subfield>
+<mxc:subfield code="a">-Littérature et art- Salle I -Actualité de l'édition</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Haut de Jardin - Littérature et art - Libre accès</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:45656967002001</mxc:subfield>
+<mxc:subfield code="a">2019-32150</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Littérature et art - Magasin</mxc:subfield>
+<mxc:subfield code="d">O</mxc:subfield>
+</mxc:datafield>
+</mxc:record>      </srw:recordData>
+<srw:recordIdentifier>ark:/12148/cb45656967f</srw:recordIdentifier>
+<srw:recordPosition>2</srw:recordPosition>
+<srw:extraRecordData>
+<ixm:attr name="CreationDate">20190124</ixm:attr>
+<ixm:attr name="LastModificationDate">20191223</ixm:attr>
+<mn:score>9.729972</mn:score>
+</srw:extraRecordData>
+</srw:record>
+<srw:record>
+<srw:recordSchema>marcxchange</srw:recordSchema>
+<srw:recordPacking>xml</srw:recordPacking>
+<srw:recordData>
+<mxc:record xmlns:mxc="info:lc/xmlns/marcxchange-v2" format="UNIMARC" id="ark:/12148/cb46966656t" type="Bibliographic">
+<mxc:leader>     cam  22        450 </mxc:leader>
+<mxc:controlfield tag="001">FRBNF469666560000007</mxc:controlfield>
+<mxc:controlfield tag="003">http://catalogue.bnf.fr/ark:/12148/cb46966656t</mxc:controlfield>
+<mxc:datafield tag="010" ind1=" " ind2=" ">
+<mxc:subfield code="a">978-2-408-02051-4</mxc:subfield>
+<mxc:subfield code="b">br.</mxc:subfield>
+<mxc:subfield code="d">10,90 EUR</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="020" ind1=" " ind2=" ">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">02238093</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="073" ind1=" " ind2="0">
+<mxc:subfield code="a">9782408020514</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="100" ind1=" " ind2=" ">
+<mxc:subfield code="a">20220211d2022    a  y0frey50      ba</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="101" ind1="0" ind2=" ">
+<mxc:subfield code="a">fre</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="102" ind1=" " ind2=" ">
+<mxc:subfield code="a">FR</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="105" ind1=" " ind2=" ">
+<mxc:subfield code="a">||||z   00|a|</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="106" ind1=" " ind2=" ">
+<mxc:subfield code="a">r</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">i </mxc:subfield>
+<mxc:subfield code="b">xxxe  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">txt</mxc:subfield>
+<mxc:subfield code="2">rdacontent</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">n</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">n</mxc:subfield>
+<mxc:subfield code="2">rdamedia</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="200" ind1="1" ind2=" ">
+<mxc:subfield code="a">Oups, j'ai raté la fusée !</mxc:subfield>
+<mxc:subfield code="b">Texte imprimé</mxc:subfield>
+<mxc:subfield code="f">Christophe Lambert, Wouzit</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="214" ind1=" " ind2="0">
+<mxc:subfield code="a">Toulouse</mxc:subfield>
+<mxc:subfield code="c">Milan</mxc:subfield>
+<mxc:subfield code="d">DL 2022</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="214" ind1=" " ind2="3">
+<mxc:subfield code="a">impr. en Italie</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="215" ind1=" " ind2=" ">
+<mxc:subfield code="a">1 vol. (139 p.)</mxc:subfield>
+<mxc:subfield code="c">ill.</mxc:subfield>
+<mxc:subfield code="d">21 cm</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="225" ind1="1" ind2="9">
+<mxc:subfield code="a">(Presque) seul sur Mars</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="321" ind1=" " ind2=" ">
+<mxc:subfield code="a">La Revue des livres pour enfants</mxc:subfield>
+<mxc:subfield code="x">0398-8384</mxc:subfield>
+<mxc:subfield code="c">325</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="329" ind1=" " ind2=" ">
+<mxc:subfield code="c">Intéressant</mxc:subfield>
+<mxc:subfield code="a">Comédie de science-fiction pour les jeunes lecteurs, ce premier tome remplit bien sa mission en nous embarquant sur Mars avec Mac Kuley, 11 ans, et son chat obèse, Arès. Lorsqu'en 2069 un appel à volontaires a été lancé pour s'installer sur Mars, le jeune garçon et ses parents ont été sélectionnés et, après une longue préparation, ont pu intégrer la station Burroughs. Une nouvelle vie en vase clos a commencé pour eux lorsqu'un jour Mac Kuley et son chat découvrent que tout le monde est parti et qu'ils sont seuls sur Mars ! Seuls ? Peut-être pas, finalement... Cette nouvelle série entraînante et drôle, écrite dans un langage oral aux multiples clins d'œil, tient en haleine. À quand la suite ? </mxc:subfield>
+<mxc:subfield code="d">20220601</mxc:subfield>
+<mxc:subfield code="f">JLD</mxc:subfield>
+<mxc:subfield code="2">CNLJ</mxc:subfield>
+<mxc:subfield code="k">Avis critique donné par le Centre national de la littérature pour la jeunesse</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="330" ind1=" " ind2=" ">
+<mxc:subfield code="a">Seul sur Mars… C'est ce qui arrive à Mac Kuley, un pré-ado oublié sur la planète rouge lors de l'évacuation générale de la station Burroughs… Seul ? Pas si sûr… Et là, on ne parle pas seulement de Arès son vieux chat obèse.</mxc:subfield>
+<mxc:subfield code="2">éditeur</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="333" ind1=" " ind2=" ">
+<mxc:subfield code="a">À partir de 9 ans</mxc:subfield>
+<mxc:subfield code="2">CNLJ</mxc:subfield>
+<mxc:subfield code="k">Avis critique donné par le Centre national de la littérature pour la jeunesse</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="461" ind1=" " ind2="0">
+<mxc:subfield code="0">46967902</mxc:subfield>
+<mxc:subfield code="t">(Presque) seul sur Mars</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="608" ind1=" " ind2=" ">
+<mxc:subfield code="a">Romans</mxc:subfield>
+<mxc:subfield code="2">CNLJ</mxc:subfield>
+<mxc:subfield code="k">Avis critique donné par le Centre national de la littérature pour la jeunesse</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="686" ind1=" " ind2=" ">
+<mxc:subfield code="a">809</mxc:subfield>
+<mxc:subfield code="2">Cadre de classement de la Bibliographie nationale française</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="700" ind1=" " ind2="|">
+<mxc:subfield code="3">12543705</mxc:subfield>
+<mxc:subfield code="o">ISNI0000000121456750</mxc:subfield>
+<mxc:subfield code="a">Lambert</mxc:subfield>
+<mxc:subfield code="b">Christophe</mxc:subfield>
+<mxc:subfield code="f">1969-....</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="701" ind1=" " ind2="|">
+<mxc:subfield code="3">16508282</mxc:subfield>
+<mxc:subfield code="o">ISNI000000011986048X</mxc:subfield>
+<mxc:subfield code="a">Wouzit</mxc:subfield>
+<mxc:subfield code="f">1983-....</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="801" ind1=" " ind2="0">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">FR-751131015</mxc:subfield>
+<mxc:subfield code="c">20220211</mxc:subfield>
+<mxc:subfield code="g">AFNOR</mxc:subfield>
+<mxc:subfield code="h">FRBNF469666560000007</mxc:subfield>
+<mxc:subfield code="2">intermrc</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="856" ind1=" " ind2="2">
+<mxc:subfield code="u">646074</mxc:subfield>
+<mxc:subfield code="b">Première de couverture</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:46966656001001</mxc:subfield>
+<mxc:subfield code="a">2022-35036</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Littérature et art - Magasin</mxc:subfield>
+<mxc:subfield code="d">O</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:46966656002001</mxc:subfield>
+<mxc:subfield code="a">-Littérature et art- Salle I -Actualité de l'édition</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Haut de Jardin - Littérature et art - Libre accès</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+</mxc:datafield>
+</mxc:record>      </srw:recordData>
+<srw:recordIdentifier>ark:/12148/cb46966656t</srw:recordIdentifier>
+<srw:recordPosition>3</srw:recordPosition>
+<srw:extraRecordData>
+<ixm:attr name="CreationDate">20220211</ixm:attr>
+<ixm:attr name="LastModificationDate">20220711</ixm:attr>
+<mn:score>9.662781</mn:score>
+</srw:extraRecordData>
+</srw:record>
+<srw:record>
+<srw:recordSchema>marcxchange</srw:recordSchema>
+<srw:recordPacking>xml</srw:recordPacking>
+<srw:recordData>
+<mxc:record xmlns:mxc="info:lc/xmlns/marcxchange-v2" format="UNIMARC" id="ark:/12148/cb47099024g" type="Bibliographic">
+<mxc:leader>     cam  22        450 </mxc:leader>
+<mxc:controlfield tag="001">FRBNF470990240000002</mxc:controlfield>
+<mxc:controlfield tag="003">http://catalogue.bnf.fr/ark:/12148/cb47099024g</mxc:controlfield>
+<mxc:datafield tag="010" ind1=" " ind2=" ">
+<mxc:subfield code="a">978-2-408-03975-2</mxc:subfield>
+<mxc:subfield code="b">br.</mxc:subfield>
+<mxc:subfield code="d">10,90 EUR</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="020" ind1=" " ind2=" ">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">02309566</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="073" ind1=" " ind2="0">
+<mxc:subfield code="a">9782408039752</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="100" ind1=" " ind2=" ">
+<mxc:subfield code="a">20220914d2022    a  y0frey50      ba</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="101" ind1="0" ind2=" ">
+<mxc:subfield code="a">fre</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="102" ind1=" " ind2=" ">
+<mxc:subfield code="a">FR</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="105" ind1=" " ind2=" ">
+<mxc:subfield code="a">||||z   00|a|</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="106" ind1=" " ind2=" ">
+<mxc:subfield code="a">r</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">i </mxc:subfield>
+<mxc:subfield code="b">xxxe  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">txt</mxc:subfield>
+<mxc:subfield code="2">rdacontent</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">n</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">n</mxc:subfield>
+<mxc:subfield code="2">rdamedia</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="200" ind1="1" ind2=" ">
+<mxc:subfield code="a">58 minutes pour survivre</mxc:subfield>
+<mxc:subfield code="b">Texte imprimé</mxc:subfield>
+<mxc:subfield code="f">Christophe Lambert, Wouzit</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="214" ind1=" " ind2="0">
+<mxc:subfield code="a">Toulouse</mxc:subfield>
+<mxc:subfield code="c">Milan</mxc:subfield>
+<mxc:subfield code="d">DL 2022</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="214" ind1=" " ind2="3">
+<mxc:subfield code="a">impr. en Italie</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="215" ind1=" " ind2=" ">
+<mxc:subfield code="a">1 vol. (137 p.)</mxc:subfield>
+<mxc:subfield code="c">ill.</mxc:subfield>
+<mxc:subfield code="d">21 cm</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="225" ind1="1" ind2="9">
+<mxc:subfield code="a">(Presque) seul sur Mars</mxc:subfield>
+<mxc:subfield code="v">2</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="321" ind1=" " ind2=" ">
+<mxc:subfield code="a">La Revue des livres pour enfants</mxc:subfield>
+<mxc:subfield code="x">0398-8384</mxc:subfield>
+<mxc:subfield code="c">329</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="329" ind1=" " ind2=" ">
+<mxc:subfield code="c">Intéressant</mxc:subfield>
+<mxc:subfield code="a">De retour sur Mars, en compagnie de Mac Kuley, 11 ans, Arès, son chat obèse et Greta, l'adolescente vegan ! Confrontés à la révolte des robots de la station, ils vont devoir s'unir pour échapper à un énorme astéroïde. Le deuxième volet de cette trilogie, avec une illustration noir et blanc de type BD, ne manque pas d'entrain et d'humour.</mxc:subfield>
+<mxc:subfield code="d">20230301</mxc:subfield>
+<mxc:subfield code="f">JLD</mxc:subfield>
+<mxc:subfield code="2">CNLJ</mxc:subfield>
+<mxc:subfield code="k">Avis critique donné par le Centre national de la littérature pour la jeunesse</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="330" ind1=" " ind2=" ">
+<mxc:subfield code="a">Dans ce deuxième volet, l'histoire se corse : dans la station Burroughs tout se déglingue, ça dysfonctionne de tous les côtés, jusqu'aux robots qui décident de se rebeller. Nos héros doivent non seulement se débrouiller, s'organiser, et tout et tout, pour survivre et faire fonctionner la station bon an mal an, mais il leur faut encore résister aux attaques des androïdes et autres logiciels pervers... Le tout sous le regard désabusé d'Arès, le chat obèse, qui, grâce à un traducteur automatique inséré dans son collier, ne se prive pas de tout commenter. Waow !... Comment triompher de tant d'adversité quand on est très malins, très dégourdis, certes, mais pas si grands finalement ?Une série de science-fiction hilaranteCe tome est le 2e épisode d'une trilogie martienne hilarante. Deux préados, l'un geek et grassouillet, l'autre végane et survivaliste, et un gros chat obèse, coincés dans une station déserte où tout commence à dysfonctionner...Un roman illustré porté par les talents de l'auteur et de l'illustrateurLes talents conjugués de Christophe Lambert et de Wouzit portent cet univers, l'un comme l'autre étant parfaitement à l'aise dans une ambiance futuriste et déglinguée. L'humour du texte est mis en relief par le dessin, en noir et blanc, plongeant le lecteur dans cette série déjantée.Un roman repéré par le magazine "Je bouquine"Le 1er tome de ces aventures martiennes a été sélectionné pour le concours "Jeunes écrivains" du magazine "Je bouquine". Ce concours, réservé aux classes de collège, propose aux élèves d'écrire la suite d'un extrait du livre leur permettant d'exercer leur imagination et de stimuler leur talent d'écrivains en herbe.</mxc:subfield>
+<mxc:subfield code="2">éditeur</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="333" ind1=" " ind2=" ">
+<mxc:subfield code="a">À partir de 9 ans</mxc:subfield>
+<mxc:subfield code="2">CNLJ</mxc:subfield>
+<mxc:subfield code="k">Avis critique donné par le Centre national de la littérature pour la jeunesse</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="461" ind1=" " ind2="0">
+<mxc:subfield code="0">46967902</mxc:subfield>
+<mxc:subfield code="t">(Presque) seul sur Mars</mxc:subfield>
+<mxc:subfield code="v">2</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="517" ind1="1" ind2=" ">
+<mxc:subfield code="a">Cinquante-huit minutes pour survivre</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="608" ind1=" " ind2=" ">
+<mxc:subfield code="a">Romans</mxc:subfield>
+<mxc:subfield code="2">CNLJ</mxc:subfield>
+<mxc:subfield code="k">Avis critique donné par le Centre national de la littérature pour la jeunesse</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="686" ind1=" " ind2=" ">
+<mxc:subfield code="a">809</mxc:subfield>
+<mxc:subfield code="2">Cadre de classement de la Bibliographie nationale française</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="700" ind1=" " ind2="|">
+<mxc:subfield code="3">12543705</mxc:subfield>
+<mxc:subfield code="o">ISNI0000000121456750</mxc:subfield>
+<mxc:subfield code="a">Lambert</mxc:subfield>
+<mxc:subfield code="b">Christophe</mxc:subfield>
+<mxc:subfield code="f">1969-....</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="701" ind1=" " ind2="|">
+<mxc:subfield code="3">16508282</mxc:subfield>
+<mxc:subfield code="o">ISNI000000011986048X</mxc:subfield>
+<mxc:subfield code="a">Wouzit</mxc:subfield>
+<mxc:subfield code="f">1983-....</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="801" ind1=" " ind2="0">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">FR-751131015</mxc:subfield>
+<mxc:subfield code="c">20220914</mxc:subfield>
+<mxc:subfield code="g">AFNOR</mxc:subfield>
+<mxc:subfield code="h">FRBNF470990240000002</mxc:subfield>
+<mxc:subfield code="2">intermrc</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="856" ind1=" " ind2="2">
+<mxc:subfield code="u">703239</mxc:subfield>
+<mxc:subfield code="b">Première de couverture</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:47099024001001</mxc:subfield>
+<mxc:subfield code="a">2022-176718</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Littérature et art - Magasin</mxc:subfield>
+<mxc:subfield code="d">O</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:47099024002001</mxc:subfield>
+<mxc:subfield code="a">-Littérature et art- Salle I -Actualité de l'édition</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Haut de Jardin - Littérature et art - Libre accès</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:47099024003001</mxc:subfield>
+<mxc:subfield code="a">-Littérature et art- Salle I -Actualité de l'édition</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Haut de Jardin - Littérature et art - Libre accès</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+</mxc:datafield>
+</mxc:record>      </srw:recordData>
+<srw:recordIdentifier>ark:/12148/cb47099024g</srw:recordIdentifier>
+<srw:recordPosition>4</srw:recordPosition>
+<srw:extraRecordData>
+<ixm:attr name="CreationDate">20220914</ixm:attr>
+<ixm:attr name="LastModificationDate">20240624</ixm:attr>
+<mn:score>8.968812</mn:score>
+</srw:extraRecordData>
+</srw:record>
+<srw:record>
+<srw:recordSchema>marcxchange</srw:recordSchema>
+<srw:recordPacking>xml</srw:recordPacking>
+<srw:recordData>
+<mxc:record xmlns:mxc="info:lc/xmlns/marcxchange-v2" format="UNIMARC" id="ark:/12148/cb48859696p" type="Bibliographic">
+<mxc:leader>     nam  22        450 </mxc:leader>
+<mxc:controlfield tag="001">FRBNF488596960000003</mxc:controlfield>
+<mxc:controlfield tag="003">http://catalogue.bnf.fr/ark:/12148/cb48859696p</mxc:controlfield>
+<mxc:datafield tag="010" ind1=" " ind2=" ">
+<mxc:subfield code="a">979-10-281-3211-8</mxc:subfield>
+<mxc:subfield code="b">br</mxc:subfield>
+<mxc:subfield code="d">9,95 EUR</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="073" ind1=" " ind2="0">
+<mxc:subfield code="a">9791028132118</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="100" ind1=" " ind2=" ">
+<mxc:subfield code="a">20261029u        m  y0frey50      ba</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="101" ind1="0" ind2=" ">
+<mxc:subfield code="a">fre</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="102" ind1=" " ind2=" ">
+<mxc:subfield code="a">FR</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="105" ind1=" " ind2=" ">
+<mxc:subfield code="a">||||z   00|||</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="106" ind1=" " ind2=" ">
+<mxc:subfield code="a">r</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">i </mxc:subfield>
+<mxc:subfield code="b">xxxe  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">txt</mxc:subfield>
+<mxc:subfield code="2">rdacontent</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">n</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">n</mxc:subfield>
+<mxc:subfield code="2">rdamedia</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="200" ind1="1" ind2=" ">
+<mxc:subfield code="a">Seul sur Mars</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="210" ind1=" " ind2=" ">
+<mxc:subfield code="a">Paris</mxc:subfield>
+<mxc:subfield code="c">Editions Bragelonne</mxc:subfield>
+<mxc:subfield code="d">DL 2026</mxc:subfield>
+<mxc:subfield code="g">Impr. SOCIETE BRODARD ET TAUPIN</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="215" ind1=" " ind2=" ">
+<mxc:subfield code="a">1 volume/471 pages</mxc:subfield>
+<mxc:subfield code="d">18 cm</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="225" ind1="1" ind2=" ">
+<mxc:subfield code="a">Bragelonne SF</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="330" ind1=" " ind2=" ">
+<mxc:subfield code="a">Le roman à l'origine du film au succès mondialMark Watney est l'un des premiers humains à poser le pied sur Mars. Il pourrait bien être le premier à y mourir.Lorsqu'une tempête de sable mortelle force ses coéquipiers à évacuer la planète, Mark se retrouve seul et sans ressources, irrémédiablement coupé de la Terre.Pourtant Mark n'est pas prêt à baisser les bras. Ingénieux, habile et terriblement têtu, il affronte un par un des problèmes insurmontables. Parviendra-t-il à défier le sort ? Le compte à rebours a déjà commencé... « Impossible à lâcher ! Un mélange rare de bonne histoire, de personnages réalistes et de précision technique fascinante. »Chris Hadfield, commandant de la Station spatiale internationale« Une saga de courage, d'ingéniosité et d'humour... Parfaitement convaincant. » Stephen Baxter« Le premier roman de l'Américain Andy Weir a le panache d'un thriller distrayant et bien documenté. » 20 minutes« Suspense, frissons et émotions sont au rendez-vous de ce superbe thriller de science-fiction à ne surtout pas manquer. Un formidable survival martien dont on ne peut pas se détacher avant la dernière page. Note : 5/5. » L'Écran Fantastique« Très bien documenté, ce récit palpitant est conçu à la manière d'un journal de bord. Entre espoir et désespoir, notre homme redouble d'ingéniosité pour rester en vie et tenter de reprendre contact avec la Nasa. Son histoire nous tient en haleine jusqu'au bout ! » Le Parisien Magazine« Une fois le livre ouvert, on n'en décolle plus et on suit avec délectation les tribulations de ce Robinson Crusoé (version martienne) du XXIe siècle. » Planète Robots</mxc:subfield>
+<mxc:subfield code="2">éditeur</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="500" ind1="1" ind2="1">
+<mxc:subfield code="3">87506772</mxc:subfield>
+<mxc:subfield code="a">The Martian</mxc:subfield>
+<mxc:subfield code="m">français</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="702" ind1=" " ind2="|">
+<mxc:subfield code="3">16923951</mxc:subfield>
+<mxc:subfield code="o">ISNI000000043050228X</mxc:subfield>
+<mxc:subfield code="a">Weir</mxc:subfield>
+<mxc:subfield code="b">Andy</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="801" ind1=" " ind2="0">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">FR-751131015</mxc:subfield>
+<mxc:subfield code="c">20261029</mxc:subfield>
+<mxc:subfield code="g">AFNOR</mxc:subfield>
+<mxc:subfield code="h">FRBNF488596960000003</mxc:subfield>
+<mxc:subfield code="2">intermrc</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="856" ind1=" " ind2="2">
+<mxc:subfield code="u">1322416</mxc:subfield>
+<mxc:subfield code="b">Première de couverture</mxc:subfield>
+</mxc:datafield>
+</mxc:record>      </srw:recordData>
+<srw:recordIdentifier>ark:/12148/cb48859696p</srw:recordIdentifier>
+<srw:recordPosition>5</srw:recordPosition>
+<srw:extraRecordData>
+<ixm:attr name="CreationDate">20261029</ixm:attr>
+<ixm:attr name="LastModificationDate">20261029</ixm:attr>
+<mn:score>8.564821</mn:score>
+</srw:extraRecordData>
+</srw:record>
+<srw:record>
+<srw:recordSchema>marcxchange</srw:recordSchema>
+<srw:recordPacking>xml</srw:recordPacking>
+<srw:recordData>
+<mxc:record xmlns:mxc="info:lc/xmlns/marcxchange-v2" format="UNIMARC" id="ark:/12148/cb442082852" type="Bibliographic">
+<mxc:leader>     cam  22        450 </mxc:leader>
+<mxc:controlfield tag="001">FRBNF442082850000001</mxc:controlfield>
+<mxc:controlfield tag="003">http://catalogue.bnf.fr/ark:/12148/cb442082852</mxc:controlfield>
+<mxc:datafield tag="010" ind1=" " ind2=" ">
+<mxc:subfield code="a">978-2-35294-794-3</mxc:subfield>
+<mxc:subfield code="b">br.</mxc:subfield>
+<mxc:subfield code="d">20 EUR</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="020" ind1=" " ind2=" ">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">01467578</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="073" ind1=" " ind2="0">
+<mxc:subfield code="a">9782352947943</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="100" ind1=" " ind2=" ">
+<mxc:subfield code="a">20141021d2014    m  y0frey50      ba</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="101" ind1="1" ind2=" ">
+<mxc:subfield code="a">fre</mxc:subfield>
+<mxc:subfield code="c">eng</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="102" ind1=" " ind2=" ">
+<mxc:subfield code="a">FR</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="105" ind1=" " ind2=" ">
+<mxc:subfield code="a">||||z   00|a|</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="106" ind1=" " ind2=" ">
+<mxc:subfield code="a">r</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">i </mxc:subfield>
+<mxc:subfield code="b">xxxe  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">txt</mxc:subfield>
+<mxc:subfield code="2">rdacontent</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">n</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">n</mxc:subfield>
+<mxc:subfield code="2">rdamedia</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="200" ind1="1" ind2=" ">
+<mxc:subfield code="a">Seul sur Mars</mxc:subfield>
+<mxc:subfield code="b">Texte imprimé</mxc:subfield>
+<mxc:subfield code="f">Andy Weir</mxc:subfield>
+<mxc:subfield code="g">traduit de l'anglais (États-Unis) par Nenad Savic</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="210" ind1=" " ind2=" ">
+<mxc:subfield code="a">Paris</mxc:subfield>
+<mxc:subfield code="c">Bragelonne</mxc:subfield>
+<mxc:subfield code="d">impr. 2014</mxc:subfield>
+<mxc:subfield code="e">86-Ligugé</mxc:subfield>
+<mxc:subfield code="g">Aubin impr.</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="215" ind1=" " ind2=" ">
+<mxc:subfield code="a">1 vol. (403 p.)</mxc:subfield>
+<mxc:subfield code="c">couv. ill. en coul.</mxc:subfield>
+<mxc:subfield code="d">24 cm</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="225" ind1="|" ind2=" ">
+<mxc:subfield code="a">Thriller</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="410" ind1=" " ind2="0">
+<mxc:subfield code="0">43885924</mxc:subfield>
+<mxc:subfield code="t">Thriller (Paris. 2014)</mxc:subfield>
+<mxc:subfield code="x">2275-668X</mxc:subfield>
+<mxc:subfield code="d">2014</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="454" ind1=" " ind2="1">
+<mxc:subfield code="t">The Martian</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="686" ind1=" " ind2=" ">
+<mxc:subfield code="a">803</mxc:subfield>
+<mxc:subfield code="2">Cadre de classement de la Bibliographie nationale française</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="700" ind1=" " ind2="|">
+<mxc:subfield code="3">16923951</mxc:subfield>
+<mxc:subfield code="o">ISNI000000043050228X</mxc:subfield>
+<mxc:subfield code="a">Weir</mxc:subfield>
+<mxc:subfield code="b">Andy</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="702" ind1=" " ind2="|">
+<mxc:subfield code="3">13551185</mxc:subfield>
+<mxc:subfield code="o">ISNI0000000079850673</mxc:subfield>
+<mxc:subfield code="a">Savic</mxc:subfield>
+<mxc:subfield code="b">Nenad</mxc:subfield>
+<mxc:subfield code="f">1974-....</mxc:subfield>
+<mxc:subfield code="4">730</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="801" ind1=" " ind2="0">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">FR-751131015</mxc:subfield>
+<mxc:subfield code="c">20141021</mxc:subfield>
+<mxc:subfield code="g">AFNOR</mxc:subfield>
+<mxc:subfield code="h">FRBNF442082850000001</mxc:subfield>
+<mxc:subfield code="2">intermrc</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:44208285001001</mxc:subfield>
+<mxc:subfield code="a">2014-242259</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Littérature et art - Magasin</mxc:subfield>
+<mxc:subfield code="d">O</mxc:subfield>
+</mxc:datafield>
+</mxc:record>      </srw:recordData>
+<srw:recordIdentifier>ark:/12148/cb442082852</srw:recordIdentifier>
+<srw:recordPosition>6</srw:recordPosition>
+<srw:extraRecordData>
+<ixm:attr name="CreationDate">20141021</ixm:attr>
+<ixm:attr name="LastModificationDate">20141120</ixm:attr>
+<mn:score>8.34367</mn:score>
+</srw:extraRecordData>
+</srw:record>
+<srw:record>
+<srw:recordSchema>marcxchange</srw:recordSchema>
+<srw:recordPacking>xml</srw:recordPacking>
+<srw:recordData>
+<mxc:record xmlns:mxc="info:lc/xmlns/marcxchange-v2" format="UNIMARC" id="ark:/12148/cb453870617" type="Bibliographic">
+<mxc:leader>     cam  22        450 </mxc:leader>
+<mxc:controlfield tag="001">FRBNF453870610000008</mxc:controlfield>
+<mxc:controlfield tag="003">http://catalogue.bnf.fr/ark:/12148/cb453870617</mxc:controlfield>
+<mxc:datafield tag="010" ind1=" " ind2=" ">
+<mxc:subfield code="a">979-10-281-0402-3</mxc:subfield>
+<mxc:subfield code="b">br.</mxc:subfield>
+<mxc:subfield code="d">12,90 EUR</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="020" ind1=" " ind2=" ">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">01771682</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="073" ind1=" " ind2="0">
+<mxc:subfield code="a">9791028104023</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="100" ind1=" " ind2=" ">
+<mxc:subfield code="a">20171109d2017    m  y0frey50      ba</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="101" ind1="1" ind2=" ">
+<mxc:subfield code="a">fre</mxc:subfield>
+<mxc:subfield code="c">eng</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="102" ind1=" " ind2=" ">
+<mxc:subfield code="a">FR</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="105" ind1=" " ind2=" ">
+<mxc:subfield code="a">||||z   00|a|</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="106" ind1=" " ind2=" ">
+<mxc:subfield code="a">r</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">i </mxc:subfield>
+<mxc:subfield code="b">xxxe  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">txt</mxc:subfield>
+<mxc:subfield code="2">rdacontent</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">n</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">n</mxc:subfield>
+<mxc:subfield code="2">rdamedia</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="200" ind1="1" ind2=" ">
+<mxc:subfield code="a">Seul sur Mars</mxc:subfield>
+<mxc:subfield code="b">Texte imprimé</mxc:subfield>
+<mxc:subfield code="f">Andy Weir</mxc:subfield>
+<mxc:subfield code="g">traduit de l'anglais (États-Unis) par Nenad Savic</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="205" ind1=" " ind2=" ">
+<mxc:subfield code="a">Nouvelle éd. collector enrichie d'une nouvelle inédite</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="210" ind1=" " ind2=" ">
+<mxc:subfield code="a">Paris</mxc:subfield>
+<mxc:subfield code="c">Bragelonne</mxc:subfield>
+<mxc:subfield code="d">DL 2017</mxc:subfield>
+<mxc:subfield code="e">86-Ligugé</mxc:subfield>
+<mxc:subfield code="g">Aubin impr.</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="215" ind1=" " ind2=" ">
+<mxc:subfield code="a">1 vol. (378 p.)</mxc:subfield>
+<mxc:subfield code="c">ill.</mxc:subfield>
+<mxc:subfield code="d">20 cm</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="330" ind1=" " ind2=" ">
+<mxc:subfield code="a">LE ROMAN À L'ORIGINE DU FILM AU SUCCÈS MONDIALMark Watney est l'un des premiers humains à poser le pied sur Mars. Il pourrait bien être le premier à y mourir.Lorsqu'une tempête de sable mortelle force ses coéquipiers à évacuer la planète, Mark se retrouve seul et sans ressources, irrémédiablement coupé de la Terre.Pourtant Mark n'est pas prêt à baisser les bras. Ingénieux, habile  et terriblement têtu, il affronte un par un des problèmes insurmontables. Parviendra-t-il à défier le sort ? Le compte à rebours a déjà commencé…Cette édition collector est enrichie d'une nouvelle inédite d'Andy Weir. «  Le premier roman de l'Américain Andy Weir a le panache d'un thriller distrayant et bien documenté.  »  20 minutes«  Suspense, frissons et émotions sont au rendez-vous de ce superbe thriller de science-fiction à ne surtout pas manquer. Un formidable survival martien dont on ne peut pas se détacher avant la dernière page. Note  : 5/5.  »  L'Écran Fantastique«  Très bien documenté, ce récit palpitant est conçu à la manière d'un journal de bord. Entre espoir et désespoir, notre homme redouble d'ingéniosité pour rester en vie et tenter de reprendre contact avec la Nasa. Son histoire nous tient en haleine jusqu'au bout  !  »  Le Parisien Magazine«  Une fois le livre ouvert, on n'en décolle plus et on suit avec délectation les tribulations de ce Robinson Crusoé (version martienne) du XXIe  siècle.  »   Planète Robots</mxc:subfield>
+<mxc:subfield code="2">éditeur</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="454" ind1=" " ind2="1">
+<mxc:subfield code="t">The Martian</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="686" ind1=" " ind2=" ">
+<mxc:subfield code="a">803</mxc:subfield>
+<mxc:subfield code="2">Cadre de classement de la Bibliographie nationale française</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="700" ind1=" " ind2="|">
+<mxc:subfield code="3">16923951</mxc:subfield>
+<mxc:subfield code="o">ISNI000000043050228X</mxc:subfield>
+<mxc:subfield code="a">Weir</mxc:subfield>
+<mxc:subfield code="b">Andy</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="702" ind1=" " ind2="|">
+<mxc:subfield code="3">13551185</mxc:subfield>
+<mxc:subfield code="o">ISNI0000000079850673</mxc:subfield>
+<mxc:subfield code="a">Savic</mxc:subfield>
+<mxc:subfield code="b">Nenad</mxc:subfield>
+<mxc:subfield code="f">1974-....</mxc:subfield>
+<mxc:subfield code="4">730</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="801" ind1=" " ind2="0">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">FR-751131015</mxc:subfield>
+<mxc:subfield code="c">20171109</mxc:subfield>
+<mxc:subfield code="g">AFNOR</mxc:subfield>
+<mxc:subfield code="h">FRBNF453870610000008</mxc:subfield>
+<mxc:subfield code="2">intermrc</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="856" ind1=" " ind2="2">
+<mxc:subfield code="u">277810</mxc:subfield>
+<mxc:subfield code="b">Première de couverture</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:45387061001001</mxc:subfield>
+<mxc:subfield code="a">2017-268286</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Littérature et art - Magasin</mxc:subfield>
+<mxc:subfield code="d">O</mxc:subfield>
+</mxc:datafield>
+</mxc:record>      </srw:recordData>
+<srw:recordIdentifier>ark:/12148/cb453870617</srw:recordIdentifier>
+<srw:recordPosition>7</srw:recordPosition>
+<srw:extraRecordData>
+<ixm:attr name="CreationDate">20171109</ixm:attr>
+<ixm:attr name="LastModificationDate">20171221</ixm:attr>
+<mn:score>7.5509977</mn:score>
+</srw:extraRecordData>
+</srw:record>
+<srw:record>
+<srw:recordSchema>marcxchange</srw:recordSchema>
+<srw:recordPacking>xml</srw:recordPacking>
+<srw:recordData>
+<mxc:record xmlns:mxc="info:lc/xmlns/marcxchange-v2" format="UNIMARC" id="ark:/12148/cb36326863p" type="Bibliographic">
+<mxc:leader>     nam  22     3n 450 </mxc:leader>
+<mxc:controlfield tag="001">FRBNF363268630000000</mxc:controlfield>
+<mxc:controlfield tag="003">http://catalogue.bnf.fr/ark:/12148/cb36326863p</mxc:controlfield>
+<mxc:datafield tag="039" ind1=" " ind2=" ">
+<mxc:subfield code="o">CRI</mxc:subfield>
+<mxc:subfield code="a">HL040190180000O  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="100" ind1=" " ind2=" ">
+<mxc:subfield code="a">19990201d1849    m  y0frey50      ba</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="101" ind1="0" ind2=" ">
+<mxc:subfield code="a">fre</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="102" ind1=" " ind2=" ">
+<mxc:subfield code="a">FR</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="105" ind1=" " ind2=" ">
+<mxc:subfield code="a">||||z   000||</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="106" ind1=" " ind2=" ">
+<mxc:subfield code="a">r</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">i </mxc:subfield>
+<mxc:subfield code="b">xxxe  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">txt</mxc:subfield>
+<mxc:subfield code="2">rdacontent</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">n</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">n</mxc:subfield>
+<mxc:subfield code="2">rdamedia</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="200" ind1="1" ind2=" ">
+<mxc:subfield code="a">Mes réflexions sur la révolution du 24 février 1848, sur ses tendances successives, et sur le suffrage universel à un seul degré, en vers et en prose, par Mont-Molin-Brandicourt. (25 avril 1848-24 mars 1849.)</mxc:subfield>
+<mxc:subfield code="b">Texte imprimé</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="210" ind1=" " ind2=" ">
+<mxc:subfield code="a">Paris</mxc:subfield>
+<mxc:subfield code="c">Impr. de H. et C. Noblet</mxc:subfield>
+<mxc:subfield code="d">1849</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="215" ind1=" " ind2=" ">
+<mxc:subfield code="a">In-18. Pièce</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="610" ind1="0" ind2=" ">
+<mxc:subfield code="a">France (1848-1852, 2e République)</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="702" ind1=" " ind2="|">
+<mxc:subfield code="3">13278852</mxc:subfield>
+<mxc:subfield code="a">Mont-Molin-Brandicourt</mxc:subfield>
+<mxc:subfield code="4">570</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="801" ind1=" " ind2="0">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">FR-751131015</mxc:subfield>
+<mxc:subfield code="c">19990201</mxc:subfield>
+<mxc:subfield code="g">AFNOR</mxc:subfield>
+<mxc:subfield code="h">FRBNF363268630000000</mxc:subfield>
+<mxc:subfield code="2">intermrc</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131007:36326863001001</mxc:subfield>
+<mxc:subfield code="a">LB55-443</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Philosophie, histoire, sciences de l'homme - Magasin</mxc:subfield>
+<mxc:subfield code="d">O</mxc:subfield>
+</mxc:datafield>
+</mxc:record>      </srw:recordData>
+<srw:recordIdentifier>ark:/12148/cb36326863p</srw:recordIdentifier>
+<srw:recordPosition>8</srw:recordPosition>
+<srw:extraRecordData>
+<ixm:attr name="CreationDate">19990201</ixm:attr>
+<ixm:attr name="LastModificationDate">19990201</ixm:attr>
+<mn:score>5.6095386</mn:score>
+</srw:extraRecordData>
+</srw:record>
+<srw:record>
+<srw:recordSchema>marcxchange</srw:recordSchema>
+<srw:recordPacking>xml</srw:recordPacking>
+<srw:recordData>
+<mxc:record xmlns:mxc="info:lc/xmlns/marcxchange-v2" format="UNIMARC" id="ark:/12148/cb33329763q" type="Bibliographic">
+<mxc:leader>     nam  22     3n 450 </mxc:leader>
+<mxc:controlfield tag="001">FRBNF333297630000003</mxc:controlfield>
+<mxc:controlfield tag="003">http://catalogue.bnf.fr/ark:/12148/cb33329763q</mxc:controlfield>
+<mxc:datafield tag="039" ind1=" " ind2=" ">
+<mxc:subfield code="o">CRI</mxc:subfield>
+<mxc:subfield code="a">AN017708720001P  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="100" ind1=" " ind2=" ">
+<mxc:subfield code="a">19970701d1853    m  y0frey50      ba</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="101" ind1="0" ind2=" ">
+<mxc:subfield code="a">fre</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="102" ind1=" " ind2=" ">
+<mxc:subfield code="a">FR</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="105" ind1=" " ind2=" ">
+<mxc:subfield code="a">||||z   00|||</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="106" ind1=" " ind2=" ">
+<mxc:subfield code="a">r</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">i </mxc:subfield>
+<mxc:subfield code="b">xxxe  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">txt</mxc:subfield>
+<mxc:subfield code="2">rdacontent</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">n</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">n</mxc:subfield>
+<mxc:subfield code="2">rdamedia</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="200" ind1="1" ind2=" ">
+<mxc:subfield code="a">Couplets sur la grande partie d'échecs honorablement perdue par M. Chevet, luttant seul contre le cercle des échecs réuni, au pas à lui rendu par ses confrères le 17 mars 1853...</mxc:subfield>
+<mxc:subfield code="b">Texte imprimé</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="210" ind1=" " ind2=" ">
+<mxc:subfield code="a">Paris</mxc:subfield>
+<mxc:subfield code="c">imp. de M. Chaix</mxc:subfield>
+<mxc:subfield code="d">(1853,) </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="215" ind1=" " ind2=" ">
+<mxc:subfield code="a">In-f° plano</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="686" ind1=" " ind2=" ">
+<mxc:subfield code="a">800</mxc:subfield>
+<mxc:subfield code="2">Cadre de classement de la Bibliographie nationale française</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="801" ind1=" " ind2="0">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">FR-751131015</mxc:subfield>
+<mxc:subfield code="c">19970701</mxc:subfield>
+<mxc:subfield code="g">AFNOR</mxc:subfield>
+<mxc:subfield code="h">FRBNF333297630000003</mxc:subfield>
+<mxc:subfield code="2">intermrc</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="856" ind1="4" ind2=" ">
+<mxc:subfield code="u">http://gallica.bnf.fr/ark:/12148/bpt6k54428540</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:33329763001001</mxc:subfield>
+<mxc:subfield code="a">YE-970 (70)</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Littérature et art - Magasin</mxc:subfield>
+<mxc:subfield code="d">O</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-759999999:33329763002001</mxc:subfield>
+<mxc:subfield code="a">NUMM-5442854</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Document numérisé</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+</mxc:datafield>
+</mxc:record>      </srw:recordData>
+<srw:recordIdentifier>ark:/12148/cb33329763q</srw:recordIdentifier>
+<srw:recordPosition>9</srw:recordPosition>
+<srw:extraRecordData>
+<ixm:attr name="CreationDate">19970701</ixm:attr>
+<ixm:attr name="LastModificationDate">20100519</ixm:attr>
+<mn:score>5.213792</mn:score>
+</srw:extraRecordData>
+</srw:record>
+<srw:record>
+<srw:recordSchema>marcxchange</srw:recordSchema>
+<srw:recordPacking>xml</srw:recordPacking>
+<srw:recordData>
+<mxc:record xmlns:mxc="info:lc/xmlns/marcxchange-v2" format="UNIMARC" id="ark:/12148/cb33844664v" type="Bibliographic">
+<mxc:leader>     nam  22     3n 450 </mxc:leader>
+<mxc:controlfield tag="001">FRBNF338446640000003</mxc:controlfield>
+<mxc:controlfield tag="003">http://catalogue.bnf.fr/ark:/12148/cb33844664v</mxc:controlfield>
+<mxc:datafield tag="039" ind1=" " ind2=" ">
+<mxc:subfield code="o">CRI</mxc:subfield>
+<mxc:subfield code="a">AR000003777401P  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="100" ind1=" " ind2=" ">
+<mxc:subfield code="a">19970701d1772    m  h0frey50      ba</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="101" ind1="0" ind2=" ">
+<mxc:subfield code="a">fre</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="102" ind1=" " ind2=" ">
+<mxc:subfield code="a">FR</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="105" ind1=" " ind2=" ">
+<mxc:subfield code="a">||||z   00|||</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="106" ind1=" " ind2=" ">
+<mxc:subfield code="a">r</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">i </mxc:subfield>
+<mxc:subfield code="b">xxxe  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">txt</mxc:subfield>
+<mxc:subfield code="2">rdacontent</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">n</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">n</mxc:subfield>
+<mxc:subfield code="2">rdamedia</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="200" ind1="1" ind2=" ">
+<mxc:subfield code="a">Édit... portant suppression des offices de payeurs et contrôleurs des gages des officiers des gabelles et des charges assignées sur les fermes, création d'un seul office de payeur... et d'un seul contrôleur... Registré en la Chambre des Comptes le 5 mars 1772...</mxc:subfield>
+<mxc:subfield code="b">Texte imprimé</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="210" ind1=" " ind2=" ">
+<mxc:subfield code="a">Paris</mxc:subfield>
+<mxc:subfield code="c">Impr. royale</mxc:subfield>
+<mxc:subfield code="d">1772</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="215" ind1=" " ind2=" ">
+<mxc:subfield code="a">In-4°, 4 p.</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="503" ind1="1" ind2=" ">
+<mxc:subfield code="a">Acte royal</mxc:subfield>
+<mxc:subfield code="j">1772</mxc:subfield>
+<mxc:subfield code="d">02-00</mxc:subfield>
+<mxc:subfield code="m">Versailles</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="610" ind1="0" ind2=" ">
+<mxc:subfield code="a">Ferme des impôts -- receveurs et payeurs des charges assignées sur les fermes des impôts (Actes royaux)</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="610" ind1="0" ind2=" ">
+<mxc:subfield code="a">Payeurs des gages assignés sur les fermes du Roi (Actes royaux)</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="701" ind1=" " ind2="|">
+<mxc:subfield code="3">12282451</mxc:subfield>
+<mxc:subfield code="o">ISNI0000000121173013</mxc:subfield>
+<mxc:subfield code="a">Louis</mxc:subfield>
+<mxc:subfield code="d">XV</mxc:subfield>
+<mxc:subfield code="c">roi de France</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="710" ind1="|" ind2="|">
+<mxc:subfield code="3">11863754</mxc:subfield>
+<mxc:subfield code="o">ISNI0000000122075669</mxc:subfield>
+<mxc:subfield code="a">France</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="801" ind1=" " ind2="0">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">FR-751131015</mxc:subfield>
+<mxc:subfield code="c">19970701</mxc:subfield>
+<mxc:subfield code="g">AFNOR</mxc:subfield>
+<mxc:subfield code="h">FRBNF338446640000003</mxc:subfield>
+<mxc:subfield code="2">intermrc</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="856" ind1="4" ind2=" ">
+<mxc:subfield code="u">http://gallica.bnf.fr/ark:/12148/btv1b8618198c</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131008:33844664001001</mxc:subfield>
+<mxc:subfield code="a">F-21183 (24)</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Droit, économie, politique - Magasin</mxc:subfield>
+<mxc:subfield code="d">O</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131008:33844664002001</mxc:subfield>
+<mxc:subfield code="a">F-23628 (497)</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Droit, économie, politique - Magasin</mxc:subfield>
+<mxc:subfield code="d">O</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-759999999:33844664003001</mxc:subfield>
+<mxc:subfield code="a">IFN-8618198</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Document numérisé</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+</mxc:datafield>
+</mxc:record>      </srw:recordData>
+<srw:recordIdentifier>ark:/12148/cb33844664v</srw:recordIdentifier>
+<srw:recordPosition>10</srw:recordPosition>
+<srw:extraRecordData>
+<ixm:attr name="CreationDate">19970701</ixm:attr>
+<ixm:attr name="LastModificationDate">20060802</ixm:attr>
+<mn:score>5.018923</mn:score>
+</srw:extraRecordData>
+</srw:record>
+<srw:record>
+<srw:recordSchema>marcxchange</srw:recordSchema>
+<srw:recordPacking>xml</srw:recordPacking>
+<srw:recordData>
+<mxc:record xmlns:mxc="info:lc/xmlns/marcxchange-v2" format="UNIMARC" id="ark:/12148/cb364372791" type="Bibliographic">
+<mxc:leader>     nam  22     3n 450 </mxc:leader>
+<mxc:controlfield tag="001">FRBNF364372790000009</mxc:controlfield>
+<mxc:controlfield tag="003">http://catalogue.bnf.fr/ark:/12148/cb364372791</mxc:controlfield>
+<mxc:datafield tag="039" ind1=" " ind2=" ">
+<mxc:subfield code="o">CRI</mxc:subfield>
+<mxc:subfield code="a">HL100553340000O  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="100" ind1=" " ind2=" ">
+<mxc:subfield code="a">19990201d1789    m  y0frey50      ba</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="101" ind1="0" ind2=" ">
+<mxc:subfield code="a">ger</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="102" ind1=" " ind2=" ">
+<mxc:subfield code="a">XX</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="105" ind1=" " ind2=" ">
+<mxc:subfield code="a">||||z   000||</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="106" ind1=" " ind2=" ">
+<mxc:subfield code="a">r</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">i </mxc:subfield>
+<mxc:subfield code="b">xxxe  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">txt</mxc:subfield>
+<mxc:subfield code="2">rdacontent</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">n</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">n</mxc:subfield>
+<mxc:subfield code="2">rdamedia</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="200" ind1="1" ind2=" ">
+<mxc:subfield code="a">Aufsuchung der Haupt-Quelle...  [Recherche de la cause principale de toute la misère qui a pesé irrémédiablement jusqu'à ce jour sur le pauvre paysan, ainsi que du seul moyen qui puisse l'en délivrer. Dédié aux députés des campagnes du district réuni de Wissembourg et d'Haguenau. (Signé : Jean-F Funck. [27 mars 1789.])</mxc:subfield>
+<mxc:subfield code="b">Texte imprimé</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="210" ind1=" " ind2=" ">
+<mxc:subfield code="a">(S. l. n. d.,)</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="215" ind1=" " ind2=" ">
+<mxc:subfield code="a">In-8 °. Pièce</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="610" ind1="0" ind2=" ">
+<mxc:subfield code="a">France (1774-1792, Louis XVI)</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="702" ind1=" " ind2="|">
+<mxc:subfield code="3">13256699</mxc:subfield>
+<mxc:subfield code="a">Funck</mxc:subfield>
+<mxc:subfield code="b">Jean-F</mxc:subfield>
+<mxc:subfield code="4">570</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="801" ind1=" " ind2="0">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">FR-751131015</mxc:subfield>
+<mxc:subfield code="c">19990201</mxc:subfield>
+<mxc:subfield code="g">AFNOR</mxc:subfield>
+<mxc:subfield code="h">FRBNF364372790000009</mxc:subfield>
+<mxc:subfield code="2">intermrc</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131007:36437279001001</mxc:subfield>
+<mxc:subfield code="a">LB39-7062</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Philosophie, histoire, sciences de l'homme - Magasin</mxc:subfield>
+<mxc:subfield code="d">O</mxc:subfield>
+</mxc:datafield>
+</mxc:record>      </srw:recordData>
+<srw:recordIdentifier>ark:/12148/cb364372791</srw:recordIdentifier>
+<srw:recordPosition>11</srw:recordPosition>
+<srw:extraRecordData>
+<ixm:attr name="CreationDate">19990201</ixm:attr>
+<ixm:attr name="LastModificationDate">19990201</ixm:attr>
+<mn:score>3.8827486</mn:score>
+</srw:extraRecordData>
+</srw:record>
+<srw:record>
+<srw:recordSchema>marcxchange</srw:recordSchema>
+<srw:recordPacking>xml</srw:recordPacking>
+<srw:recordData>
+<mxc:record xmlns:mxc="info:lc/xmlns/marcxchange-v2" format="UNIMARC" id="ark:/12148/cb338475707" type="Bibliographic">
+<mxc:leader>     nam  22     3n 450 </mxc:leader>
+<mxc:controlfield tag="001">FRBNF338475700000009</mxc:controlfield>
+<mxc:controlfield tag="003">http://catalogue.bnf.fr/ark:/12148/cb338475707</mxc:controlfield>
+<mxc:datafield tag="039" ind1=" " ind2=" ">
+<mxc:subfield code="o">CRI</mxc:subfield>
+<mxc:subfield code="a">AR000004062401P  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="100" ind1=" " ind2=" ">
+<mxc:subfield code="a">19970701d1782    m  h0frey50      ba</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="101" ind1="0" ind2=" ">
+<mxc:subfield code="a">fre</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="102" ind1=" " ind2=" ">
+<mxc:subfield code="a">FR</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="105" ind1=" " ind2=" ">
+<mxc:subfield code="a">||||z   00|||</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="106" ind1=" " ind2=" ">
+<mxc:subfield code="a">r</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">i </mxc:subfield>
+<mxc:subfield code="b">xxxe  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">txt</mxc:subfield>
+<mxc:subfield code="2">rdacontent</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">n</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">n</mxc:subfield>
+<mxc:subfield code="2">rdamedia</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="200" ind1="1" ind2=" ">
+<mxc:subfield code="a">Lettres patentes... sur les traités faits avec Mgr., comte d'Artois les 26 octobre 1779, 7 mars, 12 avril et 13 mai 1780, au sujet du Colisée [à Paris] ; réunion des terrains du Colisée au fief d'Artois, pour ne composer qu'un seul et même fief ; et Arrêt d'enregistrement [au Parlement] du 7 août 1781...</mxc:subfield>
+<mxc:subfield code="b">Texte imprimé</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="210" ind1=" " ind2=" ">
+<mxc:subfield code="a">(Paris)</mxc:subfield>
+<mxc:subfield code="c">impr. de Vve Hérissant</mxc:subfield>
+<mxc:subfield code="d">1782</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="215" ind1=" " ind2=" ">
+<mxc:subfield code="a">In-4°, 18 p.</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="503" ind1="1" ind2=" ">
+<mxc:subfield code="a">Acte royal</mxc:subfield>
+<mxc:subfield code="j">1780</mxc:subfield>
+<mxc:subfield code="d">10-00</mxc:subfield>
+<mxc:subfield code="m">Marly</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="610" ind1="0" ind2=" ">
+<mxc:subfield code="a">Paris -- Colisée, apanage du comte d'Artois (Actes royaux)</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="701" ind1=" " ind2="|">
+<mxc:subfield code="3">12008165</mxc:subfield>
+<mxc:subfield code="o">ISNI0000000358861922</mxc:subfield>
+<mxc:subfield code="a">Louis</mxc:subfield>
+<mxc:subfield code="d">XVI</mxc:subfield>
+<mxc:subfield code="c">roi de France</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="710" ind1="|" ind2="|">
+<mxc:subfield code="3">11863754</mxc:subfield>
+<mxc:subfield code="o">ISNI0000000122075669</mxc:subfield>
+<mxc:subfield code="a">France</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="801" ind1=" " ind2="0">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">FR-751131015</mxc:subfield>
+<mxc:subfield code="c">19970701</mxc:subfield>
+<mxc:subfield code="g">AFNOR</mxc:subfield>
+<mxc:subfield code="h">FRBNF338475700000009</mxc:subfield>
+<mxc:subfield code="2">intermrc</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="856" ind1="4" ind2=" ">
+<mxc:subfield code="u">http://gallica.bnf.fr/ark:/12148/btv1b8619374z</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131008:33847570001001</mxc:subfield>
+<mxc:subfield code="a">F-21203 (2)</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Droit, économie, politique - Magasin</mxc:subfield>
+<mxc:subfield code="d">O</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-759999999:33847570002001</mxc:subfield>
+<mxc:subfield code="a">IFN-8619374</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Document numérisé</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+</mxc:datafield>
+</mxc:record>      </srw:recordData>
+<srw:recordIdentifier>ark:/12148/cb338475707</srw:recordIdentifier>
+<srw:recordPosition>12</srw:recordPosition>
+<srw:extraRecordData>
+<ixm:attr name="CreationDate">19970701</ixm:attr>
+<ixm:attr name="LastModificationDate">20060802</ixm:attr>
+<mn:score>3.6072023</mn:score>
+</srw:extraRecordData>
+</srw:record>
+<srw:record>
+<srw:recordSchema>marcxchange</srw:recordSchema>
+<srw:recordPacking>xml</srw:recordPacking>
+<srw:recordData>
+<mxc:record xmlns:mxc="info:lc/xmlns/marcxchange-v2" format="UNIMARC" id="ark:/12148/cb33672872t" type="Bibliographic">
+<mxc:leader>     nam  22     3n 450 </mxc:leader>
+<mxc:controlfield tag="001">FRBNF336728720000002</mxc:controlfield>
+<mxc:controlfield tag="003">http://catalogue.bnf.fr/ark:/12148/cb33672872t</mxc:controlfield>
+<mxc:datafield tag="039" ind1=" " ind2=" ">
+<mxc:subfield code="o">CRI</mxc:subfield>
+<mxc:subfield code="a">AA001212690001P  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="100" ind1=" " ind2=" ">
+<mxc:subfield code="a">19970701u        m  y0frey50      ba</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="101" ind1="0" ind2=" ">
+<mxc:subfield code="a">fre</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="102" ind1=" " ind2=" ">
+<mxc:subfield code="a">XX</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="105" ind1=" " ind2=" ">
+<mxc:subfield code="a">||||z   00|||</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="106" ind1=" " ind2=" ">
+<mxc:subfield code="a">r</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">i </mxc:subfield>
+<mxc:subfield code="b">xxxe  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">txt</mxc:subfield>
+<mxc:subfield code="2">rdacontent</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">n</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">n</mxc:subfield>
+<mxc:subfield code="2">rdamedia</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="200" ind1="1" ind2=" ">
+<mxc:subfield code="a">Arrêt du conseil d'état du roi de 23 mars 1700, qui ordonne que le grand bailly d'Aire, jouira de l'augmentation des droits du sceau de toutes les sentences jugements, ordonnances, et autres actes judiciaires dudit bailliage, conjoitement avec les anciens droits, pour ne faire à l'avenir qu'un seul et même droit qu'il percevra sur le pied et en conformité du tarif arrêté le 27 novembre 1696</mxc:subfield>
+<mxc:subfield code="b">Texte imprimé</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="210" ind1=" " ind2=" ">
+<mxc:subfield code="a">(S. l. n. d.)</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="215" ind1=" " ind2=" ">
+<mxc:subfield code="a">In-4°. Pièce</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="316" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131011:33672872001001</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="503" ind1="1" ind2=" ">
+<mxc:subfield code="a">Acte</mxc:subfield>
+<mxc:subfield code="j">1696</mxc:subfield>
+<mxc:subfield code="d">11-27</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="710" ind1="|" ind2="|">
+<mxc:subfield code="3">12495798</mxc:subfield>
+<mxc:subfield code="o">ISNI0000000121754977</mxc:subfield>
+<mxc:subfield code="a">France</mxc:subfield>
+<mxc:subfield code="b">Conseil d'État</mxc:subfield>
+<mxc:subfield code="c">13..-1791</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="801" ind1=" " ind2="0">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">FR-751131015</mxc:subfield>
+<mxc:subfield code="c">19970701</mxc:subfield>
+<mxc:subfield code="g">AFNOR</mxc:subfield>
+<mxc:subfield code="h">FRBNF336728720000002</mxc:subfield>
+<mxc:subfield code="2">intermrc</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131011:33672872001001</mxc:subfield>
+<mxc:subfield code="a">Z THOISY-11 (FOL 396)</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Réserve - Magasin</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+</mxc:datafield>
+</mxc:record>      </srw:recordData>
+<srw:recordIdentifier>ark:/12148/cb33672872t</srw:recordIdentifier>
+<srw:recordPosition>13</srw:recordPosition>
+<srw:extraRecordData>
+<ixm:attr name="CreationDate">19970701</ixm:attr>
+<ixm:attr name="LastModificationDate">19970701</ixm:attr>
+<mn:score>3.1009283</mn:score>
+</srw:extraRecordData>
+</srw:record>
+<srw:record>
+<srw:recordSchema>marcxchange</srw:recordSchema>
+<srw:recordPacking>xml</srw:recordPacking>
+<srw:recordData>
+<mxc:record xmlns:mxc="info:lc/xmlns/marcxchange-v2" format="UNIMARC" id="ark:/12148/cb31602452c" type="Bibliographic">
+<mxc:leader>     nam  22     3n 450 </mxc:leader>
+<mxc:controlfield tag="001">FRBNF316024520000009</mxc:controlfield>
+<mxc:controlfield tag="003">http://catalogue.bnf.fr/ark:/12148/cb31602452c</mxc:controlfield>
+<mxc:datafield tag="039" ind1=" " ind2=" ">
+<mxc:subfield code="o">CRI</mxc:subfield>
+<mxc:subfield code="a">CG021404650001P D</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="100" ind1=" " ind2=" ">
+<mxc:subfield code="a">19970701g18671873m  y0frey50      ba</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="101" ind1="0" ind2=" ">
+<mxc:subfield code="a">fre</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="102" ind1=" " ind2=" ">
+<mxc:subfield code="a">FR</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="105" ind1=" " ind2=" ">
+<mxc:subfield code="a">||||z   00|||</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="106" ind1=" " ind2=" ">
+<mxc:subfield code="a">r</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">i </mxc:subfield>
+<mxc:subfield code="b">xxxe  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">txt</mxc:subfield>
+<mxc:subfield code="2">rdacontent</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">n</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">n</mxc:subfield>
+<mxc:subfield code="2">rdamedia</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="200" ind1="1" ind2=" ">
+<mxc:subfield code="a">Oeuvres complètes de Voltaire, avec préfaces, notes et commentaires nouveaux, par Émile de La Bédollière et Georges Avenel. Portrait par Ulysse Parent. Tome premier [-neuvième]... [T. I - IV.]</mxc:subfield>
+<mxc:subfield code="b">Texte imprimé</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="210" ind1=" " ind2=" ">
+<mxc:subfield code="a">Paris</mxc:subfield>
+<mxc:subfield code="c">aux bureaux du "Siècle"</mxc:subfield>
+<mxc:subfield code="d">1867-1873</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="215" ind1=" " ind2=" ">
+<mxc:subfield code="a">9 vol. in-4° à 2 col. (Bengesco, n  2178.)</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="300" ind1=" " ind2=" ">
+<mxc:subfield code="a">CG021404650001P D = 1re des 2 notices qui couvrent l'ensemble du dépouillement</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="316" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:31602452002001</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="316" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:31602452002002</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">I. Dictionnaire philosophique [précédé de : "La Vie de Voltaire par Condorcet ; Appendice à la Vie de Voltaire par Condorcet (signé : Émile de La Bédollière-Georges Avenel) ; Liste chronologique des principaux écrits de Voltaire (signé : E.B.-G.A.) et suivi de "Documents inédits"]. - 1867. 696 p., portrait gr. par Guillaume, d'après U. Parent ; II. Essai sur les moeurs. Siècle de Louis XIV. Siècle de Louis XV. Histoire du Parlement de Paris. - 1867. 704 p. ; III. La Henriade. Théâtre complet. - 1868. 796 p. (G. Avenel signe seul les avertissements.) ; IV. Critique religieuse. Critique littéraire. Philosophie. Opuscules. - 1868. 764 p. [Critique religieuse : La Bible enfin expliquée ; Collection d'anciens évangiles ; Histoire de l'établissement du christianisme ; Examen important de Milord Bolingbroke ; Dieu et les hommes ; Discours de l'empereur Julien ; Extrait des sentiments de Jean Meslier ; Lettre à S.A. Mgr le Pce de Brunswick ; Sermon des cinquante ; Sermon du rabbin Akib ; Homélies prononcées à Londres ; Sermon prêché à Bâle par Josias Rossette ; Homélie du pasteur Bourn ; Discours de Me Belleguier ; Remontrances du corps des pasteurs du Gévaudan ; Instructions à Antoine-Jacques Rustan ; Conseils raisonnables à M. Bergier ; Questions de Zapata ; l'Épître aux Romains ; Profession de foi des théistes. - Philosophie : Traité de métaphysique ; le Philosophe ignorant ; Tout en Dieu ; Lettres de Memmius à Cicéron ; Il faut prendre un parti ; de l'Âme ; Remarques sur les "Pensées" de Pascal. - Critique littéraire : Commentaires sur Corneille ; Vie de Molière ; Éloge de Crébillon ; du Théâtre anglais ; Lettre à l'Académie française ; Parallèle d'Horace, de Boileau et de Pope ; Lettre écrite sous le nom de M. de La Visclède ; Éloge historique de Mme la Mise Du Châtelet ; sur l'"Anti-Machiavel" ; Conseils à M. Helvétius ; Conseils à M. Racine ; Utile examen des trois dernières épîtres du Sieur Rousseau ; le Préservatif ; Articles de journaux : Conseils à un journaliste ("Mercure de France", 1er novembre 1744) ; Essai de critique sur Machiavel ("Nouvelle bibliothèque", novembre 1740) ; les "Oeuvres" de M. de Maupertuis ("Bibliothèque raisonnée", 3e trimestre, 1752) ; Réfutation d'un écrit anonyme contre la mémoire de M. Joseph Saurin ("Journal helvétique", décembre 1758) ; Sur le roman de "Candide" ("Journal encyclopédique", 15 juillet 1762) ; Comptes rendus dans la "Gazette littéraire" (4 mars, 4 et 18 avril, 2, 9, 23 et 30 mai, 6, 14 et 27 juin, 1er auguste, 30 septembre, 10 octobre, 4 et 14 novembre 1764) ; et dans le "Journal de politique et de littérature" (25 avril, 5, 15 et 25 mai, 25 juin et 5 juillet 1777) ; Lettre de M. de Voltaire (sur Clément, de Dijon) à un de ses confrères de l'Académie ("Mercure", avril 1772) ; Lettre anonyme adressée aux auteurs du "Journal encyclopédique", au sujet d'une "Nouvelle épître de Boileau à M. de Voltaire" (par Clément, 15 mars 1773) ; Sur la satire de Clément intitulée "Mon dernier mot (Mercure", juin 1775) ; Lettre sur la prétendue comète ("Journal encyclopédique", 1er juin 1773) ; Connaissance des beautés et des défauts dans la langue française. - Opuscules : Discours de réception à l'Académie française ; Panégyrique de Louis XV ; Éloge funèbre des officiers qui sont morts dans la guerre de 1741 ; Panégyrique de saint Louis ; Éloge funèbre de Louis XV ; Petit commentaire sur l'"Éloge du dauphin de France", par M. Thomas ; Lettre sur les panégyriques par Irénée Aléthès ; Quelques petites hardiesses de M. Clair à l'occasion d'un panégyrique de saint Louis ; Compliment fait au roi, le 21 février 1749, par M. le Mal duc de Richelieu ; Harangue prononcée le jour de la clôture du Théâtre (24 mars 1730) ; Compliment qui devait être prononcé à l'ouverture du Théâtre français, le 11 avril 1763. - Satires ; Lettres critiques, etc. : Mémoire du sieur de Voltaire (contre Desfontaines, 6 février 1739) ; Mémoire sur la satire ; Anecdotes sur Fréron ; Lettres à M. de Voltaire sur "La Nouvelle Héloïse" ; Sentiment des citoyens ; Lettre curieuse de M. Robert Covelle,... à la louange de M. Vernet ; Déclaration (sur le pasteur Vernet) ; Note sur la lettre de M. de Voltaire à M. Hume ; À M.*** (lettre de Londres, 1727) ; Courte réponse aux longs discours d'un docteur allemand ; Sur Mlle de Lenclos, à M.*** ; Défense de Milord Bolingbroke, par le docteur Goodnatur'd ; Fragment d'une lettre sous le nom de lord Bolingbroke ; le Tombeau de la Sorbonne ; Avis à l'auteur du "Journal de Gottingue" ; À M. de***, professeur en histoire (décembre 1753) ; Lettre de M. Clocpicre à M. Ératou ; Lettre de M. Forney ; Lettre du secrétaire de M. de Voltaire ; Questions proposées à qui voudra les résoudre ("Journal encyclopédique", 15 septembre 1764) ; Lettre de M. Cubstorf, 1764 ; Lettre de Gérofle à Cogé, 1767 ; Autre réponse catégorique au sieur Cogé, 1767 ; Préface de M. Abauzit (pour la "Réponse d'un solitaire de la Trappe", par La Harpe) ; Lettre d'un avocat de Besançon au nommé Nonnotte, ex-jésuite ; Lettre anonyme écrite à M. de Voltaire et la Réponse (1769) ; Lettre à l'évêque d'Annecy, 1769 ; Traduction du poème de Jean Plokof ; Lettre sur un écrit anonyme ; "Le Philosophe", par M. Dumarsais ; À M.*** sur les anecdotes ; Fragment d'une lettre sur les dictionnaires satiriques ; Réponse à cette lettre par M. de Morza ; À M. Du M***, membre de plusieurs académies, sur plusieurs anecdotes. - Notes ; Remarques ; Pensées ; Avis ; Déclarations ; Réclamations, etc. - Supplément : le Système vraisemblable, fragment ; Lettre de M. Hude, échevin d'Amsterdam, écrite en 1680, fragment.]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="700" ind1=" " ind2="|">
+<mxc:subfield code="3">11928669</mxc:subfield>
+<mxc:subfield code="o">ISNI0000000121280652</mxc:subfield>
+<mxc:subfield code="a">Voltaire</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="801" ind1=" " ind2="0">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">FR-751131015</mxc:subfield>
+<mxc:subfield code="c">19970701</mxc:subfield>
+<mxc:subfield code="g">AFNOR</mxc:subfield>
+<mxc:subfield code="h">FRBNF316024520000009</mxc:subfield>
+<mxc:subfield code="2">intermrc</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:31602452001001</mxc:subfield>
+<mxc:subfield code="a">Z-10275</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Littérature et art - Magasin</mxc:subfield>
+<mxc:subfield code="d">O</mxc:subfield>
+<mxc:subfield code="v">Vol. 1</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:31602452001002</mxc:subfield>
+<mxc:subfield code="a">Z-10276</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Littérature et art - Magasin</mxc:subfield>
+<mxc:subfield code="d">O</mxc:subfield>
+<mxc:subfield code="v">Vol. 2</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:31602452001003</mxc:subfield>
+<mxc:subfield code="a">Z-10277</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Littérature et art - Magasin</mxc:subfield>
+<mxc:subfield code="d">O</mxc:subfield>
+<mxc:subfield code="v">Vol. 3</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:31602452001004</mxc:subfield>
+<mxc:subfield code="a">Z-10278</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Littérature et art - Magasin</mxc:subfield>
+<mxc:subfield code="d">O</mxc:subfield>
+<mxc:subfield code="v">Vol. 4</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:31602452002001</mxc:subfield>
+<mxc:subfield code="a">Z-10292</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Littérature et art - Magasin</mxc:subfield>
+<mxc:subfield code="d">O</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:31602452002002</mxc:subfield>
+<mxc:subfield code="a">Z-10293</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Littérature et art - Magasin</mxc:subfield>
+<mxc:subfield code="d">O</mxc:subfield>
+</mxc:datafield>
+</mxc:record>      </srw:recordData>
+<srw:recordIdentifier>ark:/12148/cb31602452c</srw:recordIdentifier>
+<srw:recordPosition>14</srw:recordPosition>
+<srw:extraRecordData>
+<ixm:attr name="CreationDate">19970701</ixm:attr>
+<ixm:attr name="LastModificationDate">19970701</ixm:attr>
+<mn:score>1.6242349</mn:score>
+</srw:extraRecordData>
+</srw:record>
+<srw:record>
+<srw:recordSchema>marcxchange</srw:recordSchema>
+<srw:recordPacking>xml</srw:recordPacking>
+<srw:recordData>
+<mxc:record xmlns:mxc="info:lc/xmlns/marcxchange-v2" format="UNIMARC" id="ark:/12148/cb31802443r" type="Bibliographic">
+<mxc:leader>     cam  22     3  450 </mxc:leader>
+<mxc:controlfield tag="001">FRBNF318024430000005</mxc:controlfield>
+<mxc:controlfield tag="003">http://catalogue.bnf.fr/ark:/12148/cb31802443r</mxc:controlfield>
+<mxc:datafield tag="039" ind1=" " ind2=" ">
+<mxc:subfield code="o">CRI</mxc:subfield>
+<mxc:subfield code="a">SU012101260001P</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="039" ind1=" " ind2=" ">
+<mxc:subfield code="o">OPP</mxc:subfield>
+<mxc:subfield code="a">31802442</mxc:subfield>
+<mxc:subfield code="d">20140328</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="039" ind1=" " ind2=" ">
+<mxc:subfield code="o">OPP</mxc:subfield>
+<mxc:subfield code="a">31802444</mxc:subfield>
+<mxc:subfield code="d">20171227</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="100" ind1=" " ind2=" ">
+<mxc:subfield code="a">19970701g19081917m  y0frey50      ba</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="101" ind1="0" ind2=" ">
+<mxc:subfield code="a">fre</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="102" ind1=" " ind2=" ">
+<mxc:subfield code="a">FR</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="105" ind1=" " ind2=" ">
+<mxc:subfield code="a">||||z   00|||</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="106" ind1=" " ind2=" ">
+<mxc:subfield code="a">r</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">i </mxc:subfield>
+<mxc:subfield code="b">xxxe  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">txt</mxc:subfield>
+<mxc:subfield code="2">rdacontent</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">n</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">n</mxc:subfield>
+<mxc:subfield code="2">rdamedia</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="200" ind1="1" ind2=" ">
+<mxc:subfield code="a">Théâtre de Tristan Bernard</mxc:subfield>
+<mxc:subfield code="b">Texte imprimé</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="210" ind1=" " ind2=" ">
+<mxc:subfield code="a">Paris</mxc:subfield>
+<mxc:subfield code="c">C. Lévy</mxc:subfield>
+<mxc:subfield code="d">DL 1908-1917</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="215" ind1=" " ind2=" ">
+<mxc:subfield code="a">2 vol. (369, 526 p.)</mxc:subfield>
+<mxc:subfield code="d">in-18</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="316" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751041002:31802443004001</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="316" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751041002:31802443005001</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">1, L'anglais tel qu'on le parle - Le fardeau de la liberté - Franches lippées - Daisy - Le captif - Monsieur Codomat - Le seul bandit du village - Les pieds nickelés - Une aimable lingère - La petite femme de Loth - Je vais m'en aller ; 2, Le danseur inconnu - L'ardent artilleur - L'incident du 7 avril - Le petit café - Du vin dans son eau - La gloire ambulancière - Jeanne Doré</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="464" ind1=" " ind2="1">
+<mxc:subfield code="t">L'anglais tel qu'on le parle</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="464" ind1=" " ind2="1">
+<mxc:subfield code="t">Le fardeau de la liberté</mxc:subfield>
+<mxc:subfield code="o">[pièce en 1 acte]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="464" ind1=" " ind2="1">
+<mxc:subfield code="t">Franches lippées</mxc:subfield>
+<mxc:subfield code="o">[pièce en 1 acte]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="464" ind1=" " ind2="1">
+<mxc:subfield code="t">Daisy</mxc:subfield>
+<mxc:subfield code="o">[pièce en 1 acte]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="464" ind1=" " ind2="1">
+<mxc:subfield code="t">Le captif</mxc:subfield>
+<mxc:subfield code="o">[pièce en 1 acte]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="464" ind1=" " ind2="1">
+<mxc:subfield code="t">Monsieur Codomat</mxc:subfield>
+<mxc:subfield code="o">[pièce en 3 actes]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="464" ind1=" " ind2="1">
+<mxc:subfield code="t">Le seul bandit du village</mxc:subfield>
+<mxc:subfield code="o">[pièce en 1 acte]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="464" ind1=" " ind2="1">
+<mxc:subfield code="t">Les Pieds Nickelés</mxc:subfield>
+<mxc:subfield code="o">[pièce en 1 acte]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="464" ind1=" " ind2="1">
+<mxc:subfield code="t">Une aimable lingère ou Chaque âge a ses plaisirs</mxc:subfield>
+<mxc:subfield code="o">[pièce en 1 acte]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="464" ind1=" " ind2="1">
+<mxc:subfield code="t">La petite femme de Loth</mxc:subfield>
+<mxc:subfield code="o">[opérette en 2 actes]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="464" ind1=" " ind2="1">
+<mxc:subfield code="t">Je vais m'en aller</mxc:subfield>
+<mxc:subfield code="o">[pièce en 1 acte]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="464" ind1=" " ind2="1">
+<mxc:subfield code="t">Le danseur inconnu</mxc:subfield>
+<mxc:subfield code="o">[comédie en 3 actes, Théâtre de l'Athénée, 29 décembre 1909]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="464" ind1=" " ind2="1">
+<mxc:subfield code="t">L'ardent artilleur</mxc:subfield>
+<mxc:subfield code="o">[pièce en 1 acte, Théâtre Rabelais, 21 octobre 1903]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="464" ind1=" " ind2="1">
+<mxc:subfield code="t">L'incident du 7 avril</mxc:subfield>
+<mxc:subfield code="o">[comédie en 1 acte, Théâtre de l'Athénée, 20 mai 1911]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="464" ind1=" " ind2="1">
+<mxc:subfield code="t">Le petit café</mxc:subfield>
+<mxc:subfield code="o">[comédie en 3 actes, Théâtre du Palais-Royal, 12 octobre 1911]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="464" ind1=" " ind2="1">
+<mxc:subfield code="t">Du vin dans son eau ou L'impôt sur le revenu</mxc:subfield>
+<mxc:subfield code="o">[comédie en 1 acte, Comédie des Champs-Élysées, 5 mars 1914]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="464" ind1=" " ind2="1">
+<mxc:subfield code="t">La gloire ambulancière</mxc:subfield>
+<mxc:subfield code="o">[comédie en 1 acte]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="464" ind1=" " ind2="1">
+<mxc:subfield code="t">Jeanne Doré</mxc:subfield>
+<mxc:subfield code="o">[pièce en 3 actes et 7 tableaux, Théâtre Sarah-Bernhardt, 16 décembre 1913]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="686" ind1=" " ind2=" ">
+<mxc:subfield code="a">790</mxc:subfield>
+<mxc:subfield code="2">Cadre de classement de la Bibliographie nationale française</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="700" ind1=" " ind2="|">
+<mxc:subfield code="3">11891535</mxc:subfield>
+<mxc:subfield code="o">ISNI0000000121371490</mxc:subfield>
+<mxc:subfield code="a">Bernard</mxc:subfield>
+<mxc:subfield code="b">Tristan</mxc:subfield>
+<mxc:subfield code="f">1866-1947</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="801" ind1=" " ind2="0">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">FR-751131015</mxc:subfield>
+<mxc:subfield code="c">19970701</mxc:subfield>
+<mxc:subfield code="g">AFNOR</mxc:subfield>
+<mxc:subfield code="h">FRBNF318024430000005</mxc:subfield>
+<mxc:subfield code="2">intermrc</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="856" ind1="4" ind2=" ">
+<mxc:subfield code="u">http://gallica.bnf.fr/ark:/12148/bpt6k3350961g</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="856" ind1="4" ind2=" ">
+<mxc:subfield code="u">http://gallica.bnf.fr/ark:/12148/bpt6k3349206c</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:31802443001001</mxc:subfield>
+<mxc:subfield code="a">8-YF-1452 (1)</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Littérature et art - Magasin</mxc:subfield>
+<mxc:subfield code="d">O</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:31802443001002</mxc:subfield>
+<mxc:subfield code="a">8-YF-1452 (2)</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Littérature et art - Magasin</mxc:subfield>
+<mxc:subfield code="d">O</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:31802443002001</mxc:subfield>
+<mxc:subfield code="a">MFICHE 8-YF-1452 (1)</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Littérature et art - Magasin</mxc:subfield>
+<mxc:subfield code="d">O</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131010:31802443002002</mxc:subfield>
+<mxc:subfield code="a">MFICHE 8-YF-1452 (2)</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Littérature et art - Magasin</mxc:subfield>
+<mxc:subfield code="d">O</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751041002:31802443003001</mxc:subfield>
+<mxc:subfield code="a">THN-28223 (1)</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Arsenal - Magasin</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751041002:31802443003002</mxc:subfield>
+<mxc:subfield code="a">THN-28223 (2)</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Arsenal - Magasin</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751041002:31802443004001</mxc:subfield>
+<mxc:subfield code="a">8-LAG-1123</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Arsenal - Magasin</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+<mxc:subfield code="v">T. I</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751041002:31802443005001</mxc:subfield>
+<mxc:subfield code="a">GD-4166</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Arsenal - Magasin</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-759999999:31802443008001</mxc:subfield>
+<mxc:subfield code="a">NUMM-3350961</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Document numérisé</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+<mxc:subfield code="v">Tome 1</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-759999999:31802443008002</mxc:subfield>
+<mxc:subfield code="a">NUMM-3349206</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Document numérisé</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+<mxc:subfield code="v">Tome 2</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751041001:31802443009001</mxc:subfield>
+<mxc:subfield code="a">8-Y-19731</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Richelieu - Arts du spectacle - Magasin</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+<mxc:subfield code="v">vol. 2</mxc:subfield>
+</mxc:datafield>
+</mxc:record>      </srw:recordData>
+<srw:recordIdentifier>ark:/12148/cb31802443r</srw:recordIdentifier>
+<srw:recordPosition>15</srw:recordPosition>
+<srw:extraRecordData>
+<ixm:attr name="CreationDate">19970701</ixm:attr>
+<ixm:attr name="LastModificationDate">20171227</ixm:attr>
+<mn:score>1.6119051</mn:score>
+</srw:extraRecordData>
+</srw:record>
+<srw:record>
+<srw:recordSchema>marcxchange</srw:recordSchema>
+<srw:recordPacking>xml</srw:recordPacking>
+<srw:recordData>
+<mxc:record xmlns:mxc="info:lc/xmlns/marcxchange-v2" format="UNIMARC" id="ark:/12148/cb424438633" type="Bibliographic">
+<mxc:leader>     cac  22     3  450 </mxc:leader>
+<mxc:controlfield tag="001">FRBNF424438630000000</mxc:controlfield>
+<mxc:controlfield tag="003">http://catalogue.bnf.fr/ark:/12148/cb424438633</mxc:controlfield>
+<mxc:datafield tag="100" ind1=" " ind2=" ">
+<mxc:subfield code="a">20110601g19161943m  y0frey50      ba</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="101" ind1="0" ind2=" ">
+<mxc:subfield code="a">fre</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="102" ind1=" " ind2=" ">
+<mxc:subfield code="a">FR</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="105" ind1=" " ind2=" ">
+<mxc:subfield code="a">||||z   00|||</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="106" ind1=" " ind2=" ">
+<mxc:subfield code="a">r</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">i </mxc:subfield>
+<mxc:subfield code="b">xxxe  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">txt</mxc:subfield>
+<mxc:subfield code="2">rdacontent</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">n</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">n</mxc:subfield>
+<mxc:subfield code="2">rdamedia</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="200" ind1="1" ind2=" ">
+<mxc:subfield code="a">[Recueil. Dossiers biographiques Boutillier du Retail. Documentation sur Abel Faivre]</mxc:subfield>
+<mxc:subfield code="b">Texte imprimé</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="210" ind1=" " ind2=" ">
+<mxc:subfield code="a">Paris</mxc:subfield>
+<mxc:subfield code="c">Le Correspondant</mxc:subfield>
+<mxc:subfield code="c">Le Journal</mxc:subfield>
+<mxc:subfield code="a">Marseille</mxc:subfield>
+<mxc:subfield code="c">Actu</mxc:subfield>
+<mxc:subfield code="d">1916-1943</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="215" ind1=" " ind2=" ">
+<mxc:subfield code="a">12 pièces</mxc:subfield>
+<mxc:subfield code="d">formats divers</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="461" ind1=" " ind2="0">
+<mxc:subfield code="0">40105973</mxc:subfield>
+<mxc:subfield code="t">[Recueil. Dossiers biographiques Boutillier du Retail. Coupures de presse relatives à des personnalités françaises et étrangères]</mxc:subfield>
+<mxc:subfield code="v">8595</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="600" ind1=" " ind2="|">
+<mxc:subfield code="3">12204040</mxc:subfield>
+<mxc:subfield code="a">Faivre</mxc:subfield>
+<mxc:subfield code="b">Abel</mxc:subfield>
+<mxc:subfield code="f">1867-1945</mxc:subfield>
+<mxc:subfield code="3">13319098</mxc:subfield>
+<mxc:subfield code="x">Biographie -- Sources</mxc:subfield>
+<mxc:subfield code="2">rameau</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="600" ind1=" " ind2="|">
+<mxc:subfield code="3">12204040</mxc:subfield>
+<mxc:subfield code="a">Faivre</mxc:subfield>
+<mxc:subfield code="b">Abel</mxc:subfield>
+<mxc:subfield code="f">1867-1945</mxc:subfield>
+<mxc:subfield code="3">11932843</mxc:subfield>
+<mxc:subfield code="x">Portraits</mxc:subfield>
+<mxc:subfield code="2">rameau</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="702" ind1=" " ind2="|">
+<mxc:subfield code="3">12204040</mxc:subfield>
+<mxc:subfield code="o">ISNI0000000120222127</mxc:subfield>
+<mxc:subfield code="a">Faivre</mxc:subfield>
+<mxc:subfield code="b">Abel</mxc:subfield>
+<mxc:subfield code="f">1867-1945</mxc:subfield>
+<mxc:subfield code="4">440</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="702" ind1=" " ind2="|">
+<mxc:subfield code="3">13091918</mxc:subfield>
+<mxc:subfield code="o">ISNI0000000108822015</mxc:subfield>
+<mxc:subfield code="a">Des Gachons</mxc:subfield>
+<mxc:subfield code="b">Jacques</mxc:subfield>
+<mxc:subfield code="f">1868-1945</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="702" ind1=" " ind2="|">
+<mxc:subfield code="3">16513909</mxc:subfield>
+<mxc:subfield code="a">Camas</mxc:subfield>
+<mxc:subfield code="b">Lucien du</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="702" ind1=" " ind2="|">
+<mxc:subfield code="3">12329432</mxc:subfield>
+<mxc:subfield code="o">ISNI0000000121349576</mxc:subfield>
+<mxc:subfield code="a">Boutillier du Retail</mxc:subfield>
+<mxc:subfield code="b">Armand</mxc:subfield>
+<mxc:subfield code="f">1882-1943</mxc:subfield>
+<mxc:subfield code="4">340</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="801" ind1=" " ind2="0">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">FR-751131015</mxc:subfield>
+<mxc:subfield code="c">20110601</mxc:subfield>
+<mxc:subfield code="g">AFNOR</mxc:subfield>
+<mxc:subfield code="h">FRBNF424438630000000</mxc:subfield>
+<mxc:subfield code="2">intermrc</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-759999999:42443863001001</mxc:subfield>
+<mxc:subfield code="a">banque DOSS</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Rez de Jardin - Recherche bibliographique - Salle X - Libre accès</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="955" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-759999999:42443863001001</mxc:subfield>
+<mxc:subfield code="r">FOL-LN1-232 (8595)</mxc:subfield>
+</mxc:datafield>
+</mxc:record>      </srw:recordData>
+<srw:recordIdentifier>ark:/12148/cb424438633</srw:recordIdentifier>
+<srw:recordPosition>16</srw:recordPosition>
+<srw:extraRecordData>
+<ixm:attr name="CreationDate">20110601</ixm:attr>
+<ixm:attr name="LastModificationDate">20141015</ixm:attr>
+<mn:score>1.5959811</mn:score>
+</srw:extraRecordData>
+</srw:record>
+<srw:record>
+<srw:recordSchema>marcxchange</srw:recordSchema>
+<srw:recordPacking>xml</srw:recordPacking>
+<srw:recordData>
+<mxc:record xmlns:mxc="info:lc/xmlns/marcxchange-v2" format="UNIMARC" id="ark:/12148/cb316944501" type="Bibliographic">
+<mxc:leader>     nam  22     3n 450 </mxc:leader>
+<mxc:controlfield tag="001">FRBNF316944500000006</mxc:controlfield>
+<mxc:controlfield tag="003">http://catalogue.bnf.fr/ark:/12148/cb316944501</mxc:controlfield>
+<mxc:datafield tag="039" ind1=" " ind2=" ">
+<mxc:subfield code="o">CRI</mxc:subfield>
+<mxc:subfield code="a">CGD21401250001P D</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="100" ind1=" " ind2=" ">
+<mxc:subfield code="a">19970701d1764    m  y0frey50      ba</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="101" ind1="0" ind2=" ">
+<mxc:subfield code="a">fre</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="102" ind1=" " ind2=" ">
+<mxc:subfield code="a">NL</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="105" ind1=" " ind2=" ">
+<mxc:subfield code="a">||||z   00|||</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="106" ind1=" " ind2=" ">
+<mxc:subfield code="a">r</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">i </mxc:subfield>
+<mxc:subfield code="b">xxxe  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">txt</mxc:subfield>
+<mxc:subfield code="2">rdacontent</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">n</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">n</mxc:subfield>
+<mxc:subfield code="2">rdamedia</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="200" ind1="1" ind2=" ">
+<mxc:subfield code="a">Collection complète des Oeuvres de Monsieur de Voltaire. Nouvelle édition augmentée de ses dernières pièces de théâtre et enrichie de 61 figures en taille-douce. Tome XIII-[XVII, première partie]</mxc:subfield>
+<mxc:subfield code="b">Texte imprimé</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="210" ind1=" " ind2=" ">
+<mxc:subfield code="a">A Amsterdam</mxc:subfield>
+<mxc:subfield code="c">aux dépens de la Compagnie</mxc:subfield>
+<mxc:subfield code="d">1764</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="215" ind1=" " ind2=" ">
+<mxc:subfield code="a">18 t. en 22 vol. in-12. (Bengesco, n  2136.)</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="300" ind1=" " ind2=" ">
+<mxc:subfield code="a">CG021401250001P D = 1re des 6 notices qui couvrent l'ensemble du dépouillement</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="300" ind1=" " ind2=" ">
+<mxc:subfield code="a">Certains volumes de la collection ont des feuillets de titre indiquant en outre le contenu du tome. Bien que ces titres portent uniformément la date de 1764, cette édition est en réalité formée, pour la plus grande part, de volumes appartenant aux éditions antérieures faites à Rouen ["voir" nos 16 et suivants], pour lesquels on a réimprimé le feuillet de titre, ainsi que certains autres feuillets de remplacement, en même temps qu'on ajoutait une table générale de la collection, placée dans cet exemplaire en tête du premier tome, et plusieurs nouveaux tomes ou cahiers, correspondant à des ouvrages plus récents. Il est aisé de s'en rendre compte, non seulement par des différences d'impression, mais encore par l'examen des papiers. Ceux-ci, en effet, à l'exception de quelques cahiers du t. XVIII, sont aux filigranes de papiers de la Généralité de Rouen, la plupart de Jacques Duval et quelques-uns de P. Besuquet, ces filigranes présentant l'avantage, au contraire des autres papiers français, d'être datés de l'année même de leur fabrication, année qui est à un ou deux ans près celle de l'impression du texte. Il en ressort que les volumes composant cette édition ont été imprimés en deux périodes : 1° de 1743 à 1752, les t. I-XIV, à l'exception des 108 premières pages de la seconde partie du t. III, ajoutée postérieurement ; 2° en 1763 ou 1764, les t. XV à XVIII. On peut en outre au cours de la première période distinguer entre les parties imprimées avant et après l'année 1748. D'autre part, certaines pièces se trouvent répétées deux fois. - Exemplaire dans lequel manque la première partie du t. III, et qui ne compte, par suite, que 21 volumes au lieu de 22</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="316" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131011:31694450002001</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">XIII. [Essai sur les guerres civiles de France ; Discours particulier contenant le dessein, procédé et exécution au vray qu'a tenu le roy Henri III, en la mort de Messieurs de Guise, à Blois, le 23 décembre 1588 ; Vie de Molière, avec le jugement de ses ouvrages, par M. de Voltaire ; Lettre sur l'incendie de la ville d'Altena (avec cette note : "Cette lettre ici transposée, doit être au t. IV avant les "Pensées" de Pascal, p. 305) ; Jugement sur le "Temple du goût" de M. de Voltaire ; Réflexions sur la "Mort de Cézar" ("sic"), tragédie de M. de Voltaire" ; Discours prononcez dans l'Académie française le lundi 9 mai 1746, à la réception de M. de Voltaire (discours de Voltaire et réponse de l'abbé d'Olivet) ; Vie de Monsieur Jean-Baptiste Rousseau (attribuée à Voltaire) ; Histoire véritable et remarquable arrivée à l'endroit d'un nommé Le Roux, fils d'un cordonnier... ; Arrêt du Parlement contre Jean-Batiste Rousseau, 7 avril 1712 ; Ode sur l'ingratitude ; Lettre de M. Médine à un de ses correspondans, contre M. Rousseau, à Bruxelles, le 17 février 1737 ; Lettre du Sieur Saurin à Mme Voisin (datée du 8 octobre 1710) ; Extrait de l'arrêt du Parlement rendu au sujet du procez criminel entre Jean-Batiste Rousseau et Joseph Saurin, de l'Académie royale des sciences (27 mars 1711) ; Lettre de M. Rousseau et de son ami aux auteurs de la "Bibliothèque française" concernant M. de Voltaire ( : Lettre aux auteurs de la "Bibliothèque (sic) française" par un anonyme, au sujet de l'"Épître sur la calomnie", extraite de la "Bibliothèque française", t. XXIII, 1re partie, article IX, 1736) ; Lettre de M. Rousseau à M. *** (Enghien, 22 mai 1736, "ibid.", article X) ; Lettre de M. Antoine, colporteur, à M. Parisien, grenadier royal étant à l'Hôpital de Malines, au sujet du sieur Arrouet, dit Voltaire, historiographe et poète de France ; Épître impie à Uranie, et trois autres épîtres, avec le Poème de la Religion défendue et l'Ode à M. ***, contre l'Épître impie (faussement attribuée à Voltaire).] - 5 parties en 1 vol., portr. de Molière et de J.-B. Rousseau gr. par Scotin l'aîné. (Dans l'engagement de destruction imposé par Voltaire à R. Machuel, ce volume commençant par l'"Essay sur les guerres civiles" et se terminant par les mots : "La mort vient, le remords suit" était alors le t. VIII. La mention : "Tome XIII" ne figure d'ailleurs qu'aux faux titres de la première et de la cinquième partie, ainsi qu'en réclame au début du dernier cahier et en tête des portraits de Molière et Rousseau, feuillets, cahier et planches rapportés postérieurement. La première partie, en 72 pages, contient l'"Essai sur les guerres civiles" et est imprimée sur papier au filigrane daté de 1746, la 3e partie, en 34 pages contenant les "Discours" de l'Académie, est sur papier au filigrane daté de 1745, les deuxième et quatrième parties, de 96 et 108 pages, avec les Vies de Molière et de Jean-Baptiste Rousseau, ont un filigrane daté de 1747 ; la dernière partie, enfin, compte 80 pages, dont les 8 dernières imprimées postérieurement, mais les trois premiers cahiers sont imprimés sur papier au filigrane daté de 1746. Chacune des parties est précédée d'un faux titre propre, à l'exception de la "Vie de Molière" qui n'a qu'un titre de départ.) ; XIV. Contenant l'Anti-Machiavel, ou Examen du "Prince" de Machiavel", avec des notes historiques et politiques. - LXIV-480 p. (Ce volume reproduit exactement l'édition de l'"Anti-Machiavel", publiée en 1750 [n° 5359], sous la même adresse. Il est même certain qu'il s'agit du même tirage, puisque le papier, au filigrane de la Généralité de Rouen, est daté, comme dans l'exemplaire décrit plus bas, des années 1745 et 1746. Deux feuillets seulement ont été réimprimés : les premier et dernier feuillets du premier cahier signé*, le 1er des deux portant seul, en réclame, l'indication : "Tome XIV".) (XV-XVI. Contenant l'Histoire de l'empire de Russie [ - Contenant la suite de l'Histoire de l'empire de Russie]. - 2 vol. (Ces 2 volumes, en XXIV-228 et XII-246 pages, appartiennent à la même impression que l'édition séparée publiée en 1764, sans adresse, décrite au n° 3322. Les feuillets de titre et faux titres seuls différent ; mais l'indication de tomaison figure en réclame de chaque cahier dans la présente édition. Le papier utilisé est le même, avec le filigrane au nom de Jacques Duval, Généralité de Rouen, daté de 1762.) ; XVII [, Première partie]. Contenant ses Mélanges d'histoire et de littérature. [Mélanges de littérature, d'histoire et de philosophie (chap. I-XXVII : des Juifs ; du Siècle de Constantin ; de Dioclétien ; de Constantin ; de Julien ; des Génies ; de l'Astrologie ; de la Magie ; des Possédés ; de la Chimère du souverain bien ; de la Population de l'Amérique ; des Langues ; Pensées sur l'administration publique ; des Embellissemens de la ville de Cachemire ; Jusqu'à quel point on doit tromper le peuple ; les Deux consolés ; Sur le paradoxe que les sciences ont nui aux moeurs ; des Titres ; des Cérémonies ; Sottise des deux parts ; Lettre d'un Turc sur les Fakirs ; Sur l'âme ; de la Tolérance et que les philosophes ne peuvent jamais nuire ; Sur la police des spectacles ; de Prior, du Poème singulier d'Hudibras et du Doyen Swift ; Sur le Dante ; d'Ovide ; de Socrate ; de Cromwel) ; Dialogues : Entre un plaideur et un avocat ; Entre Mme de Maintenon et Mlle de L'Enclos ; Entre un philosophe et un contrôleur général des finances ; Entre Marc-Aurèle et un récollet ; Entre un bracmane et un jésuite, sur la nécessité et l'enchaînement des choses ; Dialogues entre Lucrèce et Possidonius ; des Mensonges imprimés ; Raisons de croire que le livre intitulé "Testament politique du cardinal de Richelieu" est un ouvrage supposé ; Examen du "Testament politique du cardinal Alberoni" ; le Ministre (chap. V de "Zadig" dans l'édition de 1756) ; les Disputes et les audiences (chap. VI du même) ; le Monde comme il va, vision de Babouc, écrite par lui-même ; Memnon, ou la Sagesse humaine ; Songe de Platon ; Histoire des voyages de Scarmentado, écrite par lui-même ; Diatribe du Docteur Akakia, médecin du Pape ; Éloge funèbre des officiers qui sont morts dans la guerre de 1741 ; Panégyrique de Louis XV (précédé d'une Préface et de l'extrait d'une lettre de M. le Président ***) ; Entretiens d'un sauvage et d'un bachelier ; Entretien d'Ariste et d'Acrotal ; Histoire d'un bon bramin ; des Allégories ; du Politéisme ; Chap. XXVIII-XXXII (des Mélanges..., "voir" les Articles écrits pour l'Encyclopédie, n° 3640).] - 360 p. (Volume imprimé sur papier de la Généralité de Rouen, daté de 1762.)</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="686" ind1=" " ind2=" ">
+<mxc:subfield code="a">000</mxc:subfield>
+<mxc:subfield code="2">Cadre de classement de la Bibliographie nationale française</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="700" ind1=" " ind2="|">
+<mxc:subfield code="3">11928669</mxc:subfield>
+<mxc:subfield code="o">ISNI0000000121280652</mxc:subfield>
+<mxc:subfield code="a">Voltaire</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="801" ind1=" " ind2="0">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">FR-751131015</mxc:subfield>
+<mxc:subfield code="c">19970701</mxc:subfield>
+<mxc:subfield code="g">AFNOR</mxc:subfield>
+<mxc:subfield code="h">FRBNF316944500000006</mxc:subfield>
+<mxc:subfield code="2">intermrc</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="856" ind1="4" ind2=" ">
+<mxc:subfield code="u">http://gallica.bnf.fr/ark:/12148/bd6t5781141p</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131011:31694450001001</mxc:subfield>
+<mxc:subfield code="a">Z BEUCHOT-26 (15)</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Réserve - Magasin</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131011:31694450001002</mxc:subfield>
+<mxc:subfield code="a">Z BEUCHOT-26 (16)</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Réserve - Magasin</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131011:31694450001003</mxc:subfield>
+<mxc:subfield code="a">Z BEUCHOT-26 (17,1)</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Réserve - Magasin</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131011:31694450001004</mxc:subfield>
+<mxc:subfield code="a">Z BEUCHOT-26 (17,2)</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Réserve - Magasin</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131011:31694450001005</mxc:subfield>
+<mxc:subfield code="a">Z BEUCHOT-26 (18)</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Réserve - Magasin</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-751131011:31694450002001</mxc:subfield>
+<mxc:subfield code="a">Z BEUCHOT-27 (18,2)</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Tolbiac - Réserve - Magasin</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-759999999:31694450004001</mxc:subfield>
+<mxc:subfield code="a">NUMS-100781141</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Document numérisé</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+<mxc:subfield code="v">Tome 18</mxc:subfield>
+</mxc:datafield>
+</mxc:record>      </srw:recordData>
+<srw:recordIdentifier>ark:/12148/cb316944501</srw:recordIdentifier>
+<srw:recordPosition>17</srw:recordPosition>
+<srw:extraRecordData>
+<ixm:attr name="CreationDate">19970701</ixm:attr>
+<ixm:attr name="LastModificationDate">20230720</ixm:attr>
+<mn:score>1.1426706</mn:score>
+</srw:extraRecordData>
+</srw:record>
+<srw:record>
+<srw:recordSchema>marcxchange</srw:recordSchema>
+<srw:recordPacking>xml</srw:recordPacking>
+<srw:recordData>
+<mxc:record xmlns:mxc="info:lc/xmlns/marcxchange-v2" format="UNIMARC" id="ark:/12148/cb457380912" type="Bibliographic">
+<mxc:leader>     cam  22        450 </mxc:leader>
+<mxc:controlfield tag="001">FRBNF457380910000004</mxc:controlfield>
+<mxc:controlfield tag="003">http://catalogue.bnf.fr/ark:/12148/cb457380912</mxc:controlfield>
+<mxc:datafield tag="100" ind1=" " ind2=" ">
+<mxc:subfield code="a">20190528d1791    m  y0frey50      ba</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="101" ind1="0" ind2=" ">
+<mxc:subfield code="a">fre</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="102" ind1=" " ind2=" ">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="a">HT</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="105" ind1=" " ind2=" ">
+<mxc:subfield code="a">||||z   00|y|</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="106" ind1=" " ind2=" ">
+<mxc:subfield code="a">r</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">i </mxc:subfield>
+<mxc:subfield code="b">xxxe  </mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="181" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">txt</mxc:subfield>
+<mxc:subfield code="2">rdacontent</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2="0">
+<mxc:subfield code="6">01</mxc:subfield>
+<mxc:subfield code="a">n</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="182" ind1=" " ind2=" ">
+<mxc:subfield code="6">02</mxc:subfield>
+<mxc:subfield code="c">n</mxc:subfield>
+<mxc:subfield code="2">rdamedia</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="200" ind1="1" ind2=" ">
+<mxc:subfield code="a">Recueils de pièces imprimées concernant Saint Domingue 1791. Et Tabago</mxc:subfield>
+<mxc:subfield code="b">Texte imprimé</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="210" ind1=" " ind2=" ">
+<mxc:subfield code="a">Paris</mxc:subfield>
+<mxc:subfield code="a">Saint Domingue, Haïti</mxc:subfield>
+<mxc:subfield code="d">1791</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="215" ind1=" " ind2=" ">
+<mxc:subfield code="a">1 vol. (746 p.)</mxc:subfield>
+<mxc:subfield code="d">In-8</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document 1 , VIII-46 p., https://gallica.bnf.fr/ark:/12148/bpt6k97915357, Observations sur l'origine et les progrès du préjugé des colons blancs contre les hommes de couleur sur les inconvéniens de le perpétuer, la nécessité, la facilité de le détruire, sur le projet de comité national, etc. Par M. Raymond, homme de couleur de Saint Domingue. À Paris, chez Belin, libraire rue Saint Jacques, près St Yves ;  Desenne, libraire au Palais Royal ;  Bailly, libraire rue St Honoré, barrière des Sergents. Et au bureau du Patriote françois, place du Théâtre italien, rue Favart, no 3. 26 janvier   1791</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document 2, 16 p., https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f61.item, Opinion de M Mosneron, l'aîné, député extraordinaire du Commerce de Nantes, sur le projet d'établissement d'un acte de navigation en France</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document 3, 37 p., https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f77.item, Les colonies françoises aux Sociétés d'agriculture, aux manufactures et aux fabriques de France. Sur la nécessité d'étendre à tous les ports, la faculté, déjà accordée à quelques uns, de recevoir des bois, bestiaux, riz, poisson salé, etc ., que la France ne peut fournir. Par M De Pons, habitant de S. Domingue.  À Paris, de l'imprimerie des Annales universelles, 1791.</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document 4 , 2 p., https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f115.item, J P Brissot au libelliste Louis Marthe Gouy. Mercredi 2 février. De l'imprimerie du Patriote françois, place du Théâtre italien</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document 5, 13 p., https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f117.item, Aux constituans de l'Assemblée générale de la partie françoise de St Domingue, ci devant séante à Saint Marc. [1er février 1791]. De l'imprimerie de Quillau, rue du Fouare, no 3</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document 6 , 8 p., https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f131.item, Réflexions sur une lettre écrite le 16 mai [1790], par le sieur Peynier, à l'Assemblée générale de la partie françoise de St Domingue, séante à Saint Marc.. [D'Augy, habitant de la paroisse de Plaisance] Du 7 février 1791. De l'imprimerie de L. Pottier de Lille, rue Favart, no 5.</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document 7, 54 p., https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f139.item, Réplique de J P Brissot à  la première et dernière lettre de Louis Marthe Gouy, défenseur de la Traite des Noirs et de l'esclavage. À Paris, chez Belin,  Desenne,  Bailly   1791. De l'imprimerie du Patriote françois, place du Théâtre italien</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document 8 , 8 p., https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f197.item, Proclamation de M le Lieutenant Général [Philibert François Rouxel de Blanchelande] , pour la convocation d'une Assemblée coloniale. Du 11 février 1791. De l'imprimerie de G Decombal et compagnie</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document 9, 41 p., https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f203.item, Mémoire sur l'artillerie de Marine. Suivi d'un projet pour la réunion des divers corps qui sont employés à ce service, en un seul qui en seroit chargé, ainsi que de la garnison habituelle des vaisseaux. [À Paris, le 19 février 1791, Thouvenot, officier du corps des ingénieurs géographes militaires, De Nozier, capitaine au corps royal d'artillerie des colonies]. À Paris, de l'imprimerie de Pain, impr. libr., au Palais Royal, no 145</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document 10, 140 p., https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f247.item, Plan de Constitution pour la colonie de Saint Domingue. Suivi d'une dissertation sur le commerce des colonies, relative à ce plan. Et de considérations générales sur la navigation et le commerce de France. Par M Ch. de Ch. [Charles de Chabanon], député de Saint Domingue à l'Assemblée nationale. À Paris, de l'imprimerie de J. B. N. Crapart, place Saint Michel. 1791</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document 11, 54 p., https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f387.item, [7] Lettres d'un colon de Saint Domingue à ses concitoyens, sur les intérêts de cette colonie. [Par M Rivière, fils]. De l'imprimerie de Moutard, Hôtel de Cluni, rue des Mathurins</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document 12 , 15 p., https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f441.item, Perfidie du système des Amis des Noirs ... Nantes, ce 23 février 1791</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document 13, 4  p., https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f457.item, Adresse des officiers, officiers mariniers &amp; matelots, des bâtimens de commerce mouillés en rade du Cap Français, aux équipages des vaisseaux Le Fougueux, le Borée, &amp; la frégate l'Uranie, &amp; autres bâtimens de guerre composant la station des Isles sous le Vent, mouillés en rade de Port-au-Prince. [Signé Eugène Thibault, commandant marchand, Pillet, Pevrieu, &amp; Bellanger, commissaires. Copie certifiée, le 10 mars 1791, par Paroy, major de vaisseau, commandant la frégate l'Aglaé]. Au Cap-Français, de l'Imprimerie royale.</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document 14, 48 p. P. 117-164, https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f461.item, Annales politiques. 10 mars 1791. Colonies. Instances infructueuses de l'Assemblée générale de Saint Domingue pour obtenir d'être entendue à la barre de l'Assemblée nationale. Lettre de M Linguet à M Barnave à ce sujet. [Ann. Pol. T XVIII no 158 K]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document 15 , 4 p., https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f509.item, Annales politiques, civiles et littéraires, par M Linguet. À Paris, chez l'auteur, rue Saint Dominique, Faubourg Saint Germain, près la rue du Bacq, no 48. [et liste des ouvrages de M Linguet]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document  16, XII-19 p., https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f513.item, Pétition nouvelle des citoyens de couleur des îles françoises à l'Assemblée nationale, précédée d'un avertissement sur les manoeuvres employées pour faire échouer cette pétition et suivie de pièces justificatives. À Paris, chez Desenne, Bailly, marchands et au bureau du Patriote François. 18 mars 1791</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document 17 , 8 p., https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f544.double, Le Postillon par Calais. No 381. Séance de l'Assemblée nationale du vendredi 18 mars 1791. De l'imprimerie du Postillon, rue Basse du rempart de la Madeleine no 22 ci devant Rue d'Argenteuil, no 87</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document 18 , 26 p., https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f553.item, Aux Constituans de l'Assemblée générale de la partie françoise de St Domingue, ci devant séante à Saint Marc. 1791. [Paris, le 27 mars 1791]. De l'impr. de Quillau, rue du Fouarre, no 3</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document 19 , 16 p., https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f581.item, Exposé de la conduite de M Santo Domingo, commandant le vaisseau Le Léopard, en station à Saint Domingue. De l'imprimerie de Quillau, rue du Fouarre, no 3</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document  20,  8 p., https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f597.item, Contre Révolution arrivée à St Domingue où 1500 familles patriotes détruites avec la liste de leurs noms. De l'imprimerie de Laurent, 1791</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document 21 , 88 p. P. [229]-316, https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f605.item, Annales politiques, civiles et littéraires T XVIII no 162 [avril-mai 1791]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document 22 , 51 p., https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f693.item, Représentations faites par les créanciers des colons de Tabago aux Comités réunis du Commerce et des Colonies, nommés par l'Assemblée nationale, à l'effet de prendre en considération le Mémoire des dits créanciers, par lequel ils demandent la révocation de l'arrêt du 29 juillet 1786, et des sentences et jugements rendus par la Cour de Commission érigée par le dit arrêt. Opinions du Procureur général [Archibald MacDonald] et solliciteur [chevalier Jean Scott] d'Angleterre et d'autres hommes de loi distingués [Erskine, Jean Anstruther, Pierre Livius, William Adam, ] sur l'illégalité de cet arrêt. Le Tout servant de réfutation aux arguments du sieur Roume, dit de Saint Laurent, ordonnnateur de l'Isle de Tabago... 1791</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="327" ind1="1" ind2=" ">
+<mxc:subfield code="a">Document 23 , 2 f. manuscrites., https://gallica.bnf.fr/ark:/12148/bpt6k97915357/f74, 5.item, Table [liste des documents]</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="461" ind1=" " ind2="0">
+<mxc:subfield code="0">45545057</mxc:subfield>
+<mxc:subfield code="t">Recueils de pièces imprimées concernant les colonies [Bibliothèque de Moreau de Saint-Méry]. 1ere série</mxc:subfield>
+<mxc:subfield code="v">32</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="607" ind1=" " ind2=" ">
+<mxc:subfield code="3">13162677</mxc:subfield>
+<mxc:subfield code="a">Haïti (île)</mxc:subfield>
+<mxc:subfield code="3">11976032</mxc:subfield>
+<mxc:subfield code="z">XVIIIe siècle</mxc:subfield>
+<mxc:subfield code="2">rameau</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="607" ind1=" " ind2=" ">
+<mxc:subfield code="3">11939112</mxc:subfield>
+<mxc:subfield code="a">Haïti</mxc:subfield>
+<mxc:subfield code="z">1791-1804 (Révolution)</mxc:subfield>
+<mxc:subfield code="3">13318786</mxc:subfield>
+<mxc:subfield code="x">Sources</mxc:subfield>
+<mxc:subfield code="2">rameau</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="607" ind1=" " ind2=" ">
+<mxc:subfield code="3">15558193</mxc:subfield>
+<mxc:subfield code="a">Tobago (Trinité-et-Tobago)</mxc:subfield>
+<mxc:subfield code="3">11976032</mxc:subfield>
+<mxc:subfield code="z">XVIIIe siècle</mxc:subfield>
+<mxc:subfield code="2">rameau</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="686" ind1=" " ind2=" ">
+<mxc:subfield code="a">970</mxc:subfield>
+<mxc:subfield code="2">Cadre de classement de la Bibliographie nationale française</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="686" ind1=" " ind2=" ">
+<mxc:subfield code="a">944</mxc:subfield>
+<mxc:subfield code="2">Cadre de classement de la Bibliographie nationale française</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="702" ind1=" " ind2="|">
+<mxc:subfield code="3">11993914</mxc:subfield>
+<mxc:subfield code="o">ISNI0000000080838014</mxc:subfield>
+<mxc:subfield code="a">Raimond</mxc:subfield>
+<mxc:subfield code="b">Julien</mxc:subfield>
+<mxc:subfield code="f">1744-1801</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="702" ind1=" " ind2="|">
+<mxc:subfield code="3">10521882</mxc:subfield>
+<mxc:subfield code="a">Chabanon</mxc:subfield>
+<mxc:subfield code="b">Charles de</mxc:subfield>
+<mxc:subfield code="f">1735?-18..?</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="702" ind1=" " ind2="|">
+<mxc:subfield code="3">11913067</mxc:subfield>
+<mxc:subfield code="o">ISNI0000000121192441</mxc:subfield>
+<mxc:subfield code="a">Linguet</mxc:subfield>
+<mxc:subfield code="b">Simon-Nicolas-Henri</mxc:subfield>
+<mxc:subfield code="f">1736-1794</mxc:subfield>
+<mxc:subfield code="4">070</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="702" ind1=" " ind2="|">
+<mxc:subfield code="3">12351628</mxc:subfield>
+<mxc:subfield code="o">ISNI0000000385130076</mxc:subfield>
+<mxc:subfield code="a">Crapart</mxc:subfield>
+<mxc:subfield code="b">Jean-Baptiste-Nicolas</mxc:subfield>
+<mxc:subfield code="f">176.?-1815</mxc:subfield>
+<mxc:subfield code="4">160</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="712" ind1="1" ind2="1">
+<mxc:subfield code="3">11863837</mxc:subfield>
+<mxc:subfield code="o">ISNI0000000121809253</mxc:subfield>
+<mxc:subfield code="a">France</mxc:subfield>
+<mxc:subfield code="b">Assemblée nationale constituante</mxc:subfield>
+<mxc:subfield code="c">1789-1791</mxc:subfield>
+<mxc:subfield code="4">340</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="801" ind1=" " ind2="0">
+<mxc:subfield code="a">FR</mxc:subfield>
+<mxc:subfield code="b">FR-751131015</mxc:subfield>
+<mxc:subfield code="c">20190528</mxc:subfield>
+<mxc:subfield code="g">AFNOR</mxc:subfield>
+<mxc:subfield code="h">FRBNF457380910000004</mxc:subfield>
+<mxc:subfield code="2">intermrc</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="856" ind1="4" ind2=" ">
+<mxc:subfield code="u">http://gallica.bnf.fr/ark:/12148/bpt6k97915357</mxc:subfield>
+</mxc:datafield>
+<mxc:datafield tag="930" ind1=" " ind2=" ">
+<mxc:subfield code="5">FR-759999999:45738091001001</mxc:subfield>
+<mxc:subfield code="a">NUMM-9791535</mxc:subfield>
+<mxc:subfield code="b">759999999</mxc:subfield>
+<mxc:subfield code="c">Document numérisé</mxc:subfield>
+<mxc:subfield code="d">N</mxc:subfield>
+</mxc:datafield>
+</mxc:record>      </srw:recordData>
+<srw:recordIdentifier>ark:/12148/cb457380912</srw:recordIdentifier>
+<srw:recordPosition>18</srw:recordPosition>
+<srw:extraRecordData>
+<ixm:attr name="CreationDate">20190528</ixm:attr>
+<ixm:attr name="LastModificationDate">20260323</ixm:attr>
+<mn:score>1.0986812</mn:score>
+</srw:extraRecordData>
+</srw:record>
+</srw:records>
+</srw:searchRetrieveResponse>

@@ -886,6 +886,26 @@ export async function findReplacementCover(
   return null;
 }
 
+/**
+ * Une série GCD choisie dans la recherche catalogue (#383) → « quel numéro ? »,
+ * la même liste que le scan d'un préfixe : un numéro par ligne (variantes
+ * repliées), dans l'ordre. Le tap suivant passe par `resolveGcdIssue`.
+ * `not-found` si la série n'existe pas ou n'a aucun fascicule. Une PANNE de la
+ * base, elle, remonte (panne ≠ absence, #175) : la route en fait un 503.
+ */
+export async function resolveGcdSeries(seriesId: number, deps: ResolutionDeps = createDefaultDeps()): Promise<ScanLookupResult> {
+  const [issues, seriesById] = await Promise.all([deps.gcd.findIssuesBySeries(seriesId), deps.gcd.getSeriesByIds([seriesId])]);
+  const series = seriesById.get(seriesId);
+  if (!series || issues.length === 0) return { kind: "not-found", coverUrl: null };
+  return {
+    kind: "pick-issue",
+    seriesId,
+    seriesName: series.name ?? "Série inconnue",
+    publisher: series.publisher,
+    issues: sortIssueCandidates(issues),
+  };
+}
+
 /** Résout une issue GCD précise — après un choix dans une liste (pick). */
 export async function resolveGcdIssue(gcdId: number, deps: ResolutionDeps = createDefaultDeps()): Promise<ScanLookupResult> {
   const startedAtMs = Date.now();

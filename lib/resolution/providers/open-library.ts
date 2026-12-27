@@ -11,7 +11,16 @@
  */
 
 import { normalizeFreeTextDate, withoutFillerFirstDay } from "@/lib/books/published-date";
-import { OUTBOUND_USER_AGENT, PROVIDER_REQUEST_TIMEOUT_MILLISECONDS, HTTP_TOO_MANY_REQUESTS, ProviderUnavailableError, unavailableFromResponse } from "@/lib/resolution/types";
+import { APP_LANG } from "@/lib/locale";
+import { normalizeIsbn } from "@/lib/resolution/barcode-router";
+import {
+  OUTBOUND_USER_AGENT,
+  PROVIDER_REQUEST_TIMEOUT_MILLISECONDS,
+  HTTP_TOO_MANY_REQUESTS,
+  ProviderUnavailableError,
+  formatAuthorList,
+  unavailableFromResponse,
+} from "@/lib/resolution/types";
 
 const OPEN_LIBRARY_COVER_ENDPOINT = "https://covers.openlibrary.org/b/isbn";
 const OPEN_LIBRARY_COVER_BY_ID_ENDPOINT = "https://covers.openlibrary.org/b/id";
@@ -42,6 +51,82 @@ const yearOf = (publishDate: string | undefined): string | null => publishDate?.
 
 const coverUrlForId = (coverId: number) => `${OPEN_LIBRARY_COVER_BY_ID_ENDPOINT}/${coverId}-L.jpg`;
 
+/** Les œuvres demandées par recherche catalogue (#383) — mesuré 1,1-2,5 s. */
+export const OPEN_LIBRARY_CATALOG_SEARCH_LIMIT = 10;
+
+/**
+ * Les champs de la recherche catalogue : l'œuvre, et sous `editions` la
+ * MEILLEURE édition pour la langue demandée — OpenLibrary la choisit lui-même
+ * avec `lang=fr` (mesuré : « Seul sur Mars », Bragelonne, pour « The Martian »).
+ */
+const CATALOG_SEARCH_FIELDS = [
+  "key",
+  "title",
+  "author_name",
+  "editions",
+  "editions.key",
+  "editions.title",
+  "editions.isbn",
+  "editions.publisher",
+  "editions.publish_date",
+  "editions.cover_i",
+].join(",");
+
+/** Un livre trouvé par la recherche catalogue — l'ÉDITION, jamais l'œuvre seule. */
+export type OpenLibrarySearchBook = {
+  isbn: string;
+  title: string;
+  authors: string | null;
+  publisher: string | null;
+  publishedDate: string | null;
+  coverUrl: string | null;
+};
+
+type CatalogEditionDoc = {
+  title?: string;
+  isbn?: string[];
+  publisher?: string[];
+  publish_date?: string[];
+  cover_i?: number;
+};
+type CatalogWorkDoc = { title?: string; author_name?: string[]; editions?: { docs?: CatalogEditionDoc[] } };
+
+/** L'ISBN d'une édition : un ISBN-13 valide d'abord, sinon un ISBN-10 converti. */
+const editionIsbn = (isbns: readonly string[] | undefined): string | null => {
+  const valid = (isbns ?? []).map((isbn) => ({ raw: isbn.replace(/[\s-]/g, ""), ean13: normalizeIsbn(isbn) }));
+  return valid.find((isbn) => isbn.ean13 && isbn.raw.length === 13)?.ean13 ?? valid.find((isbn) => isbn.ean13)?.ean13 ?? null;
+};
+
+/**
+ * Parse la recherche catalogue (#383) — exporté pour être testé sur une
+ * réponse réelle. Une œuvre sans édition à ISBN valide est écartée (mesuré :
+ * les vieilles notices numérisées n'en ont pas) ; la couverture est celle de
+ * l'ÉDITION seulement — celle de l'œuvre est souvent l'édition originale
+ * (« The Martian »), elle mentirait sur le livre qu'on ajoute.
+ */
+export function parseOpenLibraryBookSearch(payload: unknown): OpenLibrarySearchBook[] {
+  const docs = (payload as { docs?: CatalogWorkDoc[] } | null)?.docs;
+  if (!Array.isArray(docs)) return [];
+  const books: OpenLibrarySearchBook[] = [];
+  for (const work of docs) {
+    const edition = work.editions?.docs?.[0];
+    const isbn = editionIsbn(edition?.isbn);
+    const title = (edition?.title ?? work.title)?.trim();
+    if (!edition || !isbn || !title) continue;
+    const authors = (work.author_name ?? []).map((name) => name.trim()).filter(Boolean);
+    books.push({
+      isbn,
+      title,
+      authors: authors.length > 0 ? formatAuthorList(authors) : null,
+      publisher: edition.publisher?.[0]?.trim() || null,
+      // Un 1er y est le plus souvent un remplissage (review #362) : il ne vaut que le mois.
+      publishedDate: withoutFillerFirstDay(normalizeFreeTextDate(edition.publish_date?.[0])),
+      coverUrl: edition.cover_i && edition.cover_i > 0 ? coverUrlForId(edition.cover_i) : null,
+    });
+  }
+  return books;
+}
+
 export type OpenLibraryProvider = ReturnType<typeof createOpenLibraryProvider>;
 
 export function createOpenLibraryProvider(fetchImplementation: typeof fetch = fetch) {
@@ -59,6 +144,21 @@ export function createOpenLibraryProvider(fetchImplementation: typeof fetch = fe
   }
 
   return {
+    /**
+     * La recherche catalogue (#383) : titre OU auteur en texte libre — la
+     * pertinence d'OpenLibrary est bonne là où la BnF n'en a pas (l'auteur),
+     * et la langue de l'app (`lang`) y choisit l'édition française quand elle existe.
+     */
+    async searchBooks(query: string): Promise<OpenLibrarySearchBook[]> {
+      const params = new URLSearchParams({
+        q: query,
+        lang: APP_LANG,
+        fields: CATALOG_SEARCH_FIELDS,
+        limit: String(OPEN_LIBRARY_CATALOG_SEARCH_LIMIT),
+      });
+      return parseOpenLibraryBookSearch(await getJson<unknown>(`${OPEN_LIBRARY_API}/search.json?${params.toString()}`));
+    },
+
     /**
      * La date de publication d'une édition par ISBN (#361), ISO partiel, ou
      * null. `publish_date` est en forme libre (« Sep 23, 2015 ») : lue par

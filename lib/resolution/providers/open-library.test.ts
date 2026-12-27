@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { ProviderUnavailableError } from "@/lib/resolution/types";
-import { createOpenLibraryProvider } from "./open-library";
+import { createOpenLibraryProvider, parseOpenLibraryBookSearch } from "./open-library";
 
 /**
  * OpenLibrary : la couverture par ISBN (cran de la cascade, §5.4) et, depuis
@@ -134,5 +135,54 @@ describe("OpenLibrary — la date de l'édition par ISBN (#361)", () => {
     expect(await at(404).findPublishedDateByIsbn("9782809450415")).toBeNull();
     await expect(at(429).findPublishedDateByIsbn("9782809450415")).rejects.toBeInstanceOf(ProviderUnavailableError);
     await expect(at(429).findPublishedDateByIsbn("9782809450415")).rejects.toMatchObject({ status: 429 });
+  });
+});
+
+describe("la recherche catalogue (#383)", () => {
+  it("réponse RÉELLE (28/12/2026) : l'édition française de « The Martian », avec SA couverture ; les œuvres sans ISBN tombent", () => {
+    const payload = JSON.parse(readFileSync(new URL("./fixtures/open-library/search-seul-sur-mars.json", import.meta.url), "utf8"));
+    expect(parseOpenLibraryBookSearch(payload)).toEqual([
+      {
+        isbn: "9782811215729",
+        title: "Seul sur Mars",
+        authors: "Andy Weir",
+        publisher: "BRAGELONNE",
+        publishedDate: "2015-10-16",
+        coverUrl: "https://covers.openlibrary.org/b/id/11950614-L.jpg",
+      },
+    ]);
+  });
+
+  it("l'ISBN-13 valide d'abord, l'ISBN-10 converti sinon ; jamais la couverture de l'ŒUVRE (une autre édition)", () => {
+    const books = parseOpenLibraryBookSearch({
+      docs: [
+        { title: "Œuvre", author_name: ["A"], editions: { docs: [{ title: "Éd. A", isbn: ["2811215727", "9782811215729"] }] } },
+        { title: "Œuvre B", cover_i: 42, editions: { docs: [{ title: "Éd. B", isbn: ["2811215727"] }] } },
+        { title: "Clé fausse", editions: { docs: [{ title: "Éd. C", isbn: ["9782811215720"] }] } },
+        { title: "Sans édition" },
+      ],
+    });
+    expect(books.map((book) => [book.title, book.isbn, book.coverUrl, book.authors])).toEqual([
+      ["Éd. A", "9782811215729", null, "A"],
+      ["Éd. B", "9782811215729", null, null],
+    ]);
+  });
+
+  it("une charge illisible ne rend rien", () => {
+    expect(parseOpenLibraryBookSearch(null)).toEqual([]);
+    expect(parseOpenLibraryBookSearch({ docs: "x" })).toEqual([]);
+  });
+
+  it("demande l'édition dans la langue de l'app, bornée, et lève sur panne", async () => {
+    const urls: string[] = [];
+    const provider = createOpenLibraryProvider((async (url: string | URL) => {
+      urls.push(String(url));
+      return new Response("", { status: 503 });
+    }) as typeof fetch);
+    await expect(provider.searchBooks("seul sur mars")).rejects.toBeInstanceOf(ProviderUnavailableError);
+    const params = new URL(urls[0]).searchParams;
+    expect(params.get("q")).toBe("seul sur mars");
+    expect(params.get("lang")).toBe("fr");
+    expect(params.get("limit")).toBe("10");
   });
 });

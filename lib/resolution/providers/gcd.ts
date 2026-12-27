@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/database.types";
+import { fetchAllRows } from "@/lib/supabase/pagination";
 
 /**
  * Le provider GCD — la table importée chez nous (specs §6) : zéro réseau,
@@ -62,6 +63,13 @@ const toIssue = (row: IssueRow): GcdIssue => ({
 
 const ISSUE_COLUMNS = "gcd_id, barcode, series_id, number, page_count, isbn, title, on_sale_date, key_date";
 
+/**
+ * La fenêtre des fascicules d'une série (#383) : mesuré le 28/12/2026 sur le
+ * dump, 2 487 lignes au plus (variantes comprises), 4 séries au-delà de 1 000 —
+ * trois pages au pire. Au-delà, la liste serait tronquée : le plafond se relève.
+ */
+export const GCD_SERIES_ISSUES_MAX_ROWS = 3000;
+
 export type GcdProvider = ReturnType<typeof createGcdProvider>;
 
 export function createGcdProvider(client = createAdminClient()) {
@@ -92,6 +100,29 @@ export function createGcdProvider(client = createAdminClient()) {
         .limit(500);
       if (error) throw new Error(`GCD findIssuesByPrefix : ${error.message}`);
       return data.map(toIssue);
+    },
+
+    /**
+     * Tous les fascicules d'une série (#383) : la recherche catalogue rend une
+     * série GCD, « quel numéro ? » suit — comme après un préfixe. Paginé (une
+     * série dépasse le plafond PostgREST), trié sur la clé, index
+     * `(series_id, number)`.
+     */
+    async findIssuesBySeries(seriesId: number): Promise<GcdIssue[]> {
+      const rows = await fetchAllRows(
+        async (from, to) => {
+          const { data, error } = await client
+            .from("gcd_issues")
+            .select(ISSUE_COLUMNS)
+            .eq("series_id", seriesId)
+            .order("gcd_id")
+            .range(from, to);
+          if (error) throw new Error(`GCD findIssuesBySeries : ${error.message}`);
+          return data;
+        },
+        { maxRows: GCD_SERIES_ISSUES_MAX_ROWS },
+      );
+      return rows.map(toIssue);
     },
 
     /** Une issue précise — utilisée après un choix dans une liste (pick). */

@@ -534,6 +534,26 @@ describe.runIf(shouldRun)("le référentiel partagé de séries (#291)", () => {
   }, INTEGRATION_TIMEOUT_MS);
 });
 
+describe.runIf(shouldRun)("le cache partagé des résolutions, fermé aux comptes (#383)", () => {
+  it("un compte ne lit plus barcode_cache (les saisies manuelles et leur auteur), ni la RPC du catalogue ; GCD reste ouvert", async () => {
+    const a = await signIn(
+      process.env.ISOLATION_TEST_USER_A_EMAIL as string,
+      process.env.ISOLATION_TEST_USER_A_PASSWORD as string,
+    );
+    // RLS sans policy de lecture : la table répond, mais vide — jamais une ligne.
+    const { data: rows, error: readError } = await a.client.from("barcode_cache").select("barcode, created_by").limit(1);
+    expect(readError).toBeNull();
+    expect(rows).toEqual([]);
+    // La RPC n'est servie qu'au service-role : refusée, pas vide.
+    const { error: rpcError } = await a.client.rpc("search_barcode_cache", { p_query: "one piece" });
+    expect(rpcError?.code).toBe("42501");
+    // Les séries GCD, données publiques, restent cherchables par un compte (security invoker).
+    const { data: series, error: seriesError } = await a.client.rpc("search_gcd_series", { p_query: "batman" }).limit(10);
+    expect(seriesError).toBeNull();
+    expect(series?.length).toBeGreaterThan(0);
+  }, INTEGRATION_TIMEOUT_MS);
+});
+
 describe.runIf(!shouldRun)("cloisonnement inter-utilisateurs (RLS)", () => {
   it.skip("désactivé — INTEGRATION_ISOLATION=1 + identifiants de test requis", () => {});
 });

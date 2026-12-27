@@ -22,7 +22,7 @@ import {
 import { isInInventory } from "@/lib/library/derive-library";
 import { RAW_BARCODE_PATTERN } from "@/lib/resolution/barcode-router";
 import { createCacheProvider } from "@/lib/resolution/providers/cache";
-import type { SeriesExternalRef } from "@/lib/resolution/types";
+import type { MetadataSource, SeriesExternalRef } from "@/lib/resolution/types";
 import { findOrCreateSeriesId } from "@/lib/series/link";
 import type { JournalActionResult } from "@/lib/books/journal-actions";
 import type { BookCategory } from "@/lib/scoring/types";
@@ -58,7 +58,7 @@ export type BookInput = {
   barcodeRaw: string | null;
   barcodeType: "isbn" | "upc" | null;
   isbn: string | null;
-  metadataSource: "gcd" | "bnf" | "google_books" | "metron" | "manual";
+  metadataSource: MetadataSource;
   metadataSourceId: string | null;
   /** La série chez la source (#290) — la colle du référentiel partagé (§4.17). Absente = inconnue. */
   seriesRef?: SeriesExternalRef | null;

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { createBnfProvider, floorsBySeriesId, parseBnfResponse, parseBnfSearchPage, publicationDateFromCodedData } from "./bnf";
+import { createBnfProvider, floorsBySeriesId, parseBnfBookSearch, parseBnfResponse, parseBnfSearchPage, publicationDateFromCodedData } from "./bnf";
 
 /**
  * Des notices RÉELLES (capturées le 13/09/2026 en `unimarcXchange`), jamais
@@ -260,5 +260,57 @@ describe("la date dans parseBnfResponse — le repli 214/210 $d (review #358)", 
   it("une zone 100 qui ÉCARTE sa date (périodique) n'est pas contournée par le 214", () => {
     const fields = zone("100", "a", "20230302a2001    m  y0frey50      ba") + zone("214", "d", "2001");
     expect(parseBnfResponse(notice(fields))?.publishedDate).toBeNull();
+  });
+});
+
+describe("la recherche catalogue par titre (#383)", () => {
+  // Réponse RÉELLE capturée le 28/12/2026 : `bib.title all "seul sur mars" and
+  // bib.doctype any "a"`, 18 notices dont 12 imprimés anciens sans ISBN.
+  const searchFixture = readFileSync(new URL("./fixtures/bnf/search-seul-sur-mars.xml", import.meta.url), "utf8");
+
+  it("garde les seules notices à ISBN valide, dans l'ordre de la BnF, avec leur EAN-13", () => {
+    const books = parseBnfBookSearch(searchFixture);
+    expect(books.map((book) => [book.isbn, book.title, book.publishedDate])).toEqual([
+      ["9791023511604", "Seul sur Mars ?", "2019"],
+      ["9782408020514", "Oups, j'ai raté la fusée !", "2022"],
+      ["9782408039752", "58 minutes pour survivre", "2022"],
+      ["9791028132118", "Seul sur Mars", "2026"],
+      ["9782352947943", "Seul sur Mars", "2014"],
+      ["9791028104023", "Seul sur Mars", "2017"],
+    ]);
+  });
+
+  it("chaque notice est lue SEULE : la série et les auteurs d'une notice ne débordent pas sur la suivante", () => {
+    const [agee, oups, tome2, , weir] = parseBnfBookSearch(searchFixture);
+    expect(agee).toMatchObject({ authors: "Jon Agee", seriesName: null, publisher: "Seuil jeunesse" });
+    expect(oups).toMatchObject({ seriesName: "(Presque) seul sur Mars", bnfSeriesId: "46967902" });
+    expect(tome2).toMatchObject({ seriesName: "(Presque) seul sur Mars", issueNumber: "2" });
+    expect(weir).toMatchObject({ authors: "Andy Weir", pageCount: 403, seriesName: null });
+  });
+
+  it("une réponse vide ne rend rien", () => {
+    expect(parseBnfBookSearch(EMPTY_RESPONSE)).toEqual([]);
+  });
+
+  it("la frappe ne peut pas sortir du terme CQL : guillemets, échappement, jokers et ancres tombent", async () => {
+    const urls: string[] = [];
+    const provider = createBnfProvider((async (url: string | URL) => {
+      urls.push(String(url));
+      return new Response(EMPTY_RESPONSE, { status: 200 });
+    }) as typeof fetch);
+    await provider.searchBooksByTitle('a" or bib.anywhere all "x\\ *?^');
+    const query = decodeURIComponent(new URL(urls[0]).searchParams.get("query") ?? "");
+    expect(query).toBe('bib.title all "a or bib.anywhere all x" and bib.doctype any "a"');
+  });
+
+  it("un terme vidé par l'échappement n'interroge pas la BnF", async () => {
+    const fetchSpy = vi.fn();
+    expect(await createBnfProvider(fetchSpy as unknown as typeof fetch).searchBooksByTitle('"*?^')).toEqual([]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("panne ≠ absence : un 503 lève une indisponibilité, pas une liste vide", async () => {
+    const provider = createBnfProvider((async () => new Response("", { status: 503 })) as typeof fetch);
+    await expect(provider.searchBooksByTitle("seul sur mars")).rejects.toThrow(/BnF/);
   });
 });
