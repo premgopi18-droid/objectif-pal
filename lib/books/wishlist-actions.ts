@@ -14,6 +14,7 @@ import {
 import { GENERIC_ERROR_MESSAGE } from "@/lib/books/errors";
 import type { JournalActionResult } from "@/lib/books/journal-actions";
 import { isInInventory } from "@/lib/library/derive-library";
+import { appCurrentMonth } from "@/lib/dates";
 import { getSessionOrError } from "@/lib/supabase/server";
 import { SHEET_WISH_ORIGINS, WISHLIST_COPY, type SheetWishOrigin } from "@/lib/wishlist/copy";
 
@@ -34,6 +35,9 @@ export async function recordWish(input: BookInput, wishedAt: string, origin: She
   if (invalid) return { ok: false, error: invalid };
   const date = validateDate(wishedAt);
   if (!date) return { ok: false, error: "Date invalide." };
+  // Pas de repérage dans un mois clos (#384, tranché par Prem le 27/12/2026) : le mois
+  // de l'app (Europe/Paris) fait foi, la feuille ne propose déjà rien d'avant le 1ᵉʳ.
+  if (date < `${appCurrentMonth()}-01`) return { ok: false, error: WISHLIST_COPY.wishedAtOutOfMonth };
   // L'origine vient du client : seules celles des portes livrées entrent ici. Limite
   // assumée (review #394, N2) : la RLS laisse un compte écrire ses propres envies par
   // PostgREST, `origin` compris — sans enjeu tant que « J'ai résisté » reste hors de

@@ -17,6 +17,7 @@ export const WISHLIST_COPY = {
   alreadyOwned: "Ce livre est déjà dans ta bibliothèque — pas besoin d'en avoir envie.",
   alreadyWished: "Ce livre est déjà sur ta liste d'envies.",
   noLongerListed: "Cette envie n'est plus sur ta liste.",
+  wishedAtOutOfMonth: "Une envie se note dans le mois en cours — « J'ai résisté » ne réécrit pas un mois clos.",
   saved: "♡ Noté sur ta liste d'envies.",
   dropped: "Retirée de ta liste.",
   undo: "Annuler",

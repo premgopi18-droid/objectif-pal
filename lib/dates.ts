@@ -106,6 +106,15 @@ export function appDateOfTimestamp(timestamp: string | null): string | null {
 }
 
 /**
+ * Le MOIS courant (`YYYY-MM`) dans le fuseau de l'app — la référence du
+ * SERVEUR, qui tourne en UTC : le 1ᵉʳ janvier à 0 h 30 à Paris (23 h 30 UTC le
+ * 31 décembre), c'est déjà janvier.
+ */
+export function appCurrentMonth(now: Date = new Date()): string {
+  return (appDateOfTimestamp(now.toISOString()) ?? now.toISOString()).slice(0, 7);
+}
+
+/**
  * Le nombre de JOURS entre deux dates calendaires `YYYY-MM-DD` (`to − from`,
  * signé). On reconstruit les deux dates en UTC — même fuseau des deux côtés,
  * donc aucun décalage possible — et on divise par la durée d'un jour : pas

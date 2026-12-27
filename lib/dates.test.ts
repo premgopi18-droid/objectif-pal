@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addMonths,
+  appCurrentMonth,
   appDateOfTimestamp,
   daysBetween,
   formatDateFrench,
@@ -116,6 +117,13 @@ describe("localToday et localCurrentMonth — la date LOCALE de l'appareil", () 
     vi.setSystemTime(new Date(2026, 11, 31, 23, 0));
     expect(localToday()).toBe("2026-12-31");
     expect(localCurrentMonth()).toBe("2026-12");
+  });
+});
+
+describe("appCurrentMonth — le mois du serveur dans le fuseau de l'app", () => {
+  it("le 1ᵉʳ janvier à 0 h 30 à Paris est janvier, même si l'UTC dit encore décembre", () => {
+    expect(appCurrentMonth(new Date("2026-12-31T23:30:00Z"))).toBe("2027-01");
+    expect(appCurrentMonth(new Date("2026-12-31T22:30:00Z"))).toBe("2026-12");
   });
 });
 

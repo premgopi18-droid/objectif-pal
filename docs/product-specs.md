@@ -1766,10 +1766,12 @@ arbitrages d'origine sont au §12.
 - **S1 → lot 3 bis (#393)** : le scan d'un livre noté en envie sans code crée une seconde fiche. Le
   rapprochement proposera la fusion, jamais en silence. D'ici là, la résistance est aussi gonflée : l'envie est
   sur la fiche A, l'achat sur la fiche B, et le livre compte comme « résisté » le même mois (review #395, N5).
-- **Point ouvert : une envie datée dans un mois clos** (review #395, N4). « Repéré le » accepte toute date passée :
-  une envie notée aujourd'hui avec une date d'octobre ajoute une résistance au bilan d'octobre, déjà clos. Le §12
-  l'interdit pour l'import. À trancher pour la saisie : borner la date au mois courant, ou l'accepter comme on
-  accepte une lecture rétroactive.
+- **Une envie ne se date pas dans un mois clos** (review #395 N4, tranché par Prem le 27/12/2026). « Repéré le »
+  est borné au **mois courant** : du 1ᵉʳ à aujourd'hui.
+  - La feuille borne la sélection (`dateFromCurrentMonth`, `dateFloorOf`) et bloque le CTA d'une date tapée à la
+    main, en disant pourquoi.
+  - `recordWish` refuse côté serveur, avec le mois de l'app (Europe/Paris, `appCurrentMonth`) comme référence.
+  - « J'ai résisté » ne réécrit donc jamais un mois clos, comme l'import (§12).
 - « Je le veux » sur une sortie (`origin = release`, S2 encore ouvert) attend le calendrier.
 - L'import Goodreads attend son lot.
 

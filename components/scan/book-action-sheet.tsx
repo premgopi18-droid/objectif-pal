@@ -7,7 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { displayableIssueNumber, formatBookSubtitle } from "@/lib/books/format";
 import { localToday } from "@/lib/dates";
-import { ctaLabel, defaultDateUnknown, submittedDate, SHEET_INTENT_ORDER, SHEET_INTENTS, type SheetIntent } from "./sheet-intents";
+import { WISHLIST_COPY } from "@/lib/wishlist/copy";
+import {
+  ctaLabel,
+  dateFloorOf,
+  defaultDateUnknown,
+  submittedDate,
+  SHEET_INTENT_ORDER,
+  SHEET_INTENTS,
+  type SheetIntent,
+} from "./sheet-intents";
 import type { BookInput } from "@/lib/books/actions";
 import type { ResolvedBook } from "@/lib/resolution/types";
 import type { BookCategory } from "@/lib/scoring/types";
@@ -99,6 +108,9 @@ export function BookActionSheet({
   // (avec le message de la ligne réservée) : pour l'étagère d'avant, un champ
   // vide vaut « date inconnue » — soumis nul, comme la case (review #166).
   const dateMissing = !date && !config.dateOptional;
+  // L'envie ne se date pas dans un mois clos (#384) : le plancher borne la sélection, le CTA bloque une saisie tapée.
+  const dateFloor = dateFloorOf(intent, localToday());
+  const dateTooEarly = dateFloor !== null && date !== "" && date < dateFloor;
 
   const buildInput = (): BookInput => ({
     title,
@@ -188,6 +200,7 @@ export function BookActionSheet({
             value={date}
             // Pas de date future : on borne la SÉLECTION côté client (le fuseau local, pas UTC).
             max={localToday()}
+            min={dateFloor ?? undefined}
             disabled={config.dateOptional && dateUnknown}
             onChange={(event) => setDate(event.target.value)}
             className="rounded-xl border border-line bg-card2 px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan disabled:opacity-40"
@@ -210,7 +223,9 @@ export function BookActionSheet({
             Je ne sais plus quand
           </label>
         ) : (
-          <p className={`text-sm text-amber ${dateMissing ? "" : "invisible"}`}>Il faut une date pour ce geste.</p>
+          <p className={`text-sm text-amber ${dateMissing || dateTooEarly ? "" : "invisible"}`}>
+            {dateTooEarly ? WISHLIST_COPY.wishedAtOutOfMonth : "Il faut une date pour ce geste."}
+          </p>
         )}
       </div>
 
@@ -266,7 +281,7 @@ export function BookActionSheet({
           type="button"
           variant="grad"
           block
-          disabled={isSubmitting || !title.trim() || dateMissing}
+          disabled={isSubmitting || !title.trim() || dateMissing || dateTooEarly}
           onClick={submit}
         >
           {ctaLabel(intent, isRereadingPrompt)}
