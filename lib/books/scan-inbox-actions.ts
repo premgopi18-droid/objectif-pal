@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getSessionOrError } from "@/lib/supabase/server";
 import { isValidIsoDate } from "@/lib/dates";
 import { GENERIC_ERROR_MESSAGE } from "@/lib/books/errors";
-import { canonicalBarcode } from "@/lib/resolution/barcode-router";
+import { canonicalBarcode, RAW_BARCODE_PATTERN } from "@/lib/resolution/barcode-router";
 import {
   recordOwnership,
   recordOwnedPastReading,
@@ -93,6 +93,11 @@ export async function addToScanInbox(
     }
   }
 
+  // Le code brut du scan, et rien d'autre (review #398, N2) : la normalisation
+  // ne doit pas faire d'une saisie forgée un code vide ou tronqué.
+  if (capture.barcodeRaw !== null && !RAW_BARCODE_PATTERN.test(capture.barcodeRaw)) {
+    return { ok: false, error: "Le code-barres est invalide." };
+  }
   // La forme stockée du code (#397) : la dédup de la boîte et l'écriture voient la même.
   const barcodeRaw = capture.barcodeRaw === null ? null : canonicalBarcode(capture.barcodeRaw);
   if (barcodeRaw !== null) {

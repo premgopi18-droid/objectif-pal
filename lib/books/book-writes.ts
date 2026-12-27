@@ -195,7 +195,7 @@ export async function adoptScannedCode(
   bookId: string,
   submitted: BookInput & { barcodeRaw: string },
 ): Promise<{ ok: true } | { ok: false; reason: AdoptCodeFailure }> {
-  const input = { ...submitted, barcodeRaw: canonicalBarcode(submitted.barcodeRaw) };
+  const input = withCanonicalBarcode(submitted);
   const [lookup, holderLookup] = await Promise.all([
     supabase
       .from("books")

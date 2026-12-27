@@ -1,4 +1,4 @@
-import { canonicalBarcode, EAN13_LENGTH } from "@/lib/resolution/barcode-router";
+import { classifyScannedCode, EAN13_LENGTH } from "@/lib/resolution/barcode-router";
 import { isHouseCoverPhotoUrl } from "@/lib/books/cover-photo";
 import { isKnownCoverImageUrl } from "@/lib/books/cover-repair";
 import type { CacheEntry } from "@/lib/resolution/types";
@@ -25,10 +25,19 @@ import type { BookInput } from "@/lib/books/actions";
  */
 export function manualEntryToCacheEntry(input: BookInput, createdBy: string): CacheEntry | null {
   if (input.metadataSource !== "manual" || !input.barcodeRaw) return null;
-  // Un UPC sous la forme du routeur (#397) : c'est sous elle que la cascade sonde
-  // le cache — le code brut du scanner (zéro de tête) n'y serait jamais relu.
-  const barcode =
-    input.barcodeType === "isbn" ? (input.isbn ?? input.barcodeRaw.slice(0, EAN13_LENGTH)) : canonicalBarcode(input.barcodeRaw);
+  let barcode: string;
+  if (input.barcodeType === "isbn") {
+    barcode = input.isbn ?? input.barcodeRaw.slice(0, EAN13_LENGTH);
+  } else {
+    // Un UPC sous la forme du routeur (#397) : c'est sous elle que la cascade
+    // sonde le cache — le code brut du scanner (zéro de tête) n'y serait jamais
+    // relu. Et SANS supplément, jamais (review #398) : les 12 chiffres désignent
+    // la SÉRIE (§5.1) — dans le cache commun, ils répondraient ce numéro-là pour
+    // tous les autres, au scan de tout le monde.
+    const code = classifyScannedCode(input.barcodeRaw);
+    if (code.type !== "upc" || code.supplement === null) return null;
+    barcode = code.raw;
+  }
   // isKnownCoverImageUrl exclut déjà l'hôte Supabase (pas dans l'allowlist) —
   // le test isHouseCoverPhotoUrl reste en ceinture-bretelles explicite : la
   // règle « jamais de photo maison dans le cache commun » ne doit pas dépendre

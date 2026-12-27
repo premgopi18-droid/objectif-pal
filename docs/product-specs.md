@@ -1840,13 +1840,23 @@ ce que c'est.**
 avec **un zéro de tête** (`0761941341743` pour `761941341743`). Le routeur (`classifyScannedCode`) le retire, et
 tout ce qui lit un code le lit sous cette forme : la bibliothèque au scan, le cache de résolutions, GCD, le pool de
 couvertures.
+- **Le zéro ne tombe qu'aux longueurs de zxing** : 13, 15 ou 18 chiffres (l'EAN-13, nu ou suivi d'un supplément de 2
+  ou 5). Un UPC-A imprimé peut lui-même commencer par 0 (Titan, Zenescope, Topps : 4 728 fascicules à 17 chiffres en
+  0 chez GCD). Sa forme a 12, 14 ou 17 chiffres et n'est jamais touchée. La règle est donc **idempotente**
+  (review #398, I1).
 - **Toute écriture d'un code passe par `canonicalBarcode`**, côté serveur : la fiche (`findOrCreateBook`, et
-  `adoptScannedCode` pour une envie rapprochée), la boîte de finition, le cache d'une saisie manuelle. Le client
-  envoie le code tel que le scanner l'a lu, il n'est pas une autorité.
+  `adoptScannedCode` pour une envie rapprochée), la boîte de finition, le cache d'une saisie manuelle. Le serveur
+  reçoit tantôt le code brut du scanner, tantôt une forme déjà canonique (le code stocké d'un livre rescanné, celui
+  de GCD, celui de la boîte de finition). C'est pourquoi l'idempotence compte.
+- **Un UPC sans supplément n'entre pas dans le cache commun** par une saisie manuelle : ses 12 chiffres désignent la
+  série, pas le numéro. Ils répondraient ce numéro-là pour tous les autres, au scan de tout le monde. C'est la même
+  raison qui fait que `resolveGcdIssue` cache sous le code de GCD et jamais sous le préfixe : 3 794 des 5 738 codes
+  GCD à 13 chiffres en 0 sont partagés par plusieurs numéros (mesuré le 28/12/2026).
 - Avant #397, les écritures stockaient le code brut. Le même fascicule vivait sous deux codes, « déjà dans ta
   bibliothèque » ratait les BD VO, et le pool de couvertures était coupé en deux. La migration
-  `20261228140000_canonical_upc_barcodes` a réécrit les fiches, la boîte et le cache (29 fiches, aucune jumelle,
-  mesuré en prod). Elle échoue plutôt que de deviner si une jumelle apparaît.
+  `20261228140000_canonical_upc_barcodes` a réécrit les fiches et la boîte (29 fiches, aucune jumelle, mesuré en
+  prod). Elle échoue plutôt que de deviner si une jumelle apparaît. Les 2 entrées du cache à zéro de tête (saisies
+  manuelles sans supplément) restent mortes, pour la raison ci-dessus.
 - Les contributions au pool (`cover_contributions`) lient leur code au chemin du fichier. Le script
   `covers:canonical-barcodes` copie le fichier sous le code canonique, puis réécrit la ligne. L'ancien fichier
   reste, car les fiches qui l'ont adopté pointent dessus.

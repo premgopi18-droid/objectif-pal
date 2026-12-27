@@ -87,6 +87,17 @@ describe("canonicalBarcode — la forme stockée d'un code (#397)", () => {
     expect(canonicalBarcode(canonicalBarcode("0761941341743"))).toBe("761941341743");
   });
 
+  it("un UPC-A imprimé qui commence lui-même par 0 n'est jamais tronqué au second passage (review #398, I1)", () => {
+    // Titan, Zenescope, Topps… : 4 728 fascicules à 17 chiffres en 0 dans GCD.
+    expect(canonicalBarcode("007447016502600111")).toBe("07447016502600111");
+    expect(canonicalBarcode("07447016502600111")).toBe("07447016502600111");
+    expect(canonicalBarcode("0074470165026")).toBe("074470165026");
+    expect(canonicalBarcode("074470165026")).toBe("074470165026");
+    // Supplément de 2 chiffres : zxing rend 15 chiffres, la forme imprimée en a 14.
+    expect(canonicalBarcode("007447016502612")).toBe("07447016502612");
+    expect(canonicalBarcode("07447016502612")).toBe("07447016502612");
+  });
+
   it("ne touche ni à un ISBN (supplément prix compris) ni à un EAN qui ne commence pas par 0", () => {
     expect(canonicalBarcode("978043942089151095")).toBe("978043942089151095");
     expect(canonicalBarcode("9782205050172")).toBe("9782205050172");

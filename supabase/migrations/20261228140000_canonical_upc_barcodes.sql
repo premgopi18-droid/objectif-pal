@@ -7,16 +7,25 @@
 -- bibliothèque » ratait les BD VO. Le code écrit désormais la forme du routeur ;
 -- cette migration réécrit l'existant.
 --
--- La règle du routeur, en SQL : 13 chiffres ou plus commençant par 0 (un ISBN,
--- 978/979, n'en commence jamais par là) → le premier chiffre tombe. Le motif
--- `'^0[0-9]{12,}$'` est répété dans chaque instruction : une fonction temporaire
--- dépendrait de la session du runner de migrations. Mesuré en prod le
--- 27/12/2026 : longueurs 13 et 18 seulement — 29 fiches, 14 lignes de boîte
--- (toutes supprimées), 2 entrées du cache partagé, 0 jumelle nulle part.
+-- La règle du routeur, en SQL : un code aux longueurs de zxing (13, 15 ou 18
+-- chiffres : l'EAN-13, nu ou suivi d'un supplément de 2 ou 5) qui commence par 0
+-- perd ce zéro. Une forme imprimée peut elle-même commencer par 0 (12, 14 ou 17
+-- chiffres) : elle n'est jamais touchée (review #398, M1). Le motif est répété
+-- dans chaque instruction : une fonction temporaire dépendrait de la session du
+-- runner de migrations.
 --
--- `cover_contributions` n'est PAS ici : sa contrainte lie le code au chemin du
--- fichier (`…/covers/shared/{barcode}/…`), la copie Storage se fait par le
--- script `covers:canonical-barcodes` (même PR).
+-- Mesuré en prod le 27/12/2026 : longueurs 13 et 18 seulement — 29 fiches, 14
+-- lignes de boîte (toutes supprimées), 0 jumelle.
+--
+-- Pas ici :
+--  - `barcode_cache` : ses 2 entrées à zéro de tête sont des saisies manuelles
+--    SANS supplément. Rendues canoniques, leurs 12 chiffres désigneraient la
+--    série (§5.1) et répondraient ce numéro-là pour tous les autres, au scan de
+--    tout le monde. Elles restent mortes (jamais relues), et le cache d'une
+--    saisie manuelle ne garde plus d'UPC sans supplément (review #398) ;
+--  - `cover_contributions` : sa contrainte lie le code au chemin du fichier
+--    (`…/covers/shared/{barcode}/…`), la copie Storage se fait par le script
+--    `covers:canonical-barcodes` (même PR).
 --
 -- Une jumelle (la forme imprimée déjà présente pour le même compte, supprimées
 -- comprises : l'index unique les couvre) FAIT ÉCHOUER la migration plutôt que de
@@ -26,17 +35,10 @@ do $$
 begin
   if exists (
     select 1 from books b
-    where b.barcode_raw ~ '^0[0-9]{12,}$'
+    where b.barcode_raw ~ '^0([0-9]{12}|[0-9]{14}|[0-9]{17})$'
       and exists (select 1 from books t where t.user_id = b.user_id and t.barcode_raw = substr(b.barcode_raw, 2))
   ) then
     raise exception 'books : un livre existe déjà sous la forme imprimée du code — fusion manuelle requise (#397)';
-  end if;
-  if exists (
-    select 1 from barcode_cache c
-    where c.barcode ~ '^0[0-9]{12,}$'
-      and exists (select 1 from barcode_cache t where t.barcode = substr(c.barcode, 2))
-  ) then
-    raise exception 'barcode_cache : une entrée existe déjà sous la forme imprimée du code (#397)';
   end if;
 end;
 $$;
@@ -45,15 +47,9 @@ $$;
 update books
 set barcode_raw = substr(barcode_raw, 2),
     barcode_prefix = left(substr(barcode_raw, 2), 12)
-where barcode_raw ~ '^0[0-9]{12,}$';
+where barcode_raw ~ '^0([0-9]{12}|[0-9]{14}|[0-9]{17})$';
 
 -- La boîte de finition n'a pas d'index unique sur le code : rien à garder.
 update scan_inbox
 set barcode_raw = substr(barcode_raw, 2)
-where barcode_raw ~ '^0[0-9]{12,}$';
-
--- Le cache partagé : la cascade le sonde sous la forme du routeur, ces entrées
--- (des saisies manuelles) n'étaient jamais relues.
-update barcode_cache
-set barcode = substr(barcode, 2)
-where barcode ~ '^0[0-9]{12,}$';
+where barcode_raw ~ '^0([0-9]{12}|[0-9]{14}|[0-9]{17})$';
