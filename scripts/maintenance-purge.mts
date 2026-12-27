@@ -30,6 +30,7 @@
  */
 
 import { COVERS_BUCKET, coverStoragePathFromUrl } from "@/lib/books/cover-photo";
+import { fetchAllRowsByKey, type PageResponse } from "@/lib/supabase/pagination";
 import { createAdminClientFromEnv, isDryRun } from "./lib/env.mjs";
 import { isOrphan } from "./maintenance-verdict.mjs";
 
@@ -39,34 +40,67 @@ const { url, admin } = createAdminClientFromEnv();
 const SAFETY_AGE_DAYS = 7;
 const MISSES_RETENTION_DAYS = 90;
 const PAGE = 100;
-const ROWS_PER_PAGE = 1000;
 
 // ── 1. Les chemins RÉFÉRENCÉS — books (soft-supprimés compris), inbox en
 //       attente, contributions vivantes du pool (#278).
 const referenced = new Set<string>();
-type CoverRow = { cover_url: string | null };
-type CoverPage = PromiseLike<{ data: CoverRow[] | null; error: { message: string } | null }>;
-const sources: { table: string; page: (from: number, to: number) => CoverPage }[] = [
-  { table: "books", page: (from, to) => admin.from("books").select("cover_url").not("cover_url", "is", null).range(from, to) },
+// Lues PAR CLÉ (`id`, review 2 de #379) : une pagination par offset saute une
+// ligne quand une autre sort de l'ensemble entre deux pages (un compte supprimé
+// en cascade pendant la purge) — ici, un chemin référencé manqué, c'est une
+// couverture vivante supprimée du bucket, sans retour possible.
+//
+// L'ORDRE des sources compte : la boîte de finition AVANT les livres. Finaliser
+// un élément crée le livre (qui reprend sa photo) PUIS passe l'élément à
+// `completed` : lue dans cet ordre, la photo est vue au moins une fois — dans
+// l'ordre inverse, une finalisation entre les deux lectures la rendait
+// invisible des deux, donc purgeable.
+type CoverRow = { id: string; cover_url: string | null };
+const sources: { table: string; page: (afterId: string | null, pageSize: number) => PageResponse<CoverRow> }[] = [
   {
     table: "scan_inbox",
-    page: (from, to) => admin.from("scan_inbox").select("cover_url").not("cover_url", "is", null).eq("status", "pending").is("deleted_at", null).range(from, to),
+    page: (afterId, pageSize) => {
+      const query = admin
+        .from("scan_inbox")
+        .select("id, cover_url")
+        .not("cover_url", "is", null)
+        .eq("status", "pending")
+        .is("deleted_at", null)
+        .order("id", { ascending: true })
+        .limit(pageSize);
+      return afterId === null ? query : query.gt("id", afterId);
+    },
+  },
+  {
+    // Soft-supprimés COMPRIS : leur couverture reste référencée (restauration).
+    table: "books",
+    page: (afterId, pageSize) => {
+      const query = admin.from("books").select("id, cover_url").not("cover_url", "is", null).order("id", { ascending: true }).limit(pageSize);
+      return afterId === null ? query : query.gt("id", afterId);
+    },
   },
   {
     table: "cover_contributions",
-    page: (from, to) => admin.from("cover_contributions").select("cover_url").not("cover_url", "is", null).is("deleted_at", null).range(from, to),
+    page: (afterId, pageSize) => {
+      const query = admin
+        .from("cover_contributions")
+        .select("id, cover_url")
+        .not("cover_url", "is", null)
+        .is("deleted_at", null)
+        .order("id", { ascending: true })
+        .limit(pageSize);
+      return afterId === null ? query : query.gt("id", afterId);
+    },
   },
 ];
 
+// Une page en erreur arrête tout — jamais une liste de référencés incomplète,
+// qui ferait purger du vivant.
 for (const source of sources) {
-  for (let from = 0; ; from += ROWS_PER_PAGE) {
-    const { data, error } = await source.page(from, from + ROWS_PER_PAGE - 1);
-    if (error) throw new Error(`${source.table} : ${error.message}`);
-    for (const row of data ?? []) {
-      const path = coverStoragePathFromUrl(row.cover_url, url);
-      if (path) referenced.add(path);
-    }
-    if (!data || data.length < ROWS_PER_PAGE) break;
+  const { data, error } = await fetchAllRowsByKey(source.page, (row) => row.id);
+  if (error) throw new Error(`${source.table} : ${error.message}`);
+  for (const row of data) {
+    const path = coverStoragePathFromUrl(row.cover_url, url);
+    if (path) referenced.add(path);
   }
 }
 console.log(`${referenced.size} objets référencés`);

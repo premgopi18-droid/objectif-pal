@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  JOURNAL_MAX_DEPTH,
   JOURNAL_PAGE_SIZE,
   NO_JOURNAL_FILTERS,
   hasActiveJournalFilters,
@@ -43,7 +44,7 @@ describe("parseJournalDepth", () => {
   it("défaut = une page ; « Charger plus » = multiples ; forgé = borné", () => {
     expect(parseJournalDepth({})).toBe(JOURNAL_PAGE_SIZE);
     expect(parseJournalDepth({ n: "100" })).toBe(100);
-    expect(parseJournalDepth({ n: "999999" })).toBe(1000);
+    expect(parseJournalDepth({ n: "999999" })).toBe(JOURNAL_MAX_DEPTH);
     expect(parseJournalDepth({ n: "-5" })).toBe(JOURNAL_PAGE_SIZE);
     expect(parseJournalDepth({ n: "abc" })).toBe(JOURNAL_PAGE_SIZE);
   });

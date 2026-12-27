@@ -42,7 +42,7 @@ jobs:
       - run: node scripts/check-bundle-budget.mjs
 
   contrat-prod:
-    name: Contrats prod (#60 + cloisonnement RLS)
+    name: Contrats prod (#60 + cloisonnement RLS + plafond PostgREST)
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     steps:
@@ -59,7 +59,10 @@ jobs:
       # (jamais un humain) s'écrivent et se lisent l'un l'autre — tout ce que
       # B obtient de A doit être vide. Une régression de policy devient une
       # notification, pas une fuite silencieuse.
-      - run: npx vitest run lib/auth/isolation.integration.test.ts
+      # Et le plafond PostgREST RÉEL (#377) : la pagination tient la fin d'une
+      # liste pour acquise sous POSTGREST_MAX_ROWS — une prod plafonnée plus bas
+      # tronquerait toutes les listes en silence. Mêmes comptes de test.
+      - run: npx vitest run lib/auth/isolation.integration.test.ts lib/supabase/max-rows.integration.test.ts
         env:
           INTEGRATION_ISOLATION: "1"
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
