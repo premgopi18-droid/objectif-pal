@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proto — la rétrospective de l'année 2026</title>
+<style>
+  /* ── Tokens « nuit du plateau » (globals.css, design-specs §2) ─────────── */
+  :root {
+    --bg0: #120826; --bg1: #1b0f38; --card: #221345; --card2: #2b1a55;
+    --line: rgba(255,255,255,.08);
+    --ink: #f4effc; --ink2: #b3a5d6; --ink3: #9083bc;
+    --magenta: #f32fb6; --violet: #8c5cf6; --cyan: #2bd7f0;
+    --green: #3be596; --amber: #ffb63b; --red: #ff5470;
+    --grad: linear-gradient(100deg, #f32fb6, #8c5cf6 45%, #2bd7f0 75%, #3be596);
+    --page: #0a0614; /* le sol du proto, plus profond que l'app, pour détacher les cadrans */
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  body {
+    background: var(--page); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: 32px 20px 64px; min-height: 100vh;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  code { font-size: .86em; color: var(--ink2); background: rgba(255,255,255,.05); padding: 1px 5px; border-radius: 5px; }
+
+  /* ── Chrome du proto (autour des téléphones) ──────────────────────────── */
+  .intro { max-width: 900px; margin: 0 auto 40px; }
+  .intro h1 { font-size: 1.35rem; font-weight: 800; letter-spacing: -.01em; }
+  .intro p { margin-top: 10px; font-size: .92rem; line-height: 1.55; color: var(--ink2); max-width: 66ch; }
+  .intro p b { color: var(--ink); font-weight: 700; }
+  .intro .hint { color: var(--ink3); font-size: .84rem; margin-top: 6px; }
+
+  .protos { display: flex; flex-wrap: wrap; gap: 40px 32px; justify-content: center; max-width: 1400px; margin: 0 auto; }
+  .proto { width: 390px; max-width: 100%; }
+  .proto > .tag {
+    display: inline-block; font-size: .7rem; font-weight: 700; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--cyan);
+    border: 1px solid color-mix(in srgb, var(--cyan) 35%, transparent);
+    background: color-mix(in srgb, var(--cyan) 10%, transparent);
+    padding: 3px 10px; border-radius: 999px; margin-bottom: 8px;
+  }
+  .proto > .tag.reco { color: var(--green); border-color: color-mix(in srgb, var(--green) 35%, transparent); background: color-mix(in srgb, var(--green) 10%, transparent); }
+  .proto > .tag.edge { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 35%, transparent); background: color-mix(in srgb, var(--amber) 10%, transparent); }
+  .proto > h2 { font-size: 1.02rem; font-weight: 700; margin-bottom: 6px; text-wrap: balance; }
+  .proto > .note { font-size: .84rem; line-height: 1.5; color: var(--ink3); margin-bottom: 8px; min-height: 7.6em; }
+  .proto > .note b { color: var(--ink2); font-weight: 600; }
+  .replay {
+    font-size: .8rem; color: var(--ink3); text-decoration: underline; text-underline-offset: 2px;
+    margin-bottom: 10px; display: inline-block; cursor: pointer;
+  }
+  .replay:hover { color: var(--ink2); }
+  /* Les commandes de SIMULATION du proto (pas de l'app) : pointillés, pour ne pas les confondre avec l'UI */
+  .sim { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; }
+  .sim .lbl { font-size: .72rem; color: var(--ink3); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; margin-right: 2px; }
+  .sim button {
+    font-size: .76rem; font-weight: 700; padding: 5px 11px; border-radius: 999px;
+    border: 1px dashed rgba(255,255,255,.25); color: var(--ink2);
+  }
+  .sim button.on { border-style: solid; border-color: var(--cyan); color: var(--ink); background: color-mix(in srgb, var(--cyan) 14%, transparent); }
+  .flash { animation: flash 1.2s ease-out; }
+  @keyframes flash { 0% { box-shadow: 0 0 0 3px var(--cyan), 0 18px 48px rgba(0,0,0,.55); } 100% { box-shadow: 0 0 0 0 transparent, 0 18px 48px rgba(0,0,0,.55); } }
+
+  /* ── Le cadran ────────────────────────────────────────────────────────── */
+  .phone {
+    position: relative; height: 730px; border-radius: 28px; overflow: hidden;
+    background: linear-gradient(175deg, var(--bg1), var(--bg0) 38%);
+    border: 1px solid rgba(255,255,255,.12);
+    box-shadow: 0 18px 48px rgba(0,0,0,.55);
+  }
+  .screen { position: absolute; inset: 0; overflow-y: auto; padding: 18px 16px 100px; scrollbar-width: none; }
+  .screen::-webkit-scrollbar { display: none; }
+
+  .apptitle { font-size: 1.5rem; font-weight: 800; letter-spacing: -.01em; }
+  .seg { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px; margin-top: 14px; }
+  .seg button { flex: 1; padding: 7px 0; border-radius: 999px; font-size: .82rem; font-weight: 700; color: var(--ink3); }
+  .seg button.on { background: var(--grad); color: var(--bg0); }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 14px 15px; }
+  .seclabel { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--ink3); margin: 18px 0 8px; }
+  .monthnav { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
+  .monthnav .arrow { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink2); display: grid; place-items: center; font-size: 1.1rem; }
+  .monthnav .arrow.off { opacity: .3; }
+  .monthnav h3 { font-size: 17px; font-weight: 800; text-transform: capitalize; }
+  .hero { text-align: center; padding: 22px 12px; margin-top: 16px; }
+  .hero .score { font-size: 52px; font-weight: 900; font-style: italic; line-height: 1; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero .cap { margin-top: 8px; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink3); }
+  .detail { display: flex; justify-content: space-between; align-items: baseline; padding: 9px 0; border-top: 1px solid var(--line); font-size: .9rem; }
+  .detail:first-child { border-top: 0; }
+  .detail .u { color: var(--ink3); font-size: .78rem; margin-left: 6px; }
+  .detail .p { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .detail .p.plus { color: var(--green); } .detail .p.minus { color: var(--red); }
+  .muted { color: var(--ink2); font-size: .88rem; }
+
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 13px 15px; }
+  .tile .lbl { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ink3); }
+  .tile .val { font-size: 27px; font-weight: 900; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .tile .val.amber { color: var(--amber); } .tile .val.good { color: var(--green); } .tile .val.bad { color: var(--red); }
+  .tile .hint { font-size: 11.5px; color: var(--ink2); margin-top: 2px; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    border-radius: 12px; font-weight: 700; font-size: .95rem; padding: 13px 16px;
+    transition: transform .1s; width: 100%;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn.grad { background: var(--grad); color: var(--bg0); box-shadow: 0 4px 16px color-mix(in srgb, var(--violet) 40%, transparent); }
+  .btn.ghost { background: var(--card2); color: var(--ink); border: 1px solid var(--line); }
+  .btn.sm { padding: 9px 12px; font-size: .84rem; width: auto; }
+
+  /* L'entrée : la bannière de janvier — liseré dégradé, le seul moment « spectacle » du Bilan */
+  .yearbanner {
+    position: relative; margin-top: 14px; border-radius: 20px; padding: 2px; background: var(--grad);
+    text-align: left; width: 100%; display: block; transition: transform .1s;
+  }
+  .yearbanner:active { transform: scale(.98); }
+  .yearbanner .in { border-radius: 18px; background: linear-gradient(160deg, #2a1250, var(--bg0) 70%); padding: 14px 15px; display: flex; gap: 13px; align-items: center; }
+  .yearbanner .stack { position: relative; width: 54px; height: 64px; flex: none; }
+  .yearbanner .stack i { position: absolute; width: 40px; height: 56px; border-radius: 6px; box-shadow: 0 4px 10px rgba(0,0,0,.4); }
+  .yearbanner .kick { font-size: 10.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--cyan); }
+  .yearbanner .t { font-size: 1.12rem; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -.01em; margin-top: 2px; }
+  .yearbanner .s { font-size: .78rem; color: var(--ink2); margin-top: 3px; line-height: 1.4; }
+  .yearbanner .play { margin-left: auto; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--grad); color: var(--bg0); display: grid; place-items: center; font-size: .9rem; font-weight: 900; }
+  .teaser { margin-top: 14px; border: 1px dashed rgba(255,255,255,.18); border-radius: 18px; padding: 12px 14px; font-size: .84rem; color: var(--ink2); line-height: 1.45; display: flex; gap: 10px; align-items: center; }
+  .teaser .ic { font-size: 1.3rem; }
+  .yearsrow { display: flex; gap: 8px; }
+  .yearchip { flex: none; display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid color-mix(in srgb, var(--magenta) 40%, transparent); border-radius: 16px; padding: 10px 12px; text-align: left; width: 100%; }
+  .yearchip .y { font-size: 1.3rem; font-weight: 900; font-style: italic; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .yearchip .d { font-size: .76rem; color: var(--ink2); line-height: 1.35; }
+  .yearchip .go { margin-left: auto; color: var(--ink3); }
+
+  /* Barre d'onglets (bottom-navigation.tsx) : Journal · Biblio · Scanner (central) · Bilan · Profil */
+  .tabbar {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
+    display: flex; align-items: flex-end; justify-content: space-around;
+    background: color-mix(in srgb, var(--bg0) 92%, black); border-top: 1px solid var(--line);
+    padding: 8px 6px 12px;
+  }
+  .tabbar .tb { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 600; color: var(--ink3); width: 62px; position: relative; padding-bottom: 5px; }
+  .tabbar .tb .ic { font-size: 19px; line-height: 1; }
+  .tabbar .tb.on { color: var(--ink); }
+  .tabbar .tb.on::after { content: ""; position: absolute; bottom: 0; width: 14px; height: 3px; border-radius: 2px; background: var(--grad); }
+  .tabbar .scan { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 700; color: var(--ink); width: 70px; margin-top: -26px; }
+  .tabbar .scan .fab {
+    width: 58px; height: 58px; border-radius: 50%; background: var(--grad); color: var(--bg0);
+    display: grid; place-items: center; font-size: 22px; font-weight: 900;
+    border: 4px solid var(--bg0); box-shadow: 0 4px 16px color-mix(in srgb, var(--violet) 45%, transparent);
+  }
+
+  /* Toast */
+  .toast {
+    position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%) translateY(10px);
+    background: var(--card2); border: 1px solid var(--line); color: var(--ink);
+    font-size: .82rem; font-weight: 700; padding: 10px 18px; border-radius: 999px;
+    box-shadow: 0 8px 24px rgba(140, 92, 246, .3); z-index: 20; opacity: 0; pointer-events: none;
+    transition: opacity .25s, transform .25s; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ── La story (plein cadran, sans nav : c'est un moment, pas un onglet) ─── */
+  .story { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; background: var(--bg0); overflow: hidden; }
+  .story .glow { position: absolute; inset: 0; pointer-events: none; transition: background .5s; }
+  .bars { position: relative; display: flex; gap: 4px; padding: 12px 12px 0; z-index: 2; }
+  .bars i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.2); overflow: hidden; }
+  .bars i b { display: block; height: 100%; width: 0; background: var(--ink); transition: width .35s ease-out; }
+  .bars i.done b, .bars i.cur b { width: 100%; }
+  .storyhead { position: relative; z-index: 2; display: flex; align-items: center; gap: 9px; padding: 10px 14px 4px; font-size: .8rem; }
+  .storyhead .av { width: 28px; height: 28px; border-radius: 50%; background: var(--grad); color: var(--bg0); display: grid; place-items: center; font-weight: 900; font-size: .8rem; }
+  .storyhead .who { font-weight: 800; }
+  .storyhead .sub { color: var(--ink3); font-size: .74rem; }
+  .storyhead .count { margin-left: auto; color: var(--ink3); font-variant-numeric: tabular-nums; font-size: .74rem; }
+  .storyhead .x { font-size: 1.2rem; color: var(--ink2); padding: 2px 4px 2px 10px; }
+  .slide { position: relative; z-index: 1; flex: 1; min-height: 0; padding: 10px 22px 22px; display: flex; flex-direction: column; justify-content: safe center; overflow-y: auto; scrollbar-width: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
+  .slide > * { transition: opacity .4s, transform .4s; }
+  .slide.enter > * { opacity: 0; transform: translateY(10px); }
+  .slide .tapzones { position: absolute; inset: 0; display: flex; pointer-events: none; }
+  .tapfoot { position: relative; z-index: 2; display: flex; justify-content: space-between; padding: 0 18px 14px; font-size: .7rem; color: var(--ink3); }
+  .srbtn { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  .kicker { font-size: .72rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--ink3); }
+  .big { font-size: 4.4rem; font-weight: 900; font-style: italic; line-height: .95; letter-spacing: -.03em; font-variant-numeric: tabular-nums; margin-top: 6px; }
+  .big.mid { font-size: 3.1rem; }
+  .gt { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: 1.18rem; font-weight: 800; margin-top: 10px; line-height: 1.3; text-wrap: balance; }
+  .lead .soft { color: var(--ink2); font-weight: 600; }
+  .para { font-size: .88rem; color: var(--ink2); margin-top: 8px; line-height: 1.5; }
+  .para b { color: var(--ink); }
+  .honest {
+    margin-top: 16px; border: 1px dashed color-mix(in srgb, var(--amber) 45%, transparent);
+    background: color-mix(in srgb, var(--amber) 7%, transparent); border-radius: 14px;
+    padding: 10px 12px; font-size: .76rem; color: var(--ink2); line-height: 1.45;
+  }
+  .honest b { color: var(--amber); font-weight: 700; }
+  .titlebig { font-size: 2.3rem; font-weight: 900; font-style: italic; text-transform: uppercase; line-height: .98; letter-spacing: -.02em; margin-top: 10px; }
+  .pillrow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .pill { font-size: .74rem; font-weight: 700; padding: 5px 11px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--ink2); }
+  .pill.c { color: var(--cyan); border-color: color-mix(in srgb, var(--cyan) 40%, transparent); }
+
+  /* Barres horizontales (catégories, éditeurs) */
+  .hbars { display: flex; flex-direction: column; gap: 9px; margin-top: 16px; }
+  .hbar { display: grid; grid-template-columns: 74px 1fr 34px; gap: 9px; align-items: center; font-size: .8rem; }
+  .hbar .n { color: var(--ink2); font-weight: 700; }
+  .hbar .track { height: 12px; border-radius: 999px; background: var(--card2); overflow: hidden; }
+  .hbar .fill { display: block; height: 100%; border-radius: 999px; width: 0; transition: width .7s cubic-bezier(.2,.8,.2,1); }
+  .hbar .v { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .hbar.top .n { color: var(--ink); }
+  .hbars.wide .hbar { grid-template-columns: 96px 1fr 34px; }
+
+  /* Les 12 mois */
+  .months { position: relative; display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; align-items: end; height: 190px; margin-top: 22px; padding-top: 18px; }
+  .months .col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 5px; position: relative; }
+  .months .bar { width: 100%; border-radius: 5px 5px 2px 2px; background: color-mix(in srgb, var(--violet) 70%, transparent); height: 0; transition: height .7s cubic-bezier(.2,.8,.2,1); min-height: 0; }
+  .months .bar.retro { background: repeating-linear-gradient(135deg, var(--amber) 0 3px, transparent 3px 6px); border: 1px solid color-mix(in srgb, var(--amber) 60%, transparent); }
+  .months .bar.best { background: var(--cyan); box-shadow: 0 0 16px color-mix(in srgb, var(--cyan) 60%, transparent); }
+  .months .val { font-size: .68rem; font-weight: 800; color: var(--ink2); font-variant-numeric: tabular-nums; }
+  .months .val.best { color: var(--cyan); font-size: .8rem; }
+  .months .m { font-size: .62rem; color: var(--ink3); font-weight: 700; }
+  .months .before {
+    position: absolute; left: 0; bottom: 18px; top: 0; border-radius: 8px;
+    background: repeating-linear-gradient(135deg, rgba(255,255,255,.035) 0 6px, transparent 6px 12px);
+    border: 1px dashed rgba(255,255,255,.12); display: flex; align-items: flex-start; justify-content: center;
+    font-size: .64rem; color: var(--ink3); font-weight: 700; padding-top: 5px; pointer-events: none;
+  }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; font-size: .7rem; color: var(--ink3); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+
+  /* Le voyage de la PAL */
+  .journey { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-top: 16px; }
+  .journey .end { text-align: center; }
+  .journey .end .n { font-size: 2.6rem; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
+  .journey .end .l { font-size: .72rem; color: var(--ink3); font-weight: 700; margin-top: 4px; text-transform: uppercase; letter-spacing: .06em; }
+  .journey .arrow { flex: 1; height: 2px; background: var(--grad); margin-bottom: 26px; position: relative; }
+  .journey .arrow::after { content: ""; position: absolute; right: -2px; top: -5px; border: 6px solid transparent; border-left: 9px solid var(--head, var(--green)); }
+  .flows { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+  .flow { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 9px 10px; }
+  .flow .v { font-size: 1.25rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .flow .l { font-size: .68rem; color: var(--ink3); font-weight: 700; margin-top: 1px; line-height: 1.3; }
+  .red { color: var(--red); } .green { color: var(--green); } .amber { color: var(--amber); } .cyan { color: var(--cyan); }
+  .curve { margin-top: 12px; width: 100%; height: 86px; display: block; }
+
+  /* Couvertures factices (placeholder maison : dégradé par hash + initiale) */
+  .cov { flex: none; border-radius: 7px; color: var(--bg0); display: flex; align-items: center; justify-content: center; font-weight: 900; position: relative; overflow: hidden; }
+  .cov.l { width: 84px; height: 120px; font-size: 2rem; border-radius: 10px; box-shadow: 0 8px 22px rgba(0,0,0,.45); }
+  .cov.m { width: 58px; height: 84px; font-size: 1.4rem; }
+  .covrow { display: flex; gap: 10px; margin-top: 16px; }
+  .covcap { font-size: .72rem; color: var(--ink2); margin-top: 6px; line-height: 1.3; max-width: 84px; }
+  .stars { color: var(--amber); letter-spacing: 1px; font-size: .78rem; }
+
+  /* Distinctions */
+  .picks { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .pickgroup .ph { font-size: .78rem; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+  .pickgroup .ph .n { margin-left: auto; color: var(--ink3); font-weight: 700; }
+  .picklist { list-style: none; margin-top: 4px; }
+  .picklist li { display: flex; gap: 8px; font-size: .76rem; color: var(--ink2); padding: 2px 0; align-items: baseline; }
+  .picklist li .mo { width: 38px; flex: none; color: var(--ink3); font-weight: 700; font-size: .7rem; }
+  .picklist li .ti { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .electable li { cursor: pointer; border-radius: 8px; padding: 3px 6px; margin: 0 -6px; }
+  .electable li:hover { background: rgba(255,255,255,.05); }
+  .electable li.elected { background: color-mix(in srgb, var(--magenta) 18%, transparent); color: var(--ink); }
+  .electable li.elected .ti::after { content: "  👑 œuvre de l'année"; color: color-mix(in srgb, var(--magenta) 55%, white); font-weight: 800; }
+  .lotb { display: inline-block; font-size: .6rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--ink3); color: var(--ink3); margin-left: 6px; vertical-align: 1px; }
+
+  /* Série */
+  .seriesgrid { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 12px; }
+  .seriesgrid i { width: 12px; height: 17px; border-radius: 2px; background: var(--card2); }
+  .seriesgrid i.r { background: color-mix(in srgb, var(--green) 55%, transparent); }
+  .seriesgrid i.y { background: var(--green); box-shadow: 0 0 6px color-mix(in srgb, var(--green) 60%, transparent); }
+  .seriesgrid i.p { background: color-mix(in srgb, var(--magenta) 55%, transparent); }
+  .badge { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+  .badge.reading { background: color-mix(in srgb, var(--cyan) 16%, transparent); color: var(--cyan); }
+  .badge.pile { background: color-mix(in srgb, var(--magenta) 15%, transparent); color: color-mix(in srgb, var(--magenta) 55%, white); }
+  .badge.lock { background: color-mix(in srgb, var(--amber) 14%, transparent); color: var(--amber); }
+
+  /* Score */
+  .scorelines { margin-top: 14px; background: color-mix(in srgb, var(--card) 80%, transparent); border: 1px solid var(--line); border-radius: 16px; padding: 4px 13px; }
+
+  /* Cercle */
+  .rank { list-style: none; margin-top: 12px; display: flex; flex-direction: column; gap: 7px; }
+  .rank li { display: grid; grid-template-columns: 26px 32px 1fr auto; gap: 9px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; }
+  .rank li.me { border-color: color-mix(in srgb, var(--cyan) 45%, transparent); }
+  .rank .r { font-weight: 900; font-style: italic; text-align: center; color: var(--ink2); }
+  .rank .r.first { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 1.1rem; }
+  .rank .av { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; color: var(--bg0); font-size: .85rem; }
+  .rank .nm { font-weight: 800; font-size: .86rem; display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .rank .nm span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rank .meta { font-size: .7rem; color: var(--ink3); margin-top: 1px; }
+  .rank .sc { font-weight: 900; font-variant-numeric: tabular-nums; text-align: right; }
+  .rank .sc.dim { color: var(--ink3); font-weight: 700; font-size: .8rem; }
+  .rank li.locked { opacity: .85; border-style: dashed; }
+  .rank li.anim { animation: pop .6s ease-out; }
+  @keyframes pop { 0% { transform: scale(.96); box-shadow: 0 0 0 2px var(--cyan); } 100% { transform: none; box-shadow: none; } }
+
+  /* Récap */
+  .recap { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .recap .rt { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 9px 11px; }
+  .recap .rt .l { font-size: .64rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); }
+  .recap .rt .v { font-size: 1.2rem; font-weight: 900; margin-top: 1px; font-variant-numeric: tabular-nums; }
+  .recap .rt.wide { grid-column: span 2; }
+  .ctas { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; position: relative; z-index: 3; }
+
+  .closed { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 30px; text-align: center; color: var(--ink2); font-size: .88rem; }
+
+  /* ── Feuille de partage (sheet-in de globals.css) ─────────────────────── */
+  .backdrop { position: absolute; inset: 0; z-index: 7; background: rgba(6,3,14,.62); }
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 8; max-height: 94%; overflow-y: auto; scrollbar-width: none;
+    background: var(--bg1); border-top: 1px solid var(--line); border-radius: 22px 22px 0 0; padding: 14px 16px 18px;
+  }
+  .sheet::-webkit-scrollbar { display: none; }
+  .sheet .grip { width: 38px; height: 4px; border-radius: 999px; background: var(--ink3); opacity: .5; margin: 0 auto 12px; }
+  .sheet .head { display: flex; align-items: center; justify-content: space-between; }
+  .sheet h3 { font-size: 17px; font-weight: 800; }
+  .sheet .x { font-size: 1.2rem; color: var(--ink3); padding: 2px 6px; }
+  .themes { display: flex; gap: 8px; margin-top: 12px; }
+  .themes button { flex: 1; border-radius: 12px; border: 1px solid var(--line); background: var(--card); padding: 7px 4px; font-size: .74rem; font-weight: 700; color: var(--ink2); display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .themes button.on { border-color: var(--cyan); box-shadow: 0 0 0 1px var(--cyan); color: var(--ink); }
+  .themes .sw { width: 30px; height: 44px; border-radius: 5px; }
+  .previewbox { display: flex; justify-content: center; margin-top: 12px; }
+  .note2 { font-size: .72rem; color: var(--ink3); text-align: center; margin-top: 8px; line-height: 1.4; }
+  pre.antenna {
+    margin-top: 12px; background: var(--card2); border: 1px solid var(--line); border-radius: 12px;
+    padding: 11px 12px; font: 12px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--ink);
+    white-space: pre-wrap; max-height: 360px; overflow-y: auto;
+  }
+
+  /* ── La carte annuelle 2:3 (aperçu réduit de la 1024×1536) ───────────── */
+  .ycard { width: 236px; height: 354px; border-radius: 10px; position: relative; overflow: hidden; padding: 13px 13px 11px; display: flex; flex-direction: column; box-shadow: 0 10px 28px rgba(0,0,0,.5); }
+  .ycard .brand { font-size: 7px; font-weight: 900; letter-spacing: .22em; text-transform: uppercase; opacity: .8; }
+  .ycard .top { display: flex; gap: 9px; align-items: center; margin-top: 7px; }
+  .ycard .pic { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 1.1rem; flex: none; }
+  .ycard .nm { font-size: 15px; font-weight: 900; letter-spacing: .02em; line-height: 1; }
+  .ycard .dt { font-size: 7.5px; font-weight: 800; letter-spacing: .14em; margin-top: 4px; opacity: .85; }
+  .ycard .scorebox { margin-top: 8px; border-radius: 8px; padding: 5px 8px; display: flex; align-items: baseline; justify-content: space-between; }
+  .ycard .scorebox .k { font-size: 6.5px; font-weight: 800; letter-spacing: .16em; }
+  .ycard .scorebox .s { font-size: 26px; font-weight: 900; font-style: italic; line-height: 1; }
+  .ycard .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 7px; }
+  .ycard .trio div { border-radius: 6px; padding: 4px 5px; text-align: center; }
+  .ycard .trio .v { font-size: 12.5px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .ycard .trio .k { font-size: 5.5px; font-weight: 800; letter-spacing: .12em; margin-top: 1px; }
+  .ycard .mini { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; align-items: end; height: 30px; margin-top: 7px; }
+  .ycard .mini i { display: block; border-radius: 1.5px 1.5px 0 0; }
+  .ycard .minil { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; font-size: 5px; text-align: center; opacity: .7; margin-top: 1px; }
+  .ycard table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 7.4px; }
+  .ycard th { font-size: 5.8px; letter-spacing: .14em; text-align: left; padding: 2px 3px; font-weight: 800; }
+  .ycard td { padding: 1.6px 3px; font-variant-numeric: tabular-nums; }
+  .ycard td.n, .ycard th.n { text-align: center; } .ycard td.p, .ycard th.p { text-align: right; }
+  .ycard .foot { margin-top: auto; font-size: 5.5px; letter-spacing: .12em; text-align: center; opacity: .6; text-transform: uppercase; }
+  /* Néon */
+  .ycard.neon { background: radial-gradient(120% 70% at 0% 0%, #3a0f5e, transparent 60%), radial-gradient(90% 60% at 100% 100%, #0e3d55, transparent 60%), #0b0618; color: #f4effc; border: 1.5px solid #f32fb6; box-shadow: 0 0 0 1px #2bd7f0 inset, 0 0 22px rgba(243,47,182,.35), 0 10px 28px rgba(0,0,0,.5); }
+  .ycard.neon .pic { background: linear-gradient(135deg,#f32fb6,#2bd7f0); color: #0b0618; box-shadow: 0 0 0 2px #2bd7f0, 0 0 12px #2bd7f0; }
+  .ycard.neon .nm { text-shadow: 0 0 8px #f32fb6; }
+  .ycard.neon .scorebox { border: 1px solid #2bd7f0; box-shadow: 0 0 10px rgba(43,215,240,.35) inset; }
+  .ycard.neon .scorebox .s { background: linear-gradient(100deg,#f32fb6,#8c5cf6 45%,#2bd7f0 75%,#3be596); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .ycard.neon .trio div { border: 1px solid rgba(243,47,182,.6); }
+  .ycard.neon .mini i { background: #8c5cf6; } .ycard.neon .mini i.b { background: #2bd7f0; box-shadow: 0 0 5px #2bd7f0; }
+  .ycard.neon th { color: #2bd7f0; border-bottom: 1px solid rgba(43,215,240,.5); }
+  .ycard.neon td { border-bottom: 1px solid rgba(255,255,255,.08); } .ycard.neon td.p.pos { color: #3be596; } .ycard.neon td.p.neg { color: #ff5470; }
+  /* Manga */
+  .ycard.manga { background: radial-gradient(circle at 80% 18%, rgba(0,0,0,.14) 1px, transparent 1.4px) 0 0 / 5px 5px, #f3f1ec; color: #111; border: 3px solid #111; }
+  .ycard.manga .brand { font-style: italic; }
+  .ycard.manga .pic { background: #fff; border: 2.5px solid #111; color: #111; box-shadow: 0 0 0 4px #f3f1ec, 0 0 0 5px #111; }
+  .ycard.manga .nm { font-style: italic; text-transform: uppercase; }
+  .ycard.manga .scorebox { background: #fff; border: 2px solid #111; }
+  .ycard.manga .scorebox .s { color: #111; text-shadow: 2px 2px 0 rgba(0,0,0,.18); }
+  .ycard.manga .trio div { border: 1.5px solid #111; background: #fff; }
+  .ycard.manga .mini i { background: #555; } .ycard.manga .mini i.b { background: #111; }
+  .ycard.manga th { border-bottom: 1.5px solid #111; font-style: italic; }
+  .ycard.manga td { border-bottom: 1px solid rgba(0,0,0,.15); } .ycard.manga tr:nth-child(even) td { background: rgba(0,0,0,.05); }
+  .ycard.manga td.p.neg { color: #b3122e; }
+  /* Grimoire */
+  .ycard.grimoire { background: radial-gradient(120% 80% at 50% 0%, #f1dfb6, #d7b97f 70%, #b48a4e); color: #3a2410; border: 2px solid #6b4520; font-family: Georgia, "Times New Roman", serif; box-shadow: 0 0 0 3px #d7b97f inset, 0 0 0 4px #6b4520 inset, 0 10px 28px rgba(0,0,0,.5); }
+  .ycard.grimoire .pic { background: #ead2a0; border: 2px solid #6b4520; color: #6b4520; }
+  .ycard.grimoire .nm { font-variant: small-caps; letter-spacing: .06em; }
+  .ycard.grimoire .scorebox { border-top: 1px solid #6b4520; border-bottom: 1px solid #6b4520; border-radius: 0; }
+  .ycard.grimoire .scorebox .s { color: #7a1f12; }
+  .ycard.grimoire .trio div { border: 1px solid rgba(107,69,32,.6); }
+  .ycard.grimoire .mini i { background: rgba(107,69,32,.55); } .ycard.grimoire .mini i.b { background: #7a1f12; }
+  .ycard.grimoire th { border-bottom: 1px solid #6b4520; font-variant: small-caps; letter-spacing: .08em; }
+  .ycard.grimoire td { border-bottom: 1px dotted rgba(107,69,32,.45); } .ycard.grimoire td.p.neg { color: #7a1f12; }
+
+  /* ── Pied : décisions & ce que ça demande ─────────────────────────────── */
+  .doc { max-width: 900px; margin: 64px auto 0; color: var(--ink2); font-size: .9rem; line-height: 1.6; }
+  .doc h2 { color: var(--ink); font-size: 1.15rem; font-weight: 800; margin: 34px 0 10px; }
+  .doc h3 { color: var(--ink); font-size: .98rem; font-weight: 700; margin: 20px 0 6px; }
+  .doc ol, .doc ul { padding-left: 1.4em; }
+  .doc li { margin: 6px 0; }
+  .doc li b, .doc p b { color: var(--ink); }
+  .doc table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .84rem; }
+  .doc th { text-align: left; color: var(--ink); font-weight: 700; border-bottom: 1px solid rgba(255,255,255,.18); padding: 7px 8px; }
+  .doc td { border-bottom: 1px solid var(--line); padding: 7px 8px; vertical-align: top; }
+  .doc .ok { color: var(--green); font-weight: 700; white-space: nowrap; }
+  .doc .warn { color: var(--amber); font-weight: 700; white-space: nowrap; }
+  .doc .no { color: var(--red); font-weight: 700; white-space: nowrap; }
+  footer { max-width: 900px; margin: 48px auto 0; font-size: .8rem; color: var(--ink3); line-height: 1.5; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>📼 La rétrospective de l'année 2026 — « Ton année PAL »</h1>
+  <p>
+    L'émission de janvier parle de l'année. Aujourd'hui l'app n'a <b>aucun bilan annuel</b> : la carte de paliste
+    et le cercle donnent un <b>total</b> de l'année (depuis #367, le cumul garde l'année du dernier mois clos : tout
+    janvier, c'est 2026 qui s'affiche), mais un total ne <b>raconte</b> rien — ni le meilleur mois, ni la pile, ni
+    les distinctions, ni les séries. Ce proto propose une <b>rétrospective en story</b> (plein écran, au tap), construite <b>uniquement avec des
+    données que l'app a déjà</b> : les bilans mensuels au barème, les stats, la pile, les distinctions, les séries,
+    le cercle.
+  </p>
+  <p>
+    Le fil rouge : <b>l'honnêteté</b>. L'app est arrivée en juillet, l'étagère d'avant a été déclarée sans date —
+    la rétrospective le dit (« depuis ton arrivée en juillet », « 85 déjà-lu sans date, hors de l'année ») plutôt
+    que d'inventer un 1ᵉʳ janvier qu'elle n'a jamais vu.
+  </p>
+  <p class="hint">
+    Tout se manipule : dates simulées, story au tap (gauche = retour, droite = suivant, flèches du clavier
+    aussi), élection de l'œuvre de l'année, thèmes de la carte, copie du texte, reveal du cercle.
+    Les boutons en <b>pointillés</b> au-dessus des cadrans sont des commandes de simulation, pas de l'UI.
+    Les chiffres sont factices mais <b>cohérents entre eux</b> (score = somme des mois, solde = arrivée − départ).
+  </p>
+</div>
+
+<div class="protos">
+
+  <!-- ═══════════════ 1 · L'ENTRÉE ═══════════════ -->
+  <section class="proto">
+    <span class="tag reco">1 · Entrée</span>
+    <h2>Une bannière en janvier, une étagère « Mes années » ensuite</h2>
+    <p class="note">
+      <b>Pas avant le 1ᵉʳ janvier</b> : le score de l'année est une somme de mois <b>clos</b>, et décembre ne
+      l'est pas. Du 15 au 31 décembre, une ligne calme annonce la date. <b>Tout janvier</b>, une bannière en tête
+      du volet Bilan (le Bilan de janvier est vide le 2 — la rétrospective le remplit). Ensuite, l'entrée vit
+      pour toujours en tête du volet <b>Stats</b>, « Mes années ».
+    </p>
+    <div class="sim" id="sim1">
+      <span class="lbl">On est le</span>
+      <button data-date="dec">27 déc.</button>
+      <button data-date="jan" class="on">2 janv.</button>
+      <button data-date="feb">3 févr.</button>
+    </div>
+    <div class="phone" id="phone1"></div>
+  </section>
+
+  <!-- ═══════════════ 2 · LA STORY ═══════════════ -->
+  <section class="proto">
+    <span class="tag reco">2 · Story</span>
+    <h2>Treize écrans au tap, du total au cercle</h2>
+    <p class="note">
+      <b>Pas d'avance automatique</b> : c'est Prem et Léna qui donnent le rythme à l'antenne. Tap à droite =
+      suivant, tap sur le tiers gauche = retour, ✕ = fermer. Chaque écran se <b>masque s'il n'a rien à dire</b>
+      (pas de notes → pas d'écran « mieux noté »). Les encadrés ambrés disent ce que l'app <b>ne sait pas</b>.
+    </p>
+    <span class="replay" data-replay="2">↺ Rejouer depuis le début</span>
+    <div class="phone" id="phone2"></div>
+  </section>
+
+  <!-- ═══════════════ 3 · L'ANNÉE MAIGRE ═══════════════ -->
+  <section class="proto">
+    <span class="tag edge">3 · Cas limites</span>
+    <h2>Arrivé en novembre : « Tes débuts », pas une fausse année</h2>
+    <p class="note">
+      Sous <b>3 mois d'activité ou 10 lectures datées</b>, la story passe en version courte « Tes débuts 2026 » :
+      pas de « meilleur mois » sur deux mois, pas de classement du cercle, pas de catégorie « reine » sur 6 livres.
+      À <b>zéro lecture datée</b>, pas de rétrospective du tout — une carte calme donne rendez-vous.
+    </p>
+    <div class="sim" id="sim3">
+      <span class="lbl">Compte</span>
+      <button data-acc="nov" class="on">Arrivé en novembre</button>
+      <button data-acc="late">Arrivé le 28 déc.</button>
+    </div>
+    <div class="phone" id="phone3"></div>
+  </section>
+
+  <!-- ═══════════════ 4 · LE PARTAGE ═══════════════ -->
+  <section class="proto">
+    <span class="tag">4 · Partage</span>
+    <h2>La carte de l'année et le texte d'antenne</h2>
+    <p class="note">
+      Même feuille que « Partager mon bilan » (Texte / Image), même moteur canvas — mais une <b>grille annuelle
+      dédiée</b> : les fonds mensuels portent « SCORE DU MOIS », « OBJECTIF DU MOIS » et « Bonus +3 » incrustés.
+      Comme la carte du mois : <b>ni distinctions ni notes</b> sur l'image (le suspense est à l'antenne) ; le
+      texte, lui, les contient.
+    </p>
+    <span class="replay" data-replay="4">↺ Rouvrir la feuille</span>
+    <div class="phone" id="phone4"></div>
+  </section>
+
+  <!-- ═══════════════ 5 · LE CERCLE ═══════════════ -->
+  <section class="proto">
+    <span class="tag">5 · Cercle</span>
+    <h2>Le palmarès 2026 attend les reveals de décembre</h2>
+    <p class="note">
+      Le 2 janvier, décembre est le dernier mois clos : il reste <b>verrouillé au cercle</b> jusqu'au reveal (ou
+      au 1ᵉʳ février). Un ami dont décembre est verrouillé est <b>🔒 hors classement</b> — pas de cumul partiel
+      classé contre des années complètes. Ma ligne montre toujours mes chiffres, badge 🔒 compris.
+      Jamais de notes ni de pile : elles ne sont pas dans les agrégats.
+    </p>
+    <p class="note">
+      <b>⚠️ Divergence assumée avec #367.</b> Le « Cumul 2026 » livré par #367 classe en janvier un ami au décembre
+      🔒 <b>sur onze mois</b> ; le palmarès (lot C, #372) le met hors classement. Deux règles pour le même 2026 : c'est
+      précisément pour ça que le palmarès <b>remplace</b> la section « Cumul {année écoulée} » du cercle (en janvier et
+      février) — il n'y a jamais deux classements 2026 à l'écran. Le « Cumul {année en cours} » reste tel quel, et la
+      <b>carte de paliste</b> du Profil garde son total à onze mois pour un ami 🔒 : elle ne classe personne, c'est
+      l'aperçu honnête « à un mois près » de §4.14.
+    </p>
+    <div class="sim" id="sim5">
+      <span class="lbl">Simuler</span>
+      <button data-rev="lena">Léna révèle décembre</button>
+      <button data-rev="me">Je révèle mon décembre</button>
+      <button data-rev="reset">↺</button>
+    </div>
+    <div class="phone" id="phone5"></div>
+  </section>
+
+</div>
+
+<!-- ═══════════════ DÉCISIONS & CE QUE ÇA DEMANDE ═══════════════ -->
+<div class="doc">
+  <h2>Décisions proposées <span style="color:var(--ink3);font-weight:600;font-size:.85rem">— tranchées, à valider par Prem</span></h2>
+  <ol>
+    <li><b>Entrée.</b> Rien avant le 1ᵉʳ janvier (le score de l'année = somme de mois <b>clos</b>). Du 15 au 31
+      décembre, une ligne calme dans le volet Bilan annonce la date. Du 1ᵉʳ au 31 janvier, une <b>bannière</b> en tête
+      du volet Bilan. Dès le 1ᵉʳ janvier et pour toujours, une entrée <b>« Mes années »</b> en tête du volet Stats
+      (une puce par année jouée). Route <code>/bilan/annee/2026</code> (URL française, gelée comme les autres).
+      <b>Pas de notification push</b> pour la rétrospective en v1 : l'annonce in-app (la bannière de janvier) suffit — à
+      reconsidérer si le push de <code>proto-releases-push.html</code> arrive.</li>
+    <li><b>Format.</b> Story en <b>overlay plein écran</b> fixé au-dessus de la barre d'onglets (<code>fixed inset-0</code> :
+      la route reste sous <code>app/(app)/</code>, dont le layout rend toujours la <code>BottomNavigation</code>, en
+      <code>z-10</code> — l'overlay la recouvre, comme la roulette ou la fiche de série en <code>z-50</code>), <b>au tap uniquement</b> (pas d'avance automatique :
+      le rythme appartient à l'antenne). Tiers gauche = retour, le reste = suivant, flèches clavier, ✕ ferme.
+      <code>prefers-reduced-motion</code> coupe les animations (barres qui poussent, fondus).</li>
+    <li><b>Périmètre = l'année civile, et seulement le daté.</b> Une lecture sans date n'a pas d'année (§4.13) :
+      elle est <b>comptée à part et nommée</b> (« + 85 déjà-lu sans date, hors de l'année »), jamais glissée dans un
+      mois. Quand l'arrivée (<code>profiles.created_at</code>) tombe dans l'année, la story dit « depuis ton arrivée
+      en juillet » ; les lectures rétro-datées d'avant l'arrivée comptent (leurs points sont déjà dans les bilans de
+      ces mois) et sont <b>hachurées</b> sur le graphe des mois.</li>
+    <li><b>Pas de « PAL au 1ᵉʳ janvier ».</b> L'app ne la connaît pas. Le voyage de la pile part d'un
+      <b>« au départ »</b> = la ligne de base non datée (l'étagère d'avant) + les mouvements datés d'avant l'année,
+      et arrive à la taille réelle fin décembre. Entrées, <b>sorties lues</b> et <b>cessions</b> affichées séparément
+      (règle #142), solde coloré à la sémantique PAL (qui fond = vert). Les emprunts lus sont rappelés : ils comptent
+      pour les points, pas pour la pile (§4.5).</li>
+    <li><b>Score de l'année = somme des bilans mensuels de l'année</b> — le moteur <code>computeMonthlyReport</code>
+      appelé mois par mois, zéro règle de barème nouvelle. Détail : points de lecture, achats non lus, objectifs
+      atteints « 3 sur 5 ». Meilleur mois <b>au score</b> : à égalité le plus récent (règle de la carte de paliste) ;
+      meilleur mois <b>en lectures</b> : à égalité le plus ancien (règle des Stats). On garde les deux règles
+      existantes plutôt que d'en inventer une troisième.</li>
+    <li><b>Le mieux noté : pas de départage artificiel.</b> Toutes les lectures à la meilleure note de l'année
+      (3 couvertures max, puis « +N »). Les notes n'apparaissent <b>que dans ma story</b> — jamais sur la carte image,
+      jamais chez le cercle.</li>
+    <li><b>Distinctions de l'année = le récapitulatif des choix mensuels</b> (🏆 🎉 💀, mois par mois). Rien de
+      calculé (§4.4). En <b>lot B</b> : élire <b>« L'œuvre de l'année »</b> parmi les œuvres préférées des mois —
+      un nouveau choix éditorial, facultatif, modifiable, qui entre dans le texte d'antenne.</li>
+    <li><b>Seuils.</b> Story complète si ≥ 3 mois avec activité datée <b>et</b> ≥ 10 lectures datées. Sinon, dès
+      1 lecture datée : « Tes débuts 2026 » (5 écrans, ni meilleur mois, ni catégorie reine, ni cercle). À zéro :
+      pas de rétrospective, une carte calme qui donne rendez-vous. Écran par écran : série la plus avancée si une
+      série gagne ≥ 2 tomes (le seuil de §4.17), éditeur favori si ≥ 3 lectures du même éditeur, mieux noté si ≥ 1
+      lecture notée et datée, abandons si ≥ 1 abandon.</li>
+    <li><b>Carte image : une grille annuelle dédiée</b>, même moteur canvas et même feuille que la carte du mois.
+      3 fonds au lancement (Néon, Manga, Grimoire), générés et calés au labo comme les 11 mensuels. Zones : pseudo,
+      photo, « 2026 · DEPUIS JUILLET », score de l'année, lectures/pages/solde de pile, mini-graphe des 12 mois,
+      tableau catégories (compteurs + points) + achats non lus + objectifs atteints. <b>Ni distinctions, ni notes.</b></li>
+    <li><b>Texte d'antenne</b> au format de <code>reportToText</code> : lignes par catégorie avec les points, achats non
+      lus, objectifs, score, meilleur mois, voyage de la pile, puis les distinctions mois par mois et la ligne
+      « hors année » des non-datés.</li>
+    <li><b>Cercle : palmarès de l'année figé au reveal de décembre.</b> Un ami dont décembre est verrouillé est
+      « 🔒 décembre à révéler », hors classement (trois états comme le classement mensuel : classé / 🔒 / « — ») ;
+      bascule automatique au 1ᵉʳ février. Colonnes : score, nombre de lectures, catégorie reine. Un ami arrivé en
+      cours d'année est classé avec la mention « depuis oct. ». Raccourci « Révéler mon décembre » vers le Bilan.
+      <b>Le palmarès remplace la section « Cumul {année écoulée} »</b> de la page du cercle (#372) : celle-ci, livrée
+      par #367, classe l'ami 🔒 sur onze mois — règle différente, donc jamais affichée à côté. La carte de paliste
+      garde son total à onze mois (« à un mois près », §4.14) : un total, pas un classement.</li>
+    <li><b>Les années passées restent consultables</b> (« Mes années »). Tout est recalculé à la volée depuis les
+      faits : rien n'est stocké, une édition rétroactive corrige la rétrospective toute seule.</li>
+  </ol>
+
+  <h2>Ce que ça demande</h2>
+  <h3>Données — ce qui est réellement dérivable aujourd'hui (vérifié dans le code)</h3>
+  <table>
+    <thead><tr><th>Écran</th><th>Source</th><th>État</th></tr></thead>
+    <tbody>
+      <tr><td>Lectures de l'année</td><td><code>computeStats</code> → <code>volume.finishedThisYear</code> (lectures datées de l'année <b>de <code>currentMonth</code></b>). Les non-datés : <code>finishedTotal</code> − somme datée.</td><td class="warn">tel quel seulement avec <code>currentMonth = "2026-12"</code> (en janvier 2027 il compte 2027) — sinon filtre</td></tr>
+      <tr><td>Pages de l'année</td><td><code>volume.pagesRead</code> est <b>tous temps</b> (pas filtré par année) → même boucle, filtrée sur l'année. « Sur N où c'est connu » via <code>booksWithoutPageCount</code>, même filtre.</td><td class="warn">filtre à ajouter</td></tr>
+      <tr><td>Catégorie reine</td><td><code>volume.finishedByCategory</code> / <code>breakdown.byCategory</code> sont <b>tous temps</b> → filtre année. Points = compteurs × <code>SCORING_SCALE</code>.</td><td class="warn">filtre à ajouter</td></tr>
+      <tr><td>12 mois + meilleur mois</td><td><code>monthly.finishedByMonth</code> (mois datés seulement) filtré sur 2026 ; <code>bestMonth</code> recalculé sur l'année.</td><td class="ok">tel quel + filtre</td></tr>
+      <tr><td>Voyage de la PAL</td><td><code>pal.cumulativeByMonth</code> (ligne de base non datée incluse) : « au départ » = dernier point avant 2026 ou la ligne de base. Entrées / sorties lues / cessions de l'année : <code>bookToMovement</code> (<code>lib/pal/derive-pal.ts</code>, <code>exitVia</code> = <code>finish</code> | <code>disposal</code>) — <code>computeStats</code> ne les expose que pour le <b>mois</b> courant. Emprunts : <code>pal.readOutsidePalCount</code> est tous temps → filtre.</td><td class="warn">agrégat annuel à écrire</td></tr>
+      <tr><td>Taille de la pile au 1ᵉʳ janvier</td><td>Inconnaissable : l'étagère d'avant est sans date (§4.13) et l'app a démarré en juillet.</td><td class="no">pas de donnée — on dit « au départ »</td></tr>
+      <tr><td>Score, objectifs, meilleur mois au score</td><td><code>computeMonthlyReport</code> mois par mois (les faits que le volet Bilan charge déjà), ou les lignes <code>monthly_reports</code> de l'année.</td><td class="ok">tel quel</td></tr>
+      <tr><td>Le mieux noté, note moyenne</td><td><code>tastes.ranking</code> (lectures notées <b>et datées</b>, note desc) filtré 2026 ; <code>ratings.averageThisYear</code> (même piège : l'année de <code>currentMonth</code>).</td><td class="ok">tel quel + filtre</td></tr>
+      <tr><td>Distinctions de l'année</td><td>Table <code>monthly_picks</code> (<code>month, kind, reading_id, comment</code>), déjà chargée par le Bilan ; libellés et médailles : <code>PICK_KIND_LABELS</code> / <code>PICK_KIND_MEDALS</code>.</td><td class="ok">tel quel</td></tr>
+      <tr><td>Série la plus avancée</td><td><code>loadSeriesProgress</code> / <code>SeriesProgress</code> (<code>read</code>, <code>pile</code>, <code>totalVolumes</code>, statut) + tomes terminés en 2026 comptés sur les lectures des livres de la série. <code>series.volumesRead</code> de <code>computeStats</code> est tous temps et par <code>series_name</code>.</td><td class="warn">filtre à ajouter</td></tr>
+      <tr><td>Abandons et reprises</td><td><code>rythme.eventsByMonth</code> (journal <code>reading_events</code>, daté par <code>occurred_at</code>) filtré 2026 ; titres via <code>readingId</code>.</td><td class="ok">tel quel + filtre</td></tr>
+      <tr><td>Éditeur favori</td><td><code>breakdown.byPublisher</code> est tous temps → filtre ; le mieux noté via <code>tastes.publishers</code> (seuil <code>MIN_RATED_READINGS_TO_RANK</code> = 3).</td><td class="warn">filtre à ajouter</td></tr>
+      <tr><td>Cercle de l'année</td><td>RPC existantes <code>get_circle_monthly_reports</code> / <code>get_circle_monthly_picks</code> / <code>get_circle_profiles</code> ; <code>yearTotal(scores, "2026")</code> et <code>rankParticipants</code> (<code>lib/circle/ranking.ts</code>). Le mois verrouillé arrive avec <code>report</code> NULL. Pages et catégorie reine d'un ami : dérivables des terminées de la ligne d'agrégat (<code>pageCount</code>, <code>category</code>, #236).</td><td class="ok">tel quel</td></tr>
+      <tr><td>Notes et pile d'un ami</td><td>Absentes des agrégats, par construction (§4.14).</td><td class="no">jamais — voulu</td></tr>
+    </tbody>
+  </table>
+
+  <h3>À construire</h3>
+  <ul>
+    <li><b>Un module pur</b> <code>lib/year-review/derive-year-review.ts</code> (+ tests) : faits en entrée, rétrospective en
+      sortie, année en argument (jamais d'horloge — même patron que <code>computeStats</code>). Il <b>réutilise</b>
+      <code>bookToMovement</code>, <code>computeMonthlyReport</code>, <code>summarizeReadingEvents</code>, les filtres de
+      <code>lib/pal</code> et les constantes de seuil, et filtre par année ce que <code>computeStats</code> ne filtre pas.
+      Les seuils (3 mois, 10 lectures) dans une constante.</li>
+    <li><b>Une page</b> <code>app/(app)/bilan/annee/[an]/page.tsx</code> (la story s'y rend en overlay <code>fixed inset-0</code>
+      au-dessus de la <code>BottomNavigation</code> que le layout du groupe rend toujours) qui charge l'union des requêtes des deux volets du
+      Bilan (livres + achats + lectures + possessions, lectures/achats paginés par <code>fetchAllRows</code>, objectifs,
+      distinctions, <code>reading_events</code>, <code>profiles.created_at</code>) ; calcul côté client comme les Stats
+      (le fuseau est celui de l'appareil). Les RPC du cercle en parallèle, leur échec n'emporte pas la story.</li>
+    <li><b>La carte annuelle</b> : <code>lib/share/render-card.ts</code> est typé sur <code>ShareTheme</code> (zones mensuelles :
+      <code>objectives</code>, <code>table</code> à 7 lignes) et ses <code>drawText</code> / <code>drawAvatar</code> sont privés →
+      les exporter (ou les sortir dans un module commun) et ajouter un type <code>YearShareTheme</code> + <code>renderYearCard</code>.
+      Polices : les woff2 déjà auto-hébergés sous <code>public/share/fonts/</code>. <b>3 fonds 1024×1536</b> à générer par Prem
+      et à caler dans <code>docs/protos/proto-share-cards.html</code>.</li>
+    <li><b>Le texte</b> : <code>yearReviewToText</code> à côté de <code>reportToText</code> (<code>formatPoints</code> réutilisé).</li>
+    <li><b>Les libellés</b> dans un fichier de copy de domaine (<code>lib/year-review/copy.ts</code>), pluriels et nombres
+      sans logique linguistique en dur (§4.18).</li>
+    <li><b>Lot B (facultatif)</b> : « L'œuvre de l'année » = une table <code>yearly_picks</code> (<code>user_id, year, reading_id,
+      comment</code>, RLS « chacun ses lignes », embarquée dans l'export §4.10) — la seule donnée nouvelle de toute la feature.</li>
+  </ul>
+
+  <h3>Coût</h3>
+  <p><b>0 €.</b> Aucun appel externe, aucun job, aucun stockage : calcul et rendu de l'image sur l'appareil, requêtes
+    Supabase de la même famille que celles du Bilan (une visite par an et par compte, en gros). Le seul coût est
+    humain : générer et caler 3 fonds.</p>
+
+  <h3>Ce que le code complique (découvert en préparant le proto)</h3>
+  <ul>
+    <li><b>Le total de l'année ne disparaît plus en janvier — mais il ne raconte rien.</b> Depuis #367, la carte de paliste
+      (<code>derivePalisteCard</code>) prend l'année du <b>dernier mois clos</b> (<code>cumulativeYearOf</code>) et le cercle les
+      années des deux derniers mois clos (<code>cumulativeYearsOf</code>) : Cumul 2026 tout janvier, Cumul 2027 <b>et</b> 2026
+      complète en février. La rétrospective n'a donc aucun trou à combler : sa raison d'être est de <b>raconter l'année</b>
+      (meilleurs mois, voyage de la pile, distinctions, séries, cercle), pas de réparer un cumul. <code>yearTotal</code>
+      accepte déjà l'année en paramètre.</li>
+    <li><b>Deux règles pour classer 2026 en janvier.</b> Le Cumul 2026 de #367 classe l'ami au décembre 🔒 sur onze mois ;
+      le palmarès (#372) le met hors classement. Divergence assumée, d'où le remplacement de la section par le palmarès
+      (voir cadran 5).</li>
+    <li><b>La plupart des stats sont « tous temps ».</b> Seuls <code>finishedThisYear</code> et <code>averageThisYear</code> sont
+      filtrés par année dans <code>computeStats</code> : catégories, pages, éditeurs, séries et emprunts demandent un filtre.</li>
+    <li><b>Les fonds de carte ne sont pas réutilisables</b> : « SCORE DU MOIS », « OBJECTIF DU MOIS » et « Bonus +3 si toutes
+      les cibles sont atteintes. » sont incrustés (vérifié sur <code>public/share/themes/theme_2.webp</code>). Et il y a
+      <b>11</b> thèmes, pas 10 (« Carte au trésor », <code>lib/share/themes.ts</code>).</li>
+    <li><b>Le palmarès ne peut pas être définitif le 1ᵉʳ janvier</b> : décembre reste verrouillé au cercle jusqu'au reveal
+      ou au 1ᵉʳ février (<code>is_month_revealed</code>). L'émission de début janvier ne peut montrer le classement que des
+      membres qui ont révélé.</li>
+    <li><b>Deux règles d'égalité pour « meilleur mois »</b> déjà dans le code : la plus ancienne en lectures
+      (<code>compute-stats.ts</code>), la plus récente au score (<code>paliste-card.ts</code>). La story affiche les deux,
+      chacune avec sa règle.</li>
+    <li><b><code>lib/locale.ts</code> n'existe pas encore</b> alors que CLAUDE.md impose d'y passer (§4.18) : la copy de la
+      rétrospective dépendra du lot 0 de l'i18n, ou suivra l'existant (<code>formatMonthFrench</code>, <code>formatPoints</code>).</li>
+    <li><b>Les reprises sont datées à <code>now()</code></b> (§4.5, correctif <code>occurred_at</code>) : fiables pour l'année,
+      mais une reprise saisie après coup tombe dans le mois de saisie.</li>
+  </ul>
+</div>
+
+<footer>
+  Proto sans logique réelle — <code>docs/protos/proto-year-review.html</code>. Les chiffres sont du décor (design-specs §6) ;
+  l'implémentation branchera <code>lib/stats/</code>, <code>lib/scoring/</code>, <code>lib/pal/</code>, <code>lib/series/</code>
+  et <code>lib/circle/</code>. Tokens : <code>app/globals.css</code>.
+</footer>
+
+<script>
+  /* ── Le barème (miroir de lib/scoring/scale.ts — décor de proto, jamais recopié dans l'app) ── */
+  const CATS = ["issue", "manga", "bd", "comics", "omnibus", "roman"];
+  const CAT_LABELS = { issue: "Issue", manga: "Manga", bd: "BD", comics: "Comics", omnibus: "Omnibus", roman: "Roman" };
+  const CAT_COLOR = { issue: "var(--amber)", manga: "var(--magenta)", bd: "var(--cyan)", comics: "var(--violet)", omnibus: "var(--red)", roman: "var(--green)" };
+  const POINTS = { issue: 0.5, manga: 1, bd: 2, comics: 3, omnibus: 5, roman: 5 };
+  const PENALTY = -1, BONUS = 3;
+  const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  const MONTHS_SHORT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+  const MONTHS_LETTER = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+  const PICK = {
+    favorite: { medal: "🏆", label: "L'œuvre préférée", plural: "Œuvres préférées" },
+    good_surprise: { medal: "🎉", label: "La bonne surprise", plural: "Bonnes surprises" },
+    bad_surprise: { medal: "💀", label: "La mauvaise surprise", plural: "Mauvaises surprises" },
+  };
+  const GRADS = [
+    "linear-gradient(135deg,#f32fb6,#8c5cf6)", "linear-gradient(135deg,#8c5cf6,#2bd7f0)",
+    "linear-gradient(135deg,#2bd7f0,#3be596)", "linear-gradient(135deg,#f32fb6,#2bd7f0)",
+    "linear-gradient(135deg,#ffb63b,#f32fb6)", "linear-gradient(135deg,#3be596,#8c5cf6)",
+  ];
+  const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const hash = (s) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const gradOf = (s) => GRADS[hash(s) % GRADS.length];
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+  /* Formats — dans l'app : formatPoints (report-text.ts) et lib/locale.ts (§4.18) */
+  const fmtPts = (p) => { const t = String(Math.abs(p)).replace(".", ","); return p > 0 ? "+" + t : p < 0 ? "−" + t : "0"; };
+  const ptsUnit = (p) => (Math.abs(p) >= 2 ? "pts" : "pt");
+  const fmtInt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f");
+  const fmtSigned = (n) => (n > 0 ? "+" + n : n < 0 ? "−" + Math.abs(n) : "0");
+  const fmtUnit = (v) => { const t = String(Math.abs(v)).replace(".", ","); return `× ${v < 0 ? "−" : ""}${t} ${Math.abs(v) >= 2 ? "pts" : "pt"}`; }; // formatUnitPoints du Bilan
+  const plural = (n, one, many) => (n > 1 ? many : one); // proto seulement — l'app passe par lib/locale.ts
+
+  /* ── Les comptes factices ──────────────────────────────────────────────
+     Les mois : index 0-11. c = lectures terminées par catégorie, unread = achats
+     du mois non lus à la clôture, obj = objectif (null = pas déclaré). Tout le
+     reste (score, catégorie reine, meilleur mois) se DÉRIVE de ces faits. */
+  const PREM = {
+    name: "Prem", arrival: 6, year: 2026,
+    months: {
+      2: { c: { roman: 1 }, unread: 0, obj: null },
+      4: { c: { bd: 2 }, unread: 0, obj: null },
+      6: { c: { issue: 4, manga: 6, bd: 2, comics: 1, roman: 1 }, unread: 3, obj: null },
+      7: { c: { issue: 6, manga: 9, bd: 3, comics: 1, omnibus: 1 }, unread: 4, obj: true },
+      8: { c: { issue: 2, manga: 7, bd: 2, comics: 2, roman: 1 }, unread: 2, obj: false },
+      9: { c: { issue: 8, manga: 11, bd: 4, comics: 2, omnibus: 1, roman: 1 }, unread: 5, obj: true },
+      10: { c: { issue: 3, manga: 5, bd: 1, comics: 1, roman: 2 }, unread: 1, obj: true },
+      11: { c: { issue: 5, manga: 8, bd: 3, comics: 1, roman: 1 }, unread: 6, obj: false },
+    },
+    undatedReads: 85,
+    pages: 14236, pagesKnown: 79,
+    pal: {
+      undatedBase: 212, datedBefore: 6, entries: 64, readExits: 71, disposals: 9, outside: 22,
+      // taille en fin de mois (mois à mouvement) — la courbe de computeStats, recadrée sur l'année
+      curve: { 2: 217, 4: 215, 6: 222, 7: 219, 8: 214, 9: 205, 10: 207, 11: 202 },
+    },
+    rated: { avg: 3.9, count: 74, best: 5, top: [
+      { t: "Le Sommet des dieux T.1", m: 6 }, { t: "Blacksad T.6", m: 9 }, { t: "Frieren T.8", m: 10 },
+    ], topExtra: 0 },
+    picks: {
+      favorite: { 6: "Le Sommet des dieux T.1", 7: "Saga T.10", 8: "Frieren T.8", 9: "Blacksad T.6", 10: "La Horde du Contrevent", 11: "Daredevil : Born Again" },
+      good_surprise: { 6: "Lastman T.1", 7: "Dandadan T.3", 8: "Le Château des étoiles T.1", 9: "Kaiju n°8 T.1", 11: "Les Vieux Fourneaux T.1" },
+      bad_surprise: { 7: "Universal War One T.4", 9: "Chainsaw Man T.12", 11: "Batman : Silence" },
+    },
+    series: { name: "One Piece", cat: "manga", added: 14, from: 42, to: 55, read: 55, pile: 6, total: 110, nextNum: 56, others: [["Frieren", 6], ["Blacksad", 2]] },
+    events: { abandons: 4, resumptions: 2, story: "Et l'un d'eux est revenu : « Dune », lâché en août, repris en octobre — terminé en novembre" },
+    publishers: [["Glénat", 31], ["Dargaud", 14], ["Urban Comics", 12], ["Dupuis", 9], ["Kana", 8]],
+    bestPublisher: { name: "Dupuis", avg: "4,4", n: 5 },
+    inCircle: true,
+  };
+
+  const CAMILLE = {
+    name: "Camille", arrival: 10, year: 2026,
+    months: {
+      10: { c: { manga: 3, bd: 1 }, unread: 2, obj: null },
+      11: { c: { manga: 1, roman: 1 }, unread: 0, obj: true },
+    },
+    undatedReads: 40,
+    pages: 1290, pagesKnown: 6,
+    pal: { undatedBase: 51, datedBefore: 0, entries: 9, readExits: 3, disposals: 0, outside: 0, curve: { 10: 55, 11: 57 } },
+    rated: null, picks: { favorite: { 11: "Le Petit Prince" }, good_surprise: {}, bad_surprise: {} },
+    series: null, events: null, publishers: [], bestPublisher: null, inCircle: false,
+  };
+
+  /* ── La dérivation (dans l'app : lib/year-review/derive-year-review.ts, pur et testé) ── */
+  const FULL_MIN_MONTHS = 3, FULL_MIN_READS = 10;
+  function derive(acc) {
+    const byCat = Object.fromEntries(CATS.map((c) => [c, 0]));
+    const perMonth = Array(12).fill(0);
+    let readingPts = 0, unread = 0, objDeclared = 0, objAchieved = 0, total = 0;
+    let bestScore = null;
+    const monthTotals = [];
+    for (let m = 0; m < 12; m++) {
+      const row = acc.months[m];
+      if (!row) continue;
+      let pts = 0, n = 0;
+      for (const c of CATS) { const k = row.c[c] || 0; byCat[c] += k; pts += k * POINTS[c]; n += k; }
+      perMonth[m] = n;
+      const bonus = row.obj === true ? BONUS : 0;
+      const t = pts + row.unread * PENALTY + bonus;
+      readingPts += pts; unread += row.unread; total += t;
+      if (row.obj !== null) objDeclared++;
+      if (row.obj === true) objAchieved++;
+      monthTotals.push({ m, total: t });
+      // meilleur mois AU SCORE : à égalité, le plus récent (règle de paliste-card.ts)
+      if (bestScore === null || t >= bestScore.total) bestScore = { m, total: t };
+    }
+    // meilleur mois EN LECTURES : à égalité, le plus ancien (règle de compute-stats.ts)
+    let bestCount = null;
+    perMonth.forEach((n, m) => { if (n > 0 && (bestCount === null || n > bestCount.n)) bestCount = { m, n }; });
+    const reads = perMonth.reduce((a, b) => a + b, 0);
+    const activeMonths = Object.keys(acc.months).length;
+    const reine = [...CATS].sort((a, b) => byCat[b] - byCat[a] || CATS.indexOf(a) - CATS.indexOf(b))[0];
+    const reinePts = [...CATS].sort((a, b) => byCat[b] * POINTS[b] - byCat[a] * POINTS[a])[0];
+    const palStart = acc.pal.undatedBase + acc.pal.datedBefore;
+    const palEnd = palStart + acc.pal.entries - acc.pal.readExits - acc.pal.disposals;
+    const picksCount = Object.values(acc.picks).reduce((s, o) => s + Object.keys(o).length, 0);
+    return {
+      acc, byCat, perMonth, reads, readingPts, unread, penalty: unread * PENALTY,
+      objDeclared, objAchieved, bonus: objAchieved * BONUS, total, monthTotals, bestScore, bestCount,
+      activeMonths, reine, reinePts, palStart, palEnd, palBalance: palEnd - palStart, picksCount,
+      full: activeMonths >= FULL_MIN_MONTHS && reads >= FULL_MIN_READS,
+      since: MONTHS[acc.arrival],
+    };
+  }
+
+  /* ── Petits rendus partagés ─────────────────────────────────────────── */
+  function coverHTML(title, cls) {
+    return `<div class="cov ${cls}" style="background:${gradOf(title)}">${esc(title[0])}</div>`;
+  }
+  function tabbarHTML(active) {
+    const tab = (k, ic, l) => `<button class="tb${active === k ? " on" : ""}" data-off><span class="ic">${ic}</span>${l}</button>`;
+    return `<nav class="tabbar" aria-label="Navigation principale">
+      ${tab("journal", "📖", "Journal")}${tab("biblio", "📚", "Biblio")}
+      <button class="scan" data-off><span class="fab">▣</span>Scanner</button>
+      ${tab("bilan", "📊", "Bilan")}${tab("profil", "👤", "Profil")}
+    </nav>`;
+  }
+  function toast(phone, msg) {
+    let t = phone.querySelector(".toast");
+    if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); phone.appendChild(t); }
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(t._h);
+    t._h = setTimeout(() => t.classList.remove("show"), 2400);
+  }
+  function wireOff(phone) {
+    phone.querySelectorAll("[data-off]").forEach((b) => { b.onclick = () => toast(phone, "Le proto s'arrête ici 🙂"); });
+  }
+  function flashPhone(id) {
+    const p = document.getElementById(id);
+    p.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "center" });
+    p.classList.remove("flash"); void p.offsetWidth; p.classList.add("flash");
+  }
+
+  /* Courbe de PAL de l'année (trait dégradé, aire violette, point terminal cyan — design-specs §5) */
+  function curveSVG(acc, palStart) {
+    const W = 340, H = 86, pad = 6;
+    const pts = []; let v = palStart;
+    for (let m = 0; m < 12; m++) { if (acc.pal.curve[m] !== undefined) v = acc.pal.curve[m]; pts.push(v); }
+    const min = Math.min(...pts) - 3, max = Math.max(...pts) + 3;
+    const x = (i) => pad + (i * (W - 2 * pad)) / 11;
+    const y = (val) => pad + ((max - val) * (H - 2 * pad - 12)) / (max - min);
+    const line = pts.map((val, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(val).toFixed(1)}`).join(" ");
+    const area = `${line} L${x(11)},${H - 12} L${x(0)},${H - 12} Z`;
+    const arrivalX = x(acc.arrival) - (W - 2 * pad) / 22;
+    const labels = MONTHS_LETTER.map((l, i) => `<text x="${x(i)}" y="${H - 1}" fill="#9083bc" font-size="8" text-anchor="middle" font-weight="700">${l}</text>`).join("");
+    return `<svg class="curve" viewBox="0 0 ${W} ${H}" aria-label="Courbe de la pile en 2026">
+      <defs><linearGradient id="cg" x1="0" x2="1"><stop offset="0" stop-color="#f32fb6"/><stop offset=".45" stop-color="#8c5cf6"/><stop offset=".75" stop-color="#2bd7f0"/><stop offset="1" stop-color="#3be596"/></linearGradient></defs>
+      <rect x="${pad}" y="0" width="${Math.max(0, arrivalX - pad)}" height="${H - 12}" fill="rgba(255,255,255,.035)" />
+      <text x="${(pad + arrivalX) / 2}" y="11" fill="#9083bc" font-size="8" text-anchor="middle" font-weight="700">avant ton arrivée</text>
+      <path d="${area}" fill="rgba(140,92,246,.18)" />
+      <path d="${line}" fill="none" stroke="url(#cg)" stroke-width="2.5" stroke-linejoin="round" />
+      <circle cx="${x(11)}" cy="${y(pts[11])}" r="4" fill="#2bd7f0" />
+      ${labels}
+    </svg>`;
+  }
+
+  /* ── Les écrans de la story (chacun se masque s'il n'a rien à dire) ─── */
+  function buildSlides(d) {
+    const a = d.acc, S = [];
+    const sinceLine = a.arrival > 0 ? `L'app te suit depuis ${d.since}` : "Toute l'année";
+    const glow = (c1, c2) => `radial-gradient(90% 55% at 10% 0%, ${c1}, transparent 70%), radial-gradient(80% 50% at 100% 100%, ${c2}, transparent 70%)`;
+
+    // 0 · Couverture
+    S.push({ glow: glow("rgba(243,47,182,.35)", "rgba(43,215,240,.25)"), html: `
+      <div class="kicker">Objectif PAL · rétrospective</div>
+      <div class="titlebig">${d.full ? "Ton année" : "Tes débuts"}<br><span class="gt">${a.year}</span></div>
+      <div class="lead soft" style="margin-top:14px">${d.full ? "Ta pile, tes lectures, tes choix — mois après mois." : `${d.activeMonths} mois, c'est un début. Voilà ce qu'ils racontent.`}</div>
+      <div class="pillrow"><span class="pill c">${sinceLine}</span><span class="pill">${d.activeMonths} ${plural(d.activeMonths, "mois", "mois")} de bilans</span></div>
+      <p class="para" style="margin-top:26px;color:var(--ink3)">Touche à droite pour avancer, à gauche pour revenir.</p>` });
+
+    // 1 · Volume
+    const pagesLine = d.full || a.pagesKnown > 0
+      ? `<div class="lead">${fmtInt(a.pages)} pages <span class="soft">— sur ${a.pagesKnown} lectures où le nombre de pages est connu</span></div>` : "";
+    S.push({ glow: glow("rgba(140,92,246,.4)", "rgba(59,229,150,.18)"), html: `
+      <div class="kicker">En ${a.year}, tu as terminé</div>
+      <div class="big gt" data-count="${d.reads}">${d.reads}</div>
+      <div class="lead">${plural(d.reads, "lecture", "lectures")} <span class="soft">${a.arrival > 0 ? "depuis ton arrivée en " + d.since : ""}</span></div>
+      ${pagesLine}
+      ${d.full ? "" : `<div class="pillrow">${CATS.filter((c) => d.byCat[c]).map((c) => `<span class="pill">${CAT_LABELS[c]} · ${d.byCat[c]}</span>`).join("")}</div>`}
+      <div class="honest"><b>Hors de l'année :</b> ${a.undatedReads} lectures « déjà lu » sans date. Ce sont de vraies lectures — elles comptent dans ton total « depuis toujours » — mais sans date, elles n'ont pas de place dans ${a.year}.</div>` });
+
+    // 2 · Catégorie reine (story complète seulement)
+    if (d.full) {
+      const max = Math.max(...CATS.map((c) => d.byCat[c]));
+      const rows = CATS.filter((c) => d.byCat[c] > 0).sort((x, y) => d.byCat[y] - d.byCat[x])
+        .map((c) => `<div class="hbar${c === d.reine ? " top" : ""}"><span class="n">${CAT_LABELS[c]}</span><span class="track"><span class="fill" data-w="${(d.byCat[c] / max) * 100}" style="background:${CAT_COLOR[c]}"></span></span><span class="v">${d.byCat[c]}</span></div>`).join("");
+      const ptsLine = d.reinePts === d.reine
+        ? `En points aussi : <b>${fmtPts(d.byCat[d.reine] * POINTS[d.reine])}</b>, devant ${CAT_LABELS[[...CATS].sort((x, y) => d.byCat[y] * POINTS[y] - d.byCat[x] * POINTS[x])[1]].toLowerCase()}.`
+        : `Mais en points, c'est <b>${CAT_LABELS[d.reinePts].toLowerCase()}</b> qui rapporte le plus : ${fmtPts(d.byCat[d.reinePts] * POINTS[d.reinePts])}.`;
+      S.push({ glow: glow("rgba(243,47,182,.4)", "rgba(140,92,246,.2)"), html: `
+        <div class="kicker">Ta catégorie reine</div>
+        <div class="big mid" style="color:${CAT_COLOR[d.reine]}">${CAT_LABELS[d.reine]}</div>
+        <div class="lead">${d.byCat[d.reine]} sur ${d.reads} lectures</div>
+        <div class="hbars">${rows}</div>
+        <p class="para">${ptsLine}</p>` });
+    }
+
+    // 3 · Les 12 mois (story complète seulement)
+    if (d.full) {
+      const max = Math.max(...d.perMonth);
+      const cols = d.perMonth.map((n, m) => {
+        const isBest = d.bestCount && m === d.bestCount.m;
+        const retro = m < a.arrival && n > 0;
+        return `<div class="col"><span class="val${isBest ? " best" : ""}">${n || ""}</span><span class="bar${isBest ? " best" : ""}${retro ? " retro" : ""}" data-h="${max ? (n / max) * 100 : 0}"></span><span class="m">${MONTHS_LETTER[m]}</span></div>`;
+      }).join("");
+      const beforeW = (a.arrival / 12) * 100;
+      const hasRetro = d.perMonth.some((n, m) => m < a.arrival && n > 0);
+      S.push({ glow: glow("rgba(43,215,240,.3)", "rgba(140,92,246,.25)"), html: `
+        <div class="kicker">Ton mois record</div>
+        <div class="big mid gt" style="text-transform:capitalize">${MONTHS[d.bestCount.m]}</div>
+        <div class="lead">${d.bestCount.n} lectures terminées <span class="soft">en un mois</span></div>
+        <div class="months">${a.arrival > 0 ? `<div class="before" style="width:calc(${beforeW}% - 3px)">avant ton arrivée</div>` : ""}${cols}</div>
+        <div class="legend"><span><i style="background:var(--cyan)"></i>record</span>${hasRetro ? `<span><i style="background:repeating-linear-gradient(135deg,var(--amber) 0 2px,transparent 2px 4px);border:1px solid var(--amber)"></i>lu avant ton arrivée, daté après coup</span>` : ""}</div>
+        ${hasRetro ? `<div class="honest"><b>Avant ${d.since},</b> l'app ne te suivait pas : ces barres sont des « déjà lu » auxquels tu as donné une date. Leurs points sont dans les bilans de ces mois-là.</div>` : ""}` });
+    }
+
+    // 4 · Le voyage de la PAL
+    const bal = d.palBalance;
+    const balTxt = bal < 0 ? `Ta pile a fondu de ${-bal} ${plural(-bal, "livre", "livres")}` : bal > 0 ? `Ta pile a pris ${bal} ${plural(bal, "livre", "livres")}` : "Ta pile n'a pas bougé";
+    S.push({ glow: glow(bal <= 0 ? "rgba(59,229,150,.28)" : "rgba(255,84,112,.25)", "rgba(140,92,246,.25)"), html: `
+      <div class="kicker">Le voyage de ta pile</div>
+      <div class="lead" style="font-size:1.5rem;margin-top:6px">${balTxt}</div>
+      <div class="journey">
+        <div class="end"><div class="n">${d.palStart}</div><div class="l">Au départ</div></div>
+        <div class="arrow" style="--head:${bal > 0 ? "var(--red)" : "var(--green)"}"></div>
+        <div class="end"><div class="n ${bal < 0 ? "green" : bal > 0 ? "red" : ""}">${d.palEnd}</div><div class="l">Fin décembre</div></div>
+      </div>
+      <div class="flows">
+        <div class="flow"><div class="v red">+${a.pal.entries}</div><div class="l">entrées datées</div></div>
+        <div class="flow"><div class="v green">−${a.pal.readExits}</div><div class="l">sorties lues</div></div>
+        <div class="flow"><div class="v" style="color:var(--ink2)">${fmtSigned(-a.pal.disposals)}</div><div class="l">données, revendues</div></div>
+      </div>
+      ${d.full ? curveSVG(a, d.palStart) : ""}
+      <div class="honest"><b>« Au départ »,</b> pas « au 1ᵉʳ janvier » : ${a.pal.undatedBase} livres de ton étagère d'avant, déclarés sans date${a.pal.datedBefore ? `, + ${a.pal.datedBefore} entrés avant ${a.year} avec une date` : ""}. L'app ne sait pas quelle était ta pile au réveillon — elle ne l'invente pas.${a.pal.outside ? ` Et ${a.pal.outside} lectures d'emprunt : des points, mais jamais une sortie de pile.` : ""}</div>` });
+
+    // 5 · Le score
+    const objLine = d.objDeclared
+      ? `<div class="detail"><span>Objectifs atteints <span class="u">${d.objAchieved} sur ${d.objDeclared}</span></span><span class="p ${d.bonus > 0 ? "plus" : ""}">${fmtPts(d.bonus)}</span></div>` : "";
+    S.push({ glow: glow("rgba(243,47,182,.3)", "rgba(43,215,240,.3)"), html: `
+      <div class="kicker">Ton score ${a.year} au barème</div>
+      <div class="big gt" style="font-size:4rem">${fmtPts(d.total)} <span style="font-size:1.6rem">${ptsUnit(d.total)}</span></div>
+      <div class="lead soft">La somme de tes ${d.monthTotals.length} bilans mensuels — le barème ne change pas d'échelle.</div>
+      <div class="scorelines">
+        <div class="detail"><span>Lectures terminées <span class="u">${d.reads}</span></span><span class="p plus">${fmtPts(d.readingPts)}</span></div>
+        <div class="detail"><span>Achats non lus <span class="u">${d.unread} × ${fmtPts(PENALTY)}</span></span><span class="p ${d.penalty < 0 ? "minus" : ""}">${fmtPts(d.penalty)}</span></div>
+        ${objLine}
+      </div>
+      ${d.full ? `<p class="para">Ton meilleur mois au score : <b style="text-transform:capitalize">${MONTHS[d.bestScore.m]}</b>, ${fmtPts(d.bestScore.total)} ${ptsUnit(d.bestScore.total)}.</p>` : ""}` });
+
+    // 6 · Le mieux noté
+    if (d.full && a.rated) {
+      const top = a.rated.top.slice(0, 3);
+      const covers = top.map((b) => `<div>${coverHTML(b.t, "l")}<div class="covcap">${esc(b.t)}<br><span style="color:var(--ink3)">${MONTHS_SHORT[b.m]}</span></div></div>`).join("");
+      S.push({ glow: glow("rgba(255,182,59,.25)", "rgba(243,47,182,.22)"), html: `
+        <div class="kicker">Tes mieux notés</div>
+        <div class="lead" style="font-size:1.45rem;margin-top:6px">${top.length} lectures à <span class="stars" style="font-size:1.2rem">★★★★★</span></div>
+        <div class="covrow">${covers}</div>
+        <p class="para">Pas de départage artificiel : à égalité, elles montent toutes sur la marche.</p>
+        <p class="para">Ta note moyenne de l'année : <b class="amber">★ ${String(a.rated.avg).replace(".", ",")}</b> sur ${a.rated.count} lectures notées.</p>
+        <div class="honest"><b>Rien que pour toi :</b> tes notes ne vont ni sur la carte image, ni chez ton cercle.</div>` });
+    }
+
+    // 7 · Les distinctions de l'année
+    if (d.full && d.picksCount > 0) {
+      const group = (kind, electable) => {
+        const entries = Object.entries(a.picks[kind]);
+        if (entries.length === 0) return "";
+        const items = entries.map(([m, t]) => `<li data-elect="${esc(t)}"><span class="mo">${MONTHS_SHORT[m]}</span><span class="ti">${esc(t)}</span></li>`).join("");
+        return `<div class="pickgroup"><div class="ph">${PICK[kind].medal} ${PICK[kind].plural}${electable ? '<span class="lotb">lot B</span>' : ""}<span class="n">${entries.length} / ${d.monthTotals.filter((x) => x.m >= a.arrival).length} mois</span></div><ul class="picklist${electable ? " electable" : ""}">${items}</ul></div>`;
+      };
+      S.push({ glow: glow("rgba(243,47,182,.32)", "rgba(59,229,150,.18)"), html: `
+        <div class="kicker">Tes distinctions de l'année</div>
+        <div class="lead" style="margin-top:4px">${d.picksCount} choix, posés mois après mois</div>
+        <div class="picks">${group("favorite", true)}${group("good_surprise")}${group("bad_surprise")}</div>
+        <p class="para" style="font-size:.76rem;color:var(--ink3)" data-elect-hint>Touche une œuvre préférée pour l'élire <b>œuvre de l'année</b>.</p>` });
+    }
+
+    // 8 · La série la plus avancée
+    if (d.full && a.series) {
+      const s = a.series;
+      const cells = Array.from({ length: Math.min(s.total, 110) }, (_, i) => {
+        const n = i + 1;
+        const cls = n >= s.from && n <= s.to ? "y" : n <= s.read ? "r" : n <= s.read + s.pile ? "p" : "";
+        return `<i class="${cls}"></i>`;
+      }).join("");
+      S.push({ glow: glow("rgba(59,229,150,.28)", "rgba(243,47,182,.2)"), html: `
+        <div class="kicker">La série qui a le plus avancé</div>
+        <div style="display:flex;gap:14px;align-items:center;margin-top:10px">${coverHTML(s.name, "l")}
+          <div><div class="lead" style="margin:0;font-size:1.5rem">${esc(s.name)}</div>
+          <div class="para" style="margin-top:4px">+${s.added} tomes en ${a.year} <b>(T.${s.from} → T.${s.to})</b></div>
+          <span class="badge reading" style="margin-top:6px">En cours</span></div></div>
+        <div class="seriesgrid" aria-label="Tomes de la série">${cells}</div>
+        <div class="legend"><span><i style="background:var(--green)"></i>lus en ${a.year}</span><span><i style="background:color-mix(in srgb,var(--green) 55%,transparent)"></i>lus avant</span><span><i style="background:color-mix(in srgb,var(--magenta) 55%,transparent)"></i>dans ta pile</span></div>
+        <p class="para">Lus <b>${s.read}</b> · dans la pile <b>${s.pile}</b> · <b>${s.total}</b> parus. La suite, le T.${s.nextNum}, t'attend déjà dans ta pile.</p>
+        <p class="para" style="font-size:.78rem;color:var(--ink3)">Derrière : ${s.others.map(([n, k]) => `${esc(n)} (+${k})`).join(" · ")}</p>` });
+    }
+
+    // 9 · Abandons & reprises
+    if (d.full && a.events && a.events.abandons > 0) {
+      S.push({ glow: glow("rgba(140,92,246,.3)", "rgba(43,215,240,.2)"), html: `
+        <div class="kicker">Lâcher, reprendre</div>
+        <div style="display:flex;gap:26px;margin-top:8px">
+          <div><div class="big mid" style="color:var(--ink2)">${a.events.abandons}</div><div class="lead soft" style="margin-top:2px">abandons</div></div>
+          <div><div class="big mid cyan">${a.events.resumptions}</div><div class="lead soft" style="margin-top:2px">reprises</div></div>
+        </div>
+        <p class="para" style="font-size:1rem;margin-top:16px">Lâcher un livre fait partie de la lecture. ${esc(a.events.story)}.</p>
+        <p class="para" style="font-size:.76rem;color:var(--ink3)">Les abandons ne coûtent rien au barème — et une reprise terminée rapporte ses points normalement.</p>` });
+    }
+
+    // 10 · Éditeur favori
+    if (d.full && a.publishers.length && a.publishers[0][1] >= 3) {
+      const top = a.publishers.slice(0, 5), max = top[0][1];
+      const rows = top.map(([n, k], i) => `<div class="hbar${i === 0 ? " top" : ""}"><span class="n" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(n)}</span><span class="track"><span class="fill" data-w="${(k / max) * 100}" style="background:${i === 0 ? "var(--grad)" : "var(--violet)"}"></span></span><span class="v">${k}</span></div>`).join("");
+      S.push({ glow: glow("rgba(43,215,240,.28)", "rgba(243,47,182,.2)"), html: `
+        <div class="kicker">Ton éditeur de l'année</div>
+        <div class="big mid gt">${esc(top[0][0])}</div>
+        <div class="lead">${top[0][1]} lectures <span class="soft">sur ${d.reads}</span></div>
+        <div class="hbars wide">${rows}</div>
+        ${a.bestPublisher ? `<p class="para">Le mieux noté : <b>${esc(a.bestPublisher.name)}</b> <span class="amber">★ ${a.bestPublisher.avg}</span> (${a.bestPublisher.n} lectures notées — il en faut 3 pour être classé).</p>` : ""}` });
+    }
+
+    // 11 · Le cercle
+    if (d.full && a.inCircle) {
+      S.push({ glow: glow("rgba(243,47,182,.3)", "rgba(43,215,240,.25)"), circle: true, html: `
+        <div class="kicker">Le cercle en ${a.year}</div>
+        <div class="lead" style="margin-top:4px">Le palmarès se remplit au fil des reveals de décembre</div>
+        <ul class="rank" data-rank></ul>
+        <p class="para" style="font-size:.76rem;color:var(--ink3)">Figé au 1ᵉʳ février au plus tard. Pas de notes, pas de pile : seulement ce que vos bilans partagent déjà.</p>` });
+    }
+
+    // 12 · Récap
+    const recap = d.full
+      ? [["Lectures", d.reads], ["Pages", fmtInt(a.pages)], ["Catégorie reine", CAT_LABELS[d.reine]], ["Mois record", MONTHS[d.bestCount.m]], ["Ta pile", `<span class="${d.palBalance < 0 ? "green" : "red"}">${fmtSigned(d.palBalance)}</span>`], ["Distinctions", d.picksCount]]
+      : [["Lectures", d.reads], ["Pages", fmtInt(a.pages)], ["Ta pile", `<span class="${d.palBalance < 0 ? "green" : "red"}">${fmtSigned(d.palBalance)}</span>`], ["Bilans", d.monthTotals.length]];
+    S.push({ glow: glow("rgba(243,47,182,.35)", "rgba(59,229,150,.25)"), html: `
+      <div class="kicker">${a.year} en un coup d'œil</div>
+      <div class="big gt" style="font-size:3.2rem">${fmtPts(d.total)} <span style="font-size:1.3rem">${ptsUnit(d.total)}</span></div>
+      <div class="recap">${recap.map(([l, v]) => `<div class="rt"><div class="l">${l}</div><div class="v" style="text-transform:capitalize">${v}</div></div>`).join("")}</div>
+      ${d.full ? "" : `<p class="para">Ta première rétrospective complète : <b>janvier ${a.year + 2}</b>. ${a.year + 1} est tout à toi.</p>`}
+      <div class="ctas"><button class="btn grad" data-share>Partager mon année ↗</button><button class="btn ghost" data-restart>Revoir depuis le début</button></div>` });
+
+    return S;
+  }
+
+  /* ── Le cercle (agrégats servis — get_circle_monthly_reports) ───────── */
+  function circleState() {
+    return { lenaRevealed: false, meRevealed: false };
+  }
+  function circleRows(d, st) {
+    // Prem : MES chiffres, toujours (RLS) — badge 🔒 tant que le cercle ne voit pas décembre.
+    const rows = [
+      { id: "me", name: "Prem", score: d.total, reads: d.reads, reine: CAT_LABELS[d.reine], locked: false, myLock: !st.meRevealed, me: true },
+      { id: "lena", name: "Léna", score: st.lenaRevealed ? 163.5 : null, reads: st.lenaRevealed ? 96 : null, reine: "Roman", locked: !st.lenaRevealed },
+      { id: "mv", name: "Mangavore", score: 138, reads: 131, reine: "Manga", locked: false },
+      { id: "bd", name: "bdphile_nantes", score: 61, reads: 29, reine: "BD", locked: false, since: "depuis oct." },
+      { id: "tm", name: "tom_lit", score: null, reads: null, reine: null, locked: false, none: true },
+    ];
+    const ranked = rows.filter((r) => r.score !== null).sort((x, y) => y.score - x.score);
+    let prev = null;
+    ranked.forEach((r, i) => { r.rank = prev && prev.score === r.score ? prev.rank : i + 1; prev = r; });
+    return [...ranked, ...rows.filter((r) => r.locked), ...rows.filter((r) => r.none)];
+  }
+  function renderRank(ul, d, st, animId) {
+    ul.innerHTML = circleRows(d, st).map((r) => {
+      const meta = r.locked ? "décembre à révéler" : r.none ? "pas de bilan en 2026" : `${r.reads} lectures · ${r.reine}${r.since ? " · " + r.since : ""}`;
+      const sc = r.locked ? `<span class="sc dim">🔒 à révéler</span>` : r.none ? `<span class="sc dim">—</span>` : `<span class="sc">${fmtPts(r.score)}</span>`;
+      return `<li class="${r.me ? "me" : ""}${r.locked ? " locked" : ""}${animId === r.id ? " anim" : ""}">
+        <span class="r${r.rank === 1 ? " first" : ""}">${r.rank ? r.rank : ""}</span>
+        <span class="av" style="background:${gradOf(r.name)}">${esc(r.name[0].toUpperCase())}</span>
+        <span style="min-width:0"><span class="nm"><span>${esc(r.name)}</span>${r.myLock ? '<span class="badge lock" title="Pas encore révélé au cercle">🔒</span>' : ""}</span><span class="meta">${meta}</span></span>
+        ${sc}</li>`;
+    }).join("");
+  }
+
+  /* ── Le lecteur de story ────────────────────────────────────────────── */
+  function StoryPlayer(phone, d, opts = {}) {
+    const slides = buildSlides(d);
+    let index = 0;
+    const elected = { title: null };
+    const cst = opts.circleState || circleState();
+    phone.innerHTML = `
+      <div class="story" role="region" aria-roledescription="story" aria-label="Rétrospective ${d.acc.year}">
+        <div class="glow"></div>
+        <div class="bars">${slides.map(() => "<i><b></b></i>").join("")}</div>
+        <div class="storyhead">
+          <span class="av">${esc(d.acc.name[0])}</span>
+          <span><span class="who">${esc(d.acc.name)}</span><br><span class="sub">${d.full ? "Ton année" : "Tes débuts"} ${d.acc.year}</span></span>
+          <span class="count" data-count-label></span>
+          <button class="x" aria-label="Fermer la rétrospective" data-close>✕</button>
+        </div>
+        <div class="slide" data-slide tabindex="0"></div>
+        <div class="tapfoot"><span>‹ retour</span><span>suivant ›</span></div>
+        <button class="srbtn" data-prev>Écran précédent</button><button class="srbtn" data-next>Écran suivant</button>
+      </div>`;
+    const $ = (s) => phone.querySelector(s);
+    const slideEl = $("[data-slide]");
+
+    function animateIn() {
+      slideEl.querySelectorAll("[data-w]").forEach((el) => { el.style.width = el.dataset.w + "%"; });
+      slideEl.querySelectorAll("[data-h]").forEach((el) => { el.style.height = el.dataset.h + "%"; });
+      const counter = slideEl.querySelector("[data-count]");
+      if (counter && !REDUCED) {
+        const target = Number(counter.dataset.count); const t0 = performance.now();
+        // borné à [0, 1] : l'horodatage d'un rAF peut précéder t0 ; et la valeur finale est reposée quoi qu'il arrive
+        const step = (t) => { const k = Math.max(0, Math.min(1, (t - t0) / 700)); counter.textContent = Math.round(target * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
+        requestAnimationFrame(step);
+        setTimeout(() => { counter.textContent = target; }, 800);
+      }
+    }
+    function render() {
+      const s = slides[index];
+      phone.querySelector(".glow").style.background = s.glow;
+      slideEl.classList.add("enter");
+      slideEl.innerHTML = s.html;
+      phone.querySelectorAll(".bars i").forEach((el, i) => { el.className = i < index ? "done" : i === index ? "cur" : ""; });
+      $("[data-count-label]").textContent = `${index + 1} / ${slides.length}`;
+      $(".tapfoot").style.visibility = index === 0 ? "visible" : "hidden";
+      if (s.circle) renderRank(slideEl.querySelector("[data-rank]"), d, cst);
+      slideEl.querySelectorAll("[data-elect]").forEach((li) => {
+        if (li.dataset.elect === elected.title) li.classList.add("elected");
+        li.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const already = elected.title === li.dataset.elect;
+          elected.title = already ? null : li.dataset.elect;
+          slideEl.querySelectorAll("[data-elect]").forEach((x) => x.classList.toggle("elected", x.dataset.elect === elected.title));
+          toast(phone, already ? "Œuvre de l'année retirée" : `« ${li.dataset.elect} » élue œuvre de l'année 👑`);
+        });
+      });
+      const share = slideEl.querySelector("[data-share]");
+      if (share) share.addEventListener("click", (e) => { e.stopPropagation(); if (opts.onShare) opts.onShare(); else toast(phone, "Le proto s'arrête ici 🙂"); });
+      const restart = slideEl.querySelector("[data-restart]");
+      if (restart) restart.addEventListener("click", (e) => { e.stopPropagation(); go(0); });
+      // setTimeout plutôt que rAF : un onglet en arrière-plan ne bloque pas l'apparition du contenu
+      setTimeout(() => { slideEl.classList.remove("enter"); animateIn(); }, 30);
+    }
+    function go(i) { index = Math.max(0, Math.min(slides.length - 1, i)); render(); }
+    slideEl.addEventListener("click", (e) => {
+      const r = slideEl.getBoundingClientRect();
+      if (e.clientX - r.left < r.width / 3) go(index - 1); else go(index + 1);
+    });
+    slideEl.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") { e.preventDefault(); go(index + 1); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); go(index - 1); }
+    });
+    $("[data-prev]").onclick = () => go(index - 1);
+    $("[data-next]").onclick = () => go(index + 1);
+    $("[data-close]").onclick = () => {
+      phone.innerHTML = `<div class="closed"><div style="font-size:2rem">📼</div><div>Rétrospective fermée — elle t'attend dans le Bilan tout janvier, puis dans Stats › Mes années.</div><button class="btn grad sm" data-reopen>Revoir</button></div>`;
+      phone.querySelector("[data-reopen]").onclick = () => StoryPlayer(phone, d, opts);
+    };
+    render();
+    return { go, slides };
+  }
+
+  /* ══════════════ 1 · L'ENTRÉE ══════════════ */
+  const PREM_D = derive(PREM);
+  const entry = { date: "jan", view: "bilan" };
+  function renderEntry() {
+    const phone = document.getElementById("phone1");
+    const { date, view } = entry;
+    const monthLabel = { dec: "décembre 2026", jan: "janvier 2027", feb: "février 2027" }[date];
+    let bilanTop = "";
+    if (date === "dec") {
+      bilanTop = `<div class="teaser"><span class="ic">📼</span><span>Ta rétrospective 2026 arrive le <b style="color:var(--ink)">1ᵉʳ janvier</b> — le temps que décembre se termine.</span></div>`;
+    } else if (date === "jan") {
+      bilanTop = `<button class="yearbanner" data-open-story aria-label="Voir ma rétrospective 2026">
+        <span class="in">
+          <span class="stack"><i style="background:${GRADS[0]};left:0;top:6px;transform:rotate(-8deg)"></i><i style="background:${GRADS[2]};left:8px;top:3px;transform:rotate(-1deg)"></i><i style="background:${GRADS[4]};left:15px;top:0;transform:rotate(7deg)"></i></span>
+          <span><span class="kick">Disponible tout janvier</span><span class="t" style="display:block">Ton année <span class="gt">2026</span></span><span class="s" style="display:block">${PREM_D.reads} lectures, ta pile, tes distinctions — depuis ton arrivée en juillet.</span></span>
+          <span class="play">▶</span>
+        </span></button>`;
+    }
+    let body;
+    if (view === "bilan") {
+      const decRow = PREM.months[11];
+      const decDetail = date === "dec"
+        ? CATS.filter((c) => decRow.c[c]).map((c) => `<div class="detail"><span>${decRow.c[c]} ${CAT_LABELS[c]}<span class="u">${fmtUnit(POINTS[c])}</span></span><span class="p plus">${fmtPts(decRow.c[c] * POINTS[c])}</span></div>`).join("") +
+          `<div class="detail"><span>${decRow.unread} achats non lus<span class="u">${fmtUnit(PENALTY)}</span></span><span class="p minus">${fmtPts(-decRow.unread)}</span></div>`
+        : `<div class="detail"><span class="muted">Aucune lecture terminée ce mois-ci.</span></div><div class="detail"><span>0 achat non lu<span class="u">${fmtUnit(PENALTY)}</span></span><span class="p">0</span></div>`;
+      const decTotal = PREM_D.monthTotals.find((x) => x.m === 11).total;
+      const score = date === "dec" ? decTotal : date === "feb" ? 4 : 0;
+      body = `${bilanTop}
+        <div class="monthnav"><span class="arrow">‹</span><h3>${monthLabel}</h3><span class="arrow off">›</span></div>
+        <div class="card hero"><div class="score">${fmtPts(score)} ${ptsUnit(score)}</div><div class="cap">Score du mois</div></div>
+        <div class="seclabel">Le détail</div>
+        <div class="card" style="padding:4px 15px">${date === "feb" ? `<div class="detail"><span>2 Manga<span class="u">${fmtUnit(1)}</span></span><span class="p plus">+2</span></div><div class="detail"><span>1 BD<span class="u">${fmtUnit(2)}</span></span><span class="p plus">+2</span></div>` : decDetail}</div>
+        <button class="btn grad" style="margin-top:18px" data-off>↗ Partager mon bilan</button>`;
+    } else {
+      const years = date === "dec"
+        ? `<div class="teaser" style="margin-top:0"><span class="ic">🗓️</span><span>Ta première année s'affichera ici le 1ᵉʳ janvier.</span></div>`
+        : `<button class="yearchip" data-open-story><span class="y">2026</span><span class="d">${PREM_D.reads} lectures · ${fmtPts(PREM_D.total)} pts<br>depuis juillet</span><span class="go">▶</span></button>`;
+      body = `<div class="seclabel" style="margin-top:16px">Mes années</div>${years}
+        <div class="seclabel">Santé de la PAL</div>
+        <div class="tiles"><div class="tile"><div class="lbl">Dans la pile</div><div class="val amber">${date === "dec" ? 203 : date === "jan" ? 202 : 199}</div></div>
+        <div class="tile"><div class="lbl">Solde du mois</div><div class="val ${date === "jan" ? "" : "good"}">${date === "dec" ? "−5" : date === "jan" ? "0" : "−3"}</div><div class="hint">${date === "dec" ? "6 entrées · 11 sorties" : date === "jan" ? "0 entrée · 0 sortie" : "1 entrée · 4 sorties"}</div></div></div>
+        <div class="seclabel">La courbe de la PAL</div>
+        <div class="card" style="padding:8px 10px">${curveSVG(PREM, PREM_D.palStart)}</div>`;
+    }
+    phone.innerHTML = `<div class="screen">
+        <div class="apptitle">Bilan du mois</div>
+        <div class="seg" role="tablist" aria-label="Bilan ou statistiques"><button data-view="bilan" class="${view === "bilan" ? "on" : ""}" aria-pressed="${view === "bilan"}">Bilan</button><button data-view="stats" class="${view === "stats" ? "on" : ""}" aria-pressed="${view === "stats"}">Stats</button></div>
+        ${body}
+      </div>${tabbarHTML("bilan")}`;
+    phone.querySelectorAll("[data-view]").forEach((b) => { b.onclick = () => { entry.view = b.dataset.view; renderEntry(); }; });
+    phone.querySelectorAll("[data-open-story]").forEach((b) => { b.onclick = () => { initStory(); flashPhone("phone2"); }; });
+    wireOff(phone);
+  }
+  document.querySelectorAll("#sim1 [data-date]").forEach((b) => {
+    b.onclick = () => {
+      entry.date = b.dataset.date;
+      document.querySelectorAll("#sim1 [data-date]").forEach((x) => x.classList.toggle("on", x === b));
+      renderEntry();
+    };
+  });
+
+  /* ══════════════ 2 · LA STORY ══════════════ */
+  const sharedCircle = circleState();
+  function initStory() {
+    StoryPlayer(document.getElementById("phone2"), PREM_D, {
+      circleState: sharedCircle,
+      onShare: () => { openShare(); flashPhone("phone4"); },
+    });
+  }
+
+  /* ══════════════ 3 · CAS LIMITES ══════════════ */
+  const CAMILLE_D = derive(CAMILLE);
+  function renderEdge(acc) {
+    const phone = document.getElementById("phone3");
+    if (acc === "nov") { StoryPlayer(phone, CAMILLE_D); return; }
+    phone.innerHTML = `<div class="screen">
+        <div class="apptitle">Bilan du mois</div>
+        <div class="seg"><button class="on">Bilan</button><button>Stats</button></div>
+        <div class="teaser" style="flex-direction:column;align-items:flex-start;gap:6px">
+          <span class="ic">🌱</span>
+          <span><b style="color:var(--ink)">Pas de rétrospective 2026 pour toi</b> — tu es arrivé le 28 décembre, et ta pile n'a encore aucune lecture datée de l'année.</span>
+          <span>Tes 63 « déjà lu » sans date sont bien là, dans ton total. Ta première rétrospective : <b style="color:var(--ink)">janvier 2028</b>.</span>
+        </div>
+        <div class="monthnav"><span class="arrow">‹</span><h3>janvier 2027</h3><span class="arrow off">›</span></div>
+        <div class="card hero"><div class="score">0 pt</div><div class="cap">Score du mois</div></div>
+        <div class="seclabel">Le détail</div>
+        <div class="card" style="padding:4px 15px"><div class="detail"><span class="muted">Aucune lecture terminée ce mois-ci.</span></div></div>
+      </div>${tabbarHTML("bilan")}`;
+    wireOff(phone);
+  }
+  document.querySelectorAll("#sim3 [data-acc]").forEach((b) => {
+    b.onclick = () => {
+      document.querySelectorAll("#sim3 [data-acc]").forEach((x) => x.classList.toggle("on", x === b));
+      renderEdge(b.dataset.acc);
+    };
+  });
+
+  /* ══════════════ 4 · LE PARTAGE ══════════════ */
+  const THEMES = [
+    { id: "neon", label: "Néon", sw: "linear-gradient(160deg,#3a0f5e,#0b0618)" },
+    { id: "manga", label: "Manga", sw: "#f3f1ec" },
+    { id: "grimoire", label: "Grimoire", sw: "linear-gradient(160deg,#f1dfb6,#b48a4e)" },
+  ];
+  const share = { tab: "image", theme: "neon" };
+
+  function yearCardHTML(d, theme) {
+    const a = d.acc, max = Math.max(...d.perMonth);
+    const bars = d.perMonth.map((n, m) => `<i class="${d.bestCount && m === d.bestCount.m ? "b" : ""}" style="height:${max ? Math.max(n ? 6 : 0, (n / max) * 100) : 0}%"></i>`).join("");
+    const rows = CATS.map((c) => {
+      const p = d.byCat[c] * POINTS[c];
+      return `<tr><td>${CAT_LABELS[c]}</td><td class="n">${d.byCat[c]}</td><td class="p ${p > 0 ? "pos" : ""}">${fmtPts(p)}</td></tr>`;
+    }).join("");
+    return `<div class="ycard ${theme}" role="img" aria-label="Aperçu de la carte de l'année, thème ${theme}">
+      <div class="brand">Objectif PAL · rétrospective</div>
+      <div class="top"><div class="pic">${esc(a.name[0])}</div><div><div class="nm">${esc(a.name.toUpperCase())}</div><div class="dt">${a.year} · DEPUIS ${d.since.toUpperCase()}</div></div></div>
+      <div class="scorebox"><span class="k">SCORE DE L'ANNÉE</span><span class="s">${fmtPts(d.total)}</span></div>
+      <div class="trio"><div><div class="v">${d.reads}</div><div class="k">LECTURES</div></div><div><div class="v">${fmtInt(a.pages)}</div><div class="k">PAGES*</div></div><div><div class="v">${fmtSigned(d.palBalance)}</div><div class="k">PILE</div></div></div>
+      <div class="mini">${bars}</div><div class="minil">${MONTHS_LETTER.map((l) => `<span>${l}</span>`).join("")}</div>
+      <table><thead><tr><th>CATÉGORIE</th><th class="n">NB</th><th class="p">PTS</th></tr></thead><tbody>${rows}
+        <tr><td>Titre acheté non lu</td><td class="n">${d.unread}</td><td class="p neg">${fmtPts(d.penalty)}</td></tr>
+        <tr><td>Objectifs atteints</td><td class="n">${d.objAchieved}/${d.objDeclared}</td><td class="p pos">${fmtPts(d.bonus)}</td></tr></tbody></table>
+      <div class="foot">* sur ${a.pagesKnown} lectures où c'est connu</div>
+    </div>`;
+  }
+
+  function yearReviewToText(d, electedTitle) {
+    const a = d.acc;
+    const L = [`Objectif PAL — rétrospective ${a.year}${a.arrival > 0 ? ` (depuis ${d.since})` : ""}`];
+    L.push(`Lectures terminées : ${d.reads} — ${fmtInt(a.pages)} pages (sur ${a.pagesKnown} lectures où c'est connu)`);
+    for (const c of CATS) if (d.byCat[c]) L.push(`${CAT_LABELS[c]} : ${d.byCat[c]} (${fmtPts(d.byCat[c] * POINTS[c])})`);
+    L.push(`Achats non lus : ${d.unread} (${fmtPts(d.penalty)})`);
+    if (d.objDeclared) L.push(`Objectifs atteints : ${d.objAchieved} sur ${d.objDeclared} (${fmtPts(d.bonus)})`);
+    L.push(`Score de l'année : ${fmtPts(d.total)}`);
+    if (d.full) L.push(`Meilleur mois : ${MONTHS[d.bestScore.m]} (${fmtPts(d.bestScore.total)}) · record de lectures : ${MONTHS[d.bestCount.m]} (${d.bestCount.n})`);
+    L.push(`PAL : ${d.palStart} au départ → ${d.palEnd} fin décembre (${fmtSigned(d.palBalance)})`);
+    if (electedTitle) L.push(`L'œuvre de l'année : ${electedTitle}`);
+    for (const kind of Object.keys(PICK)) {
+      const entries = Object.entries(a.picks[kind]);
+      if (entries.length) L.push(`${PICK[kind].plural} — ${entries.map(([m, t]) => `${MONTHS[m]} : ${t}`).join(" ; ")}`);
+    }
+    L.push(`Hors année : ${a.undatedReads} « déjà lu » sans date`);
+    return L.join("\n");
+  }
+
+  function openShare() {
+    const phone = document.getElementById("phone4");
+    const d = PREM_D;
+    const recapBehind = `<div class="screen" style="filter:saturate(.8)"><div class="kicker" style="margin-top:40px">2026 en un coup d'œil</div><div class="big gt" style="font-size:3.2rem">${fmtPts(d.total)} pts</div><div class="recap"><div class="rt"><div class="l">Lectures</div><div class="v">${d.reads}</div></div><div class="rt"><div class="l">Pages</div><div class="v">${fmtInt(PREM.pages)}</div></div></div></div>`;
+    const imagePanel = `
+      <div class="themes" role="radiogroup" aria-label="Thème de la carte">${THEMES.map((t) => `<button role="radio" aria-checked="${share.theme === t.id}" class="${share.theme === t.id ? "on" : ""}" data-theme="${t.id}"><span class="sw" style="background:${t.sw}"></span>${t.label}</button>`).join("")}</div>
+      <div class="previewbox">${yearCardHTML(d, share.theme)}</div>
+      <p class="note2">Aperçu réduit de la carte 1024×1536 — rendue sur ton appareil, rien ne part sur un serveur.</p>
+      <button class="btn grad" style="margin-top:10px" data-share-image>↗ Partager l'image</button>`;
+    const textPanel = `
+      <pre class="antenna" data-text>${esc(yearReviewToText(d, null))}</pre>
+      <button class="btn grad" style="margin-top:10px" data-copy>Copier le texte</button>
+      <p class="note2">Le même ton que le bilan du mois : on le colle au conducteur tel quel.</p>`;
+    phone.innerHTML = `${recapBehind}<div class="backdrop" data-close-sheet></div>
+      <div class="sheet" role="dialog" aria-label="Partager mon année">
+        <div class="grip"></div>
+        <div class="head"><h3>Partager mon année</h3><button class="x" aria-label="Fermer" data-close-sheet>✕</button></div>
+        <div class="seg" role="tablist"><button data-tab="text" class="${share.tab === "text" ? "on" : ""}">Texte</button><button data-tab="image" class="${share.tab === "image" ? "on" : ""}">Image</button></div>
+        ${share.tab === "image" ? imagePanel : textPanel}
+      </div>`;
+    phone.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => { share.tab = b.dataset.tab; openShare(); }; });
+    phone.querySelectorAll("[data-theme]").forEach((b) => { b.onclick = () => { share.theme = b.dataset.theme; openShare(); }; });
+    phone.querySelectorAll("[data-close-sheet]").forEach((b) => {
+      b.onclick = () => {
+        phone.innerHTML = `${recapBehind}<div class="closed" style="background:rgba(10,6,20,.55)"><button class="btn grad sm" data-reopen>↗ Partager mon année</button></div>`;
+        phone.querySelector("[data-reopen]").onclick = openShare;
+      };
+    });
+    const si = phone.querySelector("[data-share-image]");
+    if (si) si.onclick = () => toast(phone, "Feuille de partage native (ou téléchargement sur ordi)");
+    const cp = phone.querySelector("[data-copy]");
+    if (cp) cp.onclick = async () => {
+      const text = phone.querySelector("[data-text]").textContent;
+      try { await navigator.clipboard.writeText(text); toast(phone, "Rétrospective copiée ✓"); }
+      catch { toast(phone, "Copie bloquée — sélectionne le texte"); }
+    };
+  }
+
+  /* ══════════════ 5 · LE CERCLE ══════════════ */
+  const circleProto = circleState();
+  function renderCircle(animId) {
+    const phone = document.getElementById("phone5");
+    phone.innerHTML = `<div class="screen">
+        <div class="kicker" style="font-size:.7rem">‹ Profil</div>
+        <div style="margin-top:4px;font-size:22px;font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:-.01em">Bilans du cercle</div>
+        <div class="seclabel">Palmarès 2026 <span class="lotb" style="color:var(--cyan);border-color:var(--cyan)">nouveau · janvier</span></div>
+        <ul class="rank" data-rank style="margin-top:0"></ul>
+        <div class="card" style="margin-top:14px;font-size:.8rem;color:var(--ink2);line-height:1.5">
+          ${circleProto.meRevealed ? "✓ Ton décembre est révélé : ton cercle voit ton année complète." : `<b style="color:var(--ink)">Ton décembre est encore 🔒.</b> Tes amis voient ton année jusqu'à novembre — on la révèle après l'émission.<button class="btn ghost sm" style="margin-top:9px;display:flex" data-goto-reveal>Révéler mon décembre au cercle →</button>`}
+        </div>
+        <p class="para" style="font-size:.76rem;color:var(--ink3)">Trois états, jamais confondus : classé · 🔒 décembre à révéler (hors classement) · « — » pas de bilan en 2026. Bascule automatique au 1ᵉʳ février.</p>
+        <div class="card muted" style="margin-top:14px;font-size:.8rem;line-height:1.45"><span style="color:var(--ink3)">Pas de « Cumul 2027 » le 2 janvier : aucun mois de 2027 n'est clos (<code>cumulativeYearsOf</code>, #367). Ce palmarès <b>remplace</b> la section « Cumul 2026 » de #367, qui classe l'ami 🔒 sur onze mois — jamais deux classements 2026 à l'écran.</span></div>
+      </div>${tabbarHTML("profil")}`;
+    renderRank(phone.querySelector("[data-rank]"), PREM_D, circleProto, animId);
+    const g = phone.querySelector("[data-goto-reveal]");
+    if (g) g.onclick = () => toast(phone, "→ Bilan de décembre, bouton « Révéler au cercle »");
+    wireOff(phone);
+  }
+  document.querySelectorAll("#sim5 [data-rev]").forEach((b) => {
+    b.onclick = () => {
+      const k = b.dataset.rev;
+      if (k === "lena") circleProto.lenaRevealed = true;
+      if (k === "me") circleProto.meRevealed = true;
+      if (k === "reset") { circleProto.lenaRevealed = false; circleProto.meRevealed = false; }
+      // la slide « cercle » de la story suit la même simulation
+      sharedCircle.lenaRevealed = circleProto.lenaRevealed;
+      sharedCircle.meRevealed = circleProto.meRevealed;
+      document.querySelectorAll("#sim5 [data-rev]").forEach((x) => x.classList.toggle("on", (x.dataset.rev === "lena" && circleProto.lenaRevealed) || (x.dataset.rev === "me" && circleProto.meRevealed)));
+      renderCircle(k === "lena" ? "lena" : k === "me" ? "me" : null);
+    };
+  });
+
+  /* ── Montage ─────────────────────────────────────────────────────────── */
+  renderEntry();
+  initStory();
+  renderEdge("nov");
+  openShare();
+  renderCircle(null);
+  document.querySelectorAll("[data-replay]").forEach((el) => {
+    el.onclick = () => { if (el.dataset.replay === "2") initStory(); else { share.tab = "image"; openShare(); } };
+  });
+</script>
+</body>
+</html>

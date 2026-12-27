@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protos recherche globale &amp; contexte de série au scan</title>
+<style>
+  /* ── Tokens « nuit du plateau » (globals.css, design-specs §2) ─────────── */
+  :root {
+    --bg0: #120826; --bg1: #1b0f38; --card: #221345; --card2: #2b1a55;
+    --line: rgba(255,255,255,.08);
+    --ink: #f4effc; --ink2: #b3a5d6; --ink3: #9083bc;
+    --magenta: #f32fb6; --violet: #8c5cf6; --cyan: #2bd7f0;
+    --green: #3be596; --amber: #ffb63b; --red: #ff5470;
+    --grad: linear-gradient(100deg, #f32fb6, #8c5cf6 45%, #2bd7f0 75%, #3be596);
+    --page: #0a0614; /* le sol du proto, plus profond que l'app, pour détacher les cadrans */
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  body {
+    background: var(--page); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: 32px 20px 64px; min-height: 100vh;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  input { font: inherit; }
+
+  /* ── Chrome du proto (autour des téléphones) ──────────────────────────── */
+  .intro { max-width: 900px; margin: 0 auto 40px; }
+  .intro h1 { font-size: 1.35rem; font-weight: 800; letter-spacing: -.01em; }
+  .intro p { margin-top: 10px; font-size: .92rem; line-height: 1.55; color: var(--ink2); max-width: 66ch; }
+  .intro p b { color: var(--ink); font-weight: 700; }
+  .intro .hint { color: var(--ink3); font-size: .84rem; margin-top: 6px; }
+
+  .part { max-width: 1400px; margin: 56px auto 26px; padding: 0 6px; }
+  .part h2 { font-size: 1.2rem; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -.01em; }
+  .part h2 .g { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .part p { margin-top: 8px; font-size: .88rem; line-height: 1.55; color: var(--ink2); max-width: 90ch; }
+  .part p b { color: var(--ink); }
+
+  .protos { display: flex; flex-wrap: wrap; gap: 40px 32px; justify-content: center; max-width: 1400px; margin: 0 auto; }
+  .proto { width: 390px; max-width: 100%; }
+  .proto > .tag {
+    display: inline-block; font-size: .7rem; font-weight: 700; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--cyan);
+    border: 1px solid color-mix(in srgb, var(--cyan) 35%, transparent);
+    background: color-mix(in srgb, var(--cyan) 10%, transparent);
+    padding: 3px 10px; border-radius: 999px; margin-bottom: 8px;
+  }
+  .proto > .tag.reco { color: var(--green); border-color: color-mix(in srgb, var(--green) 35%, transparent); background: color-mix(in srgb, var(--green) 10%, transparent); }
+  .proto > .tag.edge { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 35%, transparent); background: color-mix(in srgb, var(--amber) 10%, transparent); }
+  .proto > h3 { font-size: 1.02rem; font-weight: 700; margin-bottom: 6px; text-wrap: balance; }
+  .proto > .note { font-size: .84rem; line-height: 1.5; color: var(--ink3); margin-bottom: 8px; min-height: 6.6em; }
+  .proto > .note b { color: var(--ink2); font-weight: 600; }
+  .ctrlrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .replay {
+    font-size: .8rem; color: var(--ink3); text-decoration: underline; text-underline-offset: 2px;
+    display: inline-block; cursor: pointer; margin-left: auto;
+  }
+  .replay:hover { color: var(--ink2); }
+  /* Bascule avant / après (chrome du proto, pas de l'app) */
+  .ab { display: inline-flex; gap: 3px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+  .ab button { padding: 5px 12px; border-radius: 999px; font-size: .76rem; font-weight: 700; color: var(--ink3); }
+  .ab button.on { background: var(--card2); color: var(--ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--cyan) 50%, transparent); }
+  .qchip { font-size: .74rem; font-weight: 700; padding: 5px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--ink2); }
+  .qchip.on { border-color: color-mix(in srgb, var(--cyan) 55%, transparent); color: var(--ink); }
+
+  /* ── Le cadran ────────────────────────────────────────────────────────── */
+  .phone {
+    position: relative; height: 730px; border-radius: 28px; overflow: hidden;
+    background: linear-gradient(175deg, var(--bg1), var(--bg0) 38%);
+    border: 1px solid rgba(255,255,255,.12);
+    box-shadow: 0 18px 48px rgba(0,0,0,.55);
+  }
+  .screen { position: absolute; inset: 0; overflow-y: auto; padding: 18px 16px 100px; scrollbar-width: none; }
+  .screen::-webkit-scrollbar { display: none; }
+
+  .titlerow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .apptitle { font-size: 1.28rem; font-weight: 800; letter-spacing: -.01em; }
+  .scrtitle { font-size: 1.32rem; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -.01em; }
+  .scrtitle .g { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .scrsub { font-size: .8rem; color: var(--ink2); margin-top: 3px; }
+  /* La loupe : l'entrée de la recherche globale, dans l'en-tête de la Biblio et du Journal */
+  .loupe {
+    flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+    background: var(--card2); border: 1px solid var(--line); font-size: 1.05rem; transition: transform .1s;
+  }
+  .loupe:active { transform: scale(.94); }
+  .loupe.pulse { box-shadow: 0 0 0 2px var(--cyan), 0 0 18px color-mix(in srgb, var(--cyan) 50%, transparent); }
+
+  .seg { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px; margin-top: 14px; }
+  .seg span { flex: 1; text-align: center; padding: 7px 0; border-radius: 999px; font-size: .82rem; font-weight: 700; color: var(--ink3); }
+  .seg span.on { background: var(--grad); color: var(--bg0); }
+  .chiprow { display: flex; gap: 6px; margin-top: 14px; overflow-x: auto; scrollbar-width: none; }
+  .chiprow span { flex: none; font-size: .78rem; font-weight: 700; padding: 6px 12px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--ink2); }
+  .chiprow span.on { background: var(--grad); border-color: transparent; color: var(--bg0); }
+
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 13px 15px; }
+  .tile .lbl { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ink3); }
+  .tile .val { font-size: 25px; font-weight: 900; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .tile .val.bad { color: var(--red); }
+  .tile .hint { font-size: 11.5px; color: var(--ink2); margin-top: 2px; }
+
+  .localsearch {
+    width: 100%; margin-top: 14px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 12px; padding: 9px 12px; font-size: 16px; color: var(--ink);
+  }
+  .localsearch::placeholder { color: var(--ink3); }
+  .rows { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; list-style: none; }
+  .row { display: flex; align-items: center; gap: 11px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 11px; }
+  .row .mid { min-width: 0; flex: 1; }
+  .row .title { font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .meta { font-size: 12px; color: var(--ink2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+  .badge.read { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); }
+  .badge.reading { background: color-mix(in srgb, var(--cyan) 16%, transparent); color: var(--cyan); }
+  .badge.pile { background: color-mix(in srgb, var(--magenta) 15%, transparent); color: color-mix(in srgb, var(--magenta) 55%, white); }
+  .stars { color: var(--amber); letter-spacing: 1px; }
+
+  /* Couverture factice : le placeholder maison (dégradé par hash + initiale) */
+  .cov {
+    flex: none; border-radius: 7px; color: var(--bg0);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; overflow: hidden; position: relative;
+  }
+  .cov.s { width: 38px; height: 54px; font-size: 1rem; }
+  .cov.m { width: 42px; height: 60px; font-size: 1.1rem; }
+  .cov.l { width: 74px; height: 106px; font-size: 1.8rem; border-radius: 9px; }
+
+  /* Barre d'onglets (bottom-navigation.tsx : Journal · Biblio · Scanner · Bilan · Profil) */
+  .tabbar {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
+    display: flex; align-items: flex-end; justify-content: space-around;
+    background: color-mix(in srgb, var(--bg0) 92%, black); border-top: 1px solid var(--line);
+    padding: 8px 6px 12px;
+  }
+  .tabbar .tb { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; font-weight: 600; color: var(--ink3); width: 60px; }
+  .tabbar .tb .ic { font-size: 18px; }
+  .tabbar .tb .bar { width: 14px; height: 3px; border-radius: 2px; background: transparent; }
+  .tabbar .tb.on { color: var(--ink); }
+  .tabbar .tb.on .bar { background: var(--grad); }
+  .tabbar .fab { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; font-weight: 700; width: 64px; margin-top: -26px; }
+  .tabbar .fab .disc {
+    width: 54px; height: 54px; border-radius: 50%; background: var(--grad); color: var(--bg0);
+    display: grid; place-items: center; font-size: 22px; border: 4px solid var(--bg0);
+    box-shadow: 0 4px 16px color-mix(in srgb, var(--violet) 40%, transparent);
+  }
+
+  /* ── La recherche globale (overlay plein cadre) ───────────────────────── */
+  .sov {
+    position: absolute; inset: 0; z-index: 6; display: none; flex-direction: column;
+    background: linear-gradient(175deg, var(--bg1), var(--bg0) 42%);
+    animation: fade .16s;
+  }
+  .sov.open { display: flex; }
+  .sbar { flex: none; display: flex; align-items: center; gap: 8px; padding: 16px 14px 10px; }
+  .sback { font-size: 1.25rem; color: var(--ink2); width: 32px; height: 40px; }
+  .sfield {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
+    background: var(--card); border: 1px solid color-mix(in srgb, var(--cyan) 45%, transparent);
+    border-radius: 12px; padding: 0 10px;
+  }
+  .sfield .ic { color: var(--ink3); font-size: .95rem; }
+  .sfield input { flex: 1; min-width: 0; background: none; border: 0; color: var(--ink); font-size: 16px; padding: 10px 0; outline: none; }
+  .sfield input::placeholder { color: var(--ink3); }
+  .sclear { color: var(--ink3); font-size: 1.05rem; padding: 4px; }
+  .sbody { flex: 1; overflow-y: auto; padding: 4px 14px 24px; scrollbar-width: none; }
+  .sbody::-webkit-scrollbar { display: none; }
+
+  .grp { margin-top: 16px; }
+  .grp:first-child { margin-top: 6px; }
+  .grp > h4 { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ink3); margin-bottom: 7px; }
+  .grp > h4 .n { font-variant-numeric: tabular-nums; letter-spacing: 0; }
+  .grp > .gsub { font-size: .74rem; color: var(--ink3); margin: -3px 0 8px; line-height: 1.4; }
+  .res {
+    display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 9px 10px; margin-top: 7px;
+    transition: transform .1s;
+  }
+  .res:active { transform: scale(.985); }
+  .res .mid { min-width: 0; flex: 1; }
+  .res .t { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .res .m { font-size: 11.5px; color: var(--ink3); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .res .st { font-size: 12px; color: var(--ink2); margin-top: 3px; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
+  .res .via { font-size: 11px; color: var(--cyan); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .res .chev { color: var(--ink3); font-size: 1rem; flex: none; }
+  .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .dot.pile { background: var(--amber); }
+  .dot.read { background: var(--green); }
+  .dot.reading { background: var(--cyan); }
+  .dot.borrowed { background: var(--violet); }
+  .dot.disposed { background: var(--ink3); }
+  mark { background: color-mix(in srgb, var(--cyan) 26%, transparent); color: var(--ink); border-radius: 3px; padding: 0 1px; }
+  .more { margin-top: 8px; font-size: .8rem; color: var(--ink2); text-decoration: underline; text-underline-offset: 2px; }
+
+  /* Résultat série */
+  .sres { display: block; }
+  .sres .top { display: flex; align-items: center; gap: 10px; }
+  .stack { position: relative; width: 46px; height: 56px; flex: none; }
+  .stack .cov { position: absolute; width: 34px; height: 48px; font-size: .9rem; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+  .stack .cov:nth-child(1) { left: 0; top: 6px; transform: rotate(-7deg); }
+  .stack .cov:nth-child(2) { left: 8px; top: 3px; transform: rotate(-1deg); }
+  .stack .cov:nth-child(3) { left: 13px; top: 0; transform: rotate(6deg); }
+  .jauge { display: flex; height: 6px; border-radius: 999px; overflow: hidden; background: var(--card2); margin-top: 9px; }
+  .jauge .g1 { background: var(--green); }
+  .jauge .g2 { background: var(--amber); }
+  .sres .nx { font-size: 12px; color: var(--ink2); margin-top: 7px; }
+  .sres .nx b { color: var(--cyan); }
+  .catb { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--card2); color: var(--ink2); margin-left: 6px; vertical-align: 1px; }
+
+  /* Récentes */
+  .recent { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--line); font-size: .9rem; }
+  .recent .rq { flex: 1; text-align: left; color: var(--ink); }
+  .recent .rx { color: var(--ink3); padding: 2px 6px; }
+  .shint { margin-top: 18px; background: var(--card); border: 1px dashed rgba(255,255,255,.14); border-radius: 16px; padding: 13px 14px; font-size: .82rem; color: var(--ink2); line-height: 1.5; }
+  .shint b { color: var(--ink); }
+  .tryrow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+
+  /* Vide */
+  .empty { text-align: center; padding: 34px 10px 10px; }
+  .empty .big { font-size: 2.2rem; }
+  .empty h5 { font-size: 1rem; font-weight: 800; margin-top: 8px; text-wrap: balance; }
+  .empty p { font-size: .84rem; color: var(--ink2); margin-top: 6px; line-height: 1.5; }
+  .empty .doors { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
+
+  /* Boutons (button.tsx) */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    border-radius: 12px; font-weight: 700; font-size: .88rem; padding: 11px 14px;
+    transition: transform .1s; white-space: nowrap;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn.grad { background: var(--grad); color: var(--bg0); box-shadow: 0 4px 16px color-mix(in srgb, var(--violet) 40%, transparent); }
+  .btn.ghost { background: var(--card2); color: var(--ink); border: 1px solid var(--line); }
+  .btn.block { width: 100%; padding: 13px 16px; font-size: .95rem; }
+  .btn.sm { padding: 7px 11px; font-size: .78rem; border-radius: 10px; }
+
+  /* Feuille (sheet-in de globals.css) */
+  .backdrop { position: absolute; inset: 0; z-index: 7; background: rgba(6,3,14,.62); display: none; animation: fade .18s; }
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 8; display: none;
+    background: var(--bg1); border-top: 1px solid var(--line);
+    border-radius: 22px 22px 0 0; padding: 16px 18px 22px; max-height: 88%; overflow-y: auto;
+    animation: rise .22s ease-out;
+  }
+  .phone.sheet-open .backdrop, .phone.sheet-open .sheet { display: block; }
+  @keyframes rise { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  .sheet .grip { width: 38px; height: 4px; border-radius: 999px; background: var(--ink3); opacity: .5; margin: 0 auto 14px; }
+  .sheet .shead { display: flex; gap: 13px; align-items: flex-start; }
+  .sheet h4 { font-size: 1.02rem; font-weight: 800; text-wrap: balance; }
+  .sheet .sub { font-size: .8rem; color: var(--ink2); margin-top: 4px; line-height: 1.45; }
+  .hist { list-style: none; margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .hist li { display: flex; gap: 9px; align-items: baseline; font-size: .84rem; color: var(--ink2); line-height: 1.45; }
+  .hist li b { color: var(--ink); }
+  .hist .dot { margin-top: 5px; }
+  .sheet .dest { margin-top: 14px; font-size: .74rem; color: var(--ink3); font-family: ui-monospace, monospace; }
+  .sheet .cta { margin-top: 12px; }
+  .sheet .warn { margin-top: 12px; font-size: .8rem; color: var(--ink2); background: var(--card); border: 1px dashed rgba(255,255,255,.14); border-radius: 12px; padding: 10px 12px; line-height: 1.45; }
+
+  /* Toast */
+  .toast {
+    position: absolute; left: 50%; transform: translateX(-50%) translateY(8px);
+    bottom: 96px; z-index: 9; background: var(--card2); border: 1px solid var(--line);
+    color: var(--ink); font-size: .82rem; font-weight: 700; padding: 10px 16px;
+    border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.5);
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s;
+    width: max-content; max-width: 90%; text-align: center; line-height: 1.4;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast .ok { color: var(--green); }
+  .toast code { font-size: .72rem; color: var(--ink3); font-weight: 500; display: block; margin-top: 3px; }
+
+  /* ── La feuille du scan (book-action-sheet.tsx) ───────────────────────── */
+  .banner { margin-top: 12px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--amber) 40%, transparent); background: color-mix(in srgb, var(--amber) 10%, transparent); padding: 11px 12px; font-size: .84rem; line-height: 1.4; }
+  .bookcard { display: flex; gap: 13px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 13px; margin-top: 12px; }
+  .bookcard .mid { min-width: 0; flex: 1; }
+  .tinput { width: 100%; background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; color: var(--ink); font-size: 16px; font-weight: 600; }
+  .bookcard p { font-size: .8rem; color: var(--ink2); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bookcard .code { font-family: ui-monospace, monospace; font-size: .7rem; color: var(--ink3); }
+  .flbl { font-size: .8rem; font-weight: 600; color: var(--ink2); margin: 14px 0 7px; }
+  .cats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .cats span { text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 4px; font-size: .8rem; font-weight: 700; color: var(--ink2); }
+  .cats span.on { background: var(--card2); color: var(--ink); border-color: var(--cyan); }
+  .daterow { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; font-size: .84rem; color: var(--ink2); font-weight: 600; }
+  .daterow .opt0 { font-weight: 400; color: var(--ink3); }
+  .daterow .dv { background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 7px 10px; color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .daterow .dv.off { opacity: .4; }
+  .unk { display: flex; align-items: center; gap: 8px; font-size: .82rem; color: var(--ink2); margin-top: 9px; min-height: 18px; }
+  .unk .box { width: 15px; height: 15px; border-radius: 4px; background: var(--cyan); display: grid; place-items: center; color: var(--bg0); font-size: 11px; font-weight: 900; }
+  .intents { display: flex; flex-direction: column; gap: 7px; }
+  .intent { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 11px; }
+  .intent .radio { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ink3); margin-top: 2px; display: grid; place-items: center; }
+  .intent.on { border-color: var(--cyan); background: var(--card2); }
+  .intent.on .radio { border-color: var(--cyan); }
+  .intent.on .radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); }
+  .intent .il { display: block; font-size: .86rem; font-weight: 600; }
+  .intent .ih { display: block; font-size: .74rem; color: var(--ink3); margin-top: 1px; line-height: 1.35; }
+  .intent .ih em { font-style: normal; color: var(--green); font-weight: 600; }
+  .inote { font-size: .8rem; color: var(--ink3); margin-top: 10px; min-height: 3.2em; line-height: 1.4; }
+  .inote em { font-style: normal; color: var(--green); font-weight: 600; }
+  .cancel { display: block; width: 100%; text-align: center; padding: 10px 0 2px; font-size: .84rem; color: var(--ink3); }
+
+  /* La carte « contexte de série » — le cœur de la partie 2 */
+  .ctx {
+    margin-top: 12px; border-radius: 18px; padding: 12px 12px 11px;
+    background: color-mix(in srgb, var(--acc) 8%, var(--card));
+    border: 1px solid color-mix(in srgb, var(--acc) 38%, transparent);
+    animation: fade .3s;
+  }
+  .ctx.owned { --acc: var(--amber); }
+  .ctx.next { --acc: var(--green); }
+  .ctx.gap { --acc: var(--cyan); }
+  .ctx.borrowed { --acc: var(--violet); }
+  .ctx.quiet { --acc: var(--ink3); }
+  .ctx .kick { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .ctx .kick .sn { font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: color-mix(in srgb, var(--acc) 70%, var(--ink)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ctx .kick .cn { font-size: 11px; color: var(--ink3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ctx .msg { font-size: .9rem; line-height: 1.4; margin-top: 8px; }
+  .ctx .msg b { font-weight: 800; }
+  .ctx .msg .stars { font-size: .8rem; }
+  .ctx .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .ctx .acts button { font-size: .78rem; font-weight: 700; padding: 7px 11px; border-radius: 10px; background: var(--card2); border: 1px solid var(--line); }
+  .ctx .acts button.main { border-color: color-mix(in srgb, var(--acc) 55%, transparent); }
+  .ctx .skel { height: 12px; border-radius: 6px; background: var(--card2); margin-top: 8px; animation: shimmer 1s infinite alternate; }
+  @keyframes shimmer { from { opacity: .45; } to { opacity: 1; } }
+
+  .frise { display: flex; gap: 4px; margin-top: 2px; overflow-x: auto; padding: 16px 3px 3px; scrollbar-width: none; }
+  .frise::-webkit-scrollbar { display: none; }
+  .tm {
+    position: relative; flex: none; width: 27px; height: 34px; border-radius: 7px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: .74rem; font-weight: 800; font-variant-numeric: tabular-nums;
+    background: var(--card); border: 1px solid var(--line); color: var(--ink3);
+  }
+  .tm small { font-size: 7px; font-weight: 700; text-transform: uppercase; opacity: .85; }
+  .tm.read { background: color-mix(in srgb, var(--green) 16%, var(--card)); border-color: color-mix(in srgb, var(--green) 45%, transparent); color: var(--green); }
+  .tm.pile { background: color-mix(in srgb, var(--amber) 14%, var(--card)); border-color: color-mix(in srgb, var(--amber) 42%, transparent); color: var(--amber); }
+  .tm.emp { background: color-mix(in srgb, var(--violet) 18%, var(--card)); border-color: color-mix(in srgb, var(--violet) 55%, transparent); color: color-mix(in srgb, var(--violet) 45%, var(--ink)); }
+  .tm.missing { background: transparent; border-style: dashed; border-color: rgba(255,255,255,.18); }
+  .tm.more { background: transparent; border: 0; width: auto; padding: 0 3px; font-weight: 600; font-size: .7rem; }
+  .tm.this { box-shadow: 0 0 0 2px var(--magenta); }
+  .tm.this::before {
+    content: "ce tome"; position: absolute; top: -14px; left: 50%; transform: translateX(-50%);
+    font-size: 8px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--magenta); white-space: nowrap;
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 7px; font-size: 10px; color: var(--ink3); }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+
+  footer.decisions { max-width: 960px; margin: 64px auto 0; font-size: .88rem; color: var(--ink2); line-height: 1.6; }
+  footer.decisions h2 { font-size: 1.1rem; font-weight: 800; color: var(--ink); margin: 34px 0 10px; }
+  footer.decisions h3 { font-size: .95rem; font-weight: 700; color: var(--ink); margin: 20px 0 8px; }
+  footer.decisions ol, footer.decisions ul { padding-left: 22px; display: flex; flex-direction: column; gap: 7px; }
+  footer.decisions b { color: var(--ink); }
+  footer.decisions code { font-size: .8rem; color: var(--cyan); background: color-mix(in srgb, var(--cyan) 8%, transparent); padding: 1px 5px; border-radius: 5px; }
+  footer.decisions .warnbox { border: 1px solid color-mix(in srgb, var(--amber) 40%, transparent); background: color-mix(in srgb, var(--amber) 7%, transparent); border-radius: 14px; padding: 12px 16px; margin-top: 12px; }
+  footer.decisions table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: .82rem; }
+  footer.decisions th, footer.decisions td { text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  footer.decisions th { color: var(--ink3); font-weight: 700; font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; }
+  footer.decisions .foot { margin-top: 40px; font-size: .8rem; color: var(--ink3); }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Protos — la recherche globale &amp; « tu l'as déjà » enrichi au scan</h1>
+  <p>Deux features qui répondent à la même question : <b>« ce livre, je l'ai ? et qu'est-ce que j'en ai fait ? »</b>.
+  À la maison, c'est la <b>recherche globale</b> : un seul champ qui fouille toute ton histoire (pile, lus, en cours,
+  emprunts, cédés, séries) par titre, série, <b>auteur</b>, <b>éditeur</b> ou ISBN collé. En librairie, c'est la
+  <b>feuille du scan qui connaît tes séries</b> : scanner un tome affiche où tu en es — doublon évité, bon achat,
+  tome sauté, déjà lu en emprunt.</p>
+  <p>Aujourd'hui, 5 champs de recherche locaux filtrent chacun leur liste sur <b>titre ou série seulement</b> (jamais
+  l'auteur, l'éditeur ni l'ISBN), et les emprunts lus et les livres cédés n'existent que dans le Journal — ou nulle
+  part. Au scan, la feuille ne sait que « déjà dans ta bibliothèque » ou « tu l'as déjà lu — tu le relis ? », par
+  code-barres exact.</p>
+  <p class="hint">Données factices, tout vit en mémoire, mais tout se manipule : tape dans les champs, ouvre les
+  résultats, bascule « Avant / Après » au-dessus des cadrans du scan. « ↺ Rejouer » remet un cadran à zéro.</p>
+</div>
+
+<!-- ═══════════════════════════ PARTIE 1 ═══════════════════════════ -->
+<div class="part" id="recherche">
+  <h2>1 · La recherche <span class="g">globale</span></h2>
+  <p>Une <b>loupe</b> dans l'en-tête de la Biblio et du Journal — les deux onglets « listes » — ouvre une recherche
+  plein cadre. La nav à 5 onglets ne bouge pas. Les champs locaux restent, rôle inchangé : <b>filtrer la liste
+  qu'on regarde</b>. La loupe, elle, <b>retrouve un livre</b> où qu'il soit.</p>
+</div>
+
+<div class="protos">
+
+  <!-- ── S1 : entrée + récentes ── -->
+  <section class="proto">
+    <span class="tag reco">Recherche · l'entrée</span>
+    <h3>La loupe en en-tête, les récentes à l'ouverture</h3>
+    <p class="note">Tape la <b>🔍</b> à côté du titre (elle existe aussi dans le <b>Journal</b> : tape l'onglet). Le champ
+    local « Rechercher un titre ou une série… » reste dessous : c'est un filtre de la pile, pas la recherche. À l'ouverture,
+    tes <b>recherches récentes</b> (enregistrées quand tu ouvres un résultat, pas à chaque frappe) et ce qu'on peut taper.</p>
+    <div class="ctrlrow"><button class="replay" data-replay="s1">↺ Rejouer</button></div>
+    <div class="phone" id="s1"></div>
+  </section>
+
+  <!-- ── S2 : résultats groupés ── -->
+  <section class="proto">
+    <span class="tag">Recherche · résultats</span>
+    <h3>Résultats instantanés, groupés par statut</h3>
+    <p class="note">Chaque ligne dit <b>où est le livre et ce que tu en as fait</b> : « dans ta pile depuis mars », « lu en
+    août ★4 », « emprunt », « cédé ». Quand le match vient de l'<b>auteur</b>, de l'<b>éditeur</b> ou de l'ISBN, la ligne
+    le dit (« via auteur »). Essaie les puces : un auteur, un éditeur, un ISBN collé avec ses tirets.</p>
+    <div class="ctrlrow" id="s2chips"></div>
+    <div class="phone" id="s2"></div>
+  </section>
+
+  <!-- ── S3 : résultat série ── -->
+  <section class="proto">
+    <span class="tag">Recherche · série</span>
+    <h3>Taper une série : sa carte d'abord, ses tomes repliés</h3>
+    <p class="note">Si le nom d'une série correspond, sa carte passe en tête — jauge lus / pile, <b>tome suivant</b>
+    (la règle de §4.17) — et ses tomes <b>se replient dedans</b> : « one piece » ne déroule pas 44 lignes. Tap → la fiche
+    série de la Biblio. Une série remonte aussi quand <b>deux de ses tomes</b> matchent par auteur (essaie « oda »).</p>
+    <div class="ctrlrow" id="s3chips"></div>
+    <div class="phone" id="s3"></div>
+  </section>
+
+  <!-- ── S4 : rien trouvé ── -->
+  <section class="proto">
+    <span class="tag edge">Recherche · rien trouvé</span>
+    <h3>« Rien dans ta bibliothèque » — et les deux portes</h3>
+    <p class="note">La recherche ne fouille que <b>tes</b> livres : sans résultat, elle le dit sans détour et ouvre les
+    deux portes d'ajout qui existent déjà, <b>scanner</b> ou <b>saisir à la main</b>. Un <b>ISBN collé</b> inconnu propose
+    mieux : le chercher comme un scan (même cascade, même quota), la feuille d'actions s'ouvre pré-remplie.</p>
+    <div class="ctrlrow" id="s4chips"></div>
+    <div class="phone" id="s4"></div>
+  </section>
+</div>
+
+<!-- ═══════════════════════════ PARTIE 2 ═══════════════════════════ -->
+<div class="part" id="scan">
+  <h2>2 · Le scan qui connaît <span class="g">tes séries</span></h2>
+  <p>En librairie, la feuille du scan affiche une <b>carte de contexte</b> à la place de la bannière ambre : la frise
+  des tomes (lu · dans la pile · pas à toi · <b>ce tome</b>) et UNE phrase. Elle <b>informe, elle ne décide pas</b> : la
+  pré-sélection « Je commence » (#165) ne bouge pas, rien n'est bloqué, au plus un raccourci qui sélectionne une
+  intention existante. Bascule <b>Avant (aujourd'hui) / Après</b> au-dessus de chaque cadran.</p>
+</div>
+
+<div class="protos">
+  <section class="proto">
+    <span class="tag edge">Scan · cas (a)</span>
+    <h3>Doublon évité — tu as déjà ce tome</h3>
+    <p class="note"><b>Astérix T.5, autre édition</b> : code-barres différent, donc aujourd'hui <b>silence total</b> — le
+    match « tu l'as déjà » est au code-barres exact. Après : le tome 5 est reconnu <b>par la série + le numéro</b>, et la
+    carte le dit, avec « Je le repose » (= Annuler, retour au viseur). Même carte, plus riche, quand c'est le même code-barres.</p>
+    <div class="ctrlrow"><span class="ab" data-ab="a"></span><button class="replay" data-replay="a">↺ Rejouer</button></div>
+    <div class="phone" id="sc-a"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag reco">Scan · cas (b)</span>
+    <h3>Le bon achat — c'est pile le tome suivant</h3>
+    <p class="note"><b>Frieren T.8</b>, tu as du 1 au 7 : la carte confirme en vert, rien d'autre. Le « suivant » ici est
+    le <b>suivant à acquérir</b> (plus grand possédé + 1, sans trou) — à ne pas confondre avec le « tome suivant » de la
+    fiche série, qui est le suivant <b>à lire</b> (ici le T.7, dans ta pile, que la frise montre en ambre).</p>
+    <div class="ctrlrow"><span class="ab" data-ab="b"></span><button class="replay" data-replay="b">↺ Rejouer</button></div>
+    <div class="phone" id="sc-b"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag">Scan · cas (c)</span>
+    <h3>Un saut — il te manque le tome d'avant</h3>
+    <p class="note"><b>Spy×Family T.5</b>, tu as du 1 au 3 : « il te manque le T.4 ». Ton neutre — c'est peut-être voulu,
+    peut-être que le T.4 est sur la même table. Variante symétrique (pas dessinée) : le tome scanné <b>comble un trou</b>
+    (« il complète ta série jusqu'au T.6 »), carte verte.</p>
+    <div class="ctrlrow"><span class="ab" data-ab="c"></span><button class="replay" data-replay="c">↺ Rejouer</button></div>
+    <div class="phone" id="sc-c"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag">Scan · cas (d)</span>
+    <h3>Déjà lu en emprunt — tu veux l'avoir à toi ?</h3>
+    <p class="note"><b>Les Vieux Fourneaux T.2</b>, emprunté à la médiathèque, lu en octobre ★4. Aujourd'hui la feuille
+    demande « tu le relis ? » — à côté de la plaque en librairie. Après : la carte rappelle la lecture et propose
+    « Je l'achète » <b>sans malus</b> (racheter un livre déjà lu n'ajoute rien à la pile, §3) — les libellés le disent enfin.</p>
+    <div class="ctrlrow"><span class="ab" data-ab="d"></span><button class="replay" data-replay="d">↺ Rejouer</button></div>
+    <div class="phone" id="sc-d"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag edge">Scan · cas limites</span>
+    <h3>Livre isolé, nouvelle série, série approximative</h3>
+    <p class="note"><b>Livre isolé</b> ou <b>premier tome d'une série que tu n'as pas</b> : rien ne change, aucune carte
+    (avant = après). <b>Série ≈ approximative</b> (un tome lu sans numéro) : la carte se réduit aux compteurs et <b>se tait</b>
+    sur la frise et les sauts — un tome faux serait pire qu'un tome absent (§4.17).</p>
+    <div class="ctrlrow" id="sc-e-chips"></div>
+    <div class="phone" id="sc-e"></div>
+  </section>
+</div>
+
+<!-- ═══════════════════════════ DÉCISIONS ═══════════════════════════ -->
+<footer class="decisions">
+  <h2>Décisions proposées</h2>
+  <div class="warnbox"><b>⚖️ À arbitrer (review #374) — I6 · « ta bibliothèque », deux moteurs.</b>
+    <code>proto-catalog-search.html</code> fait chercher son premier étage « Ta bibliothèque » par un <code>ilike</code>
+    serveur sur titre + série ; ici la loupe filtre en mémoire un index multi-champs (titre, série, auteur, éditeur,
+    codes, décisions 4 et 10). « blacksad canales » trouve son livre ici, pas là-bas. <b>Option A</b> : l'étage de
+    catalog-search réutilise l'index et le prédicat d'ici. <b>Option B</b> : un <code>ilike</code> serveur élargi à l'auteur et
+    à l'éditeur, partagé par les deux. Et catalog-search renvoie au « rien trouvé » d'ici (décision 9) pour sa porte
+    « Le chercher dans les catalogues → » : elle n'y est pas encore — à ajouter si les deux protos avancent.</div>
+  <div class="warnbox"><b>⚖️ À arbitrer (review #374) — I7 · les envies fuiraient ici.</b>
+    Dans <code>proto-resist-price.html</code>, une envie est une fiche <code>books</code> sans achat, possession ni lecture.
+    La décision 3 (« TOUS les livres non supprimés ») la mettrait dans la recherche globale, et la décision 16 (« au moins
+    un livre dans la série ») la compterait : la carte de scan dirait « il te manque le T.2 » d'une série seulement
+    convoitée. <b>Option A</b> : exclure de l'index et du seuil les fiches dont le seul fait est une envie (comme resist-price
+    le propose pour le segment Séries). <b>Option B</b> : un groupe « ♡ Envies » dans la recherche et un cas « ♡ sur ta liste »
+    dans la carte de scan, sans compter l'envie pour le seuil.</div>
+  <h3>Recherche globale</h3>
+  <ol>
+    <li><b>Entrée : une loupe dans l'en-tête de la Biblio ET du Journal</b>, à droite du titre, qui ouvre une recherche
+      plein cadre (route <code>/recherche</code>, URL gelée comme les autres). Pas de 6ᵉ onglet, pas de barre d'en-tête
+      globale (le shell n'en a pas, et elle mangerait de la hauteur sur tous les écrans, scan compris). Pas sur le
+      Scanner (la caméra est la recherche) ni sur le Bilan.</li>
+    <li><b>Les 5 recherches locales restent</b>, rôle et périmètre inchangés (titre ou série) : ce sont des filtres de la
+      liste affichée, avec le contrat de parité SQL de #222 sur le Journal. On ne leur ajoute pas l'auteur — c'est le travail
+      de la loupe, et ça éviterait une migration de <code>search_text</code> pour rien.</li>
+    <li><b>Périmètre : TOUS les livres de la personne</b> (<code>books</code> non supprimés), pas seulement l'inventaire
+      — c'est la valeur : les emprunts lus et les cédés n'ont pas de place en Biblio, la recherche s'en souvient.</li>
+    <li><b>Champs cherchés</b> : titre, série, auteur(s), éditeur, avec la normalisation commune
+      (<code>normalizeForSearch</code> : casse, accents, œ/æ). <b>Une aiguille de 10 à 13 chiffres</b> (tirets et espaces
+      ignorés) est un code : elle cherche dans <code>isbn</code> et <code>barcode_raw</code>, pas dans le texte.</li>
+    <li><b>Groupes, dans cet ordre</b> : Séries · En cours · Dans ta pile · Lus · Hors de ta bibliothèque (emprunts, cédés).
+      4 lignes par groupe, « Voir les N autres » au-delà. Dans un groupe, un match en début de titre passe devant, puis
+      l'ordre des tomes.</li>
+    <li><b>Une série remonte</b> si son nom matche, ou si au moins <b>2 de ses tomes</b> matchent (auteur, éditeur). Ses
+      tomes ne se replient dans la carte que si c'est <b>le nom de la série</b> qui a matché (on a tapé la série).</li>
+    <li><b>Destinations, toutes existantes</b> : livre de l'inventaire → <code>/bibliotheque?vue=tous&amp;livre=…</code> ;
+      série → <code>/bibliotheque?vue=series&amp;serie=…</code> ; emprunt ou cédé lu → <code>/journal?q=&lt;titre&gt;</code>.
+      Un tap ouvre d'abord une <b>feuille d'aperçu</b> (l'historique du livre en clair), le bouton mène à la fiche. Le
+      <b>cédé jamais lu</b> n'a aucun écran : la feuille est sa seule vue, sans bouton.</li>
+    <li><b>Récentes</b> : 6 au plus, enregistrées à l'ouverture d'un résultat (pas à chaque frappe), effaçables une par une
+      ou en bloc, en <code>localStorage</code> (donnée d'UX, pas métier — même patron que la dernière série saisie).</li>
+    <li><b>Rien trouvé</b> : « Rien dans ta bibliothèque pour « … » » + les deux portes existantes (Scanner, Saisir à la
+      main). <b>ISBN inconnu collé</b> : « Le chercher comme un scan » lance la résolution habituelle et ouvre la feuille
+      d'actions — même chemin, même quota que la caméra.</li>
+    <li><b>Résultats instantanés, filtrage sur l'appareil</b> : l'index (une ligne par livre, ses faits) se charge à
+      l'ouverture de la loupe, le filtre tourne en mémoire à chaque frappe. Zéro requête par frappe, zéro quota.</li>
+  </ol>
+
+  <h3>Contexte de série au scan</h3>
+  <ol start="11">
+    <li><b>UNE carte de contexte remplace la bannière ambre</b>, en tête de feuille, au-dessus de la fiche — c'est
+      l'information qui compte en librairie. Elle <b>informe, ne décide pas</b> : la pré-sélection « Je commence » (#165)
+      reste, rien n'est bloqué, aucune intention n'est cochée à la place de la personne.</li>
+    <li><b>Au plus un ou deux raccourcis par carte</b>, qui ne font que <b>sélectionner une intention existante</b>
+      (« Je l'achète · 0 pt ») ou fermer (« Je le repose » = Annuler). Plus « Voir la série » → la fiche série.</li>
+    <li><b>Les cas et leur ton</b> : déjà ce tome (ambre) · c'est le suivant (vert) · il comble un trou (vert) · il te manque
+      le T.N (cyan, neutre, jamais rouge) · déjà lu en emprunt (violet). Une phrase, des faits, jamais de morale.</li>
+    <li><b>« Déjà ce tome » se reconnaît par la série + le numéro</b>, pas seulement par le code-barres : c'est le vrai
+      doublon de librairie (autre édition, réimpression), invisible aujourd'hui. Le match au code-barres exact
+      (<code>in-library</code>) reste prioritaire et alimente la même carte.</li>
+    <li><b>« Le suivant » au scan = le suivant à acquérir</b> (plus grand numéro possédé ou lu + 1, sans trou). Le « tome
+      suivant » de la fiche série (§4.17-8, le suivant à lire) ne change pas : les deux coexistent, la frise montre les deux.</li>
+    <li><b>La carte n'apparaît que si la personne a au moins un livre dans la série trouvée.</b> Livre isolé, série inconnue,
+      premier tome d'une série qu'on n'a pas : rien ne change. Le seuil d'apparition du segment (§4.17-6, 2 livres) ne
+      s'applique pas ici : 1 tome lu suffit pour dire « il te manque le T.2 ».</li>
+    <li><b>Série ≈ approximative</b> (un tome lu sans numéro) : la carte garde les compteurs et <b>se tait</b> sur la frise,
+      les sauts et le suivant, avec la porte « Numéroter » vers la fiche série. Même principe que §4.17 : rien plutôt que faux.</li>
+    <li><b>Déjà lu (emprunt ou pas) + achat</b> : le libellé et le toast disent la vérité — « J'achète · 0 pt (déjà lu) »,
+      « Achat enregistré — déjà lu, pas de malus. » (aujourd'hui : « −1 pt » affiché alors que le bilan ne le compte
+      pas). « Je le possède déjà » dit « n'entre pas dans la pile ».</li>
+    <li><b>⚠️ À trancher par Prem — touche au calcul du bilan</b> : une lecture <b>sans date</b> doit-elle aussi effacer le
+      malus d'un rachat ? Aujourd'hui non (voir plus bas) : sur un emprunt lu « je ne sais plus quand », la carte ne peut
+      donc pas promettre « 0 pt » — proposition : oui, une fin sans date efface (elle précède forcément l'achat qu'on
+      saisit après elle), avec resynchronisation des mois clos.</li>
+    <li><b>La carte arrive en seconde phase</b>, comme l'image (<code>coverPending</code>, #332) : la feuille s'affiche tout
+      de suite, une ligne-squelette tient la place, la carte se pose quand la base répond. Jamais d'attente sur le scan.</li>
+    <li><b>La rafale ne change pas en v1</b> : la chaîne ne s'arrête jamais (§4.13), une carte n'y a pas sa place. Piste
+      notée : un badge « T.4 manquant » dans la liste de session.</li>
+  </ol>
+
+  <h2>Ce que ça demande</h2>
+  <p>Tout est <b>interne à notre base</b> : aucune source externe, aucun quota nouveau, <b>0 €</b>. Aucune table nouvelle.</p>
+  <table>
+    <tr><th>Besoin</th><th>Ce qui existe (vérifié dans le code)</th><th>Ce qu'il faut ajouter</th></tr>
+    <tr><td>Champs auteur / éditeur / ISBN</td>
+      <td><code>books.authors</code>, <code>books.publisher</code>, <code>books.isbn</code>, <code>books.barcode_raw</code>
+        existent (<code>database.types.ts</code>). Aucune des 5 recherches ne les lit : Biblio et PAL filtrent par
+        <code>matchesSearch</code> (titre ou série), le Journal par <code>journal_entries.search_text</code> = unaccent(titre
+        + série), le segment Séries par nom, la fusion de doublons par titre ou série.</td>
+      <td>Un prédicat multi-champs à côté de <code>matchesSearch</code> dans <code>lib/search/entry-search.ts</code>
+        (même <code>normalizeForSearch</code>), avec un <code>matchedOn</code> pour le « via auteur ».</td></tr>
+    <tr><td>L'index de recherche</td>
+      <td><code>fetchAllRows</code> (<code>lib/supabase/pagination.ts</code>, anti-troncature PostgREST) ; la règle de pile
+        <code>derivePileStatus</code> (<code>lib/pal/derive-pal.ts</code>) et d'inventaire <code>isInInventory</code>
+        (<code>lib/library/derive-library.ts</code>) ; <code>readings.rating</code> existe.</td>
+      <td>Une server action <code>loadSearchIndex()</code> : <code>books</code> (non supprimés) + embeds
+        <code>readings</code> (avec <code>rating</code>, <code>started_at</code>) / <code>purchases</code> /
+        <code>ownerships</code>, et une dérivation pure <code>lib/search/derive-search-entry.ts</code> → statut + phrase
+        (testée). Poids : quelques centaines de livres par compte (655 livres BnF sur 4 comptes mesurés en §4.17) —
+        <b>temps de chargement à mesurer</b> ; repli serveur (vue + <code>ilike</code>) si un compte dépasse ~2 000 livres.</td></tr>
+    <tr><td>Séries dans les résultats</td>
+      <td><code>deriveSeries</code> / <code>deriveSeriesProgress</code> (purs, <code>lib/series/derive-series.ts</code>) ;
+        la table <code>series</code> est lisible par tout authentifié (policy <code>series_select_authenticated</code>).</td>
+      <td>Une lecture <code>series</code> <code>.in(id, …)</code> sur les séries de l'index — pas de planchers GCD/BnF ici
+        (la carte de résultat n'en a pas besoin).</td></tr>
+    <tr><td>Destinations</td>
+      <td><code>?vue=tous&amp;livre=</code>, <code>?vue=series&amp;serie=</code> (<code>app/(app)/bibliotheque/page.tsx</code>),
+        <code>/journal?q=</code> (<code>parseJournalSearch</code>).</td>
+      <td>Rien. Le cédé jamais lu n'a pas d'écran : la feuille d'aperçu suffit.</td></tr>
+    <tr><td>ISBN collé</td>
+      <td><code>classifyScannedCode</code> (<code>lib/resolution/barcode-router.ts</code>) retire tout ce qui n'est pas un
+        chiffre ; <code>/api/lookup/[barcode]</code> pour l'inconnu.</td>
+      <td>⚠️ Un <b>ISBN-10</b> collé (10 chiffres, souvent un X) n'est pas converti en EAN-13 : il serait lu comme un
+        code UPC. Petite conversion 10 → 13 à ajouter côté recherche.</td></tr>
+    <tr><td>Récentes</td><td>Patron <code>localStorage</code> de <code>lib/books/last-series.ts</code>.</td><td>Une clé
+        <code>objectif-pal.recent-searches</code>.</td></tr>
+  </table>
+
+  <table style="margin-top:22px">
+    <tr><th>Contexte au scan</th><th>Ce que la feuille sait AUJOURD'HUI (vérifié)</th><th>Ce qu'il faut ajouter</th></tr>
+    <tr><td>Livre nouveau (<code>resolved</code>)</td>
+      <td><code>ResolvedBook</code> porte <code>seriesName</code>, <code>issueNumber</code> et <code>seriesRef</code>
+        (<code>{source: "bnf" | "gcd", id}</code>, posé par <code>resolve.ts</code> pour GCD et la BnF 461) — mais <b>pas</b>
+        de <code>series_id</code> : le rattachement au référentiel (<code>find_or_create_series</code>) ne se fait qu'à
+        l'écriture. Google Books ne donne jamais de série ; Metron donne un nom sans identifiant.</td>
+      <td>Une fonction SQL <b>en lecture seule</b> <code>find_series_id(name, bnf_id, gcd_id)</code> — la moitié « find »
+        de <code>find_or_create_series</code> (migration <code>20260914100000_series.sql</code>), sans insert ni verrou :
+        on ne crée jamais une série en consultant. Idéalement, <code>find_or_create_series</code> l'appelle pour ne pas diverger.</td></tr>
+    <tr><td>Livre déjà là (<code>in-library</code>)</td>
+      <td><code>findBookInLibrary</code> (<code>lib/books/library-lookup.ts</code>) ne lit <b>ni</b> <code>series_id</code>
+        <b>ni</b> <code>rating</code>, et pose <code>seriesRef: null</code> en dur. Il embarque déjà lectures, achats,
+        possessions (d'où <code>isOwned</code>, <code>hasFinishedReading</code>).</td>
+      <td>Ajouter <code>series_id</code>, <code>readings.rating</code>, <code>readings.finished_at</code> (déjà là) aux
+        colonnes — de quoi écrire « lu en octobre ★4, emprunt » sans requête de plus.</td></tr>
+    <tr><td>La progression</td>
+      <td><code>loadSeriesProgress</code> (<code>lib/series/queries.ts</code>) lit TOUTES les séries ; <code>fetchSeriesFloors</code>
+        (<code>lib/series/known-max.ts</code>) les planchers GCD/BnF, en interne ; <code>parseVolumeNumber</code> canonise
+        le numéro scanné.</td>
+      <td>Une variante bornée à UNE série (<code>.eq("series_id", id)</code>), puis <code>deriveSeriesProgress</code>
+        tel quel + une fonction pure <code>deriveScanSeriesContext(progress, scannedNumber)</code> →
+        <code>owned | next | fills-gap | gap | read-before | quiet</code> (testée).</td></tr>
+    <tr><td>Livraison</td>
+      <td>Le patron de seconde phase existe (<code>coverPending</code> + <code>/api/lookup/[barcode]/cover</code>).</td>
+      <td>Une route ou server action <code>series-context</code> appelée après l'affichage de la feuille : 3-4 lectures
+        Supabase en un étage, <b>latence à mesurer</b>. Aucun appel externe : le quota du lookup est déjà consommé.</td></tr>
+    <tr><td>Couverture du parc</td>
+      <td>Les livres écrits depuis #291 sont reliés à l'écriture ; le parc historique l'a été par
+        <code>series:link-backfill</code> (961 livres le 14/09) ; le rattachement nom + éditeur (#309) attend son
+        <code>--apply</code>.</td>
+      <td>Rien de neuf — mais la carte ne vaut que ce que vaut le rattachement.</td></tr>
+  </table>
+
+  <h3>Ce que le code a révélé (et qui complique)</h3>
+  <ul class="warnbox">
+    <li><b>Le malus et la lecture sans date divergent.</b> <code>lib/scoring/monthly-report.ts</code> n'efface le −1 d'un
+      achat que par une fin <b>datée</b> (<code>if (reading.finishedAt === null) continue</code>), alors que
+      <code>derivePileStatus</code> fait entrer puis ressortir aussitôt le livre (fin sans date). Racheter un emprunt lu
+      « je ne sais plus quand » coûte donc −1 au bilan sans grossir la pile. Aucun test ne couvre ce cas. D'où la décision 19.</li>
+    <li><b>Les libellés du scan mentent pour un livre déjà lu</b> : « J'achète · −1 pt » et le toast « (−1, effaçable) »
+      sont fixes (<code>sheet-intents.ts</code>, <code>scan-screen.tsx</code>), « Je le possède déjà » dit « entre dans la pile »
+      — faux pour un livre lu (§3.3). La décision 18 corrige.</li>
+    <li><b>Deux éditions = deux notices BnF.</b> « Déjà ce tome » par série + numéro suppose que les deux éditions soient
+      la même ligne <code>series</code> : vrai si le nom normalisé concorde ou après fusion, faux sinon (les numérotations
+      d'éditions différentes peuvent aussi diverger). Le match au code-barres reste le filet sûr.</li>
+    <li><b>Homonymes</b> : le rattachement par nom normalisé peut tomber sur une autre série du même nom (3 homonymes
+      mesurés en §4.17). Le garde-fou « au moins un de tes livres dans la série » (décision 16) limite le risque, sans l'annuler.</li>
+    <li><b>Le cédé jamais lu n'a aucun écran</b> : hors inventaire, pas de lecture donc pas de Journal. La recherche
+      devient sa seule trace — c'est voulu, mais c'est une surface nouvelle pour une donnée qu'on croyait « partie ».</li>
+    <li><b><code>lib/locale.ts</code> n'existe pas encore</b> (CLAUDE.md y renvoie pour les pluriels et les formats) : les
+      phrases « lu en octobre », « 3 dans la pile » devront passer par le fichier de copy du domaine
+      (<code>lib/search/copy.ts</code>, <code>lib/series/copy.ts</code>) en attendant le lot 0 de l'i18n (#329).</li>
+  </ul>
+
+  <p class="foot">Proto sans logique réelle — <code>docs/protos/proto-search-scan-context.html</code>. Tokens et
+  composants : <code>app/globals.css</code>, <code>components/ui/</code> ; libellés de la feuille :
+  <code>components/scan/sheet-intents.ts</code> et <code>book-action-sheet.tsx</code> ; frise : la grille de
+  <code>components/series/series-sheet.tsx</code>.</p>
+</footer>
+
+<script>
+  /* ── Outils ───────────────────────────────────────────────────────────── */
+  const GRADS = [
+    "linear-gradient(135deg,#f32fb6,#8c5cf6)", "linear-gradient(135deg,#8c5cf6,#2bd7f0)",
+    "linear-gradient(135deg,#2bd7f0,#3be596)", "linear-gradient(135deg,#f32fb6,#2bd7f0)",
+    "linear-gradient(135deg,#ffb63b,#f32fb6)", "linear-gradient(135deg,#3be596,#8c5cf6)",
+  ];
+  const hash = (s) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const cov = (title, size, seed) => `<div class="cov ${size}" style="background:${GRADS[hash(seed || title) % GRADS.length]}">${esc(title[0])}</div>`;
+  const stars = (r) => `<span class="stars">${"★".repeat(r)}${"☆".repeat(5 - r)}</span>`;
+
+  /* La normalisation commune (miroir de lib/search/entry-search.ts) */
+  const norm = (text) => text.toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+  /* Surligne l'aiguille dans le texte d'origine (correspondance caractère par caractère après normalisation) */
+  function hl(text, needle) {
+    if (!needle) return esc(text);
+    const chars = []; const map = [];
+    [...text].forEach((ch, i) => { for (const n of norm(ch)) { chars.push(n); map.push(i); } });
+    const at = chars.join("").indexOf(needle);
+    if (at < 0) return esc(text);
+    const src = [...text];
+    const start = map[at], end = map[at + needle.length - 1] + 1;
+    return esc(src.slice(0, start).join("")) + "<mark>" + esc(src.slice(start, end).join("")) + "</mark>" + esc(src.slice(end).join(""));
+  }
+
+  function toast(phone, html) {
+    const el = phone.querySelector(".toast");
+    el.innerHTML = html;
+    el.classList.add("show");
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  function tabbar(active) {
+    const tabs = [["journal", "📖", "Journal"], ["biblio", "📚", "Biblio"], ["scan", "▣", "Scanner"], ["bilan", "📊", "Bilan"], ["profil", "👤", "Profil"]];
+    return `<nav class="tabbar">${tabs.map(([key, ic, label]) =>
+      key === "scan"
+        ? `<button class="fab" data-tab="scan"><span class="disc">${ic}</span>${label}</button>`
+        : `<button class="tb${active === key ? " on" : ""}" data-tab="${key}"><span class="ic">${ic}</span>${label}<span class="bar"></span></button>`
+    ).join("")}</nav>`;
+  }
+
+  /* ══════════════════════ PARTIE 1 — les données ══════════════════════ */
+  /*
+   * st : pile | reading | read | borrowed | disposed
+   * since/when : mois lisible ; r : note /5 ; undated : étagère d'avant
+   */
+  const BOOKS = [
+    { id: "ast1", t: "Astérix le Gaulois", s: "Astérix", n: 1, a: "René Goscinny, Albert Uderzo", p: "Hachette", c: "bd", st: "read", when: "juillet", r: 4 },
+    { id: "ast2", t: "La Serpe d'or", s: "Astérix", n: 2, a: "René Goscinny, Albert Uderzo", p: "Hachette", c: "bd", st: "read", when: "juillet", r: 3 },
+    { id: "ast3", t: "Astérix et les Goths", s: "Astérix", n: 3, a: "René Goscinny, Albert Uderzo", p: "Hachette", c: "bd", st: "read", when: "août", r: 4 },
+    { id: "ast4", t: "Astérix gladiateur", s: "Astérix", n: 4, a: "René Goscinny, Albert Uderzo", p: "Hachette", c: "bd", st: "pile", since: "mars", isbn: "9782012101364" },
+    { id: "ast5", t: "Le Tour de Gaule d'Astérix", s: "Astérix", n: 5, a: "René Goscinny, Albert Uderzo", p: "Hachette", c: "bd", st: "pile", since: "mars" },
+    { id: "ast6", t: "Astérix et Cléopâtre", s: "Astérix", n: 6, a: "René Goscinny, Albert Uderzo", p: "Hachette", c: "bd", st: "read", when: "septembre", r: 5 },
+    { id: "nico", t: "Le Petit Nicolas", s: null, a: "René Goscinny, Jean-Jacques Sempé", p: "Folio", c: "roman", st: "disposed", disposed: "novembre" },
+    { id: "frn6", t: "Frieren T.6", s: "Frieren", n: 6, a: "Kanehito Yamada, Tsukasa Abe", p: "Ki-oon", c: "manga", st: "read", when: "novembre", r: 5 },
+    { id: "frn7", t: "Frieren T.7", s: "Frieren", n: 7, a: "Kanehito Yamada, Tsukasa Abe", p: "Ki-oon", c: "manga", st: "pile", since: "décembre" },
+    { id: "akira", t: "Akira T.1", s: "Akira", n: 1, a: "Katsuhiro Ōtomo", p: "Glénat", c: "manga", st: "pile", since: "septembre" },
+    { id: "horde", t: "La Horde du Contrevent", s: null, a: "Alain Damasio", p: "Folio SF", c: "roman", st: "reading", since: "le 12 déc." },
+    { id: "saga", t: "Saga Deluxe Vol. 1", s: "Saga", n: 1, a: "Brian K. Vaughan, Fiona Staples", p: "Urban Comics", c: "omnibus", st: "pile", undated: true },
+    { id: "bat", t: "Batman : Année Un", s: null, a: "Frank Miller, David Mazzucchelli", p: "Urban Comics", c: "comics", st: "read", when: "mars", r: 5 },
+    { id: "indes", t: "Les Indes fourbes", s: null, a: "Alain Ayroles, Juanjo Guarnido", p: "Delcourt", c: "bd", st: "borrowed", when: "mai", r: 5 },
+    { id: "vf1", t: "Ceux qui restent", s: "Les Vieux Fourneaux", n: 1, a: "Wilfrid Lupano, Paul Cauuet", p: "Dargaud", c: "bd", st: "read", when: "septembre", r: 4 },
+    { id: "vf2", t: "Bonny and Pierrot", s: "Les Vieux Fourneaux", n: 2, a: "Wilfrid Lupano, Paul Cauuet", p: "Dargaud", c: "bd", st: "borrowed", when: "octobre", r: 4 },
+    { id: "lamb", t: "Le Lambeau", s: null, a: "Philippe Lançon", p: "Gallimard", c: "roman", st: "disposed", when: "juin", r: 5, disposed: "novembre" },
+  ];
+  // One Piece : 44 tomes, 41 lus, 3 dans la pile — pour montrer le repli dans la carte série
+  for (let n = 1; n <= 44; n++) {
+    BOOKS.push({
+      id: "op" + n, t: `One Piece T.${n}`, s: "One Piece", n, a: "Eiichirō Oda", p: "Glénat", c: "manga",
+      ...(n <= 41 ? { st: "read", when: n > 36 ? "novembre" : "en 2025", r: n % 3 === 0 ? 5 : 4 } : { st: "pile", since: "novembre" }),
+    });
+  }
+  const SERIES = {
+    "Astérix": { id: "s-ast", c: "bd", total: null, floor: "41 parus d'après la BnF" },
+    "One Piece": { id: "s-op", c: "manga", total: null, floor: "110 parus d'après la BnF" },
+    "Frieren": { id: "s-frn", c: "manga", total: null, floor: "13 parus d'après la BnF" },
+    "Les Vieux Fourneaux": { id: "s-vf", c: "bd", total: null, floor: "8 parus d'après la BnF" },
+    "Akira": { id: "s-akira", c: "manga", total: 6, floor: "6 tomes, déclaré par Léna" },
+    "Saga": { id: "s-saga", c: "omnibus", total: null, floor: null },
+  };
+  const CAT = { issue: "Issue", manga: "Manga", bd: "BD", comics: "Comics", omnibus: "Omnibus", roman: "Roman" };
+  const INVENTORY = new Set(["pile", "reading", "read"]);
+
+  /* La phrase de statut — ce que lib/search/derive-search-entry.ts dériverait des faits */
+  function statusLine(b) {
+    switch (b.st) {
+      case "pile": return { dot: "pile", txt: b.undated ? "Dans ta pile — l'étagère d'avant" : `Dans ta pile depuis ${b.since}` };
+      case "reading": return { dot: "reading", txt: `En cours depuis ${b.since}` };
+      case "read": return { dot: "read", txt: `Lu ${b.when.startsWith("en ") ? b.when : "en " + b.when}`, r: b.r };
+      case "borrowed": return { dot: "borrowed", txt: `Emprunt · lu en ${b.when}`, r: b.r };
+      case "disposed": return b.when
+        ? { dot: "disposed", txt: `Cédé · lu en ${b.when}`, r: b.r }
+        : { dot: "disposed", txt: "Cédé sans l'avoir lu" };
+    }
+  }
+  const subtitle = (b) => [b.s && b.n ? `${b.s} #${b.n}` : b.s, b.p].filter(Boolean).join(" · ");
+
+  /* Le moteur : une aiguille → des groupes */
+  function search(query) {
+    const raw = query.trim();
+    if (!raw) return null;
+    const digits = raw.replace(/[\s-]/g, "");
+    if (/^\d{9}[\dXx]$|^\d{13}$/.test(digits)) {
+      const hits = BOOKS.filter((b) => b.isbn === digits);
+      return { code: digits, groups: groupBooks(hits.map((b) => ({ b, via: "ISBN " + digits }))), series: [] };
+    }
+    const needle = norm(raw);
+    const matched = [];
+    for (const b of BOOKS) {
+      if (norm(b.t).includes(needle)) matched.push({ b, on: "title" });
+      else if (b.s && norm(b.s).includes(needle)) matched.push({ b, on: "series" });
+      else if (norm(b.a).includes(needle)) matched.push({ b, on: "author", via: "via auteur : " + b.a });
+      else if (norm(b.p).includes(needle)) matched.push({ b, on: "publisher", via: "via éditeur : " + b.p });
+    }
+    // Séries : nom qui matche, ou ≥ 2 tomes qui matchent
+    const bySeries = new Map();
+    for (const m of matched) if (m.b.s && SERIES[m.b.s]) bySeries.set(m.b.s, (bySeries.get(m.b.s) || 0) + 1);
+    const seriesHits = Object.keys(SERIES).filter((name) => norm(name).includes(needle) || (bySeries.get(name) || 0) >= 2);
+    const folded = new Set(seriesHits.filter((name) => norm(name).includes(needle)));
+    const rest = matched.filter((m) => !(m.b.s && folded.has(m.b.s)));
+    // Un match en début de titre passe devant, puis l'ordre des tomes
+    rest.sort((x, y) => (norm(y.b.t).startsWith(needle) - norm(x.b.t).startsWith(needle)) || ((x.b.n || 0) - (y.b.n || 0)));
+    return { needle, groups: groupBooks(rest), series: seriesHits.map(seriesSummary) };
+  }
+  function groupBooks(list) {
+    const order = [
+      ["reading", "En cours", null],
+      ["pile", "Dans ta pile", null],
+      ["read", "Lus", null],
+      ["out", "Hors de ta bibliothèque", "Lus en emprunt ou cédés : plus de place en Biblio, mais ton histoire s'en souvient."],
+    ];
+    return order.map(([key, label, sub]) => ({
+      key, label, sub, items: list.filter((m) => (key === "out" ? !INVENTORY.has(m.b.st) : m.b.st === key)),
+    })).filter((g) => g.items.length);
+  }
+  function seriesSummary(name) {
+    const tomes = BOOKS.filter((b) => b.s === name);
+    const read = tomes.filter((b) => b.st === "read" || b.st === "borrowed" || (b.st === "disposed" && b.when)).length;
+    const pile = tomes.filter((b) => b.st === "pile").length;
+    const readNums = new Set(tomes.filter((b) => b.st === "read" || b.st === "borrowed").map((b) => b.n));
+    let next = 1; while (readNums.has(next)) next++;
+    const nextBook = tomes.find((b) => b.n === next);
+    const meta = SERIES[name];
+    return {
+      name, ...meta, read, pile, count: tomes.length, covers: tomes.slice(-3).map((b) => b.t),
+      next: meta.total && read >= meta.total ? null : { n: next, inPile: nextBook && nextBook.st === "pile" },
+    };
+  }
+
+  /* ══════════════════════ PARTIE 1 — le cadran ══════════════════════ */
+  function mountSearch(phone, opts) {
+    const state = { tab: "biblio", open: !!opts.open, q: opts.q || "", recents: ["one piece", "goscinny", "saga"], expanded: new Set() };
+
+    function biblioScreen() {
+      const pile = BOOKS.filter((b) => b.st === "pile");
+      const local = state.local || "";
+      const shown = pile.filter((b) => !local || norm(b.t).includes(norm(local)) || (b.s && norm(b.s).includes(norm(local))));
+      return `
+        <div class="titlerow"><div class="apptitle">Bibliothèque</div><button class="loupe pulse" data-open aria-label="Rechercher partout">🔍</button></div>
+        <div class="seg"><span class="on">Pile (PAL)</span><span>Tous</span><span>Séries</span></div>
+        <div class="tiles">
+          <div class="tile"><div class="lbl">Dans la pile</div><div class="val">${pile.length}</div><div class="hint">livres non lus</div></div>
+          <div class="tile"><div class="lbl">Pile ce mois-ci</div><div class="val bad">+2 livres</div><div class="hint">3 entrées · 1 sortie</div></div>
+        </div>
+        <input class="localsearch" data-local type="search" value="${esc(local)}" placeholder="Rechercher un titre ou une série…" aria-label="Rechercher dans la pile">
+        <ul class="rows">${shown.slice(0, 6).map((b) => `
+          <li class="row">${cov(b.t, "m")}<div class="mid"><div class="title">${esc(b.t)}</div><div class="meta">${esc(subtitle(b))}</div></div><span class="badge pile">Pile</span></li>`).join("")}
+        </ul>`;
+    }
+    function journalScreen() {
+      const items = BOOKS.filter((b) => ["reading", "read", "borrowed"].includes(b.st) || (b.st === "disposed" && b.when)).slice(0, 7);
+      return `
+        <div class="titlerow"><div class="apptitle">Journal</div><button class="loupe pulse" data-open aria-label="Rechercher partout">🔍</button></div>
+        <div class="chiprow"><span class="on">Tout</span><span>En cours</span><span>Terminés</span><span>Abandonnés</span></div>
+        <input class="localsearch" type="search" placeholder="Rechercher un titre ou une série…" aria-label="Rechercher dans le journal">
+        <ul class="rows">${items.map((b) => `
+          <li class="row">${cov(b.t, "m")}<div class="mid"><div class="title">${esc(b.t)}</div><div class="meta">${esc(subtitle(b))}</div></div>
+          ${b.st === "reading" ? `<span class="badge reading">En cours</span>` : `<span class="badge read">Lu</span>`}</li>`).join("")}
+        </ul>`;
+    }
+
+    function resultRow(m, needle) {
+      const b = m.b, s = statusLine(b);
+      return `<button class="res" data-book="${b.id}">${cov(b.t, "s")}
+        <div class="mid">
+          <div class="t">${hl(b.t, needle)}</div>
+          <div class="m">${hl(subtitle(b), m.on === "series" ? needle : "")}</div>
+          <div class="st"><span class="dot ${s.dot}"></span>${esc(s.txt)}${s.r ? " · " + stars(s.r) : ""}</div>
+          ${m.via ? `<div class="via">${m.on === "author" || m.on === "publisher" ? hl(m.via, needle) : esc(m.via)}</div>` : ""}
+        </div><span class="chev">›</span></button>`;
+    }
+    function seriesRow(s, needle) {
+      const knownTotal = s.total || null;
+      const width = (v) => (knownTotal ? (100 * v) / knownTotal : (100 * v) / Math.max(s.count + 2, 1));
+      const nx = s.next
+        ? (s.next.inPile ? `À lire ensuite : <b>T.${s.next.n}</b>, il est dans ta pile` : `Il te manque le <b>T.${s.next.n}</b>`)
+        : `<b>Complète</b>`;
+      return `<button class="res sres" data-series="${esc(s.name)}">
+        <div class="top"><div class="stack">${s.covers.map((t) => cov(t, "", t)).join("")}</div>
+          <div class="mid"><div class="t">${hl(s.name, needle)}<span class="catb">${CAT[s.c]}</span></div>
+          <div class="m">${s.read} lus · ${s.pile} dans la pile${s.floor ? " · " + esc(s.floor) : ""}</div></div><span class="chev">›</span></div>
+        <div class="jauge"><span class="g1" style="width:${width(s.read)}%"></span><span class="g2" style="width:${width(s.pile)}%"></span></div>
+        <div class="nx">${nx}</div></button>`;
+    }
+
+    function overlayBody() {
+      const res = search(state.q);
+      if (!res) {
+        return `
+          ${state.recents.length ? `<div class="grp"><h4>Récentes <button class="more" data-clear-recents style="margin:0">Effacer</button></h4>
+            ${state.recents.map((r, i) => `<div class="recent"><span>🕘</span><button class="rq" data-recent="${esc(r)}">${esc(r)}</button><button class="rx" data-rm="${i}" aria-label="Retirer">✕</button></div>`).join("")}</div>` : ""}
+          <div class="shint">Cherche <b>partout</b> : ta pile, tes lus, tes en cours, tes emprunts, tes cédés et tes séries —
+            par <b>titre</b>, <b>série</b>, <b>auteur</b>, <b>éditeur</b> ou <b>ISBN</b> collé.
+            <div class="tryrow">${["oda", "Urban Comics", "lançon", "978-2-01-210136-4"].map((q) => `<button class="qchip" data-try="${esc(q)}">${esc(q)}</button>`).join("")}</div>
+          </div>`;
+      }
+      const total = res.groups.reduce((n, g) => n + g.items.length, 0) + res.series.length;
+      if (total === 0) {
+        if (res.code) {
+          return `<div class="empty"><div class="big">🔢</div><h5>Ce code n'est dans aucun de tes livres</h5>
+            <p><span style="font-family:ui-monospace,monospace">${esc(res.code)}</span> · ${res.code.length} chiffres</p>
+            <div class="doors"><button class="btn grad block" data-lookup>Le chercher comme un scan</button>
+            <button class="btn ghost block" data-manual>Saisir à la main</button></div>
+            <p style="margin-top:14px">Même cascade et même quota que la caméra : si on le trouve, la feuille d'actions s'ouvre pré-remplie.</p></div>`;
+        }
+        return `<div class="empty"><div class="big">📭</div><h5>Rien dans ta bibliothèque pour « ${esc(state.q.trim())} »</h5>
+          <p>Ni dans ta pile, ni dans tes lus, ni dans tes emprunts. La recherche ne fouille que tes livres.</p>
+          <div class="doors"><button class="btn grad block" data-scan>▣ Scanner un bouquin</button>
+          <button class="btn ghost block" data-manual>Saisir à la main</button></div></div>`;
+      }
+      let html = "";
+      if (res.series.length) html += `<div class="grp"><h4>Séries <span class="n">${res.series.length}</span></h4>${res.series.map((s) => seriesRow(s, res.needle)).join("")}</div>`;
+      for (const g of res.groups) {
+        const open = state.expanded.has(g.key);
+        const shown = open ? g.items : g.items.slice(0, 4);
+        html += `<div class="grp"><h4>${g.label} <span class="n">${g.items.length}</span></h4>${g.sub ? `<p class="gsub">${g.sub}</p>` : ""}
+          ${shown.map((m) => resultRow(m, res.needle)).join("")}
+          ${g.items.length > 4 && !open ? `<button class="more" data-expand="${g.key}">Voir les ${g.items.length - 4} autres</button>` : ""}</div>`;
+      }
+      return html;
+    }
+
+    function render() {
+      phone.innerHTML = `
+        <div class="screen">${state.tab === "journal" ? journalScreen() : biblioScreen()}</div>
+        ${tabbar(state.tab)}
+        <div class="sov${state.open ? " open" : ""}">
+          <div class="sbar"><button class="sback" data-close aria-label="Fermer">←</button>
+            <label class="sfield"><span class="ic">🔍</span><input data-q type="search" value="${esc(state.q)}" placeholder="Titre, série, auteur, éditeur, ISBN…" aria-label="Rechercher partout"></label>
+            ${state.q ? `<button class="sclear" data-x aria-label="Effacer">✕</button>` : ""}</div>
+          <div class="sbody">${overlayBody()}</div>
+        </div>
+        <div class="backdrop" data-shut></div><div class="sheet"></div>
+        <div class="toast"></div>`;
+      bind();
+    }
+    // Re-rendu léger du corps seul : le champ garde le focus pendant la frappe
+    function renderBody() {
+      phone.querySelector(".sbody").innerHTML = overlayBody();
+      const bar = phone.querySelector(".sbar");
+      const hasX = !!bar.querySelector("[data-x]");
+      if (!!state.q !== hasX) {
+        if (state.q) bar.insertAdjacentHTML("beforeend", `<button class="sclear" data-x aria-label="Effacer">✕</button>`);
+        else bar.querySelector("[data-x]").remove();
+      }
+      bindBody();
+    }
+
+    function openSheet(html) {
+      phone.querySelector(".sheet").innerHTML = `<div class="grip"></div>` + html;
+      phone.classList.add("sheet-open");
+      phone.querySelectorAll(".sheet [data-go]").forEach((el) => el.onclick = () => {
+        phone.classList.remove("sheet-open");
+        toast(phone, el.dataset.go);
+      });
+    }
+    function remember() {
+      const q = state.q.trim();
+      if (!q) return;
+      state.recents = [q, ...state.recents.filter((r) => norm(r) !== norm(q))].slice(0, 6);
+    }
+    function bookSheet(b) {
+      const s = statusLine(b);
+      const hist = [];
+      if (b.st === "pile") hist.push(["pile", b.undated ? "À toi — <b>l'étagère d'avant</b>, date inconnue" : `Acheté en <b>${b.since}</b> · dans ta pile`]);
+      if (b.st === "reading") hist.push(["reading", `Commencé <b>${b.since}</b>`]);
+      if (b.st === "read") hist.push(["read", `Lu ${b.when.startsWith("en ") ? b.when : "en <b>" + b.when + "</b>"} · ${stars(b.r)}`], ["pile", "À toi, rangé dans ta Biblio"]);
+      if (b.st === "borrowed") hist.push(["borrowed", `Lu en <b>${b.when}</b> · ${stars(b.r)} · <b>c'était un emprunt</b>`]);
+      if (b.st === "disposed") {
+        if (b.when) hist.push(["read", `Lu en <b>${b.when}</b> · ${stars(b.r)}`]);
+        hist.push(["disposed", `Cédé en <b>${b.disposed}</b>${b.when ? " — tes points restent au bilan" : " sans l'avoir lu"}`]);
+      }
+      let cta, dest;
+      if (INVENTORY.has(b.st)) { dest = `/bibliotheque?vue=tous&livre=${b.id}`; cta = `<button class="btn grad block cta" data-go="→ Biblio · Tous, la fiche s'ouvre<code>${esc(dest)}</code>">Ouvrir la fiche</button>`; }
+      else if (b.st === "borrowed" || b.when) { dest = `/journal?q=${encodeURIComponent(b.t)}`; cta = `<button class="btn grad block cta" data-go="→ Journal, filtré sur ce titre<code>${esc(dest)}</code>">Voir dans le Journal</button>`; }
+      else { cta = `<p class="warn">Aucun écran ne le montre aujourd'hui : hors de ta Biblio, et pas de lecture au Journal. Cette feuille est sa seule trace.</p>`; }
+      openSheet(`<div class="shead">${cov(b.t, "l")}<div><h4>${esc(b.t)}</h4><p class="sub">${esc(subtitle(b))}<br>${esc(b.a)} · ${CAT[b.c]}</p></div></div>
+        <ul class="hist">${hist.map(([d, t]) => `<li><span class="dot ${d}"></span><span>${t}</span></li>`).join("")}</ul>${cta}`);
+    }
+    function seriesSheet(name) {
+      const s = seriesSummary(name);
+      const dest = `/bibliotheque?vue=series&serie=${s.id}`;
+      openSheet(`<div class="shead"><div class="stack">${s.covers.map((t) => cov(t, "", t)).join("")}</div><div><h4>${esc(name)}</h4>
+        <p class="sub">${CAT[s.c]} · ${s.read} lus · ${s.pile} dans la pile${s.floor ? " · " + esc(s.floor) : ""}</p></div></div>
+        <ul class="hist"><li><span class="dot read"></span><span><b>${s.read}</b> tomes lus</span></li>
+        <li><span class="dot pile"></span><span><b>${s.pile}</b> dans ta pile</span></li>
+        ${s.next ? `<li><span class="dot reading"></span><span>${s.next.inPile ? `À lire ensuite : <b>T.${s.next.n}</b>, il est dans ta pile` : `Il te manque le <b>T.${s.next.n}</b>`}</span></li>` : ""}</ul>
+        <button class="btn grad block cta" data-go="→ Biblio · Séries, la fiche série s'ouvre<code>${esc(dest)}</code>">Ouvrir la fiche série</button>`);
+    }
+
+    function bindBody() {
+      phone.querySelectorAll("[data-book]").forEach((el) => el.onclick = () => { remember(); bookSheet(BOOKS.find((b) => b.id === el.dataset.book)); });
+      phone.querySelectorAll("[data-series]").forEach((el) => el.onclick = () => { remember(); seriesSheet(el.dataset.series); });
+      phone.querySelectorAll("[data-expand]").forEach((el) => el.onclick = () => { state.expanded.add(el.dataset.expand); renderBody(); });
+      phone.querySelectorAll("[data-recent], [data-try]").forEach((el) => el.onclick = () => { state.q = el.dataset.recent || el.dataset.try; phone.querySelector("[data-q]").value = state.q; renderBody(); });
+      phone.querySelectorAll("[data-rm]").forEach((el) => el.onclick = () => { state.recents.splice(+el.dataset.rm, 1); renderBody(); });
+      const clr = phone.querySelector("[data-clear-recents]"); if (clr) clr.onclick = () => { state.recents = []; renderBody(); };
+      const lk = phone.querySelector("[data-lookup]"); if (lk) lk.onclick = () => toast(phone, "→ Résolution comme un scan, la feuille d'actions s'ouvre<code>GET /api/lookup/" + esc(search(state.q).code) + "</code>");
+      const mn = phone.querySelector("[data-manual]"); if (mn) mn.onclick = () => toast(phone, "→ Scanner · saisie manuelle, titre pré-rempli");
+      const sc = phone.querySelector("[data-scan]"); if (sc) sc.onclick = () => toast(phone, "→ Scanner, le viseur s'ouvre");
+      const x = phone.querySelector("[data-x]"); if (x) x.onclick = () => { state.q = ""; state.expanded.clear(); phone.querySelector("[data-q]").value = ""; renderBody(); phone.querySelector("[data-q]").focus(); };
+    }
+    function bind() {
+      phone.querySelectorAll("[data-open]").forEach((el) => el.onclick = () => { state.open = true; render(); phone.querySelector("[data-q]").focus(); });
+      phone.querySelector("[data-close]").onclick = () => { state.open = false; render(); };
+      phone.querySelector("[data-q]").oninput = (e) => { state.q = e.target.value; state.expanded.clear(); renderBody(); };
+      const local = phone.querySelector("[data-local]");
+      if (local) local.oninput = (e) => { state.local = e.target.value; const pos = e.target.selectionStart; render(); const l = phone.querySelector("[data-local]"); l.focus(); l.setSelectionRange(pos, pos); };
+      phone.querySelector("[data-shut]").onclick = () => phone.classList.remove("sheet-open");
+      phone.querySelectorAll("[data-tab]").forEach((el) => el.onclick = () => {
+        const t = el.dataset.tab;
+        if (t === "journal" || t === "biblio") { state.tab = t; state.local = ""; render(); }
+        else toast(phone, "Hors du proto — la loupe vit dans la Biblio et le Journal");
+      });
+      bindBody();
+    }
+    render();
+    return {
+      reset() { Object.assign(state, { tab: "biblio", open: !!opts.open, q: opts.q || "", local: "", recents: ["one piece", "goscinny", "saga"] }); state.expanded.clear(); phone.classList.remove("sheet-open"); render(); },
+      setQuery(q) { state.open = true; state.q = q; state.expanded.clear(); phone.classList.remove("sheet-open"); render(); },
+    };
+  }
+
+  /* Les puces au-dessus d'un cadran : chacune pose une requête */
+  function queryChips(holderId, ctrl, queries, replayKey) {
+    const holder = document.getElementById(holderId);
+    holder.innerHTML = queries.map((q, i) => `<button class="qchip${i === 0 ? " on" : ""}" data-q="${esc(q)}">${esc(q)}</button>`).join("") +
+      `<button class="replay" data-replay="${replayKey}">↺ Rejouer</button>`;
+    holder.querySelectorAll("[data-q]").forEach((el) => el.onclick = () => {
+      holder.querySelectorAll("[data-q]").forEach((x) => x.classList.toggle("on", x === el));
+      ctrl.setQuery(el.dataset.q);
+    });
+    return () => { holder.querySelectorAll("[data-q]").forEach((x, i) => x.classList.toggle("on", i === 0)); ctrl.setQuery(queries[0]); };
+  }
+
+  /* ══════════════════════ PARTIE 2 — la feuille du scan ══════════════════════ */
+  /* Libellés : components/scan/sheet-intents.ts (le −1 vient du barème, SCORING_SCALE) */
+  const PENALTY = 1;
+  const INTENTS = {
+    start: { label: "Je commence la lecture", hint: "Lance juste une lecture — n'ajoute rien à la PAL ni à la Biblio", note: "Ne fait que ça : créer la lecture. Déjà dans ta PAL ou ta Biblio ? Rien d'autre ne bouge.", dateLabel: "Commencé le", opt: false, cta: "Commencer la lecture", done: "Lecture commencée !" },
+    purchase: { label: `J'achète · −${PENALTY} pt`, hint: "Le retour de librairie — il entre dans la pile", note: `−${PENALTY} point immédiat, effacé si tu le termines dans le mois.`, dateLabel: "Acheté le", opt: false, cta: `Enregistrer l'achat · −${PENALTY} pt`, done: `Achat enregistré (−${PENALTY}, effaçable).` },
+    own: { label: "Je le possède déjà", hint: "L'étagère d'avant l'app — entre dans la pile", note: "Aucun effet sur le score — avec une date, l'entrée alimente la courbe de PAL.", dateLabel: "À moi depuis", opt: true, cta: "Ajouter à ma bibliothèque", done: "Ajouté à ta bibliothèque." },
+    own_read: { label: "Possédé, déjà lu", hint: "À moi et déjà terminé — va en Biblio, pas en PAL", note: "Date connue : les points tombent dans le bilan de ce mois-là. Sans date : aucun point.", dateLabel: "Terminé le", opt: true, cta: "Marquer comme lu", done: "Marqué comme lu." },
+    read: { label: "Lu — emprunt", hint: "Médiathèque, prêt — je ne le possède pas", note: "Aucune possession — le livre n'entre jamais dans la pile.", dateLabel: "Terminé le", opt: true, cta: "Enregistrer la lecture (emprunt)", done: "Marqué comme lu (emprunt)." },
+  };
+  const ORDER = ["start", "purchase", "own", "own_read", "read"];
+  /* Après, pour un livre DÉJÀ LU (décision 18) : les libellés disent la vérité */
+  const ALREADY_READ = {
+    purchase: { label: "J'achète · 0 pt (déjà lu)", hint: "Déjà lu : il n'entre pas dans la pile", note: "<em>Tu l'as lu en octobre</em> : racheter un livre déjà lu n'ajoute rien à la pile, pas de malus (§3).", cta: "Enregistrer l'achat", done: "Achat enregistré — déjà lu, pas de malus." },
+    own: { hint: "Déjà lu : il n'entre pas dans la pile" },
+  };
+
+  const CASES = {
+    a: {
+      book: { t: "Le Tour de Gaule d'Astérix", s: "Astérix", n: 5, p: "Hachette", pages: 48, a: "René Goscinny, Albert Uderzo", code: "9782864970057", c: "bd" },
+      before: {},
+      ctx: {
+        kind: "owned", series: "Astérix", counts: "4 lus · 2 pile · 41 parus",
+        vols: ["read", "read", "read", "pile", "pile", "read"], scanned: 5, upTo: 9, max: 41,
+        msg: "<b>Tu as déjà le tome 5</b> — dans ta pile depuis mars. Autre édition, autre code-barres.",
+        acts: [["Je le repose", "drop", true], ["Voir la série", "series"]],
+      },
+    },
+    b: {
+      book: { t: "Frieren T.8", s: "Frieren", n: 8, p: "Ki-oon", pages: 192, a: "Kanehito Yamada, Tsukasa Abe", code: "9791032704189", c: "manga" },
+      before: {},
+      ctx: {
+        kind: "next", series: "Frieren", counts: "6 lus · 1 pile · 13 parus",
+        vols: ["read", "read", "read", "read", "read", "read", "pile"], scanned: 8, upTo: 11, max: 13,
+        msg: "<b>C'est le suivant</b> — tu as jusqu'au T.7.",
+        acts: [["Voir la série", "series"]],
+      },
+    },
+    c: {
+      book: { t: "Spy×Family T.5", s: "Spy×Family", n: 5, p: "Kurokawa", pages: 200, a: "Tatsuya Endō", code: "9782820341204", c: "manga" },
+      before: {},
+      ctx: {
+        kind: "gap", series: "Spy×Family", counts: "3 lus · 0 pile · 15 parus",
+        vols: ["read", "read", "read"], scanned: 5, upTo: 8, max: 15,
+        msg: "<b>Il te manque le T.4</b> — tu as jusqu'au T.3.",
+        acts: [["Voir la série", "series"]],
+      },
+    },
+    d: {
+      book: { t: "Bonny and Pierrot", s: "Les Vieux Fourneaux", n: 2, p: "Dargaud", pages: 56, a: "Wilfrid Lupano, Paul Cauuet", code: "9782205073560", c: "bd" },
+      before: { banner: "Tu l'as déjà lu — tu le relis ?", rereading: true },
+      after: { rereading: true, alreadyRead: true },
+      ctx: {
+        kind: "borrowed", series: "Les Vieux Fourneaux", counts: "2 lus · 0 pile · 8 parus",
+        vols: ["read", "emp"], scanned: 2, upTo: 5, max: 8,
+        msg: `<b>Tu l'as lu en octobre — c'était un emprunt</b> · ${stars(4)}<br>Envie de l'avoir à toi ?`,
+        acts: [["Je l'achète · 0 pt", "pick:purchase", true], ["Je l'ai déjà à moi", "pick:own"]],
+      },
+    },
+  };
+  const EDGE = {
+    iso: { label: "Livre isolé", book: { t: "Le Grand Vide", s: null, p: "Éditions 2024", pages: 208, a: "Léa Murawiec", code: "9782369812050", c: "bd" }, ctx: null },
+    first: { label: "1ᵉʳ tome, série que tu n'as pas", book: { t: "Quelque part entre les ombres", s: "Blacksad", n: 1, p: "Dargaud", pages: 48, a: "Juan Díaz Canales, Juanjo Guarnido", code: "9782205070118", c: "bd" }, ctx: null },
+    approx: {
+      label: "Série ≈ approximative",
+      book: { t: "One Piece T.45", s: "One Piece", n: 45, p: "Glénat", pages: 208, a: "Eiichirō Oda", code: "9782344045121", c: "manga" },
+      ctx: {
+        kind: "quiet", series: "One Piece", counts: "41 lus · 3 pile", noFrise: true,
+        msg: "Tu as <b>44 tomes</b> de cette série. Un de tes tomes lus n'a pas de numéro : la frise se tait plutôt que de se tromper.",
+        acts: [["Numéroter", "number"]],
+      },
+    },
+  };
+
+  function frise(ctx) {
+    const cells = [];
+    for (let n = 1; n <= ctx.upTo; n++) {
+      const st = ctx.vols[n - 1] || "missing";
+      const label = st === "read" ? "lu" : st === "pile" ? "pile" : st === "emp" ? "emp." : "";
+      cells.push(`<div class="tm ${st}${n === ctx.scanned ? " this" : ""}" title="Tome ${n}">${n}<small>${label}</small></div>`);
+    }
+    if (ctx.max > ctx.upTo) cells.push(`<div class="tm more">… ${ctx.max}</div>`);
+    return `<div class="frise">${cells.join("")}</div>
+      <div class="legend"><span><i style="background:var(--green)"></i>lu</span><span><i style="background:var(--amber)"></i>dans la pile</span>
+      ${ctx.vols.includes("emp") ? `<span><i style="background:var(--violet)"></i>lu en emprunt</span>` : ""}
+      <span><i style="border:1px dashed rgba(255,255,255,.3)"></i>pas à toi</span><span><i style="box-shadow:0 0 0 1.5px var(--magenta)"></i>ce tome</span></div>`;
+  }
+  function ctxCard(ctx, loading) {
+    if (loading) return `<div class="ctx quiet"><div class="kick"><span class="sn">Ta série · ${esc(ctx.series)}</span></div><div class="skel" style="width:85%"></div><div class="skel" style="width:60%"></div></div>`;
+    return `<div class="ctx ${ctx.kind}">
+      <div class="kick"><span class="sn">Ta série · ${esc(ctx.series)}</span><span class="cn">${esc(ctx.counts)}</span></div>
+      ${ctx.noFrise ? "" : frise(ctx)}
+      <p class="msg">${ctx.msg}</p>
+      <div class="acts">${ctx.acts.map(([l, a, main]) => `<button data-act="${a}"${main ? ' class="main"' : ""}>${l}</button>`).join("")}</div>
+    </div>`;
+  }
+
+  function mountScan(phone, getConf) {
+    const st = { intent: "start", loading: false };
+    function render() {
+      const conf = getConf();
+      const { book, mode } = conf;
+      const after = mode === "after";
+      const flags = (after ? conf.after : conf.before) || {};
+      const intents = {};
+      for (const k of ORDER) intents[k] = { ...INTENTS[k], ...(after && flags.alreadyRead && ALREADY_READ[k] ? ALREADY_READ[k] : {}) };
+      const cur = intents[st.intent];
+      const cta = st.intent === "start" && flags.rereading ? "Oui, je le relis" : cur.cta;
+      const banner = !after && flags.banner ? `<p class="banner">${esc(flags.banner)}</p>` : "";
+      const card = after && conf.ctx ? ctxCard(conf.ctx, st.loading) : "";
+      phone.innerHTML = `
+        <div class="screen">
+          <div class="scrtitle">Scanner <span class="g">un bouquin</span></div>
+          ${banner}${card}
+          <div class="bookcard">${cov(book.t, "l")}<div class="mid">
+            <input class="tinput" value="${esc(book.t)}" aria-label="Titre">
+            <p>${esc([book.s && book.n ? `${book.s} #${book.n}` : book.s, book.p].filter(Boolean).join(" · "))}</p>
+            <p>${book.pages} pages</p><p>${esc(book.a)}</p>
+            <p class="code">${book.code} · 13 chiffres</p></div></div>
+          <div class="flbl">Catégorie (proposée — corrige si besoin)</div>
+          <div class="cats">${Object.entries(CAT).map(([k, l]) => `<span class="${k === book.c ? "on" : ""}">${l}</span>`).join("")}</div>
+          <div class="daterow"><span>${cur.dateLabel}${cur.opt ? ' <span class="opt0">(facultatif)</span>' : ""}</span><span class="dv${cur.opt ? " off" : ""}">27/12/2026</span></div>
+          <div class="unk">${cur.opt ? `<span class="box">✓</span>Je ne sais plus quand` : ""}</div>
+          <div class="flbl">On en fait quoi ?</div>
+          <div class="intents">${ORDER.map((k) => `<button class="intent${k === st.intent ? " on" : ""}" data-intent="${k}"><span class="radio"></span><span><span class="il">${intents[k].label}</span><span class="ih">${intents[k].hint}</span></span></button>`).join("")}</div>
+          <p class="inote">${cur.note}</p>
+          <button class="btn grad block" data-cta style="margin-top:6px">${cta}</button>
+          <button class="cancel" data-cancel>Annuler</button>
+        </div>
+        ${tabbar("scan")}
+        <div class="toast"></div>`;
+      phone.querySelectorAll("[data-intent]").forEach((el) => el.onclick = () => { st.intent = el.dataset.intent; keepScroll(render); });
+      phone.querySelector("[data-cta]").onclick = () => {
+        const done = st.intent === "start" && flags.rereading ? "Lecture commencée ! Tu l'avais déjà terminé — relecture !" : cur.done;
+        toast(phone, `<span class="ok">✓</span> ${done}<code>retour au viseur</code>`);
+      };
+      phone.querySelector("[data-cancel]").onclick = () => toast(phone, "Rien d'enregistré — retour au viseur.");
+      phone.querySelectorAll("[data-act]").forEach((el) => el.onclick = () => {
+        const a = el.dataset.act;
+        if (a.startsWith("pick:")) { st.intent = a.slice(5); keepScroll(render); toast(phone, "Intention sélectionnée — rien n'est encore enregistré"); }
+        else if (a === "drop") toast(phone, "Rien d'enregistré — retour au viseur.");
+        else if (a === "series") toast(phone, `→ Biblio · Séries · ${esc(conf.ctx.series)}<code>/bibliotheque?vue=series&amp;serie=…</code>`);
+        else if (a === "number") toast(phone, "→ Fiche série, la case « ? » à numéroter");
+      });
+    }
+    function keepScroll(fn) {
+      const y = phone.querySelector(".screen").scrollTop;
+      fn();
+      phone.querySelector(".screen").scrollTop = y;
+    }
+    return {
+      render,
+      // La carte arrive en seconde phase (décision 20) : squelette, puis la carte
+      replay() {
+        st.intent = "start";
+        const conf = getConf();
+        if (conf.mode === "after" && conf.ctx) {
+          st.loading = true; render();
+          setTimeout(() => { st.loading = false; keepScroll(render); }, 650);
+        } else { st.loading = false; render(); }
+      },
+    };
+  }
+
+  /* ══════════════════════ Montage ══════════════════════ */
+  const resets = {};
+  const s1 = mountSearch(document.getElementById("s1"), { open: false });
+  resets.s1 = () => s1.reset();
+  const s2 = mountSearch(document.getElementById("s2"), { open: true, q: "goscinny" });
+  resets.s2 = queryChips("s2chips", s2, ["goscinny", "urban comics", "978-2-01-210136-4", "lupano"], "s2");
+  const s3 = mountSearch(document.getElementById("s3"), { open: true, q: "one piece" });
+  resets.s3 = queryChips("s3chips", s3, ["one piece", "oda", "astérix"], "s3");
+  const s4 = mountSearch(document.getElementById("s4"), { open: true, q: "blankets" });
+  resets.s4 = queryChips("s4chips", s4, ["blankets", "9782030011690"], "s4");
+
+  for (const key of ["a", "b", "c", "d"]) {
+    const conf = { ...CASES[key], mode: "after" };
+    const ctrl = mountScan(document.getElementById("sc-" + key), () => conf);
+    const ab = document.querySelector(`[data-ab="${key}"]`);
+    ab.innerHTML = `<button data-m="before">Avant (aujourd'hui)</button><button data-m="after" class="on">Après</button>`;
+    ab.querySelectorAll("button").forEach((b) => b.onclick = () => {
+      conf.mode = b.dataset.m;
+      ab.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+      ctrl.replay();
+    });
+    resets[key] = () => { conf.mode = "after"; ab.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.m === "after")); ctrl.replay(); };
+    ctrl.replay();
+  }
+  {
+    const conf = { mode: "after", ...EDGE.iso };
+    const ctrl = mountScan(document.getElementById("sc-e"), () => conf);
+    const holder = document.getElementById("sc-e-chips");
+    holder.innerHTML = Object.entries(EDGE).map(([k, v], i) => `<button class="qchip${i === 0 ? " on" : ""}" data-v="${k}">${v.label}</button>`).join("") +
+      `<button class="replay" data-replay="e">↺ Rejouer</button>`;
+    const pick = (k) => {
+      Object.assign(conf, { book: EDGE[k].book, ctx: EDGE[k].ctx });
+      holder.querySelectorAll("[data-v]").forEach((x) => x.classList.toggle("on", x.dataset.v === k));
+      ctrl.replay();
+    };
+    holder.querySelectorAll("[data-v]").forEach((el) => el.onclick = () => pick(el.dataset.v));
+    resets.e = () => pick("iso");
+    ctrl.replay();
+  }
+
+  document.querySelectorAll("[data-replay]").forEach((el) => {
+    el.addEventListener("click", () => resets[el.dataset.replay] && resets[el.dataset.replay]());
+  });
+</script>
+</body>
+</html>

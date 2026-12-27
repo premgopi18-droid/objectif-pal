@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protos prochaines sorties &amp; notifications</title>
+<style>
+  /* ── Tokens « nuit du plateau » (globals.css, design-specs §2) ─────────── */
+  :root {
+    --bg0: #120826; --bg1: #1b0f38; --card: #221345; --card2: #2b1a55;
+    --line: rgba(255,255,255,.08);
+    --ink: #f4effc; --ink2: #b3a5d6; --ink3: #9083bc;
+    --magenta: #f32fb6; --violet: #8c5cf6; --cyan: #2bd7f0;
+    --green: #3be596; --amber: #ffb63b; --red: #ff5470;
+    --grad: linear-gradient(100deg, #f32fb6, #8c5cf6 45%, #2bd7f0 75%, #3be596);
+    --page: #0a0614; /* le sol du proto, plus profond que l'app, pour détacher les cadrans */
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  body {
+    background: var(--page); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: 32px 20px 64px; min-height: 100vh;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  input, select { font: inherit; }
+  code { font-size: .86em; color: var(--ink2); }
+
+  /* ── Chrome du proto (autour des téléphones) ──────────────────────────── */
+  .intro { max-width: 900px; margin: 0 auto 40px; }
+  .intro h1 { font-size: 1.35rem; font-weight: 800; letter-spacing: -.01em; }
+  .intro p { margin-top: 10px; font-size: .92rem; line-height: 1.55; color: var(--ink2); max-width: 66ch; }
+  .intro p b { color: var(--ink); font-weight: 700; }
+  .intro .hint { color: var(--ink3); font-size: .84rem; margin-top: 6px; }
+  .part { max-width: 1400px; margin: 48px auto 18px; padding: 0 6px; }
+  .part h2 { font-size: 1.1rem; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -.01em; }
+  .part h2 .g { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .part p { font-size: .86rem; color: var(--ink3); margin-top: 4px; max-width: 80ch; line-height: 1.5; }
+
+  .protos { display: flex; flex-wrap: wrap; gap: 40px 32px; justify-content: center; max-width: 1400px; margin: 0 auto; }
+  .proto { width: 390px; max-width: 100%; }
+  .proto > .tag {
+    display: inline-block; font-size: .7rem; font-weight: 700; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--cyan);
+    border: 1px solid color-mix(in srgb, var(--cyan) 35%, transparent);
+    background: color-mix(in srgb, var(--cyan) 10%, transparent);
+    padding: 3px 10px; border-radius: 999px; margin-bottom: 8px;
+  }
+  .proto > .tag.push { color: var(--magenta); border-color: color-mix(in srgb, var(--magenta) 35%, transparent); background: color-mix(in srgb, var(--magenta) 10%, transparent); }
+  .proto > h2 { font-size: 1.02rem; font-weight: 700; margin-bottom: 6px; text-wrap: balance; }
+  .proto > .note { font-size: .84rem; line-height: 1.5; color: var(--ink3); margin-bottom: 8px; min-height: 6.4em; }
+  .proto > .note b { color: var(--ink2); font-weight: 600; }
+  .replay {
+    font-size: .8rem; color: var(--ink3); text-decoration: underline; text-underline-offset: 2px;
+    margin-bottom: 10px; display: inline-block; cursor: pointer;
+  }
+  .replay:hover { color: var(--ink2); }
+  /* Les bascules de simulation (hors cadran : ce n'est pas de l'UI de l'app) */
+  .simrow { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; align-items: center; }
+  .simrow .lbl { font-size: .72rem; color: var(--ink3); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; margin-right: 2px; }
+  .sim {
+    font-size: .74rem; font-weight: 700; padding: 5px 10px; border-radius: 999px;
+    border: 1px dashed rgba(255,255,255,.22); color: var(--ink3);
+  }
+  .sim.on { border-style: solid; border-color: var(--cyan); color: var(--cyan); background: color-mix(in srgb, var(--cyan) 10%, transparent); }
+
+  /* ── Le cadran ────────────────────────────────────────────────────────── */
+  .phone {
+    position: relative; height: 730px; border-radius: 28px; overflow: hidden;
+    background: linear-gradient(175deg, var(--bg1), var(--bg0) 38%);
+    border: 1px solid rgba(255,255,255,.12);
+    box-shadow: 0 18px 48px rgba(0,0,0,.55);
+  }
+  .screen { position: absolute; inset: 0; overflow-y: auto; padding: 18px 16px 100px; scrollbar-width: none; }
+  .screen::-webkit-scrollbar { display: none; }
+  .phone.full .screen { padding-bottom: 28px; background: var(--bg0); }
+  .phone.full .tabbar { display: none; }
+
+  .h1biblio { font-size: 1.5rem; font-weight: 700; }
+  .h1shout { font-size: 22px; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -.01em; margin-top: 4px; }
+  .seg { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px; margin-top: 14px; }
+  .seg button { flex: 1; padding: 7px 0; border-radius: 999px; font-size: .8rem; font-weight: 700; color: var(--ink3); }
+  .seg button.on { background: var(--grad); color: var(--bg0); }
+  .headline { font-size: .86rem; color: var(--ink2); margin-top: 14px; }
+  .lbl-sec { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--ink3); }
+  .muted { color: var(--ink3); }
+
+  .toolbar { display: flex; gap: 8px; margin-top: 12px; }
+  .search, .sortsel {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 9px 12px; font-size: 16px; color: var(--ink);
+  }
+  .search { flex: 1; min-width: 0; }
+  .search::placeholder { color: var(--ink3); }
+  .sortsel { color: var(--ink2); max-width: 45%; }
+  .chips { display: flex; gap: 7px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: none; font-size: .78rem; font-weight: 700; padding: 6px 12px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--line); color: var(--ink2);
+  }
+  .chip.on { background: var(--grad); border-color: transparent; color: var(--bg0); }
+
+  /* Boutons (button.tsx) */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    border-radius: 12px; font-weight: 700; font-size: .85rem; padding: 9px 14px;
+    transition: transform .1s; white-space: nowrap;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn.grad { background: var(--grad); color: var(--bg0); box-shadow: 0 4px 16px color-mix(in srgb, var(--violet) 40%, transparent); }
+  .btn.ghost { background: var(--card2); color: var(--ink); border: 1px solid var(--line); }
+  .btn.sm { padding: 7px 11px; font-size: .78rem; border-radius: 10px; }
+  .btn.wished { background: color-mix(in srgb, var(--magenta) 16%, transparent); color: color-mix(in srgb, var(--magenta) 55%, white); border: 1px solid color-mix(in srgb, var(--magenta) 40%, transparent); }
+  .btn.block { width: 100%; padding: 13px 16px; font-size: .95rem; }
+  .btn.block + .btn.block { margin-top: 8px; }
+  .linkbtn { font-size: .82rem; color: var(--ink2); text-decoration: underline; text-underline-offset: 2px; }
+
+  /* Couverture factice : le placeholder maison (dégradé par hash + initiale) */
+  .cov {
+    flex: none; border-radius: 6px; color: var(--bg0);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; overflow: hidden; position: relative; box-shadow: 0 2px 8px rgba(0,0,0,.35);
+  }
+  .cov.s { width: 40px; height: 58px; font-size: 1rem; }
+  .cov.xs { width: 30px; height: 43px; font-size: .8rem; border-radius: 5px; }
+  .cov.future { opacity: .9; outline: 1.5px dashed color-mix(in srgb, var(--cyan) 70%, transparent); outline-offset: 2px; }
+
+  /* Badges (badge.tsx) */
+  .badge { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .badge.reading { background: color-mix(in srgb, var(--cyan) 16%, transparent); color: var(--cyan); }
+  .badge.done { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); }
+  .badge.idle { background: color-mix(in srgb, var(--amber) 16%, transparent); color: var(--amber); }
+
+  /* Carte de série (series-card.tsx) + la pastille de sortie */
+  .scards { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; list-style: none; }
+  .scard {
+    display: flex; flex-direction: column; gap: 9px; width: 100%; text-align: left;
+    background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 12px;
+    transition: transform .1s;
+  }
+  .scard:active { transform: scale(.99); }
+  .scard .top { display: flex; align-items: center; gap: 11px; }
+  .stack { display: flex; flex: none; }
+  .stack .cov + .cov { margin-left: -30px; }
+  .scard .mid { flex: 1; min-width: 0; }
+  .scard .nm { display: block; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .scard .mt { display: block; font-size: 12.5px; color: var(--ink2); margin-top: 2px; }
+  .gauge { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--card2); }
+  .gauge .r { background: var(--green); } .gauge .p { background: var(--amber); }
+  .gauge .t { flex: 1; background: linear-gradient(90deg, var(--card2), transparent); }
+  .scard .bot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .scard .cnt { font-size: 12px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .relpill {
+    flex: none; font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+    background: color-mix(in srgb, var(--cyan) 13%, transparent); color: var(--cyan);
+    border: 1px solid color-mix(in srgb, var(--cyan) 30%, transparent); font-variant-numeric: tabular-nums;
+  }
+  .relpill.soon { background: color-mix(in srgb, var(--magenta) 15%, transparent); color: color-mix(in srgb, var(--magenta) 55%, white); border-color: color-mix(in srgb, var(--magenta) 40%, transparent); }
+
+  /* Le bandeau « Prochaines sorties » en tête du segment Séries */
+  .relbanner {
+    display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin-top: 12px;
+    background: linear-gradient(var(--card), var(--card)) padding-box, var(--grad) border-box;
+    border: 1px solid transparent; border-radius: 20px; padding: 12px 14px;
+  }
+  .relbanner .ic { font-size: 1.5rem; }
+  .relbanner .t { font-size: .92rem; font-weight: 800; }
+  .relbanner .d { font-size: .78rem; color: var(--ink2); margin-top: 2px; }
+  .relbanner .chev { margin-left: auto; color: var(--ink3); }
+
+  /* Plein cadre (fiche, timeline) */
+  .back { font-size: .86rem; font-weight: 600; color: var(--ink2); padding: 4px 8px 4px 0; }
+  .fhead { margin-top: 8px; }
+  .fhead .row1 { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .fhead h2 { font-size: 1.28rem; font-weight: 900; letter-spacing: -.01em; }
+  .fhead .meta { font-size: .86rem; color: var(--ink2); margin-top: 4px; }
+  .fhead .badge { margin-top: 8px; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 11px 12px; }
+  .tile .l { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ink3); }
+  .tile .v { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .tile .v.good { color: var(--green); } .tile .v.amber { color: var(--amber); }
+  .srcline { font-size: 12px; color: var(--ink2); margin-top: 8px; }
+  .ncard { display: flex; gap: 11px; align-items: flex-start; border-radius: 20px; padding: 12px; margin-top: 12px; border: 1px solid; }
+  .ncard .ic { font-size: 1.5rem; line-height: 1; }
+  .ncard .t { font-size: .88rem; font-weight: 700; }
+  .ncard .b { font-size: .78rem; color: var(--ink2); margin-top: 3px; line-height: 1.45; }
+  .ncard.read { border-color: color-mix(in srgb, var(--cyan) 30%, transparent); background: color-mix(in srgb, var(--cyan) 9%, transparent); }
+  .ncard.buy { border-color: color-mix(in srgb, var(--amber) 30%, transparent); background: color-mix(in srgb, var(--amber) 9%, transparent); }
+  .ncard.calm { border-color: color-mix(in srgb, var(--green) 30%, transparent); background: color-mix(in srgb, var(--green) 9%, transparent); }
+  .ncard.rel { border-color: color-mix(in srgb, var(--violet) 45%, transparent); background: color-mix(in srgb, var(--violet) 14%, transparent); }
+  .ncard.off { border-color: var(--line); background: var(--card); }
+  .ncard .acts { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 10px; }
+  .prov { font-size: inherit; color: var(--ink2); text-decoration: underline dotted; text-underline-offset: 3px; padding: 0; }
+  .prov:hover { color: var(--ink); }
+
+  .gridh { display: flex; justify-content: space-between; align-items: baseline; margin-top: 18px; }
+  .gridh h3 { font-size: .88rem; font-weight: 700; }
+  .vgrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 8px; }
+  .cell {
+    aspect-ratio: 1; border-radius: 9px; border: 1px solid var(--line); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; font-size: .82rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  }
+  .cell small { font-size: 8.5px; font-weight: 700; text-transform: uppercase; opacity: .85; line-height: 1; margin-top: 1px; }
+  .cell.r { background: color-mix(in srgb, var(--green) 20%, transparent); color: var(--green); border-color: color-mix(in srgb, var(--green) 40%, transparent); }
+  .cell.p { background: color-mix(in srgb, var(--amber) 20%, transparent); color: var(--amber); border-color: color-mix(in srgb, var(--amber) 40%, transparent); }
+  .cell.nx { box-shadow: 0 0 0 2px var(--cyan); }
+  .cell.f { border: 1.5px dashed color-mix(in srgb, var(--violet) 80%, white); color: var(--ink); background: color-mix(in srgb, var(--violet) 16%, transparent); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--ink3); margin-top: 8px; }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: 0; }
+  .fsect { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+
+  /* La timeline « Prochaines sorties » */
+  .tlsub { font-size: .84rem; color: var(--ink2); margin-top: 4px; line-height: 1.45; }
+  .tlgroup { margin-top: 18px; }
+  .tlgroup > .lbl-sec { display: flex; justify-content: space-between; }
+  .tlgroup > .lbl-sec span { color: var(--ink3); font-weight: 700; letter-spacing: .04em; }
+  .tlrows { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; list-style: none; }
+  .tlrow { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 10px; }
+  .tlrow.today { border-color: color-mix(in srgb, var(--magenta) 45%, transparent); }
+  .dblk { flex: none; width: 40px; text-align: center; }
+  .dblk .d { font-size: 1.25rem; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
+  .dblk .m { font-size: 9.5px; font-weight: 800; text-transform: uppercase; color: var(--ink3); letter-spacing: .06em; margin-top: 3px; }
+  .dblk.nodate .d { font-size: 1rem; color: var(--ink3); }
+  .tlrow .mid { flex: 1; min-width: 0; }
+  .tlrow .tt { font-size: .88rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tlrow .mm { font-size: 11.5px; color: var(--ink2); margin-top: 2px; line-height: 1.35; }
+  .tlrow .mm .prov { font-size: 11.5px; color: var(--ink3); }
+  .tlfoot { font-size: .76rem; color: var(--ink3); margin-top: 18px; line-height: 1.5; text-align: center; }
+
+  /* Feuille (sheet-in de globals.css) */
+  .backdrop { position: absolute; inset: 0; z-index: 20; background: rgba(6,3,14,.62); display: none; }
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 21; display: none; max-height: 88%; overflow-y: auto;
+    background: var(--bg1); border-top: 1px solid var(--line);
+    border-radius: 22px 22px 0 0; padding: 18px 18px 22px;
+    animation: rise .22s ease-out;
+  }
+  .phone.sheet-open .backdrop, .phone.sheet-open .sheet { display: block; }
+  @keyframes rise { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  @keyframes drop { from { transform: translateY(-120%); } to { transform: translateY(0); } }
+  @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  .sheet .grip { width: 38px; height: 4px; border-radius: 999px; background: var(--ink3); opacity: .5; margin: 0 auto 14px; }
+  .sheet h3 { font-size: 1.04rem; font-weight: 800; text-wrap: balance; }
+  .sheet .sub { font-size: .82rem; color: var(--ink2); margin-top: 6px; line-height: 1.5; }
+  .sheet .sub b { color: var(--ink); }
+  .sheet .cta { margin-top: 16px; }
+  .field { margin-top: 14px; }
+  .flbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ink3); margin-bottom: 7px; }
+  .finput { width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; font-size: 16px; color: var(--ink); color-scheme: dark; }
+  .finput + .finput { margin-top: 8px; }
+  .segmini { display: flex; gap: 6px; margin-bottom: 8px; }
+  .segmini button { flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 9px 4px; font-size: .82rem; font-weight: 700; color: var(--ink2); }
+  .segmini button.on { background: var(--card2); color: var(--ink); border-color: color-mix(in srgb, var(--cyan) 55%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--cyan) 55%, transparent); }
+  .typelist { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+  .typeopt { display: flex; gap: 11px; align-items: flex-start; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; width: 100%; }
+  .typeopt .ck { flex: none; width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--ink3); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; color: var(--bg0); margin-top: 1px; }
+  .typeopt.on .ck { background: var(--cyan); border-color: var(--cyan); }
+  .typeopt .t { font-size: .86rem; font-weight: 700; }
+  .typeopt .d { display: block; font-size: .74rem; color: var(--ink2); margin-top: 2px; line-height: 1.4; }
+  .small { font-size: .74rem; color: var(--ink3); line-height: 1.5; margin-top: 12px; }
+  .steps { list-style: none; counter-reset: s; margin-top: 12px; display: flex; flex-direction: column; gap: 9px; }
+  .steps li { counter-increment: s; display: flex; gap: 10px; font-size: .84rem; color: var(--ink2); line-height: 1.45; }
+  .steps li::before { content: counter(s); flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--card2); color: var(--ink); font-weight: 800; font-size: .76rem; display: flex; align-items: center; justify-content: center; }
+  .steps b { color: var(--ink); }
+  .shareic { display: inline-flex; width: 18px; height: 18px; border: 1.5px solid var(--cyan); border-radius: 4px; align-items: center; justify-content: center; font-size: 10px; color: var(--cyan); vertical-align: -3px; }
+
+  /* Dialogue SYSTÈME (volontairement neutre : ce n'est pas l'app qui le dessine) */
+  .syswrap { position: absolute; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; background: rgba(6,3,14,.6); }
+  .phone.sys-open .syswrap { display: flex; }
+  .sysbox { width: 80%; background: #2a2733; border: 1px solid rgba(255,255,255,.14); border-radius: 14px; padding: 16px 16px 10px; box-shadow: 0 12px 32px rgba(0,0,0,.6); font-family: system-ui, sans-serif; }
+  .sysbox .h { font-size: .9rem; font-weight: 600; color: #f0eef4; line-height: 1.4; }
+  .sysbox .m { font-size: .8rem; color: #c9c6d1; margin-top: 6px; line-height: 1.45; }
+  .sysbox .btns { display: flex; justify-content: flex-end; gap: 4px; margin-top: 12px; }
+  .sysbox .btns button { padding: 8px 14px; border-radius: 8px; font-size: .86rem; font-weight: 600; color: #9db7ff; }
+  .sysbox.ios { background: rgba(48,45,58,.97); text-align: center; padding: 18px 0 0; border-radius: 16px; width: 74%; }
+  .sysbox.ios .h { padding: 0 16px; } .sysbox.ios .m { padding: 0 16px; }
+  .sysbox.ios .btns { border-top: 1px solid rgba(255,255,255,.14); margin-top: 16px; gap: 0; }
+  .sysbox.ios .btns button { flex: 1; border-radius: 0; padding: 11px 0; color: #4ea1ff; font-size: .92rem; }
+  .sysbox.ios .btns button + button { border-left: 1px solid rgba(255,255,255,.14); font-weight: 700; }
+
+  /* Toast */
+  .toast {
+    position: absolute; left: 50%; transform: translateX(-50%) translateY(8px);
+    bottom: 92px; z-index: 40; background: var(--card2); border: 1px solid var(--line);
+    color: var(--ink); font-size: .82rem; font-weight: 700; padding: 10px 16px; line-height: 1.4;
+    border-radius: 16px; box-shadow: 0 8px 24px rgba(140,92,246,.3); text-align: center;
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; width: max-content; max-width: 88%;
+  }
+  .phone.full .toast { bottom: 24px; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Bannière de notification simulée en haut du cadran (essai, cadran G) */
+  .inbanner {
+    position: absolute; left: 10px; right: 10px; top: 10px; z-index: 45; display: none;
+    background: rgba(60,52,84,.96); border-radius: 18px; padding: 11px 12px; gap: 10px;
+    box-shadow: 0 10px 28px rgba(0,0,0,.55); animation: drop .3s ease-out;
+  }
+  .inbanner.show { display: flex; }
+
+  /* Réglages : sections + interrupteurs */
+  .rsec { margin-top: 26px; display: flex; flex-direction: column; gap: 10px; }
+  .rsec p.t { font-size: .86rem; color: var(--ink2); line-height: 1.5; }
+  .rstate { display: flex; align-items: center; gap: 9px; font-size: .84rem; font-weight: 700; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); } .dot.off { background: var(--ink3); } .dot.bad { background: var(--red); }
+  .rstate small { display: block; font-weight: 500; color: var(--ink2); font-size: .76rem; margin-top: 1px; }
+  .swlist { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 2px 12px; }
+  .swrow { display: flex; align-items: center; gap: 12px; padding: 11px 0; width: 100%; text-align: left; }
+  .swrow + .swrow { border-top: 1px solid var(--line); }
+  .swrow .tx { flex: 1; min-width: 0; }
+  .swrow .tx b { display: block; font-size: .88rem; }
+  .swrow .tx span { display: block; font-size: .74rem; color: var(--ink2); margin-top: 2px; line-height: 1.4; }
+  .sw { flex: none; width: 44px; height: 26px; border-radius: 999px; background: var(--card2); border: 1px solid var(--line); position: relative; transition: background .15s; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--ink3); transition: transform .15s, background .15s; }
+  .sw.on { background: color-mix(in srgb, var(--green) 55%, var(--card2)); }
+  .sw.on::after { transform: translateX(18px); background: var(--ink); }
+  .swlist.dis { opacity: .45; pointer-events: none; }
+  .collapsed { font-size: .84rem; color: var(--ink3); background: var(--card); border: 1px dashed var(--line); border-radius: 14px; padding: 9px 12px; }
+
+  /* Bilan */
+  .monthnav { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
+  .monthnav .arr { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink2); font-size: 1.1rem; }
+  .monthnav .arr[disabled] { opacity: .3; }
+  .monthnav h2 { font-size: 17px; font-weight: 800; text-transform: capitalize; }
+  .hero { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px 0; text-align: center; margin-top: 14px; }
+  .hero .v { font-size: 48px; font-weight: 900; font-style: italic; line-height: 1; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero .l { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; color: var(--ink3); margin-top: 8px; }
+  .detail { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 4px 14px; margin-top: 8px; }
+  .drow { display: flex; justify-content: space-between; font-size: .86rem; padding: 9px 0; }
+  .drow + .drow { border-top: 1px solid var(--line); }
+  .drow .u { color: var(--ink3); font-size: .76rem; margin-left: 6px; }
+  .drow .pts { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .drow .pts.neg { color: var(--red); } .drow .pts.pos { color: var(--green); }
+  .objrow { display: flex; align-items: center; gap: 10px; font-size: .82rem; padding: 6px 0; }
+  .objrow .bar { flex: 1; height: 8px; background: var(--card2); border-radius: 999px; overflow: hidden; }
+  .objrow .bar span { display: block; height: 100%; background: var(--green); }
+  .objrow .n { font-variant-numeric: tabular-nums; color: var(--ink2); width: 34px; text-align: right; }
+  .relteaser {
+    margin-top: 16px; border-radius: 20px; padding: 13px 14px;
+    background: color-mix(in srgb, var(--violet) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--violet) 40%, transparent);
+  }
+  .relteaser .t { font-size: .92rem; font-weight: 800; }
+  .relteaser .covs { display: flex; gap: 10px; margin-top: 11px; }
+  .relteaser .covs > div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; color: var(--ink2); font-variant-numeric: tabular-nums; }
+  .relteaser .x { font-size: .78rem; color: var(--ink2); margin-top: 10px; }
+  .relteaser .go { display: inline-block; margin-top: 8px; font-size: .82rem; font-weight: 700; color: var(--cyan); }
+
+  /* Profil (demandes) */
+  .reqcard { display: flex; align-items: center; gap: 11px; background: var(--card); border: 1px solid color-mix(in srgb, var(--magenta) 40%, transparent); border-radius: 20px; padding: 12px; margin-top: 8px; }
+  .avatar { width: 42px; height: 42px; border-radius: 50%; background: var(--grad); color: var(--bg0); font-weight: 900; display: flex; align-items: center; justify-content: center; flex: none; }
+
+  /* Écran verrouillé */
+  .lock {
+    position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; padding: 26px 12px 30px;
+    background: radial-gradient(120% 70% at 20% 0%, #4b1f7a 0%, transparent 60%), radial-gradient(100% 60% at 90% 100%, #7a1f5e 0%, transparent 55%), #140a26;
+  }
+  .lock::-webkit-scrollbar { display: none; }
+  .lock .lk { text-align: center; color: rgba(255,255,255,.85); font-size: .9rem; }
+  .lock .clock { text-align: center; font-size: 76px; font-weight: 300; letter-spacing: -.02em; line-height: 1; margin-top: 6px; color: rgba(255,255,255,.95); font-variant-numeric: tabular-nums; }
+  .lock .date { text-align: center; font-size: 1rem; font-weight: 600; color: rgba(255,255,255,.85); }
+  .notifs { display: flex; flex-direction: column; gap: 8px; margin-top: 26px; }
+  .notif {
+    display: flex; gap: 10px; text-align: left; width: 100%; align-items: flex-start;
+    background: rgba(70,58,100,.62); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-radius: 18px; padding: 11px 12px; transition: transform .1s, opacity .2s;
+  }
+  .notif:active { transform: scale(.98); }
+  .notif.dropped { opacity: .38; }
+  .notif .appic { flex: none; width: 34px; height: 34px; border-radius: 9px; background: var(--grad); color: var(--bg0); font-size: 10px; font-weight: 900; display: flex; align-items: center; justify-content: center; letter-spacing: .02em; }
+  .notif .tx { flex: 1; min-width: 0; }
+  .notif .hd { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: rgba(255,255,255,.62); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+  .notif .hd span:last-child { text-transform: none; letter-spacing: 0; white-space: nowrap; }
+  .notif .tt { font-size: .86rem; font-weight: 700; color: #fff; margin-top: 2px; }
+  .notif .bd { font-size: .8rem; color: rgba(255,255,255,.82); margin-top: 1px; line-height: 1.4; }
+  .notif .why { display: inline-block; margin-top: 5px; font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(255,84,112,.22); color: #ffb3c0; }
+  .notif .why.ok { background: rgba(59,229,150,.2); color: #a8f5d0; }
+  .lockhint { text-align: center; font-size: .74rem; color: rgba(255,255,255,.55); margin-top: 16px; line-height: 1.5; }
+  .urlhint {
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 10.5px; color: var(--cyan);
+    background: color-mix(in srgb, var(--cyan) 8%, transparent); border: 1px dashed color-mix(in srgb, var(--cyan) 35%, transparent);
+    border-radius: 10px; padding: 6px 9px; margin-bottom: 12px; word-break: break-all;
+  }
+
+  /* Barre d'onglets (bottom-navigation.tsx) */
+  .tabbar {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 10;
+    display: flex; align-items: flex-end; justify-content: space-around;
+    background: color-mix(in srgb, var(--bg0) 95%, transparent); border-top: 1px solid var(--line);
+    padding: 7px 4px 12px;
+  }
+  .tb { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 600; color: var(--ink3); width: 62px; position: relative; }
+  .tb.on { color: var(--ink); }
+  .tb .ic { font-size: 19px; line-height: 1.1; }
+  .tb .bar { width: 14px; height: 3px; border-radius: 999px; background: transparent; }
+  .tb.on .bar { background: var(--grad); }
+  .tb.center { font-weight: 700; color: var(--ink); }
+  .tb .fab { width: 56px; height: 56px; border-radius: 50%; background: var(--grad); color: var(--bg0); display: flex; align-items: center; justify-content: center; font-size: 22px; margin-top: -28px; border: 4px solid var(--bg0); box-shadow: 0 4px 16px color-mix(in srgb, var(--violet) 40%, transparent); }
+  .tb .pastille { position: absolute; top: -2px; right: 14px; min-width: 16px; height: 16px; border-radius: 999px; background: var(--magenta); color: #fff; font-size: 9.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; padding: 0 4px; }
+
+  /* Pied : décisions et coûts */
+  footer.decisions { max-width: 980px; margin: 64px auto 0; color: var(--ink2); font-size: .88rem; line-height: 1.6; }
+  footer.decisions h2 { font-size: 1.1rem; font-weight: 900; font-style: italic; text-transform: uppercase; color: var(--ink); margin: 34px 0 10px; }
+  footer.decisions h3 { font-size: .95rem; font-weight: 800; color: var(--ink); margin: 20px 0 6px; }
+  footer.decisions ol { padding-left: 22px; }
+  footer.decisions ol li { margin-top: 7px; }
+  footer.decisions ol li b, footer.decisions td b { color: var(--ink); }
+  footer.decisions table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: .82rem; }
+  footer.decisions th, footer.decisions td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  footer.decisions th { color: var(--ink3); font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; }
+  footer.decisions .warn { color: var(--amber); font-weight: 700; }
+  footer.decisions .tbm { color: var(--magenta); font-weight: 700; }
+  footer.decisions .credit { margin-top: 40px; font-size: .78rem; color: var(--ink3); }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>🗓 Les prochaines sorties de mes séries · 🔔 les notifications</h1>
+  <p>
+    Deux features qui se tiennent par la main. <b>Les prochaines sorties</b> : pas un agenda du marché,
+    seulement <b>le tome suivant des séries que je suis</b> — « Frieren T.15 sort le 8 janvier ». Elles se
+    branchent sur le suivi de séries (§4.17) : la pastille sur la carte, la fiche, une timeline, et un encart
+    dans le Bilan. La date dit toujours <b>d'où elle vient</b> ; quand aucune source gratuite ne sait, l'app le
+    dit et laisse un membre la déclarer.
+  </p>
+  <p>
+    <b>Les notifications push</b> sont la seconde moitié : aujourd'hui l'app n'a qu'une pastille (§4.14).
+    Web Push est gratuit ; sur iPhone, il ne marche qu'avec l'app installée (iOS 16.4+). La permission
+    n'est <b>jamais demandée au premier lancement</b> — seulement au moment où un 🔔 a du sens, et le
+    plafond de fréquence est un principe, pas une option.
+  </p>
+  <p class="hint">
+    On est le <b>dimanche 27 décembre 2026</b> dans toutes les maquettes. Couvertures = placeholders maison.
+    Les bascules en pointillés au-dessus d'un cadran simulent un contexte (appareil, état) — ce n'est pas de
+    l'UI de l'app. « ↺ Rejouer » remet un cadran à zéro.
+  </p>
+</div>
+
+<!-- ═══════════════════════════ PARTIE 1 · LES SORTIES ═══════════════════════════ -->
+<div class="part">
+  <h2>1 · Les prochaines <span class="g">sorties</span></h2>
+  <p>Le segment Séries de la Biblio, sa fiche, la timeline et le Bilan. Tout dérive du référentiel de séries
+  partagé — une sortie connue l'est pour tous les membres qui guettent la série.</p>
+</div>
+<div class="protos">
+
+  <section class="proto">
+    <span class="tag">A · Biblio › Séries</span>
+    <h2>La pastille sur la carte, le bandeau en tête</h2>
+    <p class="note">Chaque série guettée dont le tome suivant a une date porte une <b>pastille</b>
+    (« 🗓 T.15 · 8 janv. », magenta quand c'est cette semaine). Pas de pastille « date inconnue » : ce serait du
+    bruit. En tête du segment, un <b>bandeau</b> résume et ouvre la timeline. Tout se tape : cartes → fiche,
+    bandeau → timeline.</p>
+    <span class="replay" data-replay="A">↺ Rejouer</span>
+    <div class="phone" id="phoneA"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag">B · Plein cadre</span>
+    <h2>La timeline « Prochaines sorties »</h2>
+    <p class="note">Quatre groupes : <b>ce mois-ci · le mois prochain · plus tard · sans date connue</b>. Chaque
+    ligne dit sa source (tap = « d'où vient cette date ? »). Une date au mois reste au mois. « <b>Je sais
+    quand</b> » sur Blacksad déclare une date (partagée, signée) : la ligne remonte dans la timeline.
+    « Je le veux » → la future wishlist.</p>
+    <span class="replay" data-replay="B">↺ Rejouer</span>
+    <div class="phone" id="phoneB"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag">C · Fiche série</span>
+    <h2>Le tome à venir dans la fiche</h2>
+    <p class="note">Sous la carte « à lire ensuite » existante, une carte <b>« à venir »</b> : tome, date, compte à
+    rebours, source, et deux gestes — <b>Je le veux</b> et <b>🔔 Me prévenir</b> (la porte d'entrée des
+    notifications, cf. F). La grille gagne une case <b>à paraître</b> en pointillés. En pied : « Ne plus guetter
+    cette série ».</p>
+    <span class="replay" data-replay="C">↺ Rejouer</span>
+    <div class="phone" id="phoneC"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag">D · Cas limites</span>
+    <h2>Report, mois seul, conflit, sortie passée…</h2>
+    <p class="note">Les chips choisissent le cas. La règle commune : <b>muet plutôt que faux</b>. Un report se dit
+    (« prévu le 8 janvier »), un mois n'est jamais promu en jour, un éditeur qui contredit un membre le fait
+    <b>à voix haute</b> (règle #317 : « Garder » verrouille), et une sortie passée redevient le « il te manque »
+    d'aujourd'hui, daté.</p>
+    <span class="replay" data-replay="D">↺ Rejouer</span>
+    <div class="phone" id="phoneD"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag">E · Bilan</span>
+    <h2>L'encart « le mois prochain »</h2>
+    <p class="note">Sur le <b>mois en cours seulement</b>, sous l'objectif : « En janvier, 4 tomes de tes séries
+    sortent », couvertures et jours. Une information, pas une consigne. Rien sur un mois clos, <b>rien</b> (pas
+    de « 0 ») quand aucune sortie n'est connue, et jamais dans le texte copiable ni la carte image.</p>
+    <div class="simrow" id="simE"></div>
+    <span class="replay" data-replay="E">↺ Rejouer</span>
+    <div class="phone" id="phoneE"></div>
+  </section>
+
+</div>
+
+<!-- ═══════════════════════════ PARTIE 2 · LES NOTIFICATIONS ═══════════════════════════ -->
+<div class="part">
+  <h2>2 · Les <span class="g">notifications</span> push</h2>
+  <p>La demande contextuelle, les réglages, les notifications elles-mêmes, et le plafond. La pastille de
+  l'onglet Profil reste : la push s'ajoute, elle ne remplace rien.</p>
+</div>
+<div class="protos">
+
+  <section class="proto">
+    <span class="tag push">F · Permission</span>
+    <h2>La demande, au bon moment</h2>
+    <p class="note">Jamais au lancement : la demande part d'un <b>tap sur 🔔</b> (ici « Me prévenir » sur Frieren
+    T.15). D'abord une <b>feuille maison</b> qui dit ce qui sera envoyé (4 types, cochables), puis seulement le
+    dialogue système. Change d'appareil au-dessus : sur iPhone hors app installée, la feuille explique
+    l'installation au lieu de demander.</p>
+    <div class="simrow" id="simF"></div>
+    <span class="replay" data-replay="F">↺ Rejouer</span>
+    <div class="phone" id="phoneF"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag push">G · Profil › Réglages</span>
+    <h2>Réglages → Notifications</h2>
+    <p class="note">Une section de plus dans <code>/profil/reglages</code>, entre « Mes données » et
+    « Application » : l'état sur <b>cet appareil</b>, une bascule par type, les heures calmes et le plafond
+    écrits noir sur blanc, une <b>notification d'essai</b>. Change l'état au-dessus : jamais demandé,
+    bloqué, iPhone non installé.</p>
+    <div class="simrow" id="simG"></div>
+    <span class="replay" data-replay="G">↺ Rejouer</span>
+    <div class="phone" id="phoneG"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag push">H · Écran verrouillé</span>
+    <h2>Les quatre notifications, et le tap</h2>
+    <p class="note">Les quatre types réunis pour la maquette (en vrai, jamais le même jour — cf. I). <b>Tape
+    une notification</b> : le cadran ouvre l'écran exact qu'elle désigne (l'URL est affichée). Les textes
+    racontent, ils ne pressent pas : pas de « n'oublie pas », pas de « vite ».</p>
+    <span class="replay" data-replay="H">↺ Retour à l'écran verrouillé</span>
+    <div class="phone" id="phoneH"></div>
+  </section>
+
+  <section class="proto">
+    <span class="tag push">I · Plafond</span>
+    <h2>Pas de spam : le même matin, avec et sans plafond</h2>
+    <p class="note">Mercredi 20 janvier : deux tomes sortent, deux demandes d'ami sont tombées la nuit, une date a
+    bougé. <b>Sans plafond</b> : 5 notifications dont 4 en pleine nuit. <b>Avec</b> : 2, à 9 h, regroupées. Les
+    règles sont dans « Décisions » (n°14).</p>
+    <div class="simrow" id="simI"></div>
+    <span class="replay" data-replay="I">↺ Rejouer</span>
+    <div class="phone" id="phoneI"></div>
+  </section>
+
+</div>
+
+<!-- ═══════════════════════════ DÉCISIONS ═══════════════════════════ -->
+<footer class="decisions">
+  <h2>Décisions proposées</h2>
+  <p>Tranchées, à valider par Prem. Les numéros servent de référence en review.</p>
+  <ol>
+    <li><b>Périmètre : le tome suivant des séries guettées, rien d'autre.</b> Pas d'agenda du marché, pas de
+      « nouveautés », pas de premier tome d'une série inconnue.</li>
+    <li><b>« Guettée » se dérive, sans geste</b> : toute série visible au segment Séries (§4.17-6) qui n'est pas
+      « Complète ». Le seul geste est la sortie : « <b>Ne plus guetter cette série</b> » en pied de fiche
+      (personnel, réversible). Une série complète n'est jamais guettée, même si une édition deluxe s'annonce.</li>
+    <li><b>Une sortie = un numéro au-delà de ce qui existe</b> (plus grand entre possédé et plancher connu). Dès
+      que la date passe, elle redevient le « il te manque le tome N » d'aujourd'hui (§4.17-8), simplement daté
+      « sorti le … ». Une seule sortie affichée par série : la prochaine.</li>
+    <li><b>Les sources, par médium</b> : VO = <b>GCD</b> (<code>on_sale_date</code> déjà chez nous) puis
+      <b>Metron</b> (<code>store_date</code>) ; VF = <b>les éditeurs</b> — Ki-oon (planning JSON), Glénat et Pika
+      (JSON-LD de leurs fiches). Aucun agrégateur, aucun scraping de Bubble, Bédéthèque, Nautiljon, Fnac ou
+      Amazon. Ailleurs : <b>« date inconnue »</b>, avec la raison (même ton que <code>sourcelessReason</code>).</li>
+    <li><b>La date est un ISO partiel</b> (même CHECK que <code>books.published_date</code>, §5.6) : un éditeur qui
+      n'annonce que le mois reste au mois — <b>jamais de jour inventé</b>.</li>
+    <li><b>La déclaration manuelle est partagée et signée</b>, comme le fait de série (§4.17-3) : « déclaré par
+      Léna le 14/12 », visible par tous ceux qui guettent. <b>Une source de date (éditeur, GCD, Metron) remplace une
+      date humaine non verrouillée, jamais en silence</b> (« Léna avait dit le 24 février · Garder ») ; « Garder »
+      verrouille (règle #317 transposée).</li>
+    <li><b>Un report se dit</b> : « reporté au 22 janvier — prévu le 8 janvier » (on garde la date d'avant).</li>
+    <li><b>La provenance est toujours là, discrète</b> (« d'après Ki-oon »), et un tap explique d'où vient la date et
+      propose « Ce n'est pas la bonne date ».</li>
+    <li><b>La timeline vit dans le segment Séries</b> (bandeau → plein cadre, retour « ‹ Séries »), pas dans un 4ᵉ
+      segment ni un onglet. URL proposée : <code>/bibliotheque?vue=series&amp;sorties=1</code> (clé en français, gelée
+      comme les autres).</li>
+    <li><b>« Je le veux » pose le tome dans la future wishlist « J'ai résisté »</b> (autre proto). Réponse à la question
+      de la wishlist sans ISBN : <b>elle n'en a pas besoin</b> — la clé est <i>série + numéro</i> ; l'ISBN vient avec
+      quand l'éditeur l'annonce (Ki-oon, Glénat, Pika le donnent), sinon il se complète au scan.
+      <div style="margin-top:10px;border:1px solid color-mix(in srgb, var(--amber) 40%, transparent);background:color-mix(in srgb, var(--amber) 7%, transparent);border-radius:14px;padding:10px 14px">
+      <span class="warn">⚖️ À arbitrer (review #374) — deux modèles de wishlist.</span> Ici, la clé est <i>série +
+      numéro</i>, sans ISBN ni fiche. <code>proto-resist-price.html</code> range l'envie dans
+      <code>wishlist_items.book_id</code> (fiche créée par <code>findOrCreateBook</code>), son <code>origin</code> n'a pas de
+      valeur « sortie », et « ♡ tome suivant » n'y arrive qu'en lot 2. Et un tome non paru compterait toujours
+      « J'ai résisté » (on ne peut pas l'acheter). <b>Option A</b> (modèle resist-price) : « Je le veux » crée une fiche
+      série + numéro, <code>origin = release</code>, et l'envie n'entre dans « J'ai résisté » qu'à sa date de sortie.
+      <b>Option B</b> (modèle d'ici) : une envie sans fiche (<code>series_id</code> + numéro, <code>book_id</code> nul), qui
+      devient une fiche au scan ou à l'ISBN annoncé ; « J'ai résisté » l'ignore tant qu'elle n'est pas parue.</div></li>
+    <li><b>Encart Bilan</b> : mois en cours seulement, sous l'objectif ; absent si rien n'est connu ; <b>jamais</b> dans
+      le texte copiable ni la carte image (cohérent avec §4.17-13).</li>
+    <li><b>La permission ne se demande qu'après un tap sur un 🔔</b> — trois portes : la carte « à venir » d'une fiche
+      série, l'objectif du mois juste enregistré, et Réglages. Toujours une <b>feuille maison d'abord</b>, le
+      dialogue système ensuite. « Pas maintenant » ne redemande <b>jamais tout seul</b> ; un refus système n'est
+      jamais contourné (on explique où le changer).</li>
+    <li><b>Quatre types, cochés dans la feuille, chacun coupable dans Réglages</b> : sorties (jour J, 9 h), rappel de
+      fin de mois (avant-veille, 18 h), objectif presque atteint (J-5, 18 h, s'il manque 1 ou 2 lectures et qu'un
+      objectif est posé), demandes d'ami. Un 5ᵉ type ne s'ajoute qu'avec une décision écrite ici. <b>Pas de
+      notification push pour la rétrospective de l'année en v1</b> (<code>proto-year-review.html</code>) : l'annonce
+      in-app suffit — la bannière de janvier en tête du volet Bilan. À reconsidérer si le push arrive.</li>
+    <li><b>Le plafond</b> : <b>2 notifications par jour au plus</b> ; <b>heures calmes 21 h – 9 h</b> (Europe/Paris) — ce
+      qui tombe la nuit attend 9 h ; les sorties du jour = <b>une seule</b> notification ; les demandes d'ami
+      <b>regroupées</b> ; rappel et objectif une fois par mois chacun ; un report ou une correction de date <b>ne sonne
+      jamais</b> ; un mois seul ne sonne jamais (pas de jour, pas de jour J) ; <code>tag</code> par type pour qu'une
+      notification remplace la précédente au lieu de s'empiler.</li>
+    <li><b>Le tap ouvre l'écran exact</b> : sortie → la fiche (<code>?vue=series&amp;serie=&lt;id&gt;</code>, déjà
+      routé), plusieurs sorties → la timeline, fin de mois et objectif → <code>/bilan</code>, demande d'ami →
+      <code>/profil</code> (la section Demandes est en tête). Fenêtre déjà ouverte → on la réutilise.</li>
+    <li><b>iPhone</b> : tant que l'app n'est pas lancée depuis l'écran d'accueil, la section Notifications explique
+      l'installation (en reprenant le texte d'<code>InstallSection</code>) et n'affiche aucune bascule. On le présente
+      comme une règle d'Apple, sans reproche.</li>
+    <li><b>La pastille reste</b> (§4.14) : la notification s'ajoute, elle ne remplace pas la vue. Chaque appareil
+      s'abonne séparément ; un abonnement que le service push déclare mort (404/410) est supprimé.</li>
+  </ol>
+
+  <h2>Ce que ça demande</h2>
+
+  <h3>Base (migrations)</h3>
+  <table>
+    <tr><th>Objet</th><th>Contenu</th><th>Pourquoi / vérifié</th></tr>
+    <tr><td><b>upcoming_releases</b> (nouvelle, référentiel partagé)</td>
+      <td><code>series_id</code>, <code>volume_number</code>, <code>isbn</code> null, <code>release_date</code> (ISO partiel),
+      <code>previous_release_date</code>, <code>source</code> (<code>kioon|glenat|pika|metron|gcd|human</code>),
+      <code>source_ref</code>, <code>declared_by</code>, <code>declared_at</code>, <code>checked_at</code>,
+      <code>locked_at</code> ; unique (<code>series_id</code>, <code>volume_number</code>)</td>
+      <td>Lisible par tous comme <code>series</code>, écrite par les jobs (service role) et une RPC
+      <code>security definer</code> <code>declare_release_date</code> (même patron que <code>declare_series_fact</code>).
+      Le CHECK de date existe déjà sur <code>books.published_date</code> (<code>^\d{4}(-\d{2}(-\d{2})?)?$</code>,
+      migration <code>20261206120000</code>) : on le recopie.</td></tr>
+    <tr><td><b>series_events.kind</b> (CHECK à élargir)</td>
+      <td>+ <code>declare_release</code>, <code>release_override</code></td>
+      <td>Aujourd'hui : <code>declare_total, declare_ongoing, rename, merge, source_override</code>
+      (migration <code>20260914220000</code>) — l'historique en ajout seul sert tel quel.</td></tr>
+    <tr><td><b>series_external_ids.source</b> (CHECK à élargir)</td>
+      <td>+ <code>kioon</code> (identifiant de série Ki-oon), <code>metron</code></td>
+      <td>Aujourd'hui <code>bnf, gcd, anilist</code> (migration <code>20260914190000</code>). Metron n'y est pas : voir
+      « sources ».</td></tr>
+    <tr><td><b>series_watch_opt_outs</b> (nouvelle, personnelle)</td>
+      <td><code>user_id</code>, <code>series_id</code>, <code>created_at</code></td>
+      <td>« Ne plus guetter ». RLS chacun ses lignes ; export §4.10 + cascade RGPD.</td></tr>
+    <tr><td><b>push_subscriptions</b> (nouvelle)</td>
+      <td><code>user_id</code>, <code>endpoint</code> unique, <code>p256dh</code>, <code>auth</code>, <code>user_agent</code>,
+      <code>created_at</code>, <code>last_success_at</code>, <code>failure_count</code></td>
+      <td>Un appareil = une ligne. RLS chacun ses lignes ; supprimée sur 404/410 ; cascade RGPD et purge à la
+      déconnexion de l'appareil (<code>components/logout-button.tsx</code> purge déjà les caches).</td></tr>
+    <tr><td><b>notification_settings</b> (nouvelle)</td>
+      <td><code>user_id</code> pk, 4 booléens (<code>releases</code>, <code>month_end</code>, <code>objective</code>,
+      <code>friend_requests</code>)</td>
+      <td>Par compte, pas par appareil (décision n°13).</td></tr>
+    <tr><td><b>notification_log</b> (nouvelle)</td>
+      <td><code>user_id</code>, <code>kind</code>, <code>ref</code> (ex. <code>series:&lt;id&gt;:15</code>, <code>2027-01</code>),
+      <code>sent_at</code> ; unique (<code>user_id</code>, <code>kind</code>, <code>ref</code>)</td>
+      <td>Idempotence (jamais deux fois la même) et plafond quotidien comptés en SQL, comme
+      <code>consume_action_quota</code>.</td></tr>
+  </table>
+  <p class="small">Toutes les nouvelles tables entrent dans le test d'isolation RLS quotidien (CI) et dans l'export.
+  Après migration : <code>npm run db:types</code>.</p>
+
+  <h3>Sources des dates</h3>
+  <table>
+    <tr><th>Source</th><th>État réel dans le code</th><th>Coût / débit</th></tr>
+    <tr><td><b>GCD</b> <code>on_sale_date</code></td>
+      <td>Colonne présente dans <code>gcd_issues</code> (types générés) ; <code>scripts/series-gcd-live.mts</code> insère déjà
+      les fascicules nouveaux avec leur <code>on_sale_date</code>. Une sortie VO = une ligne <code>gcd_issues</code> d'une
+      série reliée dont la date est future — <b>dérivée à l'affichage, rien à stocker</b>. ⚠️ Specs §5.6 : la colonne
+      n'est remplie sur le parc qu'après un <code>gcd:load</code> régénéré. Que GCD indexe les numéros <i>avant</i> leur
+      sortie : <span class="tbm">à mesurer</span>.</td>
+      <td>0 € — l'API comics.org est déjà relue toutes les heures (quota ~20/h, inchangé).</td></tr>
+    <tr><td><b>Metron</b> <code>store_date</code></td>
+      <td>⚠️ <b>Pas branché pour les sorties</b> : <code>lib/resolution/providers/metron.ts</code> ne fait que
+      <code>/issue/?gcd_id=</code> ou <code>/issue/?upc=</code>, puis <code>/issue/{id}/</code>, au scan. Lister les numéros à venir d'une série demande
+      l'identifiant de série Metron, que <code>series_external_ids</code> ne stocke pas. Les 601 numéros à paraître sur
+      3 mois viennent de la mesure du 06/12/2026, pas du code. Filtre série + plage de dates de l'API :
+      <span class="tbm">à mesurer</span>.</td>
+      <td>0 € ; <b>15 req/min pour toute l'app</b> (quota global <code>metron</code>, <code>lib/resolution/global-quota.ts</code> —
+      20/min chez Metron, 15 tenus chez nous), <b>partagés avec le scan</b> : un job de nuit, débit contrôlé par
+      <code>lib/net/rate-limiter.ts</code>, qui ne doit pas affamer les scans nocturnes.</td></tr>
+    <tr><td><b>Ki-oon</b></td>
+      <td>API JSON ouverte <b>non documentée</b> (mesurée le 06/12/2026) : <code>/planning?year=&amp;month=</code> (3 appels
+      par nuit : M, M+1, M+2) et <code>/volumes?ean=</code> pour relier une fois une série par l'EAN d'un tome possédé.
+      Peut casser sans préavis → panne ≠ absence (<code>ProviderUnavailableError</code>), on garde la dernière date connue.</td>
+      <td>0 € ; ~3 appels/nuit + rattachements.</td></tr>
+    <tr><td><b>Glénat, Pika</b></td>
+      <td>Page « à paraître » + JSON-LD <code>Book</code> (<code>isbn</code>, <code>datePublished</code>) des fiches.
+      Rapprochement par <b>nom normalisé + éditeur, candidat unique</b> (même règle que #309), jamais au jugé.
+      Volume de pages : <span class="tbm">à mesurer</span>.</td>
+      <td>0 € ; 1 req/s, plafond par run.</td></tr>
+    <tr><td><b>Humain</b></td><td>RPC <code>declare_release_date</code> sous quota <code>series_write</code> (existe :
+      migration <code>20260914100000</code>).</td><td>0 €</td></tr>
+  </table>
+  <p class="small"><span class="warn">⚠️ Condition</span> : la mémoire du 06/12/2026 pose que la source doit rester
+  utilisable si l'app se commercialisait un jour ; l'app est non commerciale (§5.4), mais lire les données des
+  éditeurs reste un usage de leur site → <b>écrire à Ki-oon, Glénat et Pika</b> avant d'ouvrir la feature (source
+  primaire, but promotionnel : l'accord est plausible, il doit être écrit).</p>
+
+  <h3>Job de nuit</h3>
+  <p>Une étape <code>npm run series:releases</code> dans <code>.github/workflows/series.yml</code> (06:30 UTC, déjà là, après
+  <code>series:anilist-facts</code>) : Ki-oon, Glénat, Pika, Metron, puis le calcul des sorties dérivées GCD. Écriture
+  en compare-and-swap, journalisée, « panne ≠ absence » comme le reste.</p>
+
+  <h3>Notifications</h3>
+  <table>
+    <tr><th>Pièce</th><th>Ce qu'il faut</th><th>Vérifié</th></tr>
+    <tr><td><b>public/sw.js</b></td>
+      <td>Ajouter <code>push</code> (<code>event.waitUntil(self.registration.showNotification(title, { body, icon:
+      "/icons/icon-192.png", badge, tag, data: { url } }))</code>), <code>notificationclick</code>
+      (<code>clients.matchAll({ type: "window" })</code> → <code>focus()</code> + <code>navigate(url)</code>, sinon
+      <code>clients.openWindow(url)</code>) et <code>pushsubscriptionchange</code> (réabonner, POST serveur).</td>
+      <td>Aujourd'hui : <code>install</code>, <code>activate</code>, <code>fetch</code> seulement (cache de coquille, v5). Le
+      <code>fetch</code> ignore déjà <code>/api/*</code> ; <code>sw.js</code> est hors du mur d'auth (matcher de
+      <code>proxy.ts</code>) — la leçon #60 tient. Enregistré par <code>components/service-worker-registration.tsx</code>.
+      Un SW modifié se met à jour seul (<code>skipWaiting</code> + <code>clients.claim</code> déjà là).</td></tr>
+    <tr><td><b>Abonnement</b></td>
+      <td><code>registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })</code> depuis le tap
+      (geste utilisateur obligatoire sur iOS), puis <code>POST /api/push/subscribe</code>.</td>
+      <td>Standalone détecté par <code>isStandaloneDisplay()</code> (<code>lib/hooks/use-install-prompt.ts</code>) ; texte
+      iOS repris de <code>components/install-section.tsx</code>.</td></tr>
+    <tr><td><b>Envoi</b></td>
+      <td>Dépendance <code>web-push</code> (MIT) + clés VAPID en variables d'env (Vercel + secrets Actions).
+      Demandes d'ami : envoyées depuis <code>sendFriendRequest</code> (<code>lib/circle/actions.ts</code>) via
+      <code>after()</code> — sans retarder la réponse. Le reste : un job Actions <b>deux crons (07:00 et 08:00 UTC)</b> qui
+      n'envoie que s'il est 9 h à Paris (l'heure d'été décale l'UTC) ; un second à 17:00/16:00 UTC pour les 18 h.</td>
+      <td><code>web-push</code> absent de <code>package.json</code> aujourd'hui ; <code>after</code> déjà utilisé
+      (<code>app/(app)/bilan/page.tsx</code>) ; <code>vercel.json</code> n'a pas de crons, tous les jobs vivent dans
+      <code>.github/workflows/</code>. Aucune gestion de fuseau dans <code>lib/</code> : le calcul « 9 h à Paris » est
+      nouveau.</td></tr>
+    <tr><td><b>Icône de statut</b></td><td>Un <code>badge</code> monochrome (Android) à générer par
+      <code>scripts/gen-brand.mjs</code>.</td><td><code>public/icons/</code> n'a que 192, 512 et maskable.</td></tr>
+    <tr><td><b>Textes</b></td><td><code>lib/notifications/copy.ts</code> et les libellés des sorties dans
+      <code>lib/series/copy.ts</code> ; pluriels et dates hors du code (§4.18).</td>
+      <td>⚠️ <code>lib/locale.ts</code>, cité par CLAUDE.md, <b>n'existe pas encore</b> dans <code>lib/</code> : à créer
+      avec le lot 0 i18n (#329) ou à attendre.</td></tr>
+  </table>
+
+  <h3>Réutilisé tel quel</h3>
+  <p><code>lib/series/derive-series.ts</code> (<code>next</code>, <code>gridMax</code>, <code>knownMax</code>, <code>status</code> —
+  la sortie se branche après le « tome suivant »), <code>components/series/series-card.tsx</code> (la pastille),
+  <code>components/series/series-sheet.tsx</code> (la carte « à venir » sous <code>NEXT_TONES</code>, la case de grille),
+  <code>lib/series/copy.ts</code> (<code>sourcelessReason</code>, <code>declaredByLabel</code>, <code>overriddenByLabel</code>,
+  <code>keepHumanFactLabel</code> transposés), <code>lib/books/published-date.ts</code> (<code>normalizePartialDate</code>),
+  <code>lib/dates.ts</code>, le deep link <code>?vue=series&amp;serie=</code> (<code>app/(app)/bibliotheque/page.tsx</code>),
+  la page <code>app/(app)/profil/reglages/page.tsx</code> (une section de plus).</p>
+
+  <h3>Coût</h3>
+  <p><b>0 €.</b> Web Push passe par les services des navigateurs (FCM, Mozilla, Apple) sans frais ni compte
+  développeur Apple pour le web ; les sources sont gratuites ; les jobs tournent dans les GitHub Actions déjà utilisées.
+  Le seul coût est humain : écrire aux trois éditeurs, et l'API Ki-oon non documentée qui peut changer.</p>
+
+  <p class="credit">Proto sans logique réelle — <code>docs/protos/proto-releases-push.html</code>. Données factices
+  (titres réels, dates inventées). Tokens de <code>app/globals.css</code>, structure de <code>components/series/</code>,
+  <code>components/bottom-navigation.tsx</code> et <code>app/(app)/profil/reglages/</code>.</p>
+</footer>
+
+<script>
+  /* ════════════════════ Données factices (design-specs §6 : le proto ment sur les données) ════════════════════ */
+  const TODAY = "2026-12-27";
+  const CAT = { issue: "Issue", manga: "Manga", bd: "BD", comics: "Comics", omnibus: "Omnibus", roman: "Roman" };
+
+  // Les séries guettées de Prem. rel = la prochaine sortie connue (null = aucune source ne sait).
+  const SERIES = [
+    { id: "frieren", name: "Frieren", cat: "manga", pub: "Ki-oon", read: 13, pile: 1, ongoing: true,
+      fact: "parution en cours d'après AniList", next: { k: "read", n: 14 },
+      rel: { n: 15, date: "2027-01-08", src: "kioon", isbn: "979-10-327-1563-4" } },
+    { id: "apothicaire", name: "Les Carnets de l'apothicaire", cat: "manga", pub: "Ki-oon", read: 13, pile: 0, ongoing: true,
+      fact: "parution en cours d'après AniList", next: { k: "uptodate" },
+      rel: { n: 14, date: "2027-01-20", src: "kioon", isbn: "979-10-327-1571-9" } },
+    { id: "atelier", name: "L'Atelier des sorciers", cat: "manga", pub: "Pika", read: 13, pile: 1, ongoing: true,
+      fact: "parution en cours d'après AniList", next: { k: "read", n: 14 },
+      rel: { n: 15, date: "2027-01-28", src: "pika", isbn: "978-2-8116-8452-0" } },
+    { id: "absbat", name: "Absolute Batman", cat: "issue", pub: "DC Comics", read: 22, pile: 2, ongoing: true,
+      fact: "parution en cours d'après GCD", next: { k: "read", n: 23 },
+      rel: { n: 25, date: "2027-01-20", src: "metron", isbn: null } },
+    { id: "saga", name: "Saga", cat: "issue", pub: "Image Comics", read: 72, pile: 1, ongoing: true,
+      fact: "parution en cours d'après GCD", next: { k: "read", n: 73 },
+      rel: { n: 74, date: "2026-12-30", src: "gcd", isbn: null } },
+    { id: "onepiece", name: "One Piece", cat: "manga", pub: "Glénat", read: 109, pile: 3, ongoing: true,
+      fact: "parution en cours d'après AniList", next: { k: "read", n: 110 },
+      rel: { n: 113, date: "2027-03-03", src: "glenat", isbn: "978-2-344-06872-1" } },
+    { id: "bluelock", name: "Blue Lock", cat: "manga", pub: "Pika", read: 30, pile: 0, ongoing: true,
+      fact: "parution en cours d'après AniList", next: { k: "uptodate" },
+      rel: { n: 31, date: "2027-02", src: "pika", isbn: null } },
+    { id: "aww", name: "Absolute Wonder Woman", cat: "comics", pub: "Urban Comics", read: 2, pile: 0, ongoing: true,
+      fact: "parution en cours, déclaré par Léna le 02/11/2026", next: { k: "uptodate" },
+      rel: { n: 3, date: "2027-03", src: "human", by: "Léna", at: "14/12/2026", isbn: null } },
+    { id: "blacksad", name: "Blacksad", cat: "bd", pub: "Dargaud", read: 7, pile: 0, ongoing: true,
+      fact: "parution en cours d'après GCD", next: { k: "uptodate" }, rel: null,
+      reason: "aucune source gratuite ne publie les sorties Dargaud" },
+    { id: "dcc", name: "Dungeon Crawler Carl", cat: "roman", pub: "", read: 3, pile: 1, ongoing: true,
+      fact: "parution en cours, déclaré par toi le 20/09/2026", next: { k: "read", n: 4 }, rel: null,
+      reason: "aucune source ouverte ne décrit les parutions françaises des romans" },
+  ];
+  const SOURCES = {
+    kioon: { name: "Ki-oon", body: "Du <b>planning des sorties de Ki-oon</b>, l'éditeur lui-même — relu chaque nuit." },
+    pika: { name: "Pika", body: "De la <b>fiche du livre sur le site de Pika</b> : les données structurées que l'éditeur publie pour les moteurs de recherche, relues chaque nuit." },
+    glenat: { name: "Glénat", body: "De la <b>fiche du livre sur le site de Glénat</b> : les données structurées que l'éditeur publie, relues chaque nuit." },
+    metron: { name: "Metron", body: "De la <b>date en boutique</b> de Metron, la base communautaire des comics VO (CC BY-SA)." },
+    gcd: { name: "GCD", body: "De la <b>mise en vente</b> indexée sur GCD (Grand Comics Database), relue toutes les heures pour les séries reliées." },
+  };
+
+  /* ════════════════════ Dates (le proto formate à la main ; l'app passera par lib/dates.ts) ════════════════════ */
+  const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  const MONTHS_SHORT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+  const WEEKDAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+  const P = (iso) => { const [y, m, d] = iso.split("-").map(Number); return { y, m, d: d || null }; };
+  const utc = (iso) => { const p = P(iso); return Date.UTC(p.y, p.m - 1, p.d || 1); };
+  const hasDay = (iso) => iso.length === 10;
+  const daysFrom = (a, b) => Math.round((utc(b) - utc(a)) / 86400000);
+  const weekday = (iso) => WEEKDAYS[new Date(utc(iso)).getUTCDay()];
+  const dayNum = (d) => (d === 1 ? "1er" : String(d));
+  function longDate(iso) {
+    const p = P(iso);
+    return hasDay(iso) ? `${weekday(iso)} ${dayNum(p.d)} ${MONTHS[p.m - 1]}` : `${MONTHS[p.m - 1]} ${p.y}`;
+  }
+  function relative(iso, today = TODAY) {
+    if (!hasDay(iso)) return "le jour n'est pas encore annoncé";
+    const n = daysFrom(today, iso);
+    if (n === 0) return "aujourd'hui";
+    if (n === 1) return "demain";
+    if (n < 7) return `${weekday(iso)}, dans ${n} jours`;
+    return `dans ${n} jours`;
+  }
+  function pillDate(iso) {
+    const p = P(iso);
+    if (!hasDay(iso)) return MONTHS_SHORT[p.m - 1];
+    const n = daysFrom(TODAY, iso);
+    if (n === 0) return "aujourd'hui";
+    if (n < 7) return weekday(iso);
+    return `${p.d} ${MONTHS_SHORT[p.m - 1]}`;
+  }
+  function groupOf(iso) {
+    const p = P(iso), t = P(TODAY);
+    const delta = (p.y - t.y) * 12 + (p.m - t.m);
+    return delta <= 0 ? "now" : delta === 1 ? "next" : "later";
+  }
+  const sortKey = (iso) => utc(iso) + (hasDay(iso) ? 0 : 31 * 86400000); // un mois seul se range en fin de mois
+
+  /* ════════════════════ Petits outils ════════════════════ */
+  const GRADS = [
+    "linear-gradient(135deg,#f32fb6,#8c5cf6)", "linear-gradient(135deg,#8c5cf6,#2bd7f0)",
+    "linear-gradient(135deg,#2bd7f0,#3be596)", "linear-gradient(135deg,#f32fb6,#2bd7f0)",
+    "linear-gradient(135deg,#ffb63b,#f32fb6)", "linear-gradient(135deg,#3be596,#8c5cf6)",
+  ];
+  const hash = (s) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const cover = (title, cls = "s", extra = "") =>
+    `<div class="cov ${cls} ${extra}" style="background:${GRADS[hash(title) % GRADS.length]}">${title[0]}</div>`;
+  const vol = (s, n) => (s.cat === "issue" ? `#${n}` : `T.${n}`);
+  const volLong = (s, n) => (s.cat === "issue" ? `Le #${n}` : `Tome ${n}`);
+  const byId = (id) => SERIES.find((s) => s.id === id);
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+  const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+  function provLabel(rel) {
+    return rel.src === "human" ? `déclaré par ${rel.by}` : `d'après ${SOURCES[rel.src].name}`;
+  }
+
+  function tabbar(active, badge = 0) {
+    const tabs = [["journal", "📖", "Journal"], ["biblio", "📚", "Biblio"], ["scan", "▣", "Scanner"], ["bilan", "📊", "Bilan"], ["profil", "👤", "Profil"]];
+    return `<nav class="tabbar" aria-label="Navigation principale">${tabs.map(([k, ic, l]) =>
+      k === "scan"
+        ? `<button class="tb center" data-a="dead"><span class="fab">${ic}</span>${l}</button>`
+        : `<button class="tb ${k === active ? "on" : ""}" data-a="dead"><span class="ic">${ic}</span>${l}${k === "profil" && badge ? `<span class="pastille">${badge}</span>` : ""}<span class="bar"></span></button>`
+    ).join("")}</nav>`;
+  }
+  // Le squelette d'un cadran : écran + feuille + dialogue système + toast + bannière
+  function shell(phone) {
+    phone.innerHTML = `
+      <div class="screen" data-screen></div>
+      <div data-tabbar></div>
+      <div class="backdrop" data-a="close-sheet"></div>
+      <div class="sheet" data-sheet></div>
+      <div class="syswrap" data-sys></div>
+      <div class="inbanner" data-banner></div>
+      <div class="toast" data-toast></div>`;
+    const q = (s) => phone.querySelector(s);
+    return {
+      phone, q,
+      screen: q("[data-screen]"),
+      toast(msg) {
+        const t = q("[data-toast]");
+        t.innerHTML = msg; t.classList.add("show");
+        clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 3000);
+      },
+      openSheet(html) { q("[data-sheet]").innerHTML = `<div class="grip"></div>${html}`; phone.classList.add("sheet-open"); },
+      closeSheet() { phone.classList.remove("sheet-open"); },
+      openSys(html) { q("[data-sys]").innerHTML = html; phone.classList.add("sys-open"); },
+      closeSys() { phone.classList.remove("sys-open"); },
+      setTabbar(html) { q("[data-tabbar]").innerHTML = html; },
+    };
+  }
+  function delegate(phone, handlers) {
+    phone.addEventListener("click", (event) => {
+      const el = event.target.closest("[data-a]");
+      if (!el || !phone.contains(el)) return;
+      const fn = handlers[el.dataset.a];
+      if (fn) { event.preventDefault(); fn(el); }
+    });
+  }
+  function simRow(container, label, options, value, onChange) {
+    const draw = (current) => {
+      container.innerHTML = `<span class="lbl">${label}</span>` + options.map(([v, l]) =>
+        `<button class="sim ${v === current ? "on" : ""}" data-v="${v}">${l}</button>`).join("");
+    };
+    draw(value);
+    container.onclick = (event) => {
+      const b = event.target.closest("[data-v]");
+      if (!b) return;
+      draw(b.dataset.v); onChange(b.dataset.v);
+    };
+    return draw;
+  }
+
+  /* ════════════════════ La feuille de permission (partagée A/B/C/F) ════════════════════ */
+  const TYPES = [
+    ["releases", "Sorties de mes séries", "Le jour J, à 9 h. Plusieurs le même jour = une seule notification."],
+    ["monthEnd", "Rappel de fin de mois", "L'avant-veille de la clôture, à 18 h : ton bilan en une ligne."],
+    ["objective", "Objectif presque atteint", "5 jours avant la fin, s'il te manque 1 ou 2 lectures. Une fois par mois."],
+    ["friends", "Demandes d'ami", "Quand quelqu'un veut t'ajouter à son cercle. Regroupées."],
+  ];
+  function preSheetHTML(app, s) {
+    const r = s && s.rel;
+    const lead = r && hasDay(r.date)
+      ? `${s.name} ${vol(s, r.n)} sort le <b>${longDate(r.date)}</b> : on peut te le dire ce matin-là, à 9 h.`
+      : r ? `${s.name} ${vol(s, r.n)} sort en ${longDate(r.date)} : on te le dira le jour J, dès qu'il sera annoncé.`
+      : "On peut te prévenir de ce qui compte, et seulement de ça.";
+    return `<h3>Être prévenu, sans être dérangé</h3>
+      <p class="sub">${lead}</p>
+      <div class="typelist">${TYPES.map(([k, t, d]) =>
+        `<button class="typeopt ${app.types[k] ? "on" : ""}" data-a="type" data-k="${k}"><span class="ck">${app.types[k] ? "✓" : ""}</span><span><span class="t">${t}</span><span class="d">${d}</span></span></button>`).join("")}</div>
+      <p class="small">Jamais entre 21 h et 9 h · 2 par jour au plus · tout se règle dans Profil → Réglages → Notifications.</p>
+      <div class="cta"><button class="btn grad block" data-a="perm-continue">Activer les notifications</button>
+      <button class="btn ghost block" data-a="perm-later">Pas maintenant</button></div>`;
+  }
+  const IOS_INSTALL_HTML = `<h3>Sur iPhone, il faut l'app installée</h3>
+    <p class="sub">Apple n'autorise les notifications d'une app web que si elle est <b>sur l'écran d'accueil</b> (iOS 16.4 ou plus). Ça prend dix secondes :</p>
+    <ol class="steps">
+      <li><span>Appuie sur <span class="shareic">⬆</span> <b>Partager</b> en bas de Safari.</span></li>
+      <li><span>Choisis <b>« Sur l'écran d'accueil »</b>, puis Ajouter.</span></li>
+      <li><span>Ouvre <b>PAL</b> depuis son icône et reviens sur cette série : le 🔔 marchera.</span></li>
+    </ol>
+    <p class="small">Tes données ne bougent pas : c'est la même app, en plein écran.</p>
+    <div class="cta"><button class="btn ghost block" data-a="close-sheet">Compris</button></div>`;
+  function blockedHTML(platform) {
+    const where = platform === "ios-app"
+      ? "Réglages de l'iPhone → Notifications → PAL"
+      : "les réglages du navigateur → Notifications → objectif-pal.vercel.app";
+    return `<h3>Les notifications sont bloquées</h3>
+      <p class="sub">Tu les as refusées pour cet appareil : l'app ne peut pas te les redemander, et c'est très bien comme ça. Pour changer d'avis : <b>${where}</b>.</p>
+      <p class="small">La pastille de l'onglet Profil et les prochaines sorties de la Biblio restent là, sans notification.</p>
+      <div class="cta"><button class="btn ghost block" data-a="close-sheet">OK</button></div>`;
+  }
+  function sysHTML(platform) {
+    if (platform === "ios-app") {
+      return `<div class="sysbox ios"><div class="h">« PAL » souhaite vous envoyer des notifications</div>
+        <div class="m">Les notifications peuvent inclure des alertes, des sons et des pastilles d'icônes. Vous pouvez les configurer dans Réglages.</div>
+        <div class="btns"><button data-a="sys-block">Ne pas autoriser</button><button data-a="sys-allow">Autoriser</button></div></div>`;
+    }
+    return `<div class="sysbox"><div class="h">objectif-pal.vercel.app veut</div>
+      <div class="m">🔔 Afficher des notifications</div>
+      <div class="btns"><button data-a="sys-block">Bloquer</button><button data-a="sys-allow">Autoriser</button></div></div>`;
+  }
+  // Les gestes de permission, branchés sur n'importe quel « app » (qui a ui, types, notif, platform, render)
+  function permissionHandlers(app) {
+    return {
+      type(el) {
+        const k = el.dataset.k;
+        app.types[k] = !app.types[k];
+        el.classList.toggle("on", app.types[k]);
+        el.querySelector(".ck").textContent = app.types[k] ? "✓" : "";
+      },
+      "perm-continue"() {
+        if (!Object.values(app.types).some(Boolean)) { app.ui.toast("Coche au moins un type — ou « Pas maintenant »."); return; }
+        app.ui.closeSheet(); app.ui.openSys(sysHTML(app.platform));
+      },
+      "perm-later"() { app.ui.closeSheet(); app.ui.toast("Pas de souci — on ne redemandera pas tout seul. Le 🔔 reste là."); },
+      "sys-allow"() {
+        app.ui.closeSys(); app.notif = "granted"; app.render();
+        const s = app.askedFor;
+        app.ui.toast(s && s.rel && hasDay(s.rel.date) && app.types.releases
+          ? `🔔 C'est noté : le ${longDate(s.rel.date).replace(/^\S+ /, "")} à 9 h.`
+          : "🔔 Notifications activées sur cet appareil.");
+      },
+      "sys-block"() { app.ui.closeSys(); app.notif = "denied"; app.render(); app.ui.toast("Compris — rien ne sera poussé. La pastille reste."); },
+    };
+  }
+  function askPermission(app, s) {
+    app.askedFor = s;
+    if (app.notif === "granted") {
+      app.ui.toast("Déjà prévenu : le jour J à 9 h, comme pour toutes les séries que tu guettes.");
+      return;
+    }
+    if (app.platform === "ios-browser") { app.ui.openSheet(IOS_INSTALL_HTML); return; }
+    if (app.notif === "denied") { app.ui.openSheet(blockedHTML(app.platform)); return; }
+    app.ui.openSheet(preSheetHTML(app, s));
+  }
+  const notifyLabel = (app) =>
+    app.notif === "granted" ? "🔔 Prévenu le jour J" : app.notif === "denied" ? "🔕 Notifications bloquées" : "🔔 Me prévenir";
+
+  /* ════════════════════ L'app « séries » (cadrans A, B, C, F) ════════════════════ */
+  function makeSeriesApp(phone, opts) {
+    const ui = shell(phone);
+    const app = {
+      ui, render: null, platform: opts.platform || "android",
+      types: { releases: true, monthEnd: true, objective: true, friends: true },
+    };
+    function reset() {
+      app.view = opts.view; app.seriesId = opts.seriesId || null;
+      app.series = clone(SERIES);
+      app.wishes = new Set(); app.optOut = new Set();
+      app.notif = "default"; app.askedFor = null;
+      app.types = { releases: true, monthEnd: true, objective: true, friends: true };
+      ui.closeSheet(); ui.closeSys();
+      render();
+    }
+    const S = (id) => app.series.find((s) => s.id === id);
+    const watched = () => app.series.filter((s) => !app.optOut.has(s.id));
+    const wishKey = (s) => `${s.id}:${s.rel.n}`;
+
+    function wishBtn(s) {
+      const on = app.wishes.has(wishKey(s));
+      return `<button class="btn sm ${on ? "wished" : "ghost"}" data-a="wish" data-id="${s.id}">${on ? "✓ Voulu" : "Je le veux"}</button>`;
+    }
+
+    /* — Liste du segment Séries — */
+    function renderList() {
+      const ws = watched();
+      const withRel = ws.filter((s) => s.rel).sort((a, b) => sortKey(a.rel.date) - sortKey(b.rel.date));
+      const now = withRel.filter((s) => groupOf(s.rel.date) === "now");
+      const next = withRel.filter((s) => groupOf(s.rel.date) === "next");
+      const later = withRel.filter((s) => groupOf(s.rel.date) === "later");
+      const bits = [];
+      now.forEach((s) => bits.push(`${s.name} ${vol(s, s.rel.n)} ${pillDate(s.rel.date)}`));
+      if (next.length) bits.push(`${next.length} en ${MONTHS[P(next[0].rel.date).m - 1]}`);
+      if (later.length) bits.push(`${later.length} plus tard`);
+      const debt = app.series.reduce((sum, s) => sum + s.pile, 0);
+      const inProg = app.series.filter((s) => s.next.k === "read").length;
+      const order = [...app.series].sort((a, b) => (a.next.k === "read" ? 0 : 1) - (b.next.k === "read" ? 0 : 1) || b.pile - a.pile);
+      ui.screen.innerHTML = `
+        <h1 class="h1biblio">Bibliothèque</h1>
+        <div class="seg"><button data-a="dead">Pile (PAL)</button><button data-a="dead">Tous</button><button class="on">Séries</button></div>
+        <p class="headline">${plural(app.series.length, "série", "séries")} · dette totale : ${plural(debt, "tome", "tomes")} à lire</p>
+        ${withRel.length ? `<button class="relbanner" data-a="open-timeline"><span class="ic">🗓</span>
+          <span><span class="t" style="display:block">Prochaines sorties</span><span class="d" style="display:block">${bits.join(" · ")}</span></span>
+          <span class="chev">›</span></button>` : ""}
+        <div class="toolbar"><input class="search" type="search" placeholder="Rechercher une série…" aria-label="Rechercher une série">
+          <select class="sortsel" aria-label="Filtrer les séries par type"><option>Tous les types</option></select></div>
+        <div class="chips"><span class="chip on">Toutes ${app.series.length}</span><span class="chip">À commencer 0</span><span class="chip">En cours ${inProg}</span><span class="chip">À jour ${app.series.length - inProg}</span><span class="chip">Complètes 0</span></div>
+        <ul class="scards">${order.map(cardHTML).join("")}</ul>`;
+    }
+    function cardHTML(s) {
+      const tomes = s.read + s.pile;
+      const base = tomes + 1;
+      const badge = s.next.k === "read" ? `<span class="badge reading">En cours</span>` : `<span class="badge done">À jour</span>`;
+      const counts = [`${s.read} lu${s.read > 1 ? "s" : ""}`].concat(s.pile ? [`${s.pile} dans la pile`] : []).concat(["parution en cours"]).join(" · ");
+      const showPill = s.rel && !app.optOut.has(s.id);
+      const soon = showPill && hasDay(s.rel.date) && daysFrom(TODAY, s.rel.date) < 7;
+      const covers = [0, 1, 2].map((i) => cover(`${s.name} ${vol(s, Math.max(1, tomes - i))}`, "s")).join("");
+      return `<li><button class="scard" data-a="open-fiche" data-id="${s.id}">
+        <span class="top"><span class="stack">${covers}</span>
+          <span class="mid"><span class="nm">${s.name}</span><span class="mt">${CAT[s.cat]} · ${tomes} tome${tomes > 1 ? "s" : ""}</span></span>
+          ${badge}<span class="muted">›</span></span>
+        <span class="gauge"><span class="r" style="width:${(s.read / base) * 100}%"></span><span class="p" style="width:${(s.pile / base) * 100}%"></span><span class="t"></span></span>
+        <span class="bot"><span class="cnt">${counts}</span>${showPill ? `<span class="relpill ${soon ? "soon" : ""}">🗓 ${vol(s, s.rel.n)} · ${pillDate(s.rel.date)}</span>` : ""}</span>
+      </button></li>`;
+    }
+
+    /* — Timeline plein cadre — */
+    function renderTimeline() {
+      const ws = watched();
+      const withRel = ws.filter((s) => s.rel).sort((a, b) => sortKey(a.rel.date) - sortKey(b.rel.date));
+      const noDate = ws.filter((s) => !s.rel);
+      const t = P(TODAY);
+      const groups = [
+        ["now", "Ce mois-ci", MONTHS[t.m - 1]],
+        ["next", "Le mois prochain", MONTHS[t.m % 12]],
+        ["later", "Plus tard", ""],
+      ];
+      const rowHTML = (s) => {
+        const r = s.rel, p = P(r.date), today = hasDay(r.date) && daysFrom(TODAY, r.date) === 0;
+        return `<li class="tlrow ${today ? "today" : ""}">
+          <div class="dblk ${hasDay(r.date) ? "" : "nodate"}"><div class="d">${hasDay(r.date) ? p.d : "—"}</div><div class="m">${MONTHS_SHORT[p.m - 1]}</div></div>
+          ${cover(`${s.name} ${vol(s, r.n)}`, "s", "future")}
+          <div class="mid"><div class="tt">${s.name} · ${vol(s, r.n)}</div>
+            <div class="mm">${hasDay(r.date) ? `${longDate(r.date)} · ${relative(r.date)}` : `${longDate(r.date)} · jour à venir`}<br>
+            <button class="prov" data-a="prov" data-id="${s.id}">${provLabel(r)}</button></div></div>
+          ${wishBtn(s)}</li>`;
+      };
+      ui.screen.innerHTML = `
+        <button class="back" data-a="back">‹ Séries</button>
+        <div class="fhead"><h2>Prochaines sorties</h2>
+        <p class="tlsub">Le tome suivant de tes ${ws.length} séries guettées — rien d'autre.</p></div>
+        ${groups.map(([k, label, month]) => {
+          const items = withRel.filter((s) => groupOf(s.rel.date) === k);
+          if (!items.length) return "";
+          return `<div class="tlgroup"><div class="lbl-sec">${label}<span>${month}</span></div><ul class="tlrows">${items.map(rowHTML).join("")}</ul></div>`;
+        }).join("")}
+        ${noDate.length ? `<div class="tlgroup"><div class="lbl-sec">Sans date connue<span>${noDate.length}</span></div><ul class="tlrows">${noDate.map((s) => `
+          <li class="tlrow"><div class="dblk nodate"><div class="d">?</div><div class="m">${vol(s, s.read + s.pile + 1)}</div></div>
+          ${cover(`${s.name} ${vol(s, s.read + s.pile + 1)}`, "s", "future")}
+          <div class="mid"><div class="tt">${s.name} · ${vol(s, s.read + s.pile + 1)}</div><div class="mm">${s.reason[0].toUpperCase() + s.reason.slice(1)}.</div></div>
+          <button class="btn sm ghost" data-a="declare" data-id="${s.id}">Je sais quand</button></li>`).join("")}</ul></div>` : ""}
+        <p class="tlfoot">Une série complète, ou que tu ne guettes plus, n'apparaît pas ici.<br>Les dates des éditeurs sont relues chaque nuit.</p>`;
+    }
+
+    /* — Fiche série plein cadre — */
+    function renderFiche() {
+      const s = S(app.seriesId);
+      const tomes = s.read + s.pile;
+      const off = app.optOut.has(s.id);
+      const nx = s.next.k === "read"
+        ? `<div class="ncard read"><span class="ic">📖</span><div><div class="t">À lire ensuite : ${s.cat === "issue" ? "le #" : "tome "}${s.next.n}</div><div class="b">Il est déjà dans ta pile.</div></div></div>`
+        : `<div class="ncard calm"><span class="ic">🌿</span><div><div class="t">À jour de ta pile</div><div class="b">Tout ce que tu possèdes est lu — on guette la suite.</div></div></div>`;
+      let relCard;
+      if (off) {
+        relCard = `<div class="ncard off"><span class="ic">🔕</span><div><div class="t">Tu ne guettes plus ${s.name}</div>
+          <div class="b">Ses sorties n'apparaissent plus dans « Prochaines sorties », ni en notification. La fiche et la progression ne bougent pas.</div>
+          <div class="acts"><button class="btn sm ghost" data-a="optin" data-id="${s.id}">Guetter à nouveau</button></div></div></div>`;
+      } else if (s.rel) {
+        const r = s.rel;
+        const title = hasDay(r.date) ? `${volLong(s, r.n)} · sort ${longDate(r.date)}` : `${volLong(s, r.n)} · sort en ${longDate(r.date)}`;
+        relCard = `<div class="ncard rel"><span class="ic">🗓</span><div style="flex:1"><div class="t">${title}</div>
+          <div class="b">${relative(r.date)} · <button class="prov" data-a="prov" data-id="${s.id}">${provLabel(r)}</button></div>
+          <div class="acts">${wishBtn(s)}<button class="btn sm ghost" data-a="notify" data-id="${s.id}">${notifyLabel(app)}</button></div></div></div>`;
+      } else {
+        relCard = `<div class="ncard off"><span class="ic">🗓</span><div><div class="t">${volLong(s, tomes + 1)} : date inconnue</div>
+          <div class="b">${s.reason[0].toUpperCase() + s.reason.slice(1)}. Si tu sais, dis-le : tous ceux qui guettent ${s.name} en profiteront.</div>
+          <div class="acts"><button class="btn sm ghost" data-a="declare" data-id="${s.id}">Je sais qu'il sort le…</button></div></div></div>`;
+      }
+      const max = s.rel && !off ? s.rel.n : tomes;
+      const cells = [];
+      for (let i = 1; i <= max; i++) {
+        if (i <= s.read) cells.push(`<div class="cell r">${i}<small>lu</small></div>`);
+        else if (i <= tomes) cells.push(`<div class="cell p ${s.next.k === "read" && s.next.n === i ? "nx" : ""}">${i}<small>pile</small></div>`);
+        else if (s.rel && i === s.rel.n) {
+          const p = P(s.rel.date);
+          cells.push(`<div class="cell f">${i}<small>${hasDay(s.rel.date) ? `${String(p.d).padStart(2, "0")}/${String(p.m).padStart(2, "0")}` : MONTHS_SHORT[p.m - 1]}</small></div>`);
+        } else cells.push(`<div class="cell" style="border-style:dashed;color:var(--ink3)">${i}</div>`);
+      }
+      ui.screen.innerHTML = `
+        <button class="back" data-a="back">‹ Séries</button>
+        <div class="fhead"><div class="row1"><h2>${s.name}</h2><button class="linkbtn" data-a="dead">Renommer</button></div>
+          <p class="meta">${CAT[s.cat]} · ${tomes} tome${tomes > 1 ? "s" : ""}${s.pub ? ` · ${s.pub}` : ""}</p>
+          ${s.next.k === "read" ? `<span class="badge reading">En cours</span>` : `<span class="badge done">À jour</span>`}</div>
+        <div class="tiles"><div class="tile"><div class="l">Lus</div><div class="v good">${s.read}</div></div>
+          <div class="tile"><div class="l">Dans la pile</div><div class="v ${s.pile ? "amber" : ""}">${s.pile}</div></div>
+          <div class="tile"><div class="l">Total</div><div class="v">∞</div></div></div>
+        <p class="srcline">${s.fact}</p>
+        ${nx}${relCard}
+        <div class="gridh"><h3>Les tomes</h3></div>
+        <div class="vgrid">${cells.join("")}</div>
+        <div class="legend"><span><i style="background:var(--green)"></i>lu</span><span><i style="background:var(--amber)"></i>dans la pile</span><span><i style="border:1px dashed var(--line)"></i>pas possédé</span><span><i style="border:1.5px dashed #b39bff;background:rgba(140,92,246,.2)"></i>à paraître</span></div>
+        <div class="fsect">${off ? "" : `<button class="linkbtn" data-a="optout" data-id="${s.id}">🔕 Ne plus guetter cette série</button>`}
+          <p class="small" style="margin-top:8px">Guetter = voir ses sorties ici et dans « Prochaines sorties ». Aucun geste pour commencer : toute série en cours est guettée.</p></div>`;
+    }
+
+    function render() {
+      phone.classList.toggle("full", app.view !== "list");
+      ui.setTabbar(tabbar("biblio"));
+      if (app.view === "list") renderList();
+      else if (app.view === "timeline") renderTimeline();
+      else renderFiche();
+      ui.screen.scrollTop = 0;
+    }
+    app.render = render;
+
+    /* — Feuilles : provenance, déclaration — */
+    function provSheet(s) {
+      const r = s.rel;
+      const body = r.src === "human"
+        ? `Déclarée par <b>${r.by}</b> le ${r.at}. Aucune source gratuite ne publie ces sorties : c'est la parole d'un membre, visible par tous ceux qui guettent la série. Si un éditeur publie une date, elle la remplace — en le disant.`
+        : SOURCES[r.src].body;
+      ui.openSheet(`<h3>D'où vient cette date ?</h3>
+        <p class="sub">${s.name} ${vol(s, r.n)} — <b>${hasDay(r.date) ? longDate(r.date) : longDate(r.date) + " (le jour n'est pas annoncé)"}</b></p>
+        <p class="sub">${body}</p>
+        ${r.isbn ? `<p class="sub">ISBN annoncé : <b style="font-variant-numeric:tabular-nums">${r.isbn}</b> — la wishlist le garde.</p>` : ""}
+        <p class="small">Les sorties bougent parfois : si la date change, la fiche le dit (« reporté au… »). Un report ne déclenche jamais de notification.</p>
+        <div class="cta"><button class="btn ghost block" data-a="declare" data-id="${s.id}">Ce n'est pas la bonne date</button>
+        <button class="btn ghost block" data-a="close-sheet">Fermer</button></div>`);
+    }
+    function declareSheet(s) {
+      const n = s.rel ? s.rel.n : s.read + s.pile + 1;
+      ui.openSheet(`<h3>Quand sort ${s.name} ${vol(s, n)} ?</h3>
+        <p class="sub">Ta date sera visible par les membres qui guettent ${s.name}, avec ton pseudo. Si un éditeur en publie une, elle la remplace — en le disant.</p>
+        <div class="field"><div class="flbl">Tome</div><input class="finput" data-f="num" inputmode="numeric" value="${n}"></div>
+        <div class="field"><div class="flbl">Je connais…</div>
+          <div class="segmini"><button class="on" data-a="prec" data-v="day">le jour</button><button data-a="prec" data-v="month">le mois seulement</button></div>
+          <input class="finput" type="date" data-f="day" value="2027-04-14" min="${TODAY}">
+          <input class="finput" type="month" data-f="month" value="2027-04" hidden></div>
+        <div class="cta"><button class="btn grad block" data-a="save-declare" data-id="${s.id}">Enregistrer la date</button>
+        <button class="btn ghost block" data-a="close-sheet">Annuler</button></div>`);
+    }
+
+    delegate(phone, {
+      ...permissionHandlers(app),
+      dead() { ui.toast("Le proto s'arrête ici 🙂"); },
+      back() { app.view = "list"; render(); },
+      "open-fiche"(el) { app.view = "fiche"; app.seriesId = el.dataset.id; render(); },
+      "open-timeline"() { app.view = "timeline"; render(); },
+      "close-sheet"() { ui.closeSheet(); },
+      wish(el) {
+        const s = S(el.dataset.id), k = wishKey(s);
+        if (app.wishes.has(k)) { app.wishes.delete(k); render(); ui.toast(`${s.name} ${vol(s, s.rel.n)} retiré de « J'ai résisté »`); return; }
+        app.wishes.add(k); render();
+        ui.toast(s.rel.isbn
+          ? `${s.name} ${vol(s, s.rel.n)} rejoint « J'ai résisté » — avec son ISBN, d'après ${SOURCES[s.rel.src].name}`
+          : `${s.name} ${vol(s, s.rel.n)} rejoint « J'ai résisté » — sans ISBN : il se complétera au scan`);
+      },
+      prov(el) { provSheet(S(el.dataset.id)); },
+      declare(el) { declareSheet(S(el.dataset.id)); },
+      prec(el) {
+        const sheet = ui.q("[data-sheet]");
+        sheet.querySelectorAll("[data-a=prec]").forEach((b) => b.classList.toggle("on", b === el));
+        sheet.querySelector("[data-f=day]").hidden = el.dataset.v !== "day";
+        sheet.querySelector("[data-f=month]").hidden = el.dataset.v !== "month";
+      },
+      "save-declare"(el) {
+        const s = S(el.dataset.id), sheet = ui.q("[data-sheet]");
+        const byDay = !sheet.querySelector("[data-f=day]").hidden;
+        const value = (byDay ? sheet.querySelector("[data-f=day]") : sheet.querySelector("[data-f=month]")).value.trim();
+        const n = parseInt(sheet.querySelector("[data-f=num]").value, 10);
+        const ok = byDay ? /^\d{4}-\d{2}-\d{2}$/.test(value) : /^\d{4}-\d{2}$/.test(value);
+        if (!ok || !(n > 0)) { ui.toast("Il manque le tome ou la date."); return; }
+        if (byDay ? daysFrom(TODAY, value) < 0 : value < TODAY.slice(0, 7)) {
+          ui.toast("Cette date est passée — un tome sorti apparaît comme « il te manque »."); return;
+        }
+        const overSource = s.rel && s.rel.src !== "human" ? SOURCES[s.rel.src].name : null;
+        s.rel = { n, date: value, src: "human", by: "toi", at: "27/12/2026", isbn: null };
+        ui.closeSheet(); render();
+        ui.toast(overSource
+          ? `✓ ${s.name} ${vol(s, n)} : ${longDate(value)} — déclaré par toi, verrouillé (${overSource} ne repassera pas)`
+          : `✓ ${s.name} ${vol(s, n)} : ${longDate(value)} — déclaré par toi`);
+      },
+      notify(el) { askPermission(app, S(el.dataset.id)); },
+      optout(el) { app.optOut.add(el.dataset.id); render(); ui.toast("🔕 Plus guettée — ni sorties, ni notification pour cette série"); },
+      optin(el) { app.optOut.delete(el.dataset.id); render(); ui.toast("🗓 Guettée à nouveau"); },
+    });
+    app.reset = reset;
+    reset();
+    return app;
+  }
+
+  /* ════════════════════ D · Cas limites ════════════════════ */
+  function makeCases(phone) {
+    const ui = shell(phone);
+    const CASES = [
+      ["report", "Reporté"], ["month", "Au mois"], ["conflict", "Source ≠ membre"], ["out", "Sorti"],
+      ["nosource", "Aucune source"], ["complete", "Complète"], ["optout", "Plus guettée"],
+    ];
+    const st = { c: "report", kept: false };
+    function head(name, meta, badge) {
+      return `<div class="fhead"><div class="row1"><h2>${name}</h2></div><p class="meta">${meta}</p>${badge}</div>`;
+    }
+    const why = (txt) => `<div class="ncard off" style="margin-top:16px"><span class="ic">🔔</span><div><div class="t">Côté notification</div><div class="b">${txt}</div></div></div>`;
+    function body() {
+      switch (st.c) {
+        case "report": return head("Frieren", "Manga · 14 tomes · Ki-oon", `<span class="badge reading">En cours</span>`) +
+          `<div class="ncard read"><span class="ic">📖</span><div><div class="t">À lire ensuite : tome 14</div><div class="b">Il est déjà dans ta pile.</div></div></div>
+           <div class="ncard rel"><span class="ic">🗓</span><div><div class="t">Tome 15 · reporté au vendredi 22 janvier</div>
+           <div class="b">dans 26 jours · <button class="prov" data-a="dead">d'après Ki-oon</button><br><span class="muted">prévu le 8 janvier jusqu'au 02/01</span></div></div></div>` +
+          why("Elle suit la nouvelle date : le 22 janvier à 9 h. Le report lui-même ne sonne pas — c'est une correction, pas un événement.");
+        case "month": return head("Blue Lock", "Manga · 30 tomes · Pika", `<span class="badge done">À jour</span>`) +
+          `<div class="ncard calm"><span class="ic">🌿</span><div><div class="t">À jour de ta pile</div><div class="b">Tout ce que tu possèdes est lu — on guette la suite.</div></div></div>
+           <div class="ncard rel"><span class="ic">🗓</span><div><div class="t">Tome 31 · sort en février 2027</div>
+           <div class="b">le jour n'est pas encore annoncé · <button class="prov" data-a="dead">d'après Pika</button></div></div></div>` +
+          why("Aucune tant que le jour manque : on ne devine pas un jour, donc pas de « jour J ». Si Pika annonce le 11 février, elle sonnera le 11.");
+        case "conflict": return head("One Piece", "Manga · 112 tomes · Glénat", `<span class="badge reading">En cours</span>`) +
+          (st.kept
+            ? `<div class="ncard rel"><span class="ic">🗓</span><div><div class="t">Tome 113 · sort mercredi 24 février</div>
+               <div class="b">déclaré par Léna · gardé par toi — plus aucune source ne repasse sur cette date</div></div></div>`
+            : `<div class="ncard rel"><span class="ic">🗓</span><div style="flex:1"><div class="t">Tome 113 · sort mercredi 3 mars</div>
+               <div class="b">dans 66 jours · <button class="prov" data-a="dead">d'après Glénat</button> — <b style="color:var(--amber)">Léna avait dit le 24 février</b></div>
+               <div class="acts"><button class="btn sm ghost" data-a="keep">Garder le 24 février</button></div></div></div>`) +
+          why("Elle suit la date retenue. Le remplacement d'une date humaine par l'éditeur se dit sur la fiche, il ne sonne pas.");
+        case "out": return head("Frieren", "Manga · 14 tomes · Ki-oon", `<span class="badge reading">En cours</span>`) +
+          `<p class="urlhint">Simulé au dimanche 10 janvier 2027</p>
+           <div class="ncard buy"><span class="ic">🛒</span><div style="flex:1"><div class="t">Il te manque le tome 15</div>
+           <div class="b">Sorti le vendredi 8 janvier — <button class="prov" data-a="dead">d'après Ki-oon</button>.</div>
+           <div class="acts"><button class="btn sm ghost" data-a="dead">Je le veux</button></div></div></div>
+           <div class="ncard off"><span class="ic">🗓</span><div><div class="t">Tome 16 : pas encore annoncé</div><div class="b">Ki-oon publie son planning un à trois mois à l'avance.</div></div></div>` +
+          why("Une seule, le 8 janvier à 9 h. Pas de relance s'il n'est pas acheté — l'app raconte, elle ne pousse pas à la caisse.");
+        case "nosource": return head("Blacksad", "BD · 7 tomes · Dargaud", `<span class="badge done">À jour</span>`) +
+          `<div class="ncard calm"><span class="ic">🌿</span><div><div class="t">À jour de ta pile</div><div class="b">Tout ce que tu possèdes est lu — on guette la suite.</div></div></div>
+           <div class="ncard off"><span class="ic">🗓</span><div><div class="t">Tome 8 : date inconnue</div>
+           <div class="b">Aucune source gratuite ne publie les sorties Dargaud. Si tu sais, dis-le : tous ceux qui guettent Blacksad en profiteront.</div>
+           <div class="acts"><button class="btn sm ghost" data-a="dead2">Je sais qu'il sort le…</button></div></div></div>` +
+          why("Une date déclarée par un membre sonne comme les autres, le jour J.");
+        case "complete": return head("Fullmetal Alchemist", "Manga · 27 tomes · Kurokawa", `<span class="badge done">Complète ✓</span>`) +
+          `<div class="ncard calm"><span class="ic">🏁</span><div><div class="t">Série complète</div><div class="b">Les 27 tomes sont lus. Chapeau.</div></div></div>
+           <p class="small">Pas de carte « à venir » : une série complète n'est jamais guettée, même si une édition deluxe s'annonce. Pas de pastille sur sa carte, pas de ligne dans la timeline.</p>` +
+          why("Aucune.");
+        case "optout": return head("Saga", "Issue · 73 tomes · Image Comics", `<span class="badge reading">En cours</span>`) +
+          `<div class="ncard read"><span class="ic">📖</span><div><div class="t">À lire ensuite : le #73</div><div class="b">Il est déjà dans ta pile.</div></div></div>
+           <div class="ncard off"><span class="ic">🔕</span><div><div class="t">Tu ne guettes plus Saga</div>
+           <div class="b">Ses sorties n'apparaissent plus dans « Prochaines sorties », ni en notification. La fiche et la progression ne bougent pas.</div>
+           <div class="acts"><button class="btn sm ghost" data-a="dead">Guetter à nouveau</button></div></div></div>` +
+          why("Aucune pour cette série. Les autres types ne changent pas.");
+      }
+      return "";
+    }
+    function render() {
+      phone.classList.add("full");
+      ui.screen.innerHTML = `<button class="back" data-a="dead">‹ Séries</button>
+        <div class="chips" style="flex-wrap:wrap;overflow:visible">${CASES.map(([k, l]) => `<button class="chip ${st.c === k ? "on" : ""}" data-a="case" data-k="${k}">${l}</button>`).join("")}</div>
+        ${body()}`;
+    }
+    delegate(phone, {
+      case(el) { st.c = el.dataset.k; st.kept = false; render(); },
+      keep() { st.kept = true; render(); ui.toast("✓ Le 24 février est gardé — verrouillé"); },
+      dead() { ui.toast("Le proto s'arrête ici 🙂"); },
+      dead2() { ui.toast("Le geste complet est dans le cadran B (Blacksad › Je sais quand)"); },
+    });
+    return { reset() { st.c = "report"; st.kept = false; render(); } };
+  }
+
+  /* ════════════════════ E · Bilan ════════════════════ */
+  function makeBilan(phone, simEl) {
+    const ui = shell(phone);
+    const st = { month: "dec", empty: false };
+    const draw = simRow(simEl, "Simuler", [["dec", "Décembre (en cours)"], ["nov", "Novembre (clos)"], ["empty", "Rien de connu"]], "dec", (v) => {
+      st.month = v === "nov" ? "nov" : "dec"; st.empty = v === "empty"; render();
+    });
+    function teaser() {
+      if (st.month !== "dec" || st.empty) return "";
+      const jan = SERIES.filter((s) => s.rel && groupOf(s.rel.date) === "next").sort((a, b) => sortKey(a.rel.date) - sortKey(b.rel.date));
+      const now = SERIES.filter((s) => s.rel && groupOf(s.rel.date) === "now");
+      return `<div class="relteaser"><div class="lbl-sec" style="margin-bottom:6px">Le mois prochain</div>
+        <div class="t">🗓 En janvier, ${jan.length} tomes de tes séries sortent</div>
+        <div class="covs">${jan.map((s) => `<div>${cover(`${s.name} ${vol(s, s.rel.n)}`, "s", "future")}<span>${P(s.rel.date).d} janv.</span></div>`).join("")}</div>
+        <div class="x">${jan.map((s) => `${s.name} ${vol(s, s.rel.n)}`).join(" · ")}${now.length ? `<br>Et d'ici la fin du mois : ${now.map((s) => `${s.name} ${vol(s, s.rel.n)}, ${weekday(s.rel.date)}`).join(", ")}.` : ""}</div>
+        <button class="go" data-a="go">Voir les prochaines sorties ›</button></div>`;
+    }
+    function render() {
+      const dec = st.month === "dec";
+      ui.setTabbar(tabbar("bilan"));
+      ui.screen.innerHTML = `
+        <div class="seg" style="margin-top:0"><button class="on">Bilan</button><button data-a="dead">Stats</button></div>
+        <div class="monthnav"><button class="arr" data-a="prev" aria-label="Mois précédent">‹</button><h2>${dec ? "décembre 2026" : "novembre 2026"}</h2><button class="arr" data-a="nextm" ${dec ? "disabled" : ""} aria-label="Mois suivant">›</button></div>
+        <div class="hero"><div class="v">${dec ? "13 pts" : "15 pts"}</div><div class="l">Score du mois</div></div>
+        <div style="margin-top:16px"><div class="lbl-sec">Le détail</div>
+        <div class="detail">${dec
+          ? `<div class="drow"><span>4 Issue<span class="u">+0,5</span></span><span class="pts">+2</span></div>
+             <div class="drow"><span>3 Manga<span class="u">+1</span></span><span class="pts">+3</span></div>
+             <div class="drow"><span>2 BD<span class="u">+2</span></span><span class="pts">+4</span></div>
+             <div class="drow"><span>1 Roman<span class="u">+5</span></span><span class="pts">+5</span></div>
+             <div class="drow"><span>1 achat non lu<span class="u">−1</span></span><span class="pts neg">−1</span></div>
+             <div class="drow"><span>Objectif en cours</span><span class="pts">0</span></div>`
+          : `<div class="drow"><span>5 Manga<span class="u">+1</span></span><span class="pts">+5</span></div>
+             <div class="drow"><span>1 Comics<span class="u">+3</span></span><span class="pts">+3</span></div>
+             <div class="drow"><span>1 Roman<span class="u">+5</span></span><span class="pts">+5</span></div>
+             <div class="drow"><span>1 achat non lu<span class="u">−1</span></span><span class="pts neg">−1</span></div>
+             <div class="drow"><span>Objectif atteint 🎯</span><span class="pts pos">+3</span></div>`}</div></div>
+        ${dec ? `<div style="margin-top:16px"><div class="lbl-sec">Objectif du mois</div>
+          <div class="detail" style="padding:8px 14px">
+            <div class="objrow"><span style="width:58px">Manga</span><span class="bar"><span style="width:100%"></span></span><span class="n">3/3</span></div>
+            <div class="objrow"><span style="width:58px">BD</span><span class="bar"><span style="width:66%"></span></span><span class="n">2/3</span></div>
+            <div class="objrow"><span style="width:58px">Roman</span><span class="bar"><span style="width:100%"></span></span><span class="n">1/1</span></div></div></div>` : ""}
+        ${teaser()}
+        <div style="margin-top:16px"><div class="lbl-sec">Distinctions du mois</div><div class="collapsed" style="margin-top:8px">Coup de cœur, déception, surprise…</div></div>
+        <button class="btn grad block" style="margin-top:16px" data-a="share">↗ Partager mon bilan</button>
+        ${dec && !st.empty ? `<p class="small" style="text-align:center">L'encart « le mois prochain » n'entre ni dans le texte copiable, ni dans la carte image.</p>` : ""}`;
+      ui.screen.scrollTop = 0;
+    }
+    delegate(phone, {
+      dead() { ui.toast("Le proto s'arrête ici 🙂"); },
+      go() { ui.toast("→ Biblio › Séries › Prochaines sorties (cadran B)"); },
+      share() { ui.toast("Feuille Texte / Image (§4.15) — sans les sorties"); },
+      prev() { st.month = "nov"; st.empty = false; draw("nov"); render(); },
+      nextm() { st.month = "dec"; draw(st.empty ? "empty" : "dec"); render(); },
+    });
+    return { reset() { st.month = "dec"; st.empty = false; draw("dec"); render(); } };
+  }
+
+  /* ════════════════════ G · Réglages → Notifications ════════════════════ */
+  function makeSettings(phone, simEl) {
+    const ui = shell(phone);
+    const app = { ui, platform: "android", notif: "granted", types: { releases: true, monthEnd: true, objective: true, friends: true } };
+    let state = "granted";
+    const draw = simRow(simEl, "État", [["granted", "Activées"], ["default", "Jamais demandé"], ["denied", "Bloquées"], ["ios-browser", "iPhone non installé"]], "granted", (v) => {
+      state = v; app.notif = v === "granted" ? "granted" : v === "denied" ? "denied" : "default";
+      app.platform = v === "ios-browser" ? "ios-browser" : "android"; render();
+    });
+    function notifSection() {
+      if (state === "ios-browser") {
+        return `<div class="rstate"><span class="dot off"></span><span>Pas disponibles dans Safari<small>Sur iPhone, il faut l'app installée sur l'écran d'accueil (iOS 16.4 ou plus).</small></span></div>
+          <ol class="steps" style="margin-top:2px">
+            <li><span>Appuie sur <span class="shareic">⬆</span> <b>Partager</b> dans Safari.</span></li>
+            <li><span>Choisis <b>« Sur l'écran d'accueil »</b>.</span></li>
+            <li><span>Ouvre <b>PAL</b> depuis l'icône : cette section te proposera les notifications.</span></li></ol>`;
+      }
+      const head = state === "granted"
+        ? `<div class="rstate"><span class="dot on"></span><span>Activées sur cet appareil<small>Chrome sur Android · chaque appareil s'active à part</small></span></div>`
+        : state === "denied"
+        ? `<div class="rstate"><span class="dot bad"></span><span>Bloquées dans ton navigateur<small>L'app ne peut pas les redemander. Pour changer d'avis : réglages du navigateur → Notifications → objectif-pal.vercel.app</small></span></div>`
+        : `<div class="rstate"><span class="dot off"></span><span>Pas activées sur cet appareil<small>Rien n'est envoyé tant que tu ne l'as pas demandé.</small></span></div>
+           <button class="btn grad block" data-a="activate">🔔 Activer les notifications</button>`;
+      return `${head}
+        <div class="swlist ${state === "granted" ? "" : "dis"}">${TYPES.map(([k, t, d]) =>
+          `<button class="swrow" data-a="sw" data-k="${k}" aria-pressed="${app.types[k]}"><span class="tx"><b>${t}</b><span>${d}</span></span><span class="sw ${app.types[k] ? "on" : ""}"></span></button>`).join("")}</div>
+        <p class="t" style="font-size:.78rem;color:var(--ink3)"><b style="color:var(--ink2)">Heures calmes</b> : rien entre 21 h et 9 h — ce qui tombe la nuit attend le matin. <b style="color:var(--ink2)">Au plus 2 notifications par jour.</b> La pastille de l'onglet Profil reste là, quoi que tu choisisses.</p>
+        ${state === "granted" ? `<button class="btn ghost block" data-a="test">Envoyer une notification d'essai</button>
+          <button class="linkbtn" style="align-self:flex-start" data-a="off">Couper sur cet appareil</button>` : ""}`;
+    }
+    function render() {
+      ui.setTabbar(tabbar("profil"));
+      ui.screen.innerHTML = `
+        <button class="back" data-a="dead">← Profil</button>
+        <h1 class="h1shout">Réglages</h1>
+        <section class="rsec"><h2 class="lbl-sec">Mes données</h2><div class="collapsed">Exporter tout (JSON) · CSV table par table</div></section>
+        <section class="rsec"><h2 class="lbl-sec">Notifications</h2>${notifSection()}</section>
+        <section class="rsec"><h2 class="lbl-sec">Application</h2><div class="collapsed">${state === "ios-browser" ? "Installer l'app (consigne Partager)" : "Installer l'app — masquée une fois installée"}</div></section>
+        <section class="rsec"><h2 class="lbl-sec">Scan</h2><div class="collapsed">Vibrations de la rafale</div></section>
+        <section class="rsec"><h2 class="lbl-sec">Antenne</h2><div class="collapsed">Carte d'invité</div></section>
+        <section class="rsec"><h2 class="lbl-sec">Session</h2><div class="collapsed">Se déconnecter</div></section>`;
+    }
+    delegate(phone, {
+      ...permissionHandlers(app),
+      dead() { ui.toast("Le proto s'arrête ici 🙂"); },
+      sw(el) { const k = el.dataset.k; app.types[k] = !app.types[k]; render(); ui.toast(app.types[k] ? "Activé" : "Coupé — rien de ce type ne sera envoyé"); },
+      activate() { askPermission(app, null); },
+      "close-sheet"() { ui.closeSheet(); },
+      test() {
+        const b = ui.q("[data-banner]");
+        b.innerHTML = `<div class="cov xs" style="background:var(--grad);width:34px;height:34px;border-radius:9px;font-size:10px">PAL</div>
+          <div style="flex:1;min-width:0"><div style="font-size:11px;color:rgba(255,255,255,.6);font-weight:700">OBJECTIF PAL · maintenant</div>
+          <div style="font-size:.86rem;font-weight:700">Notification d'essai</div><div style="font-size:.8rem;color:rgba(255,255,255,.82)">Si tu lis ceci, tout marche sur cet appareil. 🎉</div></div>`;
+        b.classList.remove("show"); void b.offsetWidth; b.classList.add("show");
+        clearTimeout(b._h); b._h = setTimeout(() => b.classList.remove("show"), 3200);
+      },
+      off() { state = "default"; app.notif = "default"; draw("default"); render(); ui.toast("Coupées sur cet appareil — l'abonnement est supprimé"); },
+    });
+    // Après un « Autoriser » dans le dialogue simulé, l'état passe à « Activées »
+    app.render = () => { state = app.notif === "granted" ? "granted" : app.notif === "denied" ? "denied" : state; draw(state); render(); };
+    return { reset() { state = "granted"; app.notif = "granted"; app.platform = "android"; app.types = { releases: true, monthEnd: true, objective: true, friends: true }; ui.closeSheet(); ui.closeSys(); draw("granted"); render(); } };
+  }
+
+  /* ════════════════════ H · Écran verrouillé et le tap ════════════════════ */
+  const NOTIFS = [
+    { k: "serie", when: "ven. 8 janv. · 9:00", t: "Frieren T.15 sort aujourd'hui", b: "Le tome suivant de ta série · d'après Ki-oon",
+      url: "/bibliotheque?vue=series&serie=7f3c…" },
+    { k: "profil", when: "à l'instant", t: "Léna veut t'ajouter à son cercle", b: "Accepte ou refuse depuis ton profil.", url: "/profil" },
+    { k: "objectif", when: "mar. 26 janv. · 18:00", t: "1 manga et ton objectif de janvier est atteint", b: "Il reste 5 jours. Frieren T.14 est dans ta pile.", url: "/bilan" },
+    { k: "bilan", when: "ven. 29 janv. · 18:00", t: "Ton bilan de janvier se clôt dimanche", b: "6 lectures terminées, 15,5 pts pour l'instant.", url: "/bilan" },
+  ];
+  const notifHTML = (n, extra = "") => `<button class="notif ${n.cls || ""}" data-a="open" data-k="${n.k || ""}">
+    <span class="appic">PAL</span><span class="tx"><span class="hd"><span>Objectif PAL</span><span>${n.when}</span></span>
+    <span class="tt" style="display:block">${n.t}</span><span class="bd" style="display:block">${n.b}</span>${extra}</span></button>`;
+  function makeLock(phone) {
+    const ui = shell(phone);
+    let screen = "lock";
+    function lock() {
+      phone.classList.add("full");
+      ui.setTabbar("");
+      ui.screen.innerHTML = `<div class="lock"><div class="lk">🔒</div><div class="clock">9:00</div><div class="date">vendredi 8 janvier</div>
+        <div class="notifs">${NOTIFS.map((n) => notifHTML(n)).join("")}</div>
+        <p class="lockhint">Galerie des quatre types · tape une notification pour voir l'écran qu'elle ouvre</p></div>`;
+    }
+    function target(k) {
+      phone.classList.remove("full");
+      const n = NOTIFS.find((x) => x.k === k);
+      const url = `<p class="urlhint">↳ ouvre ${n.url}${k === "serie" ? " (fiche, déjà routée)" : ""}</p>`;
+      if (k === "serie") {
+        phone.classList.add("full");
+        ui.setTabbar("");
+        ui.screen.innerHTML = `${url}<button class="back" data-a="dead">‹ Séries</button>
+          <div class="fhead"><div class="row1"><h2>Frieren</h2></div><p class="meta">Manga · 14 tomes · Ki-oon</p><span class="badge reading">En cours</span></div>
+          <div class="tiles"><div class="tile"><div class="l">Lus</div><div class="v good">13</div></div><div class="tile"><div class="l">Dans la pile</div><div class="v amber">1</div></div><div class="tile"><div class="l">Total</div><div class="v">∞</div></div></div>
+          <div class="ncard read"><span class="ic">📖</span><div><div class="t">À lire ensuite : tome 14</div><div class="b">Il est déjà dans ta pile.</div></div></div>
+          <div class="ncard rel" style="border-color:color-mix(in srgb,var(--magenta) 50%,transparent)"><span class="ic">🗓</span><div style="flex:1"><div class="t">Tome 15 · sort aujourd'hui</div>
+          <div class="b">vendredi 8 janvier · <button class="prov" data-a="dead">d'après Ki-oon</button></div>
+          <div class="acts"><button class="btn sm ghost" data-a="dead">Je le veux</button><button class="btn sm ghost" data-a="dead">🔔 Prévenu le jour J</button></div></div></div>
+          <p class="small">Plusieurs sorties le même matin → une seule notification, qui ouvre la timeline (<code>?vue=series&amp;sorties=1</code>).</p>`;
+        return;
+      }
+      ui.setTabbar(tabbar(k === "profil" ? "profil" : "bilan", k === "profil" ? 1 : 0));
+      if (k === "profil") {
+        ui.screen.innerHTML = `${url}<div style="display:flex;align-items:center;gap:12px;margin-top:4px"><div class="avatar" style="width:54px;height:54px">P</div><div><div style="font-weight:900;font-size:1.1rem">Prem</div><div class="muted" style="font-size:.8rem">@prem · dans le cercle</div></div></div>
+          <div style="margin-top:20px" class="lbl-sec">Demandes · 1</div>
+          <div class="reqcard"><div class="avatar">L</div><div style="flex:1"><div style="font-weight:700">Léna</div><div class="muted" style="font-size:.78rem">veut t'ajouter à son cercle</div></div>
+          <button class="btn sm grad" data-a="accept">Accepter</button><button class="btn sm ghost" data-a="dead">Refuser</button></div>
+          <div style="margin-top:20px" class="lbl-sec">Ma carte de paliste</div><div class="collapsed" style="margin-top:8px">Distinctions, meilleur mois, total de l'année…</div>
+          <p class="small">La section Demandes est déjà en tête du Profil (§4.14) : la notification n'invente aucun écran.</p>`;
+        return;
+      }
+      const obj = k === "objectif";
+      ui.screen.innerHTML = `${url}<div class="seg" style="margin-top:0"><button class="on">Bilan</button><button>Stats</button></div>
+        <div class="monthnav"><button class="arr">‹</button><h2>janvier 2027</h2><button class="arr" disabled>›</button></div>
+        <div class="hero"><div class="v">${obj ? "12 pts" : "15,5 pts"}</div><div class="l">Score du mois</div></div>
+        <div style="margin-top:16px" class="lbl-sec">Objectif du mois</div>
+        <div class="detail" style="padding:8px 14px;${obj ? "box-shadow:0 0 0 2px var(--cyan)" : ""}">
+          <div class="objrow"><span style="width:58px">Manga</span><span class="bar"><span style="width:${obj ? 66 : 100}%"></span></span><span class="n">${obj ? "2/3" : "3/3"}</span></div>
+          <div class="objrow"><span style="width:58px">BD</span><span class="bar"><span style="width:100%"></span></span><span class="n">2/2</span></div></div>
+        ${obj ? `<p class="small">La notification ouvre le Bilan, objectif en vue : il manque 1 manga, Frieren T.14 est dans la pile. Rien de plus.</p>`
+              : `<div style="margin-top:16px" class="lbl-sec">Distinctions du mois</div><div class="collapsed" style="margin-top:8px">À choisir d'ici dimanche soir</div>
+                 <button class="btn grad block" style="margin-top:16px" data-a="dead">↗ Partager mon bilan</button>`}`;
+    }
+    function render() { if (screen === "lock") lock(); else target(screen); ui.screen.scrollTop = 0; }
+    delegate(phone, {
+      open(el) { screen = el.dataset.k; render(); },
+      dead() { ui.toast("Le proto s'arrête ici 🙂"); },
+      accept() { ui.toast("✓ Léna est dans ton cercle"); },
+    });
+    return { reset() { screen = "lock"; render(); } };
+  }
+
+  /* ════════════════════ I · Plafond de fréquence ════════════════════ */
+  function makeCap(phone, simEl) {
+    const ui = shell(phone);
+    let mode = "avec";
+    const draw = simRow(simEl, "Mode", [["sans", "Sans plafond"], ["avec", "Avec le plafond"]], "avec", (v) => { mode = v; render(); });
+    const why = (txt, ok) => `<span class="why ${ok ? "ok" : ""}" style="display:inline-block">${txt}</span>`;
+    function render() {
+      phone.classList.add("full");
+      ui.setTabbar("");
+      const list = mode === "sans"
+        ? [
+            [{ when: "mar. 23:12", t: "bulle_de_nuit veut t'ajouter à son cercle", b: "Accepte ou refuse depuis ton profil." }, why("nuit → attend 9 h, regroupée")],
+            [{ when: "mar. 23:47", t: "kiosque_77 veut t'ajouter à son cercle", b: "Accepte ou refuse depuis ton profil." }, why("regroupée avec la précédente")],
+            [{ when: "00:01", t: "Absolute Batman #25 sort aujourd'hui", b: "Le tome suivant de ta série · d'après Metron" }, why("nuit + regroupée")],
+            [{ when: "00:01", t: "Les Carnets de l'apothicaire T.14 sort aujourd'hui", b: "Le tome suivant de ta série · d'après Ki-oon" }, why("regroupée")],
+            [{ when: "07:30", t: "Frieren T.15 : date modifiée", b: "Reporté au 22 janvier, d'après Ki-oon." }, why("un report ne sonne jamais")],
+          ]
+        : [
+            [{ when: "9:00", t: "2 tomes de tes séries sortent aujourd'hui", b: "Absolute Batman #25 · Les Carnets de l'apothicaire T.14" }, why("1/2 du jour · ouvre la timeline", true)],
+            [{ when: "9:00", t: "2 demandes d'ami", b: "bulle_de_nuit et kiosque_77 veulent t'ajouter à leur cercle." }, why("2/2 du jour · ouvre le Profil", true)],
+          ];
+      ui.screen.innerHTML = `<div class="lock"><div class="lk">🔒</div><div class="clock">9:00</div><div class="date">mercredi 20 janvier</div>
+        <div class="notifs">${list.map(([n, w]) => notifHTML({ ...n, k: "", cls: mode === "sans" ? "dropped" : "" }, w)).join("")}</div>
+        <p class="lockhint">${mode === "sans"
+          ? "5 notifications, dont 4 entre 23 h et 1 h. Chaque étiquette dit ce que le plafond en fait."
+          : "2 notifications, à 9 h. Le report de Frieren se lit sur sa fiche — il n'a rien à faire ici."}</p></div>`;
+    }
+    delegate(phone, { open() { ui.toast(mode === "sans" ? "Ce que le plafond évite 🙂" : "Ouvre la timeline ou le Profil (cf. H)"); } });
+    return { reset() { mode = "avec"; draw("avec"); render(); } };
+  }
+
+  /* ════════════════════ Montage ════════════════════ */
+  const phoneA = makeSeriesApp(document.getElementById("phoneA"), { view: "list" });
+  const phoneB = makeSeriesApp(document.getElementById("phoneB"), { view: "timeline" });
+  const phoneC = makeSeriesApp(document.getElementById("phoneC"), { view: "fiche", seriesId: "apothicaire" });
+  const phoneD = makeCases(document.getElementById("phoneD"));
+  const phoneE = makeBilan(document.getElementById("phoneE"), document.getElementById("simE"));
+  const phoneF = makeSeriesApp(document.getElementById("phoneF"), { view: "fiche", seriesId: "frieren", platform: "android" });
+  const phoneG = makeSettings(document.getElementById("phoneG"), document.getElementById("simG"));
+  const phoneH = makeLock(document.getElementById("phoneH"));
+  const phoneI = makeCap(document.getElementById("phoneI"), document.getElementById("simI"));
+  phoneD.reset(); phoneE.reset(); phoneG.reset(); phoneH.reset(); phoneI.reset();
+
+  const drawF = simRow(document.getElementById("simF"), "Appareil",
+    [["android", "Android · Chrome"], ["ios-app", "iPhone · app installée"], ["ios-browser", "iPhone · Safari"]], "android",
+    (v) => { phoneF.platform = v; phoneF.reset(); });
+
+  const resets = {
+    A: () => phoneA.reset(), B: () => phoneB.reset(), C: () => phoneC.reset(), D: () => phoneD.reset(),
+    E: () => phoneE.reset(), F: () => { phoneF.platform = "android"; drawF("android"); phoneF.reset(); },
+    G: () => phoneG.reset(), H: () => phoneH.reset(), I: () => phoneI.reset(),
+  };
+  document.querySelectorAll("[data-replay]").forEach((el) => { el.onclick = () => resets[el.dataset.replay](); });
+</script>
+</body>
+</html>
