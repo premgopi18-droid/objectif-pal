@@ -2332,14 +2332,21 @@ préfixées `NEXT_PUBLIC_`**. Le client n'appelle jamais Metron : il passe par u
 n'est jamais bloqué devant un « livre introuvable ».
 
 **La recherche catalogue (§4.21) attend sa source la plus lente**, et c'est toujours une source externe : la BnF
-(1,2 à 2,6 s) et OpenLibrary (1,1 à 2,5 s), sous un délai de 4,5 s chacune. Ce qui est chez nous part en même
-temps que le quota, et ne pèse rien à côté. Les séries GCD (124 950) n'avaient aucun index sur le nom : un parcours
-complet par frappe, 33 à 288 ms limité à 10 et 962 ms sans limite (mesuré le 27/12/2026). L'index trigramme
-`gcd_series_search_key_trgm_idx` sur la clé normalisée trouve les 2 416 « batman » en 3,5 ms. Le reste du temps
-était le recalcul d'`unaccent` à chaque critère du tri : la clé est donc calculée **une** fois par ligne trouvée
-(migration 20261228120200). Mesuré en prod : batman 179 → 57 ms, spider-man 122 → 36 ms, asterix 76 → 5 ms,
-blacksad et les tuniques bleues ~20-30 ms. Le chargement mensuel recrée l'index sur son staging (`LIKE … INCLUDING
-ALL`) et lui rend son nom canonique à la bascule.
+(1,2 à 2,6 s) et OpenLibrary (1,1 à 2,5 s), sous un délai de 4,5 s chacune. Ce qui est chez nous ne pèse rien à
+côté, **à condition d'être borné** — la leçon de la review #391. Les séries GCD (124 950) n'avaient aucun index sur
+le nom : un parcours complet par frappe, 33 à 288 ms limité à 10 et 962 ms sans limite (mesuré le 27/12/2026).
+- Un index trigramme seul ne suffit pas : il trouve vite (les 2 416 « batman » en 3,5 ms), mais classer TOUT ce
+  qu'il trouve recalcule `unaccent` sur chaque ligne. Un mot courant coûtait des secondes : « the » 1 928 ms
+  (~20 600 séries), « man » 248 ms, « ... » 475 ms (sans trigramme, l'index entier).
+- **Le coût est donc borné par construction** (migration 20261228120300). Les préfixes viennent d'un index B-tree
+  ordonné sur la clé (`gcd_series_search_key_prefix_idx`, collation `"C"`), qui s'arrête à 50 lignes. Les
+  « contient » viennent du trigramme (`gcd_series_search_key_trgm_idx`), 200 au plus. Seules ces candidates sont
+  classées. Trois lettres ou chiffres sont requis.
+- Mesuré en prod, chaque appel dans une session neuve (compilation de la fonction comprise) : **8 à 20 ms** pour
+  the, man, les, batman, spider-man, asterix, blacksad et les tuniques bleues ; « ... » 4 ms. La requête interne
+  seule : 6,5 ms pour asterix.
+- Le chargement mensuel recrée les deux index sur son staging (`LIKE … INCLUDING ALL`) et leur rend leur nom
+  canonique à la bascule.
 
 **Les index qui comptent** : `readings (user_id, finished_at)` et `purchases (user_id, purchased_at)` — le bilan
 mensuel est une requête par mois, sur ces deux tables, et rien d'autre.
