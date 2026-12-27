@@ -1,4 +1,4 @@
-import { EAN13_LENGTH } from "@/lib/resolution/barcode-router";
+import { canonicalBarcode, EAN13_LENGTH } from "@/lib/resolution/barcode-router";
 import { isHouseCoverPhotoUrl } from "@/lib/books/cover-photo";
 import { isKnownCoverImageUrl } from "@/lib/books/cover-repair";
 import type { CacheEntry } from "@/lib/resolution/types";
@@ -25,7 +25,10 @@ import type { BookInput } from "@/lib/books/actions";
  */
 export function manualEntryToCacheEntry(input: BookInput, createdBy: string): CacheEntry | null {
   if (input.metadataSource !== "manual" || !input.barcodeRaw) return null;
-  const barcode = input.barcodeType === "isbn" ? (input.isbn ?? input.barcodeRaw.slice(0, EAN13_LENGTH)) : input.barcodeRaw;
+  // Un UPC sous la forme du routeur (#397) : c'est sous elle que la cascade sonde
+  // le cache — le code brut du scanner (zéro de tête) n'y serait jamais relu.
+  const barcode =
+    input.barcodeType === "isbn" ? (input.isbn ?? input.barcodeRaw.slice(0, EAN13_LENGTH)) : canonicalBarcode(input.barcodeRaw);
   // isKnownCoverImageUrl exclut déjà l'hôte Supabase (pas dans l'allowlist) —
   // le test isHouseCoverPhotoUrl reste en ceinture-bretelles explicite : la
   // règle « jamais de photo maison dans le cache commun » ne doit pas dépendre

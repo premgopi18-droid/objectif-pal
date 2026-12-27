@@ -52,6 +52,14 @@ describe("la saisie manuelle qui alimente barcode_cache (#55)", () => {
     expect(entry?.barcode).toBe("76194134174312311");
   });
 
+  it("un UPC lu avec le zéro de tête de zxing se cache sous la forme que la cascade sonde (#397)", () => {
+    const entry = manualEntryToCacheEntry(
+      manualInput({ barcodeRaw: "076194134174312311", barcodeType: "upc", isbn: null }),
+      "user-1",
+    );
+    expect(entry?.barcode).toBe("76194134174312311");
+  });
+
   it("une création libre (sans code-barres) n'a pas de clé : rien à cacher", () => {
     expect(manualEntryToCacheEntry(manualInput({ barcodeRaw: null, barcodeType: null, isbn: null }), "user-1")).toBeNull();
   });

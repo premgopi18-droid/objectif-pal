@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyScannedCode, isbn13ToIsbn10, normalizeIsbn, normalizeUpcForMetron } from "./barcode-router";
+import { canonicalBarcode, classifyScannedCode, isbn13ToIsbn10, normalizeIsbn, normalizeUpcForMetron } from "./barcode-router";
 
 describe("le routage du code scanné (specs §5.1)", () => {
   it("un EAN-13 978… est un ISBN", () => {
@@ -73,6 +73,24 @@ describe("le routage du code scanné (specs §5.1)", () => {
 
   it("un code trop court est invalide (jamais d'exception)", () => {
     expect(classifyScannedCode("1234")).toEqual({ type: "invalid", raw: "1234" });
+  });
+});
+
+describe("canonicalBarcode — la forme stockée d'un code (#397)", () => {
+  it("retire le zéro de tête de zxing sur un UPC-A, avec ou sans supplément", () => {
+    expect(canonicalBarcode("0761941341743")).toBe("761941341743");
+    expect(canonicalBarcode("076194134174312321")).toBe("76194134174312321");
+  });
+
+  it("laisse la forme imprimée telle quelle — l'opération est idempotente", () => {
+    expect(canonicalBarcode("761941341743")).toBe("761941341743");
+    expect(canonicalBarcode(canonicalBarcode("0761941341743"))).toBe("761941341743");
+  });
+
+  it("ne touche ni à un ISBN (supplément prix compris) ni à un EAN qui ne commence pas par 0", () => {
+    expect(canonicalBarcode("978043942089151095")).toBe("978043942089151095");
+    expect(canonicalBarcode("9782205050172")).toBe("9782205050172");
+    expect(canonicalBarcode("3770017095013")).toBe("3770017095013");
   });
 });
 

@@ -1836,6 +1836,21 @@ ce que c'est.**
 | Fascicule (issue) | UPC-A 12 + 5 | **numéro d'issue, couverture, tirage** → on le garde |
 | TPB / omnibus / roman | EAN-13 (`978…`) + 5 | **le prix** (`51095` = 10,95 $) → on le jette |
 
+**Une seule forme stockée : celle du routeur** (#397, 27/12/2026). zxing-cpp rend l'UPC-A sous sa forme EAN-13,
+avec **un zéro de tête** (`0761941341743` pour `761941341743`). Le routeur (`classifyScannedCode`) le retire, et
+tout ce qui lit un code le lit sous cette forme : la bibliothèque au scan, le cache de résolutions, GCD, le pool de
+couvertures.
+- **Toute écriture d'un code passe par `canonicalBarcode`**, côté serveur : la fiche (`findOrCreateBook`, et
+  `adoptScannedCode` pour une envie rapprochée), la boîte de finition, le cache d'une saisie manuelle. Le client
+  envoie le code tel que le scanner l'a lu, il n'est pas une autorité.
+- Avant #397, les écritures stockaient le code brut. Le même fascicule vivait sous deux codes, « déjà dans ta
+  bibliothèque » ratait les BD VO, et le pool de couvertures était coupé en deux. La migration
+  `20261228140000_canonical_upc_barcodes` a réécrit les fiches, la boîte et le cache (29 fiches, aucune jumelle,
+  mesuré en prod). Elle échoue plutôt que de deviner si une jumelle apparaît.
+- Les contributions au pool (`cover_contributions`) lient leur code au chemin du fichier. Le script
+  `covers:canonical-barcodes` copie le fichier sous le code canonique, puis réécrit la ligne. L'ancien fichier
+  reste, car les fiches qui l'ont adopté pointent dessus.
+
 ### 5.2 La cascade de résolution
 
 ```

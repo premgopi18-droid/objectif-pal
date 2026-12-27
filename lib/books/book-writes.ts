@@ -11,7 +11,7 @@ import { normalizePartialDate } from "@/lib/books/published-date";
 import { isValidIsoDate } from "@/lib/dates";
 import { isInInventory } from "@/lib/library/derive-library";
 import type { OwnershipRow, ReadingRow } from "@/lib/pal/derive-pal";
-import { RAW_BARCODE_PATTERN } from "@/lib/resolution/barcode-router";
+import { canonicalBarcode, RAW_BARCODE_PATTERN } from "@/lib/resolution/barcode-router";
 import { createCacheProvider } from "@/lib/resolution/providers/cache";
 import { findOrCreateSeriesId } from "@/lib/series/link";
 import type { Database } from "@/lib/supabase/database.types";
@@ -69,6 +69,15 @@ export function validateBook(input: BookInput): string | null {
 }
 
 /**
+ * Le code d'une saisie sous SA forme stockée (#397, `canonicalBarcode`) : le
+ * client envoie le code tel que le scanner l'a lu (le zéro de tête d'un UPC-A
+ * compris), le serveur ne stocke que celui du routeur. Le client n'est pas une
+ * autorité : la normalisation vit ici, à l'entrée des écritures.
+ */
+export const withCanonicalBarcode = <T extends Pick<BookInput, "barcodeRaw">>(input: T): T =>
+  input.barcodeRaw === null ? input : { ...input, barcodeRaw: canonicalBarcode(input.barcodeRaw) };
+
+/**
  * Un livre par code-barres et par utilisateur (specs §4.2) : le rescan
  * réutilise l'existant, et un livre supprimé en douceur est ressuscité
  * plutôt que dupliqué (la contrainte d'unicité couvre aussi les supprimés).
@@ -82,8 +91,10 @@ export function validateBook(input: BookInput): string | null {
 export async function findOrCreateBook(
   supabase: SessionSupabaseClient,
   userId: string,
-  input: BookInput,
+  submitted: BookInput,
 ): Promise<{ bookId: string; alreadyExisted: boolean } | { error: string }> {
+  // La forme stockée du code (#397) : la dédup et l'écriture voient la même.
+  const input = withCanonicalBarcode(submitted);
   // Le lien au référentiel de séries (#291) sert au rescan (comblement) comme
   // à la création. Jamais bloquant — et EN PARALLÈLE de la recherche du livre
   // (fluidité #332, item 5) : les deux sont indépendants, un étage au lieu de deux.
@@ -182,8 +193,9 @@ export async function adoptScannedCode(
   supabase: SessionSupabaseClient,
   userId: string,
   bookId: string,
-  input: BookInput & { barcodeRaw: string },
+  submitted: BookInput & { barcodeRaw: string },
 ): Promise<{ ok: true } | { ok: false; reason: AdoptCodeFailure }> {
+  const input = { ...submitted, barcodeRaw: canonicalBarcode(submitted.barcodeRaw) };
   const [lookup, holderLookup] = await Promise.all([
     supabase
       .from("books")

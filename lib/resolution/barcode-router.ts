@@ -83,6 +83,16 @@ export function classifyScannedCode(input: string): ScannedCode {
   };
 }
 
+/**
+ * LA forme stockée d'un code (#397) : celle du routeur — les chiffres, sans le
+ * zéro de tête que zxing-cpp ajoute à un UPC-A (le code tel qu'imprimé). C'est
+ * la forme que lisent la bibliothèque au scan (`findBookInLibrary`), le cache
+ * de résolutions, GCD et le pool de couvertures : tout ce qui ÉCRIT un code
+ * passe par ici, sinon le même livre vit sous deux codes. Un ISBN n'est pas
+ * touché (son supplément prix reste, comme avant).
+ */
+export const canonicalBarcode = (raw: string): string => classifyScannedCode(raw).raw;
+
 /** Le préfixe EAN des ISMN (partitions musicales) : 979-0, jamais un ISBN. */
 const ISMN_PREFIX = "9790";
 

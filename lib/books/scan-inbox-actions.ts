@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getSessionOrError } from "@/lib/supabase/server";
 import { isValidIsoDate } from "@/lib/dates";
 import { GENERIC_ERROR_MESSAGE } from "@/lib/books/errors";
+import { canonicalBarcode } from "@/lib/resolution/barcode-router";
 import {
   recordOwnership,
   recordOwnedPastReading,
@@ -92,12 +93,14 @@ export async function addToScanInbox(
     }
   }
 
-  if (capture.barcodeRaw !== null) {
+  // La forme stockée du code (#397) : la dédup de la boîte et l'écriture voient la même.
+  const barcodeRaw = capture.barcodeRaw === null ? null : canonicalBarcode(capture.barcodeRaw);
+  if (barcodeRaw !== null) {
     const { data: existing, error } = await supabase
       .from("scan_inbox")
       .select("id")
       .eq("user_id", user.id)
-      .eq("barcode_raw", capture.barcodeRaw)
+      .eq("barcode_raw", barcodeRaw)
       .eq("status", "pending")
       .is("deleted_at", null)
       .maybeSingle();
@@ -112,7 +115,7 @@ export async function addToScanInbox(
     .from("scan_inbox")
     .insert({
       user_id: user.id,
-      barcode_raw: capture.barcodeRaw,
+      barcode_raw: barcodeRaw,
       barcode_type: capture.barcodeType,
       cover_url: capture.coverUrl,
       resolved_metadata: capture.resolvedMetadata,
