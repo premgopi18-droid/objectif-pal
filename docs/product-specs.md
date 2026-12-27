@@ -505,6 +505,14 @@ Deux raisons, et la seconde est la vraie :
 - Jauge de progression par catégorie + état global.
 - Modifiable tant que le mois est en cours.
 - Bonus **+3 all-or-nothing**, ajouté au total du bilan.
+- **Reprendre les cibles** (#363, décisions du 27/12/2026, variante B du proto
+  `docs/protos/proto-objective-copy.html`) : tant que le mois en cours n'a **pas d'objectif**, l'état vide
+  montre en pastilles les cibles du **dernier objectif déclaré**, pas forcément M-1 (un mois oublié ne fait
+  pas perdre les cibles d'avant), avec son mois en clair (« Comme en décembre 2026 »). **Un tap** sur
+  « Reprendre ces cibles » les enregistre telles quelles. C'est optimiste : jauges et score suivent tout de
+  suite. Un toast « Annuler » (5 s) retire l'objectif repris, et « Modifier » reste là juste après.
+  « Autre objectif » ouvre l'éditeur vide. Rien sur un mois passé, rien quand aucun objectif n'a jamais été
+  posé. Pas de reprise automatique ni de rappel de début de mois : hors périmètre.
 
 ### 4.12 La Bibliothèque — tous les livres (issue #49, décisions du 19/07/2026)
 

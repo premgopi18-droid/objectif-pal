@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, Share2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useOptimistic, useState } from "react";
 import { ObjectiveSection } from "@/components/bilan/objective-section";
 import { PicksSection } from "@/components/bilan/picks-section";
 import { RevealSection } from "@/components/bilan/reveal-section";
@@ -12,6 +12,7 @@ import { Toast } from "@/components/ui/toast";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { ALL_PICK_KINDS, type PickKind } from "@/lib/books/pick-kinds";
 import { addMonths, formatMonthFrench, localCurrentMonth } from "@/lib/dates";
+import { applyObjectiveUpdate, findLatestObjectiveBefore } from "@/lib/goals/previous-objective";
 import { computeMonthlyReport } from "@/lib/scoring/monthly-report";
 import { formatPoints, reportToText, type PickLine } from "@/lib/scoring/report-text";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
@@ -114,7 +115,15 @@ export function MonthlyReportView({
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [copyFallbackText, setCopyFallbackText] = useState<string | null>(null);
 
-  const objective = objectivesByMonth[month] ?? null;
+  // L'objectif posé au tap s'affiche AVANT la réponse serveur (#363 — optimisme
+  // = règle, epic #330) : jauges, score et texte copiable suivent le même état.
+  const [shownObjectives, applyOptimisticObjective] = useOptimistic(objectivesByMonth, applyObjectiveUpdate);
+  const objective = shownObjectives[month] ?? null;
+  // Les cibles à reprendre (#363) : le dernier objectif d'AVANT le mois courant.
+  const previousObjective = useMemo(
+    () => findLatestObjectiveBefore(shownObjectives, currentMonth),
+    [shownObjectives, currentMonth],
+  );
   const report = useMemo(
     () => computeMonthlyReport(month, { readings, purchases, objective }),
     [month, readings, purchases, objective],
@@ -254,6 +263,8 @@ export function MonthlyReportView({
         isCurrentMonth={month === currentMonth}
         objective={objective}
         progress={report.objective}
+        previousObjective={month === currentMonth ? previousObjective : null}
+        onOptimisticObjective={(next) => applyOptimisticObjective({ month, objective: next })}
       />
 
       <PicksSection key={`picks-${month}`} month={month} finishedReadings={finishedReadingsOfMonth} picks={monthPicks} />
