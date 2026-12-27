@@ -61,7 +61,7 @@ export default async function RecherchePage({ searchParams }: { searchParams: Pr
         </Link>
         <h1 className="text-2xl font-bold">{LIBRARY_SEARCH_COPY.title}</h1>
       </div>
-      <p className="mt-1 text-sm text-ink2">{LIBRARY_SEARCH_COPY.intro}</p>
+      <p className="mt-1 text-sm text-ink2">{SEARCH_ORIGINS[origin].intro}</p>
       <LibrarySearch entries={deriveSearchEntries(data)} />
     </section>
   );

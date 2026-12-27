@@ -135,6 +135,10 @@ Solo au lancement, modèle de données multi-utilisateur dès le départ.
 > **Le 27/12/2026 aussi, la loupe (epic #381, lot 1 #382, specs §4.20)** : `/recherche` cherche dans TOUS ses
 > livres sur l'appareil (index normalisé une fois, aucune requête par frappe), états par les règles partagées ; le
 > prédicat commun (`OWN_BOOK_SEARCH_FIELDS`) fouille désormais auteur, éditeur et codes dans la Biblio, la Pile et les séries.
+> **Le lot 2 (#383, specs §4.21, PRs #391 + B) y ajoute le catalogue** — trouver un livre SANS code-barres : cache
+> partagé, séries GCD (index bornés), BnF et OpenLibrary à la frappe, Google Books au tap sous sous-plafond ; le
+> parcours du scan est extrait en hook partagé (`components/scan/use-book-flow.ts`) et le Scanner y mène par
+> « Pas de code-barres ? Cherche-le ». Reste le lot 3 (#384, les envies).
 > **Et la règle de l'étagère (#378, specs §4.13)** : un livre déclaré « je possède » sans date puis lu STRICTEMENT
 > après sa déclaration (`ownerships.declared_at`) est une sortie de pile datée — entrée au stock, jamais un flux ;
 > appartenance du jour inchangée (matrice de 192 cas), barème intact, `shelfRead` retiré de la rétrospective.

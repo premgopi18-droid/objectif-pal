@@ -1584,8 +1584,13 @@ La recherche à la frappe ne construit même pas de provider Google : la règle 
 
 **Un résultat se tape comme un scan.** Un livre n'est proposé qu'avec un **ISBN valide** (clé vérifiée,
 `normalizeIsbn`) : son tap repasse par `/api/lookup/[isbn]`, la cascade du scan, sous le quota du scan — y
-compris Google Books pour la couverture, comme un scan. Un livre que la cascade ne connaît pas garde la
-provenance de la recherche : `metadata_source = open_library` (valeur ajoutée à l'enum), jamais « saisie manuelle ».
+compris Google Books pour la couverture, comme un scan. Un livre que la cascade ne connaît pas (OpenLibrary
+seule, un introuvable en cache négatif) ouvre la feuille d'actions sur **ce que le catalogue en savait** — jamais
+une saisie vide — et garde la provenance de la recherche : `metadata_source = open_library` (valeur ajoutée à
+l'enum), `bnf` ou `google_books`. Seul le cache partagé, qui ne dit pas à l'écran de quelle source il tient le
+livre, donne `manual` (une saisie pré-remplie — et l'alimentation du cache n'écrit jamais `manual` par-dessus une
+vraie source). La catégorie se devine comme au scan (l'éditeur, sinon roman pour un ISBN, fascicule pour un UPC),
+corrigeable en un tap.
 
 **Panne ≠ absence** (#175). Une source en panne, en quota ou au-delà de 4,5 s
 (`CATALOG_SOURCE_BUDGET_MILLISECONDS`) est marquée `unavailable` dans la réponse, et les autres arrivent.
@@ -1601,6 +1606,37 @@ avant d'appeler. Les RPC SQL les redisent de leur côté (200 caractères **apr�
 laissait tout authentifié lire les saisies manuelles et leur `created_by` par PostgREST, et l'exclusion du
 catalogue n'aurait rien protégé. Personne ne s'en servait : l'app lit et écrit le cache en service-role. La policy
 tombe, et `search_barcode_cache` n'est servie qu'au serveur, après session et quota.
+
+**L'écran** (PR B). La loupe a deux sections : **Ta bibliothèque** (sur l'appareil, §4.20), puis **Catalogue** :
+- **À la frappe, après une pause** (350 ms), une requête à la fois — la précédente est annulée. Les réponses sont
+  gardées par requête le temps de la page : revenir sur « blacksad » après « blacksa » ne repaie pas un tick.
+  Sous trois lettres ou chiffres, rien ne part. **Un code tapé** (ISBN avec ou sans tirets, ISBN-10, ou code brut
+  de 8 à 18 chiffres, `catalogCodeQuery`) ne se cherche pas par titre : « Chercher ce code » l'envoie à la cascade.
+- **Une pastille par source** (GCD, BnF, OpenLibrary, puis Google Books « au tap ») : en cours, ✓, ou « ne répond
+  pas » — jamais « rien trouvé » pour une panne, et « Réessayer » relance la requête. « Connu dans l'app » n'a pas
+  de pastille : il est fondu.
+- **Une édition déjà dans l'inventaire** (même code, ISBN-10 et tirets compris : `ownCatalogCodes`) n'est **pas
+  répétée** : une ligne les compte. Un emprunt ou un livre cédé n'est pas « à toi » (§4.13) : son édition reste
+  au catalogue, prête à être achetée ou rachetée (#117).
+- **« 🔭 Chercher plus loin · Google Books »** n'est offert qu'après une réponse à la frappe ; ses éditions
+  s'ajoutent **sous** celles de la frappe, qui gardent leur place (la fusion comble, elle ne reclasse pas sous le
+  doigt). Le plafond du jour ou le quota atteint, le message du serveur s'affiche (en ambre) et le bouton ne revient
+  pas pour cette requête ; une panne de Google, elle, le rend.
+- **Le quota du compte atteint** : le message du scan, « ta bibliothèque, elle, répond toujours », et « Réessayer ».
+- **« Pas trouvé ? Saisis-le à la main (pré-rempli avec « … ») »** ferme la section : le titre tapé devient le
+  brouillon.
+- **Une série GCD** ouvre « quel numéro ? » ; un numéro **sans code-barres mais avec ISBN** (la BD franco-belge chez
+  GCD) repasse par la cascade du scan **par son ISBN** : sans code, la feuille ne pourrait ni dédoublonner ni voir
+  « déjà dans ta bibliothèque » (review #392). Ce que GCD en savait reste le repli.
+- **Le parcours est celui du scan**, extrait de l'écran de scan en un hook partagé (`useBookFlow` +
+  `BookFlowSteps`, décision pure `stepAfterLookup`) : attente avec sa porte « Saisie manuelle », feuille d'actions,
+  « quel numéro ? », saisie, toast et « Changer la couverture ». Pendant le parcours, la recherche est **cachée,
+  pas démontée** : on y revient avec sa frappe et ses réponses. Un geste confirmé relit la page — l'édition
+  ajoutée passe dans « Ta bibliothèque » et quitte le catalogue.
+- **La porte du Scanner** : « 🔎 Pas de code-barres ? Cherche-le » ouvre `/recherche?depuis=scanner` (retour au
+  Scanner, phrase d'accueil « Pas de code-barres : trouve l'édition, l'app fait le reste. ») ; le petit lien
+  « Saisie manuelle » reste dessous, pour qui veut taper sans chercher. « Aucun de ceux-là — saisie manuelle »
+  après « quel numéro ? » pré-remplit désormais la série.
 
 ## 5. Le scan — architecture
 

@@ -39,9 +39,17 @@ const VARIANTS: Record<ButtonVariant, string> = {
   danger: "bg-card2 text-red border border-line",
 };
 
-export function Button({ variant = "grad", block = false, className = "", ...props }: ButtonProps) {
+/**
+ * Les classes du bouton, pour un LIEN qui en a l'allure (une navigation reste
+ * un `<Link>` : ouvrable dans un onglet, annoncée comme lien).
+ */
+export function buttonClassName(variant: ButtonVariant = "grad", block = false): string {
   const sizing = block
     ? "flex w-full min-h-11 px-4 py-3.5 text-[15px]"
     : "px-3.5 py-2.5 text-sm";
-  return <button className={`${BASE} ${VARIANTS[variant]} ${sizing} ${className}`} {...props} />;
+  return `${BASE} ${VARIANTS[variant]} ${sizing}`;
+}
+
+export function Button({ variant = "grad", block = false, className = "", ...props }: ButtonProps) {
+  return <button className={`${buttonClassName(variant, block)} ${className}`} {...props} />;
 }

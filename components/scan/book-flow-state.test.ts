@@ -1,0 +1,126 @@
+import { describe, expect, it } from "vitest";
+import { catalogBookToResolvedBook } from "@/lib/catalog/choose";
+import type { CatalogBook } from "@/lib/catalog/types";
+import type { ResolvedBook } from "@/lib/resolution/types";
+import { manualValuesOf, stepAfterLookup } from "./book-flow-state";
+
+const resolved: ResolvedBook = {
+  title: "Blacksad",
+  seriesName: "Blacksad",
+  issueNumber: "1",
+  seriesRef: null,
+  authors: null,
+  publisher: "Dargaud",
+  pageCount: 48,
+  publishedDate: null,
+  coverUrl: null,
+  suggestedCategory: "bd",
+  source: "bnf",
+  sourceId: null,
+  barcodeType: "isbn",
+  barcode: "9782205050172",
+  isbn: "9782205050172",
+};
+
+const catalogResult: CatalogBook = {
+  barcode: "9782811215729",
+  title: "Seul sur Mars",
+  seriesName: null,
+  issueNumber: null,
+  authors: "Andy Weir",
+  publisher: "Bragelonne",
+  publishedDate: "2015-10",
+  pageCount: 400,
+  coverUrl: null,
+  source: "open_library",
+};
+
+/** Le repli tel que la loupe le passe : le résultat du catalogue, en livre de feuille. */
+const catalogBook = catalogBookToResolvedBook(catalogResult);
+
+describe("stepAfterLookup — le scan, inchangé", () => {
+  it("résolu : la feuille, l'image en seconde phase si différée", () => {
+    expect(stepAfterLookup({ kind: "resolved", book: resolved, coverPending: true }, "9782205050172")).toEqual({
+      state: { step: "sheet", book: resolved, scannedCode: "9782205050172", coverPending: true },
+      awaitsCover: true,
+    });
+  });
+
+  it("déjà à soi : la feuille sur le code STOCKÉ (scannedCode nul, review #40)", () => {
+    const next = stepAfterLookup({ kind: "in-library", book: resolved, hasFinishedReading: true, isOwned: false }, "978220505017251299");
+    expect(next.state).toMatchObject({ step: "sheet", scannedCode: null, isInLibrary: true, wasFinished: true, isOwned: false });
+  });
+
+  it("introuvable : la saisie, avec la couverture trouvée malgré tout (#55)", () => {
+    expect(stepAfterLookup({ kind: "not-found", coverUrl: "https://x/cover.jpg" }, "9782811215729")).toEqual({
+      state: { step: "manual", scannedCode: "9782811215729", suggestedCoverUrl: "https://x/cover.jpg" },
+      awaitsCover: false,
+    });
+  });
+
+  it("code inexploitable : la saisie, sans garder le code", () => {
+    expect(stepAfterLookup({ kind: "invalid" }, "123").state).toEqual({ step: "manual", scannedCode: null });
+  });
+
+  it("préfixe : « quel numéro ? » garde le préfixe scanné", () => {
+    const next = stepAfterLookup({ kind: "pick-issue", seriesId: 1, seriesName: "Batman", publisher: null, issues: [] }, "76194134182");
+    expect(next.state).toEqual({ step: "pick-issue", seriesName: "Batman", issues: [], scannedCode: "76194134182" });
+  });
+});
+
+describe("stepAfterLookup — un résultat du catalogue (#383)", () => {
+  it("connu de la cascade : sa réponse l'emporte sur le catalogue", () => {
+    const next = stepAfterLookup({ kind: "resolved", book: resolved }, "9782205050172", catalogBook);
+    expect(next.state).toMatchObject({ step: "sheet", book: resolved });
+  });
+
+  it("introuvable pour la cascade : la feuille s'ouvre sur ce que le catalogue savait", () => {
+    const next = stepAfterLookup({ kind: "not-found", coverUrl: null }, catalogResult.barcode, catalogBook);
+    expect(next).toMatchObject({
+      state: { step: "sheet", scannedCode: "9782811215729", coverPending: false, book: { title: "Seul sur Mars", source: "open_library" } },
+      awaitsCover: false,
+    });
+  });
+
+  it("sans couverture au catalogue : celle de la cascade la comble, en seconde phase si différée", () => {
+    expect(stepAfterLookup({ kind: "not-found", coverUrl: "https://x/c.jpg" }, catalogResult.barcode, catalogBook).state).toMatchObject({
+      book: { coverUrl: "https://x/c.jpg" },
+      coverPending: false,
+    });
+    expect(stepAfterLookup({ kind: "not-found", coverUrl: null, coverPending: true }, catalogResult.barcode, catalogBook)).toMatchObject({
+      state: { coverPending: true, book: { coverUrl: null } },
+      awaitsCover: true,
+    });
+  });
+
+  it("un numéro GCD sans code-barres relu par son ISBN : la feuille garde l'ISBN comme code (review #392, I1)", () => {
+    const gcdIssue: ResolvedBook = { ...resolved, source: "gcd", barcode: null };
+    expect(stepAfterLookup({ kind: "not-found", coverUrl: null }, "9782205050172", gcdIssue).state).toMatchObject({
+      step: "sheet",
+      scannedCode: "9782205050172",
+      book: { source: "gcd", title: "Blacksad" },
+    });
+  });
+
+  it("la couverture du catalogue n'est jamais remplacée par celle de la cascade", () => {
+    const withCover = { ...catalogBook, coverUrl: "https://covers.openlibrary.org/b/id/1-L.jpg" };
+    expect(stepAfterLookup({ kind: "not-found", coverUrl: "https://x/c.jpg", coverPending: true }, catalogResult.barcode, withCover)).toMatchObject({
+      state: { book: { coverUrl: "https://covers.openlibrary.org/b/id/1-L.jpg" }, coverPending: false },
+      awaitsCover: false,
+    });
+  });
+});
+
+describe("manualValuesOf", () => {
+  it("le brouillon de la saisie reprend tout ce que le résultat savait", () => {
+    expect(manualValuesOf(catalogBook)).toEqual({
+      title: "Seul sur Mars",
+      seriesName: null,
+      issueNumber: null,
+      authors: "Andy Weir",
+      publisher: "Bragelonne",
+      pageCount: 400,
+      publishedDate: "2015-10",
+    });
+  });
+});
