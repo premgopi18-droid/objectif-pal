@@ -57,6 +57,7 @@ export type PalEntry = {
   publisher: string | null;
   isbn: string | null;
   barcode: string | null;
+  referenceSeriesName: string | null;
 };
 
 /**
@@ -359,6 +360,7 @@ export type PalBookRecord = Pick<
   publisher?: string | null;
   isbn?: string | null;
   barcode_raw?: string | null;
+  series?: Pick<Tables["series"]["Row"], "name"> | null;
 };
 
 /** Exactement ce que `PalView` consomme. */
@@ -460,6 +462,7 @@ export function derivePal(books: PalBookRecord[]): PalDerivation {
       publisher: book.publisher ?? null,
       isbn: book.isbn ?? null,
       barcode: book.barcode_raw ?? null,
+      referenceSeriesName: book.series?.name ?? null,
     });
   }
 

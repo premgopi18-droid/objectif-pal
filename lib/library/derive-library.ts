@@ -38,6 +38,8 @@ export type LibraryBookRow = Pick<
   series_id?: string | null;
   /** L'ISBN, cherché par la loupe et la recherche de la liste (#382) — optionnel pour la même raison. */
   isbn?: string | null;
+  /** La série au référentiel, en embed plusieurs-à-un (#382) — optionnelle pour la même raison. */
+  series?: Pick<Tables["series"]["Row"], "name"> | null;
   // `finished_at` et `purchased_at` sont nécessaires au réducteur de pile
   // partagé (il raisonne sur des dates, pas sur des comptages).
   readings: Pick<Tables["readings"]["Row"], "status" | "started_at" | "finished_at" | "deleted_at">[] | null;
@@ -62,6 +64,8 @@ export type LibraryEntry = {
   seriesName: string | null;
   /** La série du référentiel partagé (#291), `null` tant que le livre n'y est pas relié. */
   seriesId: string | null;
+  /** Son nom au référentiel — cherché par la recherche (#382). */
+  referenceSeriesName: string | null;
   issueNumber: string | null;
   category: BookCategory;
   coverUrl: string | null;
@@ -160,6 +164,7 @@ export function deriveLibrary(rows: LibraryBookRow[]): LibraryEntry[] {
       title: row.title,
       seriesName: row.series_name,
       seriesId: row.series_id ?? null,
+      referenceSeriesName: row.series?.name ?? null,
       issueNumber: row.issue_number,
       category: row.category,
       coverUrl: row.cover_url,

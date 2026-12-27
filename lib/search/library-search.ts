@@ -2,7 +2,8 @@ import { isInInventory } from "@/lib/library/derive-library";
 import { compareText } from "@/lib/locale";
 import { bookToMovement, finishedReadingsOf, inProgressReadingsOf } from "@/lib/pal/derive-pal";
 import { parseVolumeNumber } from "@/lib/resolution/volume-number";
-import { OWN_BOOK_SEARCH_FIELDS, type OwnBookSearchFields, type SearchFields } from "@/lib/search/entry-search";
+import { parseSearchQuery, type OwnBookSearchFields } from "@/lib/search/entry-search";
+import { MIN_BOOKS_TO_SHOW_SERIES, seriesVolumeState, type SeriesVolumeState } from "@/lib/series/derive-series";
 import type { BookCategory } from "@/lib/scoring/types";
 import type { Database } from "@/lib/supabase/database.types";
 
@@ -60,8 +61,12 @@ export const OWN_BOOK_STATE_ORDER: readonly OwnBookState[] = [
 export type SearchEntry = OwnBookSearchFields & {
   bookId: string;
   seriesId: string | null;
-  /** Le nom de la série au référentiel — il peut différer du `series_name` du livre. */
-  referenceSeriesName: string | null;
+  /**
+   * Le tome VU DE SA SÉRIE (lu · pile · rien), par la règle de la fiche série
+   * elle-même (`seriesVolumeState`) : le résumé d'une ligne de série et son
+   * repli ne redéduisent rien de `state` (review #385, B1).
+   */
+  seriesVolumeState: SeriesVolumeState;
   category: BookCategory;
   coverUrl: string | null;
   state: OwnBookState;
@@ -112,6 +117,7 @@ export function deriveSearchEntries(rows: readonly SearchBookRow[]): SearchEntry
   for (const row of rows) {
     const state = deriveOwnBookState(row);
     if (state === null) continue;
+    const readings = (row.readings ?? []).filter((reading) => reading.deleted_at === null);
     entries.push({
       bookId: row.id,
       title: row.title,
@@ -126,31 +132,28 @@ export function deriveSearchEntries(rows: readonly SearchBookRow[]): SearchEntry
       category: row.category,
       coverUrl: row.cover_url,
       state,
+      seriesVolumeState: seriesVolumeState({
+        readings: readings.map((reading) => ({ status: reading.status, finishedAt: reading.finished_at, deletedAt: reading.deleted_at })),
+        purchases: (row.purchases ?? [])
+          .filter((purchase) => purchase.deleted_at === null)
+          .map((purchase) => ({ purchasedAt: purchase.purchased_at, deletedAt: purchase.deleted_at })),
+        ownerships: (row.ownerships ?? [])
+          .filter((ownership) => ownership.deleted_at === null)
+          .map((ownership) => ({ ownedSince: ownership.owned_since, disposedAt: ownership.disposed_at, deletedAt: ownership.deleted_at })),
+      }),
       isInInventory: isInInventory(row),
-      hasReadings: (row.readings ?? []).some((reading) => reading.deleted_at === null),
+      hasReadings: readings.length > 0,
     });
   }
   return entries;
 }
 
 /**
- * Les champs de LA recherche commune, plus le nom de série du référentiel :
- * « Blake et Mortimer » trouve le tome rangé « Blake & Mortimer » par sa
- * notice. Même prédicat, un texte de plus.
+ * Ce que la fiche série compte (lus + pile, §4.17) — la même règle que son
+ * seuil `isVisible` : un tome qui n'est ni l'un ni l'autre (cédé non lu,
+ * emprunt abandonné) ne fait pas une série (review #295, review #385 S1).
  */
-export const SEARCH_ENTRY_FIELDS: SearchFields<SearchEntry> = {
-  ...OWN_BOOK_SEARCH_FIELDS,
-  seriesName: (entry) =>
-    [entry.seriesName, entry.referenceSeriesName]
-      .filter((name, index, names): name is string => name !== null && names.indexOf(name) === index)
-      .join(" ") || null,
-};
-
-/** Une série remonte dès que DEUX de ses tomes répondent — le seuil d'apparition des séries (§4.17). */
-export const MIN_MATCHING_VOLUMES_FOR_SERIES = 2;
-
-/** Les états qu'une série affiche (lus + pile) : un tome cédé ne fait pas une série à suivre (review #295). */
-const COUNTS_IN_SERIES: ReadonlySet<OwnBookState> = new Set(["reading", "pile", "read", "owned", "borrowed-read", "borrowed"]);
+const countsInSeries = (entry: SearchEntry): boolean => entry.seriesVolumeState !== "other";
 
 export type SeriesSummary = { read: number; pile: number };
 
@@ -160,6 +163,8 @@ export type SearchResult =
       seriesId: string;
       name: string;
       coverUrl: string | null;
+      /** Le tome qui prête sa couverture — `BookCover` s'en sert pour la réparer. */
+      coverBookId: string | null;
       /** Les tomes qui répondent, rangés par numéro. */
       matchingVolumes: SearchEntry[];
       /** Toute la série chez soi, pas seulement les tomes trouvés. */
@@ -177,54 +182,78 @@ const byVolumeThenTitle = (left: SearchEntry, right: SearchEntry): number =>
 
 const stateRank = (state: OwnBookState): number => OWN_BOOK_STATE_ORDER.indexOf(state);
 
+/** Les numéros tapés en toutes lettres de chiffres (« one piece 10 » → « 10 »), sous la forme de `parseVolumeNumber`. */
+function typedVolumeNumbers(searchText: string): Set<string> {
+  const query = parseSearchQuery(searchText);
+  if (query.kind !== "words") return new Set();
+  return new Set(query.words.filter((word) => /^\d+$/.test(word)).map((word) => String(Number(word))));
+}
+
 /**
- * Range les réponses : d'abord les séries (deux tomes trouvés ou plus, ses
- * tomes rangés DANS sa ligne), puis les livres, par état, puis par série et
- * numéro, puis par titre. `allEntries` donne le résumé de chaque série — lus
- * et dans la pile sur TOUTE la série, pas sur les seuls tomes trouvés.
+ * Range les réponses :
+ * 1. les tomes dont le NUMÉRO est tapé tel quel (« one piece 10 » → le T.10) :
+ *    la réponse précise, jamais avalée par la ligne de sa série (review #385, I2) ;
+ * 2. les séries — deux tomes trouvés ou plus, rangés DANS sa ligne ;
+ * 3. les autres livres, par état, puis par série et numéro, puis par titre.
+ * `allEntries` donne le résumé de chaque série — lus et dans la pile sur TOUTE
+ * la série, exactement comme sa fiche (`seriesVolumeState`).
  */
-export function groupSearchResults(matches: readonly SearchEntry[], allEntries: readonly SearchEntry[]): SearchResult[] {
+export function groupSearchResults(
+  matches: readonly SearchEntry[],
+  allEntries: readonly SearchEntry[],
+  searchText: string,
+): SearchResult[] {
+  const typedNumbers = typedVolumeNumbers(searchText);
+  const isTypedVolume = (entry: SearchEntry): boolean => {
+    const volume = parseVolumeNumber(entry.issueNumber);
+    return volume !== null && typedNumbers.has(volume);
+  };
+
   const volumesBySeries = new Map<string, SearchEntry[]>();
   for (const entry of matches) {
-    if (entry.seriesId === null || entry.referenceSeriesName === null || !COUNTS_IN_SERIES.has(entry.state)) continue;
+    if (entry.seriesId === null || entry.referenceSeriesName === null || !countsInSeries(entry) || isTypedVolume(entry)) continue;
     const volumes = volumesBySeries.get(entry.seriesId) ?? [];
     volumes.push(entry);
     volumesBySeries.set(entry.seriesId, volumes);
   }
-  const foldedSeries = new Map([...volumesBySeries].filter(([, volumes]) => volumes.length >= MIN_MATCHING_VOLUMES_FOR_SERIES));
+  const foldedSeries = new Map([...volumesBySeries].filter(([, volumes]) => volumes.length >= MIN_BOOKS_TO_SHOW_SERIES));
+  const isFolded = (entry: SearchEntry): boolean =>
+    entry.seriesId !== null && foldedSeries.get(entry.seriesId)?.includes(entry) === true;
 
   const summaries = new Map<string, SeriesSummary>();
   for (const entry of allEntries) {
     if (entry.seriesId === null || !foldedSeries.has(entry.seriesId)) continue;
     const summary = summaries.get(entry.seriesId) ?? { read: 0, pile: 0 };
-    if (entry.state === "read" || entry.state === "borrowed-read") summary.read += 1;
-    if (entry.state === "pile" || entry.state === "reading") summary.pile += 1;
+    if (entry.seriesVolumeState === "read") summary.read += 1;
+    if (entry.seriesVolumeState === "pile") summary.pile += 1;
     summaries.set(entry.seriesId, summary);
   }
 
   const seriesResults: SearchResult[] = [...foldedSeries]
     .map(([seriesId, volumes]) => {
       const sorted = [...volumes].sort(byVolumeThenTitle);
+      const coverVolume = sorted.find((volume) => volume.coverUrl !== null) ?? null;
       return {
         kind: "series" as const,
         seriesId,
         name: sorted[0].referenceSeriesName as string,
-        coverUrl: sorted.find((volume) => volume.coverUrl !== null)?.coverUrl ?? null,
+        coverUrl: coverVolume?.coverUrl ?? null,
+        coverBookId: coverVolume?.bookId ?? null,
         matchingVolumes: sorted,
         summary: summaries.get(seriesId) ?? { read: 0, pile: 0 },
       };
     })
     .sort((left, right) => compareText(left.name, right.name));
 
-  const bookResults: SearchResult[] = matches
-    .filter((entry) => entry.seriesId === null || !foldedSeries.has(entry.seriesId) || !COUNTS_IN_SERIES.has(entry.state))
-    .sort(
-      (left, right) =>
-        stateRank(left.state) - stateRank(right.state) ||
-        compareText(left.seriesName ?? "", right.seriesName ?? "") ||
-        byVolumeThenTitle(left, right),
-    )
-    .map((entry) => ({ kind: "book" as const, entry }));
+  const byStateThenSeries = (left: SearchEntry, right: SearchEntry): number =>
+    stateRank(left.state) - stateRank(right.state) ||
+    compareText(left.seriesName ?? "", right.seriesName ?? "") ||
+    byVolumeThenTitle(left, right);
+  const toBook = (entry: SearchEntry): SearchResult => ({ kind: "book", entry });
 
-  return [...seriesResults, ...bookResults];
+  const unfolded = matches.filter((entry) => !isFolded(entry));
+  const typedVolumes = unfolded.filter(isTypedVolume).sort(byStateThenSeries).map(toBook);
+  const otherBooks = unfolded.filter((entry) => !isTypedVolume(entry)).sort(byStateThenSeries).map(toBook);
+
+  return [...typedVolumes, ...seriesResults, ...otherBooks];
 }

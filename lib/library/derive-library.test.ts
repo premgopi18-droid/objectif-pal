@@ -105,6 +105,13 @@ describe("la recherche en mémoire", () => {
     expect(filterLibraryEntries(books, "761941341827").map((entry) => entry.bookId)).toEqual(["e"]);
   });
 
+  it("trouve par le nom de série du référentiel, comme la loupe (review #385, I1)", () => {
+    const books = deriveLibrary([
+      bookRow({ id: "f", title: "Le Secret de l'Espadon", series_name: "Blake & Mortimer", series: { name: "Blake et Mortimer" } }),
+    ]);
+    expect(filterLibraryEntries(books, "blake et mortimer").map((entry) => entry.bookId)).toEqual(["f"]);
+  });
+
   it("une recherche vide rend tout, une recherche sans résultat rend vide", () => {
     expect(filterLibraryEntries(entries, "  ")).toHaveLength(3);
     expect(filterLibraryEntries(entries, "zzz")).toHaveLength(0);

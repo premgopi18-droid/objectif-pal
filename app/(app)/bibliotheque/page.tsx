@@ -64,7 +64,7 @@ export default async function BibliothequePage({
     }
     return (
       <section className="py-6">
-        <TitleWithSearch title="Bibliothèque" />
+        <TitleWithSearch title="Bibliothèque" from="bibliotheque" />
         {withSegments(
           // `key` : un autre `?serie=` sans remontage rejoue l'ouverture de fiche (même patron que `?livre=`).
           <SeriesView key={serie ?? ""} data={data} focusSeriesId={typeof serie === "string" ? serie : null} />,
@@ -86,6 +86,7 @@ export default async function BibliothequePage({
           // ouvrir déjà rempli sans une requête de plus par livre.
           `id, title, series_name, series_id, issue_number, category, cover_url, cover_chosen_at, created_at,
            authors, publisher, page_count, published_date, barcode_raw, isbn,
+           series (name),
            readings (status, started_at, finished_at, deleted_at),
            purchases (purchased_at, deleted_at),
            ownerships (owned_since, disposed_at, deleted_at)`,
@@ -109,7 +110,7 @@ export default async function BibliothequePage({
 
     return (
       <section className="py-6">
-        <TitleWithSearch title="Bibliothèque" />
+        <TitleWithSearch title="Bibliothèque" from="bibliotheque" />
         {withSegments(
           // `key` (review #280) : un autre `?livre=` sans remontage rejoue l'ouverture de fiche.
           <LibraryView key={livre ?? ""} entries={entries} focusBookId={typeof livre === "string" ? livre : null} />,
@@ -136,8 +137,10 @@ export default async function BibliothequePage({
         // sujet, et c'est là qu'un filtre serveur « possédé » aura sa place.
         // `publisher` : pour que ces MÊMES lignes servent la dérivation des séries
         // (le vivier de la roulette) sans relire la table (fluidité #333, item 3).
-        // `authors`, `isbn`, `barcode_raw` : la recherche de la pile (#382).
+        // `authors`, `isbn`, `barcode_raw`, `series (name)` : la recherche de la pile (#382) —
+        // la série en embed plusieurs-à-un, une ligne par livre, jamais plafonnée.
         `id, title, series_name, series_id, issue_number, category, cover_url, publisher, authors, isbn, barcode_raw, published_date, created_at, deleted_at,
+         series (name),
          purchases (id, purchased_at, deleted_at),
          readings (status, started_at, finished_at, deleted_at),
          ownerships (id, owned_since, disposed_at, deleted_at)`,
@@ -165,7 +168,7 @@ export default async function BibliothequePage({
 
   return (
     <section className="py-6">
-      <TitleWithSearch title="Bibliothèque" />
+      <TitleWithSearch title="Bibliothèque" from="bibliotheque" />
       {withSegments(
         <PalView
           entries={entries}

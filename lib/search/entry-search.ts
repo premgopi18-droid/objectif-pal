@@ -1,3 +1,4 @@
+import { displayableIssueNumber } from "@/lib/books/format";
 import { isbn13ToIsbn10 } from "@/lib/resolution/barcode-router";
 
 /**
@@ -55,7 +56,11 @@ export type Searchable = { text: string; codes: readonly string[] };
  *   (« blacksad canales » : la série, puis l'auteur) ;
  * - `all` : rien à chercher, tout passe.
  */
-export type SearchQuery = { kind: "all" } | { kind: "code"; code: string } | { kind: "words"; words: string[] };
+export type SearchQuery =
+  | { kind: "all" }
+  /** `text` : l'aiguille normalisée, essayée AUSSI sur les textes — « 2001 2010 2020 » reste un titre possible. */
+  | { kind: "code"; code: string; text: string }
+  | { kind: "words"; words: string[] };
 
 /** Un caractère qu'aucun mot normalisé ne contient : un mot ne chevauche jamais deux champs. */
 const FIELD_SEPARATOR = "\u0000";
@@ -68,7 +73,7 @@ export function parseSearchQuery(searchText: string): SearchQuery {
   const trimmed = searchText.trim();
   if (!trimmed) return { kind: "all" };
   const compact = trimmed.replace(/[\s-]/g, "").toUpperCase();
-  if (CODE_NEEDLE_PATTERN.test(compact)) return { kind: "code", code: compact };
+  if (CODE_NEEDLE_PATTERN.test(compact)) return { kind: "code", code: compact, text: normalizeForSearch(trimmed) };
   const words = normalizeForSearch(trimmed).split(/\s+/).filter((word) => word !== "");
   return words.length === 0 ? { kind: "all" } : { kind: "words", words };
 }
@@ -103,7 +108,7 @@ export function matchesQuery(searchable: Searchable, query: SearchQuery): boolea
     case "all":
       return true;
     case "code":
-      return searchable.codes.some((code) => code.includes(query.code));
+      return searchable.codes.some((code) => code.includes(query.code)) || searchable.text.includes(query.text);
     case "words":
       return query.words.every((word) => searchable.text.includes(word));
   }
@@ -118,6 +123,12 @@ export function matchesQuery(searchable: Searchable, query: SearchQuery): boolea
 export type OwnBookSearchFields = {
   title: string;
   seriesName: string | null;
+  /**
+   * Le nom de la série au référentiel partagé (#291), quand le livre y est
+   * relié : « Blake et Mortimer » trouve le tome rangé « Blake & Mortimer »
+   * par sa notice — dans TOUTES les listes (review #385, I1).
+   */
+  referenceSeriesName: string | null;
   issueNumber: string | null;
   authors: string | null;
   publisher: string | null;
@@ -127,8 +138,12 @@ export type OwnBookSearchFields = {
 
 export const OWN_BOOK_SEARCH_FIELDS: SearchFields<OwnBookSearchFields> = {
   title: (book) => book.title,
-  seriesName: (book) => book.seriesName,
-  issueNumber: (book) => book.issueNumber,
+  seriesName: (book) =>
+    book.referenceSeriesName === null || book.referenceSeriesName === book.seriesName
+      ? book.seriesName
+      : [book.seriesName, book.referenceSeriesName].filter((name) => name !== null).join(" "),
+  // Le marqueur GCD « sans numéro » n'est pas un numéro (review #385, N4).
+  issueNumber: (book) => displayableIssueNumber(book.issueNumber),
   authors: (book) => book.authors,
   publisher: (book) => book.publisher,
   codes: (book) => [book.isbn, book.barcode],

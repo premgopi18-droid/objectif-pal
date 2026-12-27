@@ -33,6 +33,7 @@ function entry(overrides: Partial<LibraryEntry> = {}): LibraryEntry {
     hasBarcode: false,
     barcode: null,
     isbn: null,
+    referenceSeriesName: null,
     lastActivityAt: "2026-07-01T10:00:00Z",
     publishedDate: null,
     ...overrides,

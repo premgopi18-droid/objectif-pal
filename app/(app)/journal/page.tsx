@@ -178,7 +178,7 @@ export default async function JournalPage({
 
   return (
     <section className="py-6">
-      <TitleWithSearch title="Journal" />
+      <TitleWithSearch title="Journal" from="journal" />
       <JournalList
         entries={entries}
         filters={filters}

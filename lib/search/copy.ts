@@ -12,6 +12,23 @@ export const OWN_BOOKS_SEARCH_PLACEHOLDER = "Titre, série, auteur, éditeur ou 
 
 export const SERIES_SEARCH_PLACEHOLDER = "Série ou éditeur…";
 
+/**
+ * D'où l'on ouvre la loupe (`?depuis=`) : le chemin du retour. La PWA iOS
+ * n'a pas de bouton retour système (review #385, S3). Toute autre valeur
+ * retombe sur la Biblio — l'URL est un identifiant opaque, gelé (§4.18).
+ */
+export const SEARCH_ORIGINS = {
+  bibliotheque: { href: "/bibliotheque", label: "Bibliothèque" },
+  journal: { href: "/journal", label: "Journal" },
+} as const;
+
+export type SearchOrigin = keyof typeof SEARCH_ORIGINS;
+
+export const parseSearchOrigin = (raw: unknown): SearchOrigin => (raw === "journal" ? "journal" : "bibliotheque");
+
+/** « Retour à la bibliothèque » — le libellé accessible du lien de retour. */
+export const backLinkLabel = (origin: SearchOrigin): string => `Retour : ${SEARCH_ORIGINS[origin].label}`;
+
 export const LIBRARY_SEARCH_COPY = {
   title: "Recherche",
   entryLabel: "Rechercher dans tous mes livres",

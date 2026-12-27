@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { buildSearchIndex, searchIndex } from "./entry-search";
+import { deriveSeries } from "@/lib/series/derive-series";
 import {
   deriveOwnBookState,
   deriveSearchEntries,
   groupSearchResults,
-  SEARCH_ENTRY_FIELDS,
   type SearchBookRow,
   type SearchEntry,
+  type SearchResult,
 } from "./library-search";
 
 /** La loupe (#382) — des faits aux états par les règles partagées, puis le rangement des réponses. */
@@ -105,50 +105,52 @@ function entry(overrides: Partial<SearchEntry> = {}): SearchEntry {
     category: "bd",
     coverUrl: null,
     state: "pile",
+    seriesVolumeState: "pile",
     isInInventory: true,
     hasReadings: false,
     ...overrides,
   };
 }
 
-const blacksad = (issueNumber: string, state: SearchEntry["state"] = "read") =>
+const onePiece = (issueNumber: string, seriesVolumeState: SearchEntry["seriesVolumeState"] = "read") =>
   entry({
-    title: `Blacksad ${issueNumber}`,
-    seriesName: "Blacksad",
-    seriesId: "s-blacksad",
-    referenceSeriesName: "Blacksad",
+    title: `One Piece ${issueNumber}`,
+    seriesName: "One Piece",
+    seriesId: "s-op",
+    referenceSeriesName: "One Piece",
     issueNumber,
-    authors: "Guarnido",
-    state,
+    state: seriesVolumeState === "read" ? "read" : seriesVolumeState === "pile" ? "pile" : "disposed",
+    seriesVolumeState,
   });
 
-describe("SEARCH_ENTRY_FIELDS — le prédicat commun, plus le nom du référentiel", () => {
-  it("le nom de série du référentiel trouve un tome rangé sous un autre nom", () => {
-    const book = entry({ seriesName: "Blake & Mortimer", referenceSeriesName: "Blake et Mortimer" });
-    const index = buildSearchIndex([book], SEARCH_ENTRY_FIELDS);
-    expect(searchIndex(index, "blake et mortimer")).toEqual([book]);
-    expect(searchIndex(index, "blake &")).toEqual([book]);
-  });
-});
+const titles = (results: SearchResult[]) =>
+  results.map((result) => (result.kind === "book" ? result.entry.title : `Série · ${result.name}`));
 
 describe("groupSearchResults — séries d'abord, puis les livres par état", () => {
   it("deux tomes trouvés font une ligne de série, rangée par numéro ; le résumé couvre TOUTE la série", () => {
-    const volumes = [blacksad("3"), blacksad("1"), blacksad("2", "pile")];
-    const all = [...volumes, blacksad("4", "pile"), entry()];
-    const [series, ...rest] = groupSearchResults([volumes[0], volumes[1]], all);
+    const volumes = [onePiece("3"), onePiece("1"), onePiece("2", "pile")];
+    const all = [...volumes, onePiece("4", "pile"), entry()];
+    const [series, ...rest] = groupSearchResults([volumes[0], volumes[1]], all, "one piece");
     expect(series.kind === "series" && series.matchingVolumes.map((volume) => volume.issueNumber)).toEqual(["1", "3"]);
     expect(series.kind === "series" && series.summary).toEqual({ read: 2, pile: 2 });
     expect(rest).toEqual([]);
   });
 
   it("un seul tome trouvé reste une ligne de livre", () => {
-    const results = groupSearchResults([blacksad("1")], [blacksad("1"), blacksad("2")]);
-    expect(results.map((result) => result.kind)).toEqual(["book"]);
+    expect(groupSearchResults([onePiece("1")], [onePiece("1"), onePiece("2")], "one").map((result) => result.kind)).toEqual(["book"]);
   });
 
-  it("deux tomes cédés ne font pas une série à suivre (review #295) : ils restent des livres", () => {
-    const results = groupSearchResults([blacksad("1", "disposed"), blacksad("2", "disposed")], []);
+  it("des tomes que la fiche ne compte pas (cédé non lu, emprunt abandonné) ne font pas une série (#295, review #385 S1)", () => {
+    const results = groupSearchResults([onePiece("1", "other"), onePiece("2", "other")], [], "one");
     expect(results.map((result) => result.kind)).toEqual(["book", "book"]);
+  });
+
+  it("un numéro tapé tel quel sort son tome de la ligne de série, en tête (review #385, I2)", () => {
+    const matches = ["10", "100", "101", "110"].map((number) => onePiece(number));
+    expect(titles(groupSearchResults(matches, matches, "one piece 10"))).toEqual(["One Piece 10", "Série · One Piece"]);
+    expect(titles(groupSearchResults(matches, matches, "one piece 010"))).toEqual(["One Piece 10", "Série · One Piece"]);
+    // Sans numéro tapé, tout se replie.
+    expect(titles(groupSearchResults(matches, matches, "one piece"))).toEqual(["Série · One Piece"]);
   });
 
   it("les livres se rangent par état — en cours, pile, lus, emprunts, cédés — puis par titre", () => {
@@ -162,14 +164,68 @@ describe("groupSearchResults — séries d'abord, puis les livres par état", ()
         entry({ title: "Delta", state: "pile" }),
       ],
       [],
+      "a",
     );
-    expect(results.map((result) => (result.kind === "book" ? result.entry.title : result.name))).toEqual([
-      "Écume",
-      "Delta",
-      "Alpha",
-      "Bravo",
-      "Yéti",
-      "Zèbre",
-    ]);
+    expect(titles(results)).toEqual(["Écume", "Delta", "Alpha", "Bravo", "Yéti", "Zèbre"]);
+  });
+});
+
+describe("le résumé d'une série dans la loupe = sa fiche (review #385, B1)", () => {
+  const inSeries = (overrides: Partial<SearchBookRow>) =>
+    row({ series_id: "s-b", series: { name: "Blacksad" }, series_name: "Blacksad", ...overrides });
+  const reading = { status: "reading" as const, finished_at: null, deleted_at: null };
+  const disposed = { owned_since: null, disposed_at: "2026-12-01", deleted_at: null };
+
+  // Le scénario de la review : 3 lus possédés, un emprunt en cours, une relecture, un lu puis donné.
+  const rows = [
+    inSeries({ issue_number: "1", ownerships: [shelf], readings: [finished(null)] }),
+    inSeries({ issue_number: "2", ownerships: [shelf], readings: [finished(null)] }),
+    inSeries({ issue_number: "3", ownerships: [shelf], readings: [finished(null)] }),
+    inSeries({ issue_number: "4", readings: [reading] }),
+    inSeries({ issue_number: "5", ownerships: [disposed], readings: [finished("2026-11-01")] }),
+    inSeries({ issue_number: "6", purchases: [bought("2026-01-02")], readings: [finished("2026-01-20"), reading] }),
+  ];
+
+  it("ni l'emprunt en cours ni la relecture ne sont « dans ta pile » ; le lu puis donné est lu", () => {
+    const entries = deriveSearchEntries(rows);
+    const [series] = groupSearchResults(entries, entries, "blacksad");
+    expect(series.kind === "series" && series.summary).toEqual({ read: 5, pile: 0 });
+  });
+
+  it("et la fiche série dit la même chose", () => {
+    const [progress] = deriveSeries(
+      [
+        {
+          id: "s-b",
+          name: "Blacksad",
+          category: "bd",
+          totalVolumes: null,
+          isOngoing: false,
+          factDeclaredBy: null,
+          factDeclaredAt: null,
+          factSource: "human",
+          humanTotalVolumes: null,
+          humanIsOngoing: null,
+          humanDeclaredBy: null,
+          humanDeclaredAt: null,
+          factLockedAt: null,
+          factConfirmedBy: null,
+        },
+      ],
+      rows.map((book) => ({
+        id: book.id,
+        seriesId: "s-b",
+        title: book.title,
+        category: book.category,
+        issueNumber: book.issue_number,
+        coverUrl: null,
+        publisher: null,
+        purchases: (book.purchases ?? []).map((purchase) => ({ purchasedAt: purchase.purchased_at, deletedAt: purchase.deleted_at })),
+        readings: (book.readings ?? []).map((reading) => ({ status: reading.status, finishedAt: reading.finished_at, deletedAt: reading.deleted_at })),
+        ownerships: (book.ownerships ?? []).map((ownership) => ({ ownedSince: ownership.owned_since, disposedAt: ownership.disposed_at, deletedAt: ownership.deleted_at })),
+      })),
+      new Map(),
+    );
+    expect({ read: progress.read, pile: progress.pile }).toEqual({ read: 5, pile: 0 });
   });
 });

@@ -29,6 +29,7 @@ function entry(title: string, category: BookCategory, isInProgress = false): Pal
     publisher: null,
     isbn: null,
     barcode: null,
+    referenceSeriesName: null,
   };
 }
 

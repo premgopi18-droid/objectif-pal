@@ -1,6 +1,8 @@
+import { ChevronLeft } from "lucide-react";
+import Link from "next/link";
 import { PageLoadError } from "@/components/page-load-error";
 import { LibrarySearch } from "@/components/search/library-search";
-import { LIBRARY_SEARCH_COPY } from "@/lib/search/copy";
+import { backLinkLabel, LIBRARY_SEARCH_COPY, parseSearchOrigin, SEARCH_ORIGINS } from "@/lib/search/copy";
 import { deriveSearchEntries } from "@/lib/search/library-search";
 import { fetchAllRowsOrError } from "@/lib/supabase/pagination";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -17,7 +19,8 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
  * en embed plusieurs-à-un — une ligne par livre, jamais plafonnée, et pas de
  * `.in("id", …)` qui grandirait avec la bibliothèque (review 2 de #379, S4).
  */
-export default async function RecherchePage() {
+export default async function RecherchePage({ searchParams }: { searchParams: Promise<{ depuis?: string }> }) {
+  const origin = parseSearchOrigin((await searchParams).depuis);
   const supabase = await createServerSupabaseClient();
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims.sub;
@@ -48,7 +51,16 @@ export default async function RecherchePage() {
 
   return (
     <section className="py-6">
-      <h1 className="text-2xl font-bold">{LIBRARY_SEARCH_COPY.title}</h1>
+      <div className="flex items-center gap-2">
+        <Link
+          href={SEARCH_ORIGINS[origin].href}
+          aria-label={backLinkLabel(origin)}
+          className="-ml-2 grid size-11 flex-none place-items-center rounded-xl text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
+        >
+          <ChevronLeft aria-hidden="true" className="size-6" />
+        </Link>
+        <h1 className="text-2xl font-bold">{LIBRARY_SEARCH_COPY.title}</h1>
+      </div>
       <p className="mt-1 text-sm text-ink2">{LIBRARY_SEARCH_COPY.intro}</p>
       <LibrarySearch entries={deriveSearchEntries(data)} />
     </section>

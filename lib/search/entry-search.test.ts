@@ -49,6 +49,7 @@ function ownBook(overrides: Partial<OwnBookSearchFields> = {}): OwnBookSearchFie
   return {
     title: "Quelque part entre les ombres",
     seriesName: "Blacksad",
+    referenceSeriesName: null,
     issueNumber: "1",
     authors: "Juan Díaz Canales, Juanjo Guarnido",
     publisher: "Dargaud",
@@ -62,8 +63,8 @@ const finds = (book: OwnBookSearchFields, searchText: string) => matchesSearch(b
 
 describe("parseSearchQuery — l'aiguille comprise une fois (#382)", () => {
   it("10 à 18 chiffres, tirets et espaces ignorés, sont un code ; l'ISBN-10 peut finir par X", () => {
-    expect(parseSearchQuery("978-2-205-04996-0")).toEqual({ kind: "code", code: "9782205049960" });
-    expect(parseSearchQuery(" 2 205 04996 x ")).toEqual({ kind: "code", code: "220504996X" });
+    expect(parseSearchQuery("978-2-205-04996-0")).toEqual({ kind: "code", code: "9782205049960", text: "978-2-205-04996-0" });
+    expect(parseSearchQuery(" 2 205 04996 x ")).toEqual({ kind: "code", code: "220504996X", text: "2 205 04996 x" });
   });
 
   it("le reste est une liste de mots normalisés — un nombre court reste un mot", () => {
@@ -106,9 +107,21 @@ describe("matchesSearch multi-champs (#382)", () => {
     expect(finds(comic, "76194134182700111")).toBe(true);
   });
 
-  it("un code ne fouille pas les textes, un mot ne fouille pas les codes", () => {
-    expect(finds(ownBook({ title: "Le livre 9782205049977" }), "9782205049977")).toBe(false);
+  it("un code se cherche aussi tel quel dans les textes (review #385, N5) ; un mot ne fouille pas les codes", () => {
+    expect(finds(ownBook({ title: "Le livre 9782205049977" }), "9782205049977")).toBe(true);
+    expect(finds(ownBook({ title: "2001 2010 2020" }), "2001 2010 2020")).toBe(true);
+    expect(finds(ownBook({ title: "Rien" }), "9782205049977")).toBe(false);
     expect(finds(ownBook(), "978")).toBe(false);
+  });
+
+  it("le nom de série du référentiel est cherché dans toutes les listes (review #385, I1)", () => {
+    const book = ownBook({ seriesName: "Blake & Mortimer", referenceSeriesName: "Blake et Mortimer" });
+    expect(finds(book, "blake et mortimer")).toBe(true);
+    expect(finds(book, "blake &")).toBe(true);
+  });
+
+  it("le marqueur GCD « sans numéro » n'est pas un numéro cherchable (review #385, N4)", () => {
+    expect(finds(ownBook({ issueNumber: "[nn]", title: "Hors-série" }), "nn")).toBe(false);
   });
 
   it("parité #222 conservée : ligatures et accents, des deux côtés", () => {
