@@ -10,6 +10,7 @@ import {
   matchesSeriesFilter,
   seriesBadge,
   nextCardCopy,
+  volumeCellLabel,
   seriesCountsText,
   seriesHeadline,
   seriesToasts,
@@ -18,10 +19,21 @@ import {
 
 describe("les textes du suivi de séries", () => {
   it("la ligne de compteurs suit le fait : total, parution en cours, ou « total ? »", () => {
-    expect(seriesCountsText({ read: 8, pile: 2, totalVolumes: 12, isOngoing: false, missing: 2 })).toBe("8 lus · 2 dans la pile · 2 pas possédés · sur 12");
-    expect(seriesCountsText({ read: 12, pile: 0, totalVolumes: 12, isOngoing: false, missing: 0 })).toBe("12 lus · sur 12");
-    expect(seriesCountsText({ read: 1, pile: 0, totalVolumes: null, isOngoing: true, missing: null })).toBe("1 lu · parution en cours");
-    expect(seriesCountsText({ read: 3, pile: 0, totalVolumes: null, isOngoing: false, missing: null })).toBe("3 lus · total ?");
+    expect(seriesCountsText({ read: 8, pile: 2, wished: 0, totalVolumes: 12, isOngoing: false, missing: 2 })).toBe("8 lus · 2 dans la pile · 2 pas possédés · sur 12");
+    expect(seriesCountsText({ read: 12, pile: 0, wished: 0, totalVolumes: 12, isOngoing: false, missing: 0 })).toBe("12 lus · sur 12");
+    expect(seriesCountsText({ read: 1, pile: 0, wished: 0, totalVolumes: null, isOngoing: true, missing: null })).toBe("1 lu · parution en cours");
+    expect(seriesCountsText({ read: 3, pile: 0, wished: 0, totalVolumes: null, isOngoing: false, missing: null })).toBe("3 lus · total ?");
+  });
+
+  it("les envies ont leur place dans le décompte, hors des « pas possédés » (#384, review #395 M2)", () => {
+    expect(seriesCountsText({ read: 2, pile: 0, wished: 1, totalVolumes: 4, isOngoing: false, missing: 1 })).toBe(
+      "2 lus · 1 en envie · 1 pas possédé · sur 4",
+    );
+  });
+
+  it("une case de la grille se dit en entier aux lecteurs d'écran", () => {
+    expect(volumeCellLabel(7, "wish", "Blacksad T.7")).toBe("Tome 7, sur ta liste d'envies — « Blacksad T.7 »");
+    expect(volumeCellLabel(3, "missing", null)).toBe("Tome 3, pas possédé");
   });
 
   it("le bandeau de synthèse accorde séries et tomes", () => {
@@ -52,6 +64,11 @@ describe("les textes du suivi de séries", () => {
     expect(nextCardCopy({ kind: "missing", number: 4 }, 10)).toMatchObject({ tone: "buy", title: "Il te manque le tome 4" });
     expect(nextCardCopy({ kind: "up-to-date" }, null).tone).toBe("calm");
     expect(nextCardCopy({ kind: "complete" }, 7).body).toBe("Les 7 tomes sont lus. Chapeau.");
+    // L'envie suivante n'est jamais un achat à faire (#384) : ni « buy », ni « il te manque ».
+    expect(nextCardCopy({ kind: "wished", number: 7, bookId: "b" }, null)).toMatchObject({
+      tone: "calm",
+      title: "Le tome 7 est sur ta liste d'envies",
+    });
   });
 
   it("l'avertissement « approximatif » s'accorde", () => {

@@ -51,12 +51,13 @@ export const LIBRARY_SEARCH_COPY = {
 /** La pastille d'état, dans le vêtement de `Badge`. */
 export const OWN_BOOK_STATE_BADGES: Record<
   OwnBookState,
-  { label: string; badge: "reading" | "pile" | "done" | "abandoned" | "idle" }
+  { label: string; badge: "reading" | "pile" | "done" | "abandoned" | "idle" | "wish" }
 > = {
   reading: { label: "En cours", badge: "reading" },
   pile: { label: "Dans ta pile", badge: "pile" },
   read: { label: "Lu", badge: "done" },
   owned: { label: "Dans ta biblio", badge: "idle" },
+  wish: { label: "♡ Envie", badge: "wish" },
   "borrowed-read": { label: "Lu · emprunt", badge: "abandoned" },
   borrowed: { label: "Emprunt", badge: "abandoned" },
   disposed: { label: "Cédé", badge: "abandoned" },

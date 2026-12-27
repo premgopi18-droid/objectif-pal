@@ -14,6 +14,7 @@ import { parseSearchQuery, type OwnBookSearchFields } from "@/lib/search/entry-s
 import { MIN_BOOKS_TO_SHOW_SERIES, seriesVolumeState, type SeriesVolumeState } from "@/lib/series/derive-series";
 import type { BookCategory } from "@/lib/scoring/types";
 import type { Database } from "@/lib/supabase/database.types";
+import { isWishOpen, type WishEmbedRow } from "@/lib/wishlist/open-wish";
 
 /**
  * La loupe (#382, specs §12) — chercher dans TOUS ses livres d'un coup, sur
@@ -45,15 +46,18 @@ export type SearchBookRow = Pick<
   readings: ReadingRow[] | null;
   purchases: Pick<Tables["purchases"]["Row"], "purchased_at" | "deleted_at">[] | null;
   ownerships: OwnershipRow[] | null;
+  /** Les envies du livre (#384) : une ouverte, et le livre hors inventaire s'affiche « ♡ Envie ». */
+  wishlist_items: WishEmbedRow[] | null;
 };
 
 /**
  * Où en est un livre, vu de la loupe. Dans l'inventaire : en cours, dans la
  * pile (LA règle de pile, `bookToMovement`), lu, ou possédé sans être en pile.
- * Hors inventaire : l'emprunt (lu ou non) et le livre cédé. L'envie (lot 3,
- * #384) sera un état de plus — jamais de l'inventaire.
+ * Hors inventaire : l'envie (#384 — ce qu'on convoite aujourd'hui l'emporte sur
+ * l'histoire : un emprunt lu, un livre cédé, puis convoité), l'emprunt (lu ou
+ * non) et le livre cédé.
  */
-export type OwnBookState = "reading" | "pile" | "read" | "owned" | "borrowed-read" | "borrowed" | "disposed";
+export type OwnBookState = "reading" | "pile" | "read" | "owned" | "wish" | "borrowed-read" | "borrowed" | "disposed";
 
 /** L'ordre d'affichage : ce qu'on lit, ce qui attend, ce qui est fait, puis l'histoire. */
 export const OWN_BOOK_STATE_ORDER: readonly OwnBookState[] = [
@@ -61,6 +65,7 @@ export const OWN_BOOK_STATE_ORDER: readonly OwnBookState[] = [
   "pile",
   "read",
   "owned",
+  "wish",
   "borrowed-read",
   "borrowed",
   "disposed",
@@ -70,7 +75,7 @@ export type SearchEntry = OwnBookSearchFields & {
   bookId: string;
   seriesId: string | null;
   /**
-   * Le tome VU DE SA SÉRIE (lu · pile · rien), par la règle de la fiche série
+   * Le tome VU DE SA SÉRIE (lu · pile · envie · rien), par la règle de la fiche série
    * elle-même (`seriesVolumeState`) : le résumé d'une ligne de série et son
    * repli ne redéduisent rien de `state` (review #385, B1).
    */
@@ -88,7 +93,9 @@ export type SearchEntry = OwnBookSearchFields & {
  * (la Biblio, le scan) et `bookToMovement` (la Pile, les Stats). `null` = une
  * fiche sans trace, qui n'est plus à personne : la loupe ne la montre pas.
  */
-export function deriveOwnBookState(row: Pick<SearchBookRow, "readings" | "purchases" | "ownerships">): OwnBookState | null {
+export function deriveOwnBookState(
+  row: Pick<SearchBookRow, "readings" | "purchases" | "ownerships" | "wishlist_items">,
+): OwnBookState | null {
   const readings = (row.readings ?? [])
     .filter((reading) => reading.deleted_at === null)
     .map(readingFactOf);
@@ -108,8 +115,9 @@ export function deriveOwnBookState(row: Pick<SearchBookRow, "readings" | "purcha
     return isFinished ? "read" : "owned";
   }
 
-  // Hors inventaire : il a été à soi (un achat, une possession) — il est parti ;
-  // sinon c'est un emprunt, s'il a au moins une lecture.
+  // Hors inventaire : convoité d'abord (#384) ; sinon il a été à soi (un achat,
+  // une possession) — il est parti ; sinon c'est un emprunt, s'il a au moins une lecture.
+  if (isWishOpen(row.wishlist_items)) return "wish";
   if (purchases.length > 0 || ownerships.length > 0) return "disposed";
   if (isFinished) return "borrowed-read";
   if (readings.length > 0) return "borrowed";
@@ -144,6 +152,7 @@ export function deriveSearchEntries(rows: readonly SearchBookRow[]): SearchEntry
         ownerships: (row.ownerships ?? [])
           .filter((ownership) => ownership.deleted_at === null)
           .map(ownershipFactOf),
+        isWished: isWishOpen(row.wishlist_items),
       }),
       isInInventory: isInInventory(row),
       hasReadings: readings.length > 0,
@@ -155,9 +164,10 @@ export function deriveSearchEntries(rows: readonly SearchBookRow[]): SearchEntry
 /**
  * Ce que la fiche série compte (lus + pile, §4.17) — la même règle que son
  * seuil `isVisible` : un tome qui n'est ni l'un ni l'autre (cédé non lu,
- * emprunt abandonné) ne fait pas une série (review #295, review #385 S1).
+ * emprunt abandonné, envie — #384) ne fait pas une série (review #295, review #385 S1).
  */
-const countsInSeries = (entry: SearchEntry): boolean => entry.seriesVolumeState !== "other";
+const countsInSeries = (entry: SearchEntry): boolean =>
+  entry.seriesVolumeState === "read" || entry.seriesVolumeState === "pile";
 
 export type SeriesSummary = { read: number; pile: number };
 

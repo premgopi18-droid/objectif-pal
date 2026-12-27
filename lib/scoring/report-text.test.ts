@@ -123,3 +123,25 @@ describe("les distinctions du mois dans le texte (décision du 18/07/2026)", () 
     expect(reportToText(report("2026-07")).split("\n").at(-1)).toBe("Score du mois : 0");
   });
 });
+
+describe("« J'ai résisté » dans le texte (#384, §4.22) — hors barème", () => {
+  it("suit le score, avant les distinctions, et ne touche à aucun chiffre", () => {
+    const monthly = report("2026-12", { readings: [finished("bd", "2026-12-10")] });
+    const withResisted = reportToText(monthly, [{ kind: "favorite", title: "Blacksad", comment: null }], { resistedCount: 3 });
+    const lines = withResisted.split("\n");
+    const scoreIndex = lines.indexOf("Score du mois : +2");
+    expect(scoreIndex).toBeGreaterThan(0);
+    expect(lines[scoreIndex + 1]).toBe("♡ J'ai résisté à 3 livres repérés (hors barème)");
+    expect(lines[scoreIndex + 2]).toContain("Blacksad");
+    // Retirer la ligne rend exactement le texte sans résistance : rien d'autre n'a bougé.
+    expect(lines.filter((_, index) => index !== scoreIndex + 1).join("\n")).toBe(
+      reportToText(monthly, [{ kind: "favorite", title: "Blacksad", comment: null }]),
+    );
+  });
+
+  it("le singulier à 1, et AUCUNE ligne à 0", () => {
+    expect(reportToText(report("2026-12"), [], { resistedCount: 1 })).toContain("♡ J'ai résisté à 1 livre repéré (hors barème)");
+    expect(reportToText(report("2026-12"), [], { resistedCount: 0 })).not.toContain("résisté");
+    expect(reportToText(report("2026-12"))).not.toContain("résisté");
+  });
+});

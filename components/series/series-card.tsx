@@ -38,7 +38,7 @@ export function SeriesGauge({ progress }: { progress: SeriesProgress }) {
 
 export function SeriesCard({ progress, onOpen }: { progress: SeriesProgress; onOpen: () => void }) {
   const status = seriesBadge(progress);
-  const covers = progress.volumes.filter((volume) => volume.state !== "other").slice(0, 3);
+  const covers = progress.volumes.filter((volume) => volume.state === "read" || volume.state === "pile").slice(0, 3);
   const tomes = progress.read + progress.pile;
 
   return (

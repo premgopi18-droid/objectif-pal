@@ -64,9 +64,15 @@ export type SeriesBookFact = {
   purchases: PurchaseFact[];
   readings: ReadingFact[];
   ownerships: OwnershipFact[];
+  /** Une envie OUVERTE sur ce livre (#384, §4.22) : ni comptée, ni manquante — affichée « ♡ Envie ». */
+  isWished: boolean;
 };
 
-export type SeriesVolumeState = "read" | "pile" | "other";
+/**
+ * Lu · dans la pile · en envie · rien. L'envie ne vaut que pour un tome ni lu ni
+ * dans la pile : un emprunt lu puis convoité reste « lu » pour sa série.
+ */
+export type SeriesVolumeState = "read" | "pile" | "wish" | "other";
 
 /**
  * Un plancher vivant (§4.17-4, #299) : le plus grand numéro connu chez une
@@ -89,6 +95,8 @@ export type SeriesNext =
   | { kind: "read-next"; number: number; bookId: string }
   /** Le prochain à lire n'est pas possédé. */
   | { kind: "missing"; number: number }
+  /** Le prochain à lire est sur la liste d'envies (#384) : jamais « il te manque ». */
+  | { kind: "wished"; number: number; bookId: string }
   /** Parution en cours, tout ce qui est paru et connu est lu (#307). */
   | { kind: "up-to-date" }
   /** Total déclaré atteint. */
@@ -102,6 +110,8 @@ export type SeriesProgress = {
   category: BookCategory;
   read: number;
   pile: number;
+  /** Tomes en envie (#384) — affichés, jamais comptés dans le seuil ni dans les manquants. */
+  wished: number;
   /** Tomes LUS sans numéro exploitable — au premier, la progression se tait. */
   unnumberedRead: number;
   readNumbers: number[];
@@ -128,14 +138,17 @@ export type SeriesProgress = {
   /** La grille des tomes va de 1 à là : le total déclaré, sinon le plus grand entre possédé et plancher (#307). */
   gridMax: number;
   /**
-   * Les tomes 1..gridMax ni lus ni dans la pile — `null` quand rien ne dit ce
-   * qui existe (ni total déclaré, ni plancher) : on ne sait pas ce qui manque.
+   * Les tomes 1..gridMax ni lus, ni dans la pile, ni en envie (#384 : une envie
+   * ne manque pas) — `null` quand rien ne dit ce qui existe (ni total déclaré,
+   * ni plancher) : on ne sait pas ce qui manque.
    */
   missing: number | null;
   next: SeriesNext | null;
   status: SeriesStatus;
-  /** Le seuil d'apparition (§4.17-6) : deux livres, ou un fait déclaré. */
+  /** Le seuil d'apparition (§4.17-6) : deux livres, ou un fait déclaré — jamais une série d'envies seules (#384). */
   isVisible: boolean;
+  /** Tous ses tomes chez l'utilisateur sont des envies (#384) : la série n'apparaît nulle part, même repliée. */
+  isWishOnly: boolean;
   /** Rien de lu, des tomes dans la pile (#323) : « à commencer », en tête du segment. */
   isNotStarted: boolean;
   volumes: SeriesVolume[];
@@ -153,10 +166,12 @@ export const MAX_PLAUSIBLE_VOLUMES = 5000;
 
 /**
  * L'état d'un tome VU DE SA SÉRIE — lu (toute lecture finie, même cédé ou
- * emprunté), dans la pile (la règle de pile partagée), ou rien. Exporté pour
- * que la loupe (#382) résume une série exactement comme sa fiche.
+ * emprunté), dans la pile (la règle de pile partagée), en envie (#384), ou
+ * rien. Exporté pour que la loupe (#382) résume une série exactement comme sa fiche.
  */
-export const seriesVolumeState = (book: Pick<SeriesBookFact, "purchases" | "readings" | "ownerships">): SeriesVolumeState => {
+export const seriesVolumeState = (
+  book: Pick<SeriesBookFact, "purchases" | "readings" | "ownerships" | "isWished">,
+): SeriesVolumeState => {
   if (finishedReadingsOf(book.readings).length > 0) return "read";
   const ownership = activeOwnershipOf(book.ownerships);
   const status = derivePileStatus({
@@ -170,7 +185,8 @@ export const seriesVolumeState = (book: Pick<SeriesBookFact, "purchases" | "read
     sameDayReadDates: [],
     hasUndatedFinish: false,
   });
-  return isInPileNow(status) ? "pile" : "other";
+  if (isInPileNow(status)) return "pile";
+  return book.isWished ? "wish" : "other";
 };
 
 const toVolume = (book: SeriesBookFact): SeriesVolume => {
@@ -204,6 +220,39 @@ const majority = <T>(values: readonly (T | null)[]): T | null => {
 /** La catégorie de la majorité des tomes de l'utilisateur. */
 const majorityCategory = (books: SeriesBookFact[]): BookCategory | null => majority(books.map((book) => book.category));
 
+/**
+ * Les tomes qui décident de la catégorie et de l'éditeur : les lus et ceux de la
+ * pile — une envie à la catégorie devinée ne repeint pas la série (review #395,
+ * N1). Sans eux (que des cédés), tous les tomes, comme avant.
+ */
+const decidingBooks = (books: SeriesBookFact[]): SeriesBookFact[] => {
+  const counted = books.filter((book) => {
+    const state = seriesVolumeState(book);
+    return state === "read" || state === "pile";
+  });
+  return counted.length > 0 ? counted : books;
+};
+
+/** L'ordre de priorité d'un numéro porté par plusieurs fiches : ce qui est à soi avant ce qu'on convoite. */
+const VOLUME_STATE_PRIORITY: Record<SeriesVolumeState, number> = { read: 0, pile: 1, wish: 2, other: 3 };
+
+/**
+ * Le tome affiché pour chaque numéro (review #395, M1) : deux fiches au même
+ * numéro (une envie sans code puis le livre scanné, avant le rapprochement
+ * #393), et c'est la plus avancée qui l'emporte — jamais l'ordre des `id`.
+ */
+export function volumeByNumberOf(volumes: readonly SeriesVolume[]): Map<number, SeriesVolume> {
+  const byNumber = new Map<number, SeriesVolume>();
+  for (const volume of volumes) {
+    if (volume.number === null) continue;
+    const current = byNumber.get(volume.number);
+    if (current === undefined || VOLUME_STATE_PRIORITY[volume.state] < VOLUME_STATE_PRIORITY[current.state]) {
+      byNumber.set(volume.number, volume);
+    }
+  }
+  return byNumber;
+}
+
 /** La progression d'UNE série à partir de ses tomes chez l'utilisateur. */
 export function deriveSeriesProgress(
   series: SeriesFact,
@@ -216,9 +265,12 @@ export function deriveSeriesProgress(
 
   const readVolumes = volumes.filter((volume) => volume.state === "read");
   const pileVolumes = volumes.filter((volume) => volume.state === "pile");
+  const wishVolumes = volumes.filter((volume) => volume.state === "wish");
   const unnumberedRead = readVolumes.filter((volume) => volume.number === null).length;
   const readNumbers = sortedUnique(readVolumes.flatMap((volume) => (volume.number === null ? [] : [volume.number])));
   const pileNumbers = sortedUnique(pileVolumes.flatMap((volume) => (volume.number === null ? [] : [volume.number])));
+  // Les envies ne bornent pas la grille et ne comptent pas (§4.22) : elles s'y affichent si elle les atteint.
+  const wishNumbers = sortedUnique(wishVolumes.flatMap((volume) => (volume.number === null ? [] : [volume.number])));
   const ownedMax = Math.max(0, ...readNumbers, ...pileNumbers);
   // Sans total déclaré, le plus grand plancher (GCD, édition BnF) borne la
   // grille : un tome paru et connu manque même si personne ne le possède
@@ -227,15 +279,17 @@ export function deriveSeriesProgress(
   const floorMax = Math.max(0, ...knownMax.filter((known) => known.value <= MAX_PLAUSIBLE_VOLUMES).map((known) => known.value));
   const gridMax = series.totalVolumes ?? Math.max(ownedMax, floorMax);
   const hasFact = series.factDeclaredAt !== null;
-  const owned = new Set([...readNumbers, ...pileNumbers]);
+  // Une envie ne manque pas (#384) : elle est connue, et choisie.
+  const notMissing = new Set([...readNumbers, ...pileNumbers, ...wishNumbers]);
   // « Pas possédés » n'a de sens que si quelque chose dit ce qui existe : un
   // total déclaré, ou un plancher. Sinon on ne sait pas ce qui manque.
   const missing =
     series.totalVolumes === null && floorMax === 0
       ? null
-      : Array.from({ length: gridMax }, (_, index) => index + 1).filter((number) => !owned.has(number)).length;
+      : Array.from({ length: gridMax }, (_, index) => index + 1).filter((number) => !notMissing.has(number)).length;
 
-  const next = resolveNext({ series, readNumbers, pileNumbers, pileVolumes, gridMax, unnumberedRead });
+  const next = resolveNext({ series, readNumbers, pileNumbers, pileVolumes, wishVolumes, gridMax, unnumberedRead });
+  const isWishOnly = volumes.length > 0 && wishVolumes.length === volumes.length;
 
   let status: SeriesStatus;
   if (unnumberedRead > 0) status = "approximate";
@@ -247,9 +301,10 @@ export function deriveSeriesProgress(
   return {
     seriesId: series.id,
     name: series.name,
-    category: majorityCategory(books) ?? series.category,
+    category: majorityCategory(decidingBooks(books)) ?? series.category,
     read: readVolumes.length,
     pile: pileVolumes.length,
+    wished: wishVolumes.length,
     unnumberedRead,
     readNumbers,
     pileNumbers,
@@ -264,7 +319,7 @@ export function deriveSeriesProgress(
     humanDeclaredAt: series.humanDeclaredAt,
     factLockedAt: series.factLockedAt,
     factConfirmedBy: series.factConfirmedBy,
-    publisher: majority(books.map((book) => book.publisher)),
+    publisher: majority(decidingBooks(books).map((book) => book.publisher)),
     knownMax: [...knownMax].sort((left, right) => right.value - left.value),
     gridMax,
     missing,
@@ -277,7 +332,11 @@ export function deriveSeriesProgress(
     // dès qu'un plancher borne la grille (#307 : « il te manque le tome 2 » est
     // une information — Dungeon Crawler Carl, 1 lu, BnF en connaît 3). Seul un
     // tome dont personne ne sait rien reste replié.
-    isVisible: readVolumes.length + pileVolumes.length >= MIN_BOOKS_TO_SHOW_SERIES || hasFact || floorMax > 0,
+    // Une envie ne compte pas dans le seuil (le compte ci-dessus l'ignore déjà),
+    // et une série d'envies seules n'apparaît jamais, fait ou plancher compris
+    // (tranché par Prem le 27/12/2026, §4.22).
+    isVisible: !isWishOnly && (readVolumes.length + pileVolumes.length >= MIN_BOOKS_TO_SHOW_SERIES || hasFact || floorMax > 0),
+    isWishOnly,
     isNotStarted: readVolumes.length === 0 && pileVolumes.length > 0,
     volumes,
   };
@@ -285,7 +344,8 @@ export function deriveSeriesProgress(
 
 /**
  * Le tome suivant = le plus petit numéro non lu (règle de #30, §4.17-8) :
- * « à lire » s'il est dans la pile, « il te manque » sinon — jusqu'à gridMax,
+ * « à lire » s'il est dans la pile, « sur ta liste » s'il est en envie (#384 :
+ * jamais « il te manque »), « il te manque » sinon — jusqu'à gridMax,
  * donc jusqu'au plancher d'une source quand rien n'est déclaré (#307). Silence
  * si un tome lu n'a pas de numéro. « Complète » seulement avec un total
  * déclaré ; « À jour » seulement en parution en cours, quand tout ce qui est
@@ -296,10 +356,11 @@ function resolveNext(input: {
   readNumbers: number[];
   pileNumbers: number[];
   pileVolumes: SeriesVolume[];
+  wishVolumes: SeriesVolume[];
   gridMax: number;
   unnumberedRead: number;
 }): SeriesNext | null {
-  const { series, readNumbers, pileNumbers, pileVolumes, gridMax, unnumberedRead } = input;
+  const { series, readNumbers, pileNumbers, pileVolumes, wishVolumes, gridMax, unnumberedRead } = input;
   if (unnumberedRead > 0) return null;
 
   const read = new Set(readNumbers);
@@ -316,8 +377,15 @@ function resolveNext(input: {
       const volume = pileVolumes.find((candidate) => candidate.number === number);
       return { kind: "read-next", number, bookId: volume?.bookId ?? "" };
     }
+    const wished = wishVolumes.find((candidate) => candidate.number === number);
+    if (wished) return { kind: "wished", number, bookId: wished.bookId };
     return { kind: "missing", number };
   }
+  // Tout est lu jusqu'au bout de la grille, et le tome d'après est en envie
+  // (Blacksad : 6 lus, le T.7 convoité) : c'est lui, le suivant — sans que
+  // l'envie ait élargi la grille, donc sans « il te manque » entre les deux.
+  const wishedAfter = wishVolumes.find((candidate) => candidate.number === gridMax + 1);
+  if (wishedAfter) return { kind: "wished", number: gridMax + 1, bookId: wishedAfter.bookId };
   if (series.isOngoing && pileVolumes.length === 0) return { kind: "up-to-date" };
   return null;
 }
@@ -343,7 +411,7 @@ export function summarizeSeries(list: readonly SeriesProgress[]): SeriesSummary 
   const nextToRead = list.flatMap((progress) => {
     const next = progress.next;
     if (next === null || (next.kind !== "read-next" && next.kind !== "missing")) return [];
-    const cover = progress.volumes.find((volume) => volume.state !== "other")?.coverUrl ?? null;
+    const cover = progress.volumes.find((volume) => volume.state === "read" || volume.state === "pile")?.coverUrl ?? null;
     return [{ seriesId: progress.seriesId, name: progress.name, coverUrl: cover, next, read: progress.read, totalVolumes: progress.totalVolumes }];
   });
   return {
@@ -395,7 +463,8 @@ export function deriveSeries(
     // segment les demande pour les replier en bas — sinon un tome isolé n'a
     // aucune porte vers sa fiche, donc aucun moyen d'être déclaré (vécu sur
     // Dungeon Crawler Carl, 14/09/2026).
-    .filter((progress) => options.includeHidden || progress.isVisible)
+    // Une série d'envies seules n'a même pas de place repliée (#384) : rien n'est à toi.
+    .filter((progress) => !progress.isWishOnly && (options.includeHidden || progress.isVisible))
     .sort(
       (left, right) =>
         Number(right.isVisible) - Number(left.isVisible) ||

@@ -172,13 +172,15 @@ export default async function BibliothequePage({
         // sujet, et c'est là qu'un filtre serveur « possédé » aura sa place.
         // `publisher` : pour que ces MÊMES lignes servent la dérivation des séries
         // (le vivier de la roulette) sans relire la table (fluidité #333, item 3).
+        // `wishlist_items` : la règle de série du vivier (#384) — un tome en envie n'y « manque » pas.
         // `authors`, `isbn`, `barcode_raw`, `series (name)` : la recherche de la pile (#382) —
         // la série en embed plusieurs-à-un, une ligne par livre, jamais plafonnée.
         `id, title, series_name, series_id, issue_number, category, cover_url, publisher, authors, isbn, barcode_raw, published_date, created_at, deleted_at,
          series (name),
          purchases (id, purchased_at, deleted_at),
          readings (status, started_at, finished_at, deleted_at),
-         ownerships (id, owned_since, disposed_at, deleted_at, declared_at)`,
+         ownerships (id, owned_since, disposed_at, deleted_at, declared_at),
+         wishlist_items (closed_at, deleted_at)`,
       )
       .eq("user_id", userId)
       .is("deleted_at", null)

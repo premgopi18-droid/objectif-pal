@@ -1,6 +1,7 @@
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { PICK_KIND_LABELS, type PickKind } from "@/lib/books/pick-kinds";
 import { formatMonthFrench } from "@/lib/dates";
+import { resistedShareLine } from "@/lib/wishlist/resisted-copy";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
 import type { BookCategory, MonthlyReport } from "@/lib/scoring/types";
 
@@ -39,8 +40,11 @@ export const formatPointsLabel = (points: number): string =>
  * s'ajoutent après le score (décision du 18/07/2026, specs §4.4) : ce qu'on
  * lit à l'antenne n'est pas qu'un décompte. L'appelant les fournit déjà
  * ordonnées (ALL_PICK_KINDS) — la fonction reste pure.
+ *
+ * « J'ai résisté » (#384, §4.22) suit le score, HORS BARÈME : le compte vient de
+ * l'appelant (`countResisted`), jamais du bilan — et la ligne n'existe pas à 0.
  */
-export function reportToText(report: MonthlyReport, picks: PickLine[] = []): string {
+export function reportToText(report: MonthlyReport, picks: PickLine[] = [], { resistedCount = 0 }: { resistedCount?: number } = {}): string {
   const lines: string[] = [`Objectif PAL — bilan de ${formatMonthFrench(report.month)}`];
   for (const [category, count] of Object.entries(report.finishedByCategory) as [BookCategory, number][]) {
     if (count === 0) continue;
@@ -53,6 +57,7 @@ export function reportToText(report: MonthlyReport, picks: PickLine[] = []): str
     lines.push(`Objectif du mois : ${report.objective.achieved ? `atteint (${formatPoints(report.objective.bonus)})` : "manqué"}`);
   }
   lines.push(`Score du mois : ${formatPoints(report.total)}`);
+  if (resistedCount > 0) lines.push(resistedShareLine(resistedCount));
   for (const pick of picks) {
     lines.push(`${PICK_KIND_LABELS[pick.kind]} : ${pick.title}${pick.comment ? ` — ${pick.comment}` : ""}`);
   }

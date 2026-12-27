@@ -1,4 +1,5 @@
 import { classifyScannedCode } from "@/lib/resolution/barcode-router";
+import { isWishOpen } from "@/lib/wishlist/open-wish";
 import { isInInventory } from "@/lib/library/derive-library";
 import type { ResolvedBook } from "@/lib/resolution/types";
 import type { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -107,6 +108,6 @@ export async function findBookInLibrary(
       (reading) => reading.deleted_at === null && reading.status === "finished",
     ),
     isOwned: isInInventory(row),
-    isWished: (row.wishlist_items ?? []).some((wish) => wish.closed_at === null && wish.deleted_at === null),
+    isWished: isWishOpen(row.wishlist_items),
   };
 }

@@ -1,6 +1,14 @@
 import { formatDateFrench } from "@/lib/dates";
+import { formatNumber } from "@/lib/locale";
 import type { BookCategory } from "@/lib/scoring/types";
-import type { KnownMax, SeriesFactSource, SeriesNext, SeriesProgress, SeriesStatus } from "@/lib/series/derive-series";
+import type {
+  KnownMax,
+  SeriesFactSource,
+  SeriesNext,
+  SeriesProgress,
+  SeriesStatus,
+  SeriesVolumeState,
+} from "@/lib/series/derive-series";
 
 /**
  * Les textes du suivi de séries (lot B de l'epic #289, specs §4.17) — la
@@ -57,9 +65,13 @@ const plural = (count: number, singular: string, pluralForm = `${singular}s`) =>
   `${count} ${count > 1 ? pluralForm : singular}`;
 
 /** « 8 lus · 2 dans la pile · sur 12 » / « parution en cours » / « total ? ». */
-export function seriesCountsText(progress: Pick<SeriesProgress, "read" | "pile" | "totalVolumes" | "isOngoing" | "missing">): string {
+export function seriesCountsText(
+  progress: Pick<SeriesProgress, "read" | "pile" | "wished" | "totalVolumes" | "isOngoing" | "missing">,
+): string {
   const parts = [plural(progress.read, "lu")];
   if (progress.pile > 0) parts.push(`${progress.pile} dans la pile`);
+  // L'envie a sa place dans le décompte (review #395, M2) : ni lue, ni dans la pile, ni « pas possédée ».
+  if (progress.wished > 0) parts.push(`${formatNumber(progress.wished)} en envie`);
   // Le troisième état (lu · dans la pile · pas possédé) dès qu'un total OU un plancher dit ce qui existe (#307).
   if (progress.missing !== null && progress.missing > 0) parts.push(`${progress.missing} pas possédé${progress.missing > 1 ? "s" : ""}`);
   if (progress.totalVolumes !== null) parts.push(`sur ${progress.totalVolumes}`);
@@ -67,6 +79,21 @@ export function seriesCountsText(progress: Pick<SeriesProgress, "read" | "pile" 
   else parts.push("total ?");
   return parts.join(" · ");
 }
+
+/** Ce qu'une case de la grille dit à un lecteur d'écran (review #395, M2) : son numéro, son état, sa fiche. */
+const VOLUME_CELL_STATES: Record<SeriesVolumeState | "missing", string> = {
+  read: "lu",
+  pile: "dans ta pile",
+  wish: "sur ta liste d'envies",
+  other: "ni lu ni dans ta pile",
+  missing: "pas possédé",
+};
+
+export const volumeCellLabel = (number: number, state: SeriesVolumeState | "missing", title: string | null): string =>
+  `Tome ${formatNumber(number)}, ${VOLUME_CELL_STATES[state]}${title === null ? "" : ` — « ${title} »`}`;
+
+/** Les entrées de la légende de la grille. */
+export const VOLUME_LEGEND = { wish: "en envie" } as const;
 
 /** Le bandeau de synthèse du segment. */
 export function seriesHeadline(seriesCount: number, debt: number): string {
@@ -88,6 +115,13 @@ export function nextCardCopy(next: SeriesNext, totalVolumes: number | null): Nex
         icon: "🛒",
         title: `Il te manque le tome ${next.number}`,
         body: "Le prochain à lire n'est pas dans ta bibliothèque.",
+      };
+    case "wished":
+      return {
+        tone: "calm",
+        icon: "♡",
+        title: `Le tome ${next.number} est sur ta liste d'envies`,
+        body: "Tu résistes — il ne manque pas, il attend.",
       };
     case "up-to-date":
       return { tone: "calm", icon: "🌿", title: "À jour de ta pile", body: "Tout ce que tu possèdes est lu — on guette la suite." };

@@ -21,6 +21,8 @@ import { SCORING_SCALE } from "@/lib/scoring/scale";
 import type { BilanReadingFact } from "@/lib/scoring/closed-months";
 import type { BookCategory, MonthlyObjective, PurchaseFact } from "@/lib/scoring/types";
 import { yearReviewAnnouncement } from "@/lib/year-review/availability";
+import { countResisted, firstResistMonth, type ResistWish } from "@/lib/wishlist/derive-resisted";
+import { RESISTED_COPY, resistedLabel } from "@/lib/wishlist/resisted-copy";
 
 /**
  * La vue du bilan — le décompte par catégorie, les achats non lus, l'objectif
@@ -50,6 +52,8 @@ export type MonthlyPickRecord = {
 type MonthlyReportViewProps = {
   readings: BilanReading[];
   purchases: PurchaseFact[];
+  /** Les envies, tous mois (#384) — « J'ai résisté », hors barème. */
+  wishes: ResistWish[];
   objectivesByMonth: Record<string, MonthlyObjective>;
   picks: MonthlyPickRecord[];
   /** Mes reveals manuels (`YYYY-MM`) — la section reveal du cercle (#243). */
@@ -105,6 +109,7 @@ function DetailRow({
 export function MonthlyReportView({
   readings,
   purchases,
+  wishes,
   objectivesByMonth,
   picks,
   revealedMonths,
@@ -134,6 +139,11 @@ export function MonthlyReportView({
     () => computeMonthlyReport(month, { readings, purchases, objective }),
     [month, readings, purchases, objective],
   );
+
+  // Hors barème (#384) : à côté du bilan, jamais dedans — le moteur ne voit pas les envies.
+  const resistedCount = useMemo(() => countResisted(wishes, purchases, month), [wishes, purchases, month]);
+  // La section naît avec la première envie qui compte (review #395, N2) : ni avant, ni pour une liste importée seule.
+  const resistSince = useMemo(() => firstResistMonth(wishes), [wishes]);
 
   const categoryLines = (Object.entries(report.finishedByCategory) as [BookCategory, number][]).filter(
     ([, count]) => count > 0,
@@ -166,7 +176,7 @@ export function MonthlyReportView({
   );
 
   async function shareReport() {
-    const text = reportToText(report, pickLines);
+    const text = reportToText(report, pickLines, { resistedCount });
     // Le partage NATIF d'abord (#245) : la feuille iOS/Android — qui contient
     // déjà « Copier » parmi ses cibles — sur les plateformes réelles de la
     // PWA. « Pour l'antenne » était le vocabulaire du duo fondateur ; à 100
@@ -269,6 +279,19 @@ export function MonthlyReportView({
           )}
         </Card>
       </div>
+
+      {/* « J'ai résisté » (#384, §4.22) — à partir du mois de la première envie qui compte. */}
+      {resistSince !== null && month >= resistSince && (
+        <div>
+          <SectionLabel>{RESISTED_COPY.label}</SectionLabel>
+          <Card className="flex flex-col gap-1">
+            <p className="text-sm font-bold text-ink">
+              {resistedCount > 0 ? resistedLabel(resistedCount, month === currentMonth) : RESISTED_COPY.none}
+            </p>
+            {resistedCount > 0 && <p className="text-xs text-ink3">{RESISTED_COPY.hint}</p>}
+          </Card>
+        </div>
+      )}
 
       <ObjectiveSection
         // La clé remet l'éditeur à zéro quand on change de mois : le brouillon

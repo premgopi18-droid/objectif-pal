@@ -1528,7 +1528,7 @@ filtrée `user_id`. Tout le reste se passe sur l'appareil, sans aucune requête 
 - **Accessibilité** : le champ vit dans un `role="search"`, avec un libellé explicite. Le compte est annoncé en
   `aria-live` poli, le compte seulement, pas la liste. Les résultats sont des liens.
 - Les libellés vivent dans `lib/search/copy.ts`, avec les pluriels et les nombres de `lib/locale.ts` (§4.18).
-- **La place de l'envie** : « ♡ Envie » sera un état de plus (lot 3, #384), jamais de l'inventaire ni d'une série.
+- **La place de l'envie** : « ♡ Envie » est un état de plus (lot 3, #384, §4.22), jamais de l'inventaire ni d'une série.
 
 ### 4.21 Le catalogue — trouver un livre sans code-barres (epic #381, lot 2 #383)
 
@@ -1707,22 +1707,69 @@ arbitrages d'origine sont au §12.
   « Tous », ni dans les Stats : aucune règle de pile ne lit `wishlist_items`.
 - **L'export RGPD** inclut `wishlist_items`, closes comprises.
 
-**La lecture** (PR B, à venir) :
-- **Séries** : une envie s'affiche « ♡ Envie » dans la grille. Elle ne compte jamais dans le seuil (2 livres) et
-  ne déclenche jamais « il te manque ». Une série qui n'a QUE des envies reste **invisible** (tranché par Prem le
-  27/12/2026).
-- **La loupe** marque un livre en envie « ♡ Envie ».
-- **« J'ai résisté »** au Bilan : une ligne dérivée (`lib/wishlist/derive-resisted.ts`, pure). Une envie du mois
-  compte si elle n'est pas **achetée** au plus tard à la fin du mois. « Retirer » ne défait pas une résistance
-  déjà comptée, et une envie close `owned` (je l'avais déjà) compte aussi tant qu'aucun achat ne la suit
-  (tranché par Prem le 27/12/2026). Les envies `import` sont exclues. La ligne est absente du texte copiable
-  quand le compte est à 0. **Le barème ne bouge pas** : un test le fige.
+**La lecture** (PR B) :
+- **Une envie ouverte**, c'est-à-dire ni close ni supprimée, se lit partout par le même prédicat d'embed
+  (`isWishOpen`, `lib/wishlist/open-wish.ts`) : au scan, dans les séries et dans la loupe.
+- **Séries** (`lib/series/derive-series.ts`) :
+  - un tome ni lu ni dans la pile, mais en envie, a l'état `wish` et s'affiche « ♡ » dans la grille. Un emprunt
+    lu puis convoité reste « lu » ;
+  - l'envie ne compte jamais dans le seuil (2 livres) et ne manque jamais : le compte « pas possédés » la saute ;
+  - le tome suivant en envie devient `{ kind: "wished" }`, avec la carte « Le tome N est sur ta liste d'envies »,
+    jamais « il te manque ». Il n'entre ni dans « À lire ensuite » des Stats ni dans le vivier de la roulette ;
+  - **une envie n'élargit pas la grille** : sinon les tomes d'entre-deux deviendraient « il te manque », par la
+    seule existence de l'envie. Seul le tome qui suit juste la grille s'affiche au bout (Blacksad : 6 lus, le T.7
+    convoité) ;
+  - **une série d'envies seules n'apparaît nulle part**, fait ou plancher compris, et même parmi les séries
+    repliées du segment (`isWishOnly`, tranché par Prem le 27/12/2026) ;
+  - le décompte de la carte dit « N en envie », à part des « pas possédés ». La grille a une légende « ♡ en
+    envie », et chaque case annonce son numéro, son état et sa fiche aux lecteurs d'écran ;
+  - deux fiches au même numéro (une envie sans code, puis le livre scanné, avant #393) : la grille montre la plus
+    avancée, dans l'ordre lu > pile > envie > rien (`volumeByNumberOf`) ;
+  - la catégorie et l'éditeur de la série suivent les tomes lus ou dans la pile, jamais une envie à la catégorie
+    devinée (repli sur tous les tomes s'il n'y en a pas) ;
+  - la Pile, les Stats et le segment chargent l'embed `wishlist_items` avec leurs livres.
+- **La loupe** (`lib/search/library-search.ts`) :
+  - un livre hors inventaire avec une envie ouverte s'affiche « ♡ Envie » (badge magenta en contour). Ce qu'on
+    convoite aujourd'hui l'emporte sur l'histoire : un emprunt lu ou un livre cédé, puis convoité, est une envie.
+    L'inventaire et la lecture en cours gardent la main ;
+  - deux envies ne font pas une ligne de série ;
+  - le tap mène au segment « Envies ».
+- **« J'ai résisté »** (`countResisted`, `lib/wishlist/derive-resisted.ts`, pure) : **une envie repérée dans le
+  mois résiste si le livre n'est pas acheté d'ici la fin du mois**.
+  - « Acheté » veut dire l'une de deux choses :
+    - un achat actif du livre **daté dans le mois**, même antidaté avant le repérage ;
+    - **l'achat qui a clos cette envie** (`purchase_id`), daté au plus tard à la fin du mois, même antidaté
+      avant le mois. Exemple : « J'achète » le 03/01, daté du 28/12. Le −1 tombe en décembre, et janvier n'affiche
+      pas de résistance (review #395, M3).
+  - Un achat d'un mois antérieur qui n'a pas clos l'envie est un autre épisode (acheté, cédé, puis re-convoité) :
+    il ne défait rien.
+  - Repérée en novembre, achetée en décembre : la résistance de novembre reste acquise.
+  - Elle se dérive des achats actifs du livre, pas de la clôture de l'envie :
+    - « Retirer » ne défait pas une résistance déjà comptée ;
+    - une envie close `owned` (« je l'avais déjà », un cadeau) compte tant qu'aucun achat ne la suit (tranché
+      par Prem le 27/12/2026) ;
+    - un achat annulé rend la résistance.
+  - On compte des **livres** : deux envies du même livre dans le mois n'en font qu'une.
+  - Exclues : `import` (§12) et `release` (S2 reste ouvert : une sortie ne se résiste qu'une fois parue).
+  - Le mois courant est provisoire, « pour l'instant ».
+- **Au Bilan** : une section « Hors barème » sous le détail. Elle n'apparaît qu'à partir du mois de la première
+  envie qui compte (`firstResistMonth`) : jamais avant, et jamais pour une liste importée seule. Le texte de l'écran
+  et celui du partage viennent du même fichier (`lib/wishlist/resisted-copy.ts`).
+  - **Le texte partagé** ajoute « ♡ J'ai résisté : N livres repérés (hors barème) » après le score, avant les
+    distinctions. La ligne n'existe pas à 0.
+  - Un échec de chargement des envies n'emporte pas le bilan : la section se tait.
+  - **Le barème ne bouge pas** : un test fige `SCORING_SCALE`, et le moteur du bilan ne reçoit jamais d'envie.
 - **Pas dans l'agrégat du cercle en v1** (§4.14, tranché par Prem le 27/12/2026) : ni trigger de
-  `fact_version`, ni rematérialisation.
+  `fact_version`, ni rematérialisation. La carte de partage en image (§4.15) ne la porte pas non plus.
 
 **Différé** :
 - **S1 → lot 3 bis (#393)** : le scan d'un livre noté en envie sans code crée une seconde fiche. Le
-  rapprochement proposera la fusion, jamais en silence.
+  rapprochement proposera la fusion, jamais en silence. D'ici là, la résistance est aussi gonflée : l'envie est
+  sur la fiche A, l'achat sur la fiche B, et le livre compte comme « résisté » le même mois (review #395, N5).
+- **Point ouvert : une envie datée dans un mois clos** (review #395, N4). « Repéré le » accepte toute date passée :
+  une envie notée aujourd'hui avec une date d'octobre ajoute une résistance au bilan d'octobre, déjà clos. Le §12
+  l'interdit pour l'import. À trancher pour la saisie : borner la date au mois courant, ou l'accepter comme on
+  accepte une lecture rétroactive.
 - « Je le veux » sur une sortie (`origin = release`, S2 encore ouvert) attend le calendrier.
 - L'import Goodreads attend son lot.
 
