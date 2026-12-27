@@ -5,6 +5,7 @@ import { parseStoredMonthlyReport } from "@/lib/circle/stored-report";
 import type { PickKind } from "@/lib/books/pick-kinds";
 import type { StoredMonthlyReport } from "@/lib/scoring/closed-months";
 import type { Month } from "@/lib/scoring/types";
+import { fetchAllRowsOrError } from "@/lib/supabase/pagination";
 import type { createServerSupabaseClient } from "@/lib/supabase/server";
 
 /**
@@ -76,8 +77,24 @@ export async function getCircleReportsView(
     supabase.from("monthly_reports").select("month, report"),
     supabase.from("monthly_picks").select("month, kind, reading_id"),
     supabase.from("monthly_reveals").select("month"),
-    supabase.rpc("get_circle_monthly_reports"),
-    supabase.rpc("get_circle_monthly_picks"),
+    // Paginées (#377) : (amis + soi) × mois clos (× 3 distinctions pour les
+    // picks) grandit sans fin — PostgREST tronquerait en silence à 1 000. Tri
+    // sur la clé unique de chaque table pour des pages stables.
+    fetchAllRowsOrError((from, to) =>
+      supabase
+        .rpc("get_circle_monthly_reports")
+        .order("user_id", { ascending: true })
+        .order("month", { ascending: true })
+        .range(from, to),
+    ),
+    fetchAllRowsOrError((from, to) =>
+      supabase
+        .rpc("get_circle_monthly_picks")
+        .order("user_id", { ascending: true })
+        .order("month", { ascending: true })
+        .order("kind", { ascending: true })
+        .range(from, to),
+    ),
   ]);
   if (friendReportsError) console.error("[circle] get_circle_monthly_reports:", friendReportsError.message);
   if (friendPicksError) console.error("[circle] get_circle_monthly_picks:", friendPicksError.message);

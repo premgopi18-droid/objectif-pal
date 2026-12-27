@@ -114,22 +114,6 @@ export function createGcdProvider(client = createAdminClient()) {
       return data.map(toIssue);
     },
 
-    /**
-     * La NUMÉROTATION d'un lot de séries — deux colonnes seulement, servies par
-     * l'index couvrant `(series_id, number)`. `rowLimit` borne la réponse :
-     * l'appelant sait qu'un retour plein peut être tronqué.
-     */
-    async listSeriesVolumes(seriesIds: number[], rowLimit: number): Promise<{ seriesId: number; number: string }[]> {
-      if (seriesIds.length === 0) return [];
-      const { data, error } = await client
-        .from("gcd_issues")
-        .select("series_id, number")
-        .in("series_id", [...new Set(seriesIds)])
-        .limit(rowLimit);
-      if (error) throw new Error(`GCD listSeriesVolumes : ${error.message}`);
-      return data.map((row) => ({ seriesId: row.series_id ?? UNKNOWN_SERIES_ID, number: row.number ?? "" }));
-    },
-
     /** Les séries d'un lot d'issues (pas de FK déclarée : jointure manuelle). */
     async getSeriesByIds(seriesIds: number[]): Promise<Map<number, GcdSeries>> {
       if (seriesIds.length === 0) return new Map();

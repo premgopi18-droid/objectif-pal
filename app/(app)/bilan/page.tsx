@@ -100,10 +100,10 @@ export default async function BilanPage({
     // segment Séries, sans pseudos ni indice GCD, à partir des MÊMES lignes
     // (fluidité #333, item 3 : plus de seconde lecture de `books`) ; son échec
     // n'emporte pas la page (review #297).
-    const loadedSeries = await loadSeriesProgress(supabase, { rows: data ?? [] });
+    const loadedSeries = await loadSeriesProgress(supabase, { rows: data });
 
     // Rows → contrat camelCase du moteur (types dérivés des Rows générés).
-    const records: StatBookRecord[] = (data ?? []).map((row) => ({
+    const records: StatBookRecord[] = data.map((row) => ({
       id: row.id,
       title: row.title,
       category: row.category,

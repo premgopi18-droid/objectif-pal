@@ -36,7 +36,7 @@ export default async function FinitionPage() {
     return <PageLoadError title="À compléter" message="Impossible de charger la boîte de finition — réessaie." />;
   }
 
-  const items = sortByCompletionEffort((data ?? []) as ScanInboxItem[]);
+  const items = sortByCompletionEffort(data as ScanInboxItem[]);
 
   return (
     <section className="py-6">

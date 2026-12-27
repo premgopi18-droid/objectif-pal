@@ -43,6 +43,23 @@ describe("fetchAllRows", () => {
     expect(await fetchAllRows(fetchPage)).toEqual([]);
     expect(fetchPage).toHaveBeenCalledTimes(1);
   });
+
+  it("maxRows : une fenêtre, jamais une page plus large que le reste", async () => {
+    const fetchPage = pageFetcher(POSTGREST_MAX_ROWS * 3);
+    const rows = await fetchAllRows(fetchPage, { maxRows: POSTGREST_MAX_ROWS + 1 });
+    expect(rows).toHaveLength(POSTGREST_MAX_ROWS + 1);
+    // 1 000 puis 1 : la 2ᵉ page ne demande que la ligne qui manque.
+    expect(fetchPage).toHaveBeenNthCalledWith(1, 0, POSTGREST_MAX_ROWS - 1);
+    expect(fetchPage).toHaveBeenNthCalledWith(2, POSTGREST_MAX_ROWS, POSTGREST_MAX_ROWS);
+    expect(fetchPage).toHaveBeenCalledTimes(2);
+  });
+
+  it("maxRows sous une page : un aller-retour, fin détectée sur la page courte", async () => {
+    const fetchPage = pageFetcher(10);
+    expect(await fetchAllRows(fetchPage, { maxRows: 51 })).toHaveLength(10);
+    expect(fetchPage).toHaveBeenCalledWith(0, 50);
+    expect(fetchPage).toHaveBeenCalledTimes(1);
+  });
 });
 
 /** Le plafond de sécurité (review #186) : un fetcher fou échoue bruyamment. */

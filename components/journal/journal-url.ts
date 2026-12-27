@@ -58,8 +58,14 @@ export function parseJournalSort(searchParams: RawSearchParams): JournalSort {
 
 /** La page du journal : ce qu'un écran de téléphone absorbe sans peine. */
 export const JOURNAL_PAGE_SIZE = 50;
-/** Le plafond de profondeur — au-delà, une URL forgée ne charge pas plus. */
-const MAX_DEPTH = 1000;
+/**
+ * Le plafond de profondeur — au-delà, une URL forgée ne charge pas plus. Très
+ * au-dessus de tout journal réel (le plus gros compte a 788 livres au
+ * 27/12/2026) ; la fenêtre est lue PAR PAGES (#377), le plafond ne borne que le
+ * coût du rendu. Atteint, « Charger plus » disparaît : filtres et recherche
+ * fouillent toujours le journal entier, côté SQL.
+ */
+export const JOURNAL_MAX_DEPTH = 5000;
 
 const READING_STATUSES: ReadingStatus[] = ["reading", "finished", "abandoned"];
 const MONTH_PATTERN = /^\d{4}-\d{2}$/;
@@ -95,7 +101,7 @@ export function parseJournalSearch(searchParams: RawSearchParams): string {
 export function parseJournalDepth(searchParams: RawSearchParams): number {
   const raw = Number(first(searchParams.n));
   if (!Number.isInteger(raw) || raw <= JOURNAL_PAGE_SIZE) return JOURNAL_PAGE_SIZE;
-  return Math.min(raw, MAX_DEPTH);
+  return Math.min(raw, JOURNAL_MAX_DEPTH);
 }
 
 /**

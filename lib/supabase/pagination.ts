@@ -18,8 +18,17 @@
  * doublon vaut toujours mieux qu'une amputation silencieuse.
  */
 
-/** En phase avec `max_rows` (supabase/config.toml) — jamais recopié ailleurs. */
+/**
+ * En phase avec `max_rows` — jamais recopié ailleurs. `supabase/config.toml`
+ * ne règle que le LOCAL : la valeur de prod (1 000, lue par l'API de gestion le
+ * 27/12/2026) est vérifiée chaque jour par `max-rows.integration.test.ts`
+ * (#377). Si la prod descendait sous cette constante, chaque page « pleine »
+ * paraîtrait incomplète et TOUTES les listes seraient tronquées en silence.
+ */
 export const POSTGREST_MAX_ROWS = 1000;
+
+/** `maxRows` : s'arrêter dès ce nombre de lignes (une fenêtre, pas tout). */
+export type FetchAllRowsOptions = { maxRows?: number };
 
 /**
  * Plafond de sécurité (review #186) : 200 000 lignes, très au-delà de tout
@@ -30,19 +39,24 @@ const MAX_PAGES = 200;
 
 export async function fetchAllRows<T>(
   fetchPage: (from: number, to: number) => Promise<T[]>,
+  { maxRows = Number.POSITIVE_INFINITY }: FetchAllRowsOptions = {},
 ): Promise<T[]> {
   const rows: T[] = [];
   for (let pageIndex = 0; pageIndex < MAX_PAGES; pageIndex++) {
     const from = rows.length;
-    const page = await fetchPage(from, from + POSTGREST_MAX_ROWS - 1);
+    // Une page ne demande jamais plus que le plafond serveur, ni plus que le
+    // reste de la fenêtre : c'est ce qui rend « page incomplète = fin » fiable.
+    const size = Math.min(POSTGREST_MAX_ROWS, maxRows - from);
+    if (size <= 0) return rows;
+    const page = await fetchPage(from, from + size - 1);
     rows.push(...page);
-    if (page.length < POSTGREST_MAX_ROWS) return rows;
+    if (page.length < size) return rows;
   }
   throw new Error(`fetchAllRows : plus de ${MAX_PAGES} pages — fetcher suspect ou volume anormal`);
 }
 
 /** Une page telle que la rend le client Supabase : des lignes, ou une erreur. */
-type PageResponse<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
+export type PageResponse<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
 
 /** L'erreur d'une page, distinguée de toute autre exception (cf. fetchAllRowsOrError). */
 class PageFetchError extends Error {}
@@ -59,13 +73,14 @@ class PageFetchError extends Error {}
  */
 export async function fetchAllRowsOrError<T>(
   fetchPage: (from: number, to: number) => PageResponse<T>,
+  options: FetchAllRowsOptions = {},
 ): Promise<{ data: T[]; error: null } | { data: null; error: { message: string } }> {
   try {
     const data = await fetchAllRows(async (from, to) => {
       const { data: page, error } = await fetchPage(from, to);
       if (error) throw new PageFetchError(error.message);
       return page ?? [];
-    });
+    }, options);
     return { data, error: null };
   } catch (error) {
     if (error instanceof PageFetchError) return { data: null, error: { message: error.message } };

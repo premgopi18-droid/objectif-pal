@@ -104,7 +104,7 @@ export default async function BibliothequePage({
       return <PageLoadError title="Bibliothèque" message="Impossible de charger la bibliothèque — réessaie." />;
     }
 
-    const entries = deriveLibrary(data ?? []);
+    const entries = deriveLibrary(data);
 
     return (
       <section className="py-6">
@@ -153,13 +153,13 @@ export default async function BibliothequePage({
   // Le vivier du mode « on continue une série » (§4.16, lot C) — dérivé des
   // MÊMES lignes (fluidité #333, item 3 : avant, `books` était relu en entier
   // avec ses trois embeds) ; un échec rend vide, jamais bloquant.
-  const seriesNextBookIds = error ? [] : await loadSeriesNextInPile(supabase, data ?? []);
+  const seriesNextBookIds = error ? [] : await loadSeriesNextInPile(supabase, data);
 
   if (error) {
     return <PageLoadError title="Bibliothèque" message="Impossible de charger la pile — réessaie." />;
   }
 
-  const { entries, entryDates, exitDates, undatedEntryCount, undatedExitCount } = derivePal(data ?? []);
+  const { entries, entryDates, exitDates, undatedEntryCount, undatedExitCount } = derivePal(data);
 
   return (
     <section className="py-6">
