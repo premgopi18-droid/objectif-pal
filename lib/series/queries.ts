@@ -11,6 +11,7 @@ import {
 } from "@/lib/series/derive-series";
 import { ownershipFactOf, readingFactOf, type OwnershipRow, type ReadingRow } from "@/lib/pal/derive-pal";
 import { fetchSeriesFloors } from "@/lib/series/known-max";
+import { isWishOpen } from "@/lib/wishlist/open-wish";
 import { fetchAllRowsOrError } from "@/lib/supabase/pagination";
 import type { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -48,13 +49,16 @@ export type SeriesBookRow = {
   purchases: { purchased_at: string; deleted_at: string | null }[] | null;
   readings: ReadingRow[] | null;
   ownerships: OwnershipRow[] | null;
+  /** Les envies du livre (#384) — une ouverte en fait un tome « ♡ Envie ». */
+  wishlist_items: { closed_at: string | null; deleted_at: string | null }[] | null;
 };
 
 /** La sélection `books` qui produit une `SeriesBookRow` — à inclure dans les pages qui veulent partager leur lecture. */
 export const SERIES_BOOK_SELECT = `id, title, series_id, category, issue_number, cover_url, publisher,
        purchases (purchased_at, deleted_at),
        readings (status, started_at, finished_at, deleted_at),
-       ownerships (owned_since, disposed_at, deleted_at, declared_at)`;
+       ownerships (owned_since, disposed_at, deleted_at, declared_at),
+       wishlist_items (closed_at, deleted_at)`;
 
 /**
  * Les livres reliés de l'utilisateur. Paginé (#377) : PostgREST tronque SANS
@@ -109,6 +113,7 @@ const toSeriesBookFacts = (rows: SeriesBookRow[]): SeriesBookFact[] =>
             ownerships: (row.ownerships ?? [])
               .filter((ownership) => ownership.deleted_at === null)
               .map(ownershipFactOf),
+            isWished: isWishOpen(row.wishlist_items),
           },
         ],
   );

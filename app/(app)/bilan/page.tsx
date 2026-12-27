@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { MonthlyReportView } from "@/components/bilan/monthly-report-view";
+import type { ResistWish } from "@/lib/wishlist/derive-resisted";
 import type { BilanReading, MonthlyPickRecord } from "@/components/bilan/monthly-report-view";
 import { PageLoadError } from "@/components/page-load-error";
 import { StatsView } from "@/components/stats/stats-view";
@@ -79,7 +80,8 @@ export default async function BilanPage({
             `id, title, category, publisher, series_name, series_id, page_count, issue_number, cover_url, deleted_at,
          purchases (purchased_at, deleted_at),
          readings (status, started_at, finished_at, rating, deleted_at),
-         ownerships (owned_since, disposed_at, deleted_at, declared_at)`,
+         ownerships (owned_since, disposed_at, deleted_at, declared_at),
+         wishlist_items (closed_at, deleted_at)`,
           )
           .eq("user_id", userId)
           .is("deleted_at", null)
@@ -160,12 +162,13 @@ export default async function BilanPage({
   // attendaient derrière, un aller-retour de plus en série.
   let readingsRows;
   let purchasesRows;
+  let wishRows;
   let objectivesResult;
   let picksResult;
   let revealsResult;
   let profileResult;
   try {
-    [readingsRows, purchasesRows, objectivesResult, picksResult, revealsResult, profileResult] = await Promise.all([
+    [readingsRows, purchasesRows, wishRows, objectivesResult, picksResult, revealsResult, profileResult] = await Promise.all([
       // L'inner join sur books élague les livres supprimés en douceur : sans lui,
       // les lectures/achats d'un livre effacé pèseraient au bilan tout en ayant
       // disparu de la PAL. book_id est NOT NULL → l'inner join ne perd rien.
@@ -196,6 +199,25 @@ export default async function BilanPage({
           .range(from, to);
         if (error) throw new Error(error.message);
         return data ?? [];
+      }),
+      // Les envies (#384) : « J'ai résisté », HORS BARÈME — jamais passées au
+      // moteur de score ni à la synchro des agrégats (pas au cercle en v1, §4.22).
+      // Une fiche supprimée emporte son envie, comme ses achats (inner join).
+      // Son échec n'emporte pas le bilan (le livrable d'antenne passe d'abord) :
+      // la section se tait jusqu'au prochain chargement.
+      fetchAllRows(async (from, to) => {
+        const { data, error } = await supabase
+          .from("wishlist_items")
+          .select("id, book_id, origin, wished_at, book:books!inner (deleted_at)")
+          .is("deleted_at", null)
+          .is("book.deleted_at", null)
+          .order("id", { ascending: true })
+          .range(from, to);
+        if (error) throw new Error(error.message);
+        return data ?? [];
+      }).catch((error: unknown) => {
+        console.error("[bilan] envies:", error instanceof Error ? error.message : error);
+        return null;
       }),
       supabase.from("monthly_objectives").select("month, objective_targets (category, target_count)"),
       supabase.from("monthly_picks").select("month, kind, reading_id, comment"),
@@ -246,6 +268,12 @@ export default async function BilanPage({
     purchasedAt: row.purchased_at,
   }));
 
+  const wishes: ResistWish[] = (wishRows ?? []).map((row) => ({
+    bookId: row.book_id,
+    origin: row.origin,
+    wishedAt: row.wished_at,
+  }));
+
   // En base un mois est un `date` au 1er — le moteur parle en `YYYY-MM`.
   const objectivesByMonth: Record<string, MonthlyObjective> = Object.fromEntries(
     (objectivesResult.data ?? []).map((row) => [
@@ -283,6 +311,7 @@ export default async function BilanPage({
         <MonthlyReportView
           readings={readings}
           purchases={purchases}
+          wishes={wishes}
           objectivesByMonth={objectivesByMonth}
           picks={picks}
           revealedMonths={revealedMonths}

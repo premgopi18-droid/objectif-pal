@@ -49,6 +49,7 @@ export const MAX_GRID_CELLS = 150;
 const CELL_STATES: Record<SeriesVolume["state"] | "missing", string> = {
   read: "bg-green/20 text-green border-green/40",
   pile: "bg-amber/20 text-amber border-amber/40",
+  wish: "bg-magenta/10 text-[color:color-mix(in_srgb,var(--magenta)_62%,white)] border-magenta/40",
   other: "bg-card2 text-ink3 border-line",
   missing: "bg-card2 text-ink3 border-line border-dashed",
 };
@@ -119,6 +120,8 @@ export function SeriesSheet({
   const volumeByNumber = new Map(progress.volumes.filter((volume) => volume.number !== null).map((volume) => [volume.number as number, volume]));
   const unnumbered = progress.volumes.filter((volume) => volume.number === null && volume.state !== "other");
   const nextNumber = progress.next && "number" in progress.next ? progress.next.number : null;
+  // Le tome d'après, convoité, s'affiche au bout de la grille sans l'élargir (#384).
+  const gridCells = Math.max(progress.gridMax, progress.next?.kind === "wished" ? progress.next.number : 0);
   const takenNumbers = new Set<number>(volumeByNumber.keys());
   const tomes = progress.read + progress.pile;
 
@@ -229,7 +232,7 @@ export function SeriesSheet({
             {unnumbered.length > 0 && <span className="text-xs text-ink3">tap sur ? pour numéroter</span>}
           </div>
           <div className="grid grid-cols-6 gap-1.5">
-            {Array.from({ length: Math.min(progress.gridMax, MAX_GRID_CELLS) }, (_, index) => index + 1).map((number) => {
+            {Array.from({ length: Math.min(gridCells, MAX_GRID_CELLS) }, (_, index) => index + 1).map((number) => {
               const volume = volumeByNumber.get(number);
               const state = volume?.state ?? "missing";
               const isNext = nextNumber === number;
@@ -241,7 +244,7 @@ export function SeriesSheet({
                 >
                   {number}
                   <span className="text-[9px] font-semibold uppercase leading-none opacity-80">
-                    {state === "read" ? "lu" : state === "pile" ? "pile" : ""}
+                    {state === "read" ? "lu" : state === "pile" ? "pile" : state === "wish" ? "♡" : ""}
                   </span>
                 </div>
               );

@@ -43,6 +43,17 @@ export const WISH_ORIGIN_LABELS: Record<"scan" | "title_search" | "manual" | "re
   import: "📥 Importée",
 };
 
+/** La section « Hors barème » du Bilan (§4.22) : le compte du mois, ou ce que veut dire zéro. */
+export const RESISTED_COPY = {
+  label: "Hors barème",
+  none: "Pas de résistance ce mois-ci — la ligne n'apparaît pas dans le bilan partagé.",
+  hint: "Repérés ce mois-ci, pas achetés ce mois-ci. Le barème n'en sait rien.",
+} as const;
+
+/** « ♡ J'ai résisté à 3 livres repérés » — provisoire tant que le mois court. */
+export const resistedLabel = (count: number, isCurrentMonth: boolean): string =>
+  `♡ J'ai résisté à ${pluralize(count, "livre repéré", "livres repérés")}${isCurrentMonth ? " — pour l'instant" : ""}.`;
+
 /** « 3 envies » — le compte du segment. */
 export const wishCountLabel = (count: number): string => pluralize(count, "envie");
 

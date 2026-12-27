@@ -89,6 +89,13 @@ export function nextCardCopy(next: SeriesNext, totalVolumes: number | null): Nex
         title: `Il te manque le tome ${next.number}`,
         body: "Le prochain à lire n'est pas dans ta bibliothèque.",
       };
+    case "wished":
+      return {
+        tone: "calm",
+        icon: "♡",
+        title: `Le tome ${next.number} est sur ta liste d'envies`,
+        body: "Tu résistes — il ne manque pas, il attend.",
+      };
     case "up-to-date":
       return { tone: "calm", icon: "🌿", title: "À jour de ta pile", body: "Tout ce que tu possèdes est lu — on guette la suite." };
     case "complete":

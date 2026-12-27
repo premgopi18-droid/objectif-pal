@@ -32,6 +32,7 @@ function row(overrides: Partial<SearchBookRow> = {}): SearchBookRow {
     readings: [],
     purchases: [],
     ownerships: [],
+    wishlist_items: [],
     ...overrides,
   };
 }
@@ -223,10 +224,52 @@ describe("le résumé d'une série dans la loupe = sa fiche (review #385, B1)", 
         publisher: null,
         purchases: (book.purchases ?? []).map((purchase) => ({ purchasedAt: purchase.purchased_at, deletedAt: purchase.deleted_at })),
         readings: (book.readings ?? []).map(readingFactOf),
+        isWished: false,
         ownerships: (book.ownerships ?? []).map(ownershipFactOf),
       })),
       new Map(),
     );
     expect({ read: progress.read, pile: progress.pile }).toEqual({ read: 5, pile: 0 });
+  });
+});
+
+describe("les envies dans la loupe (#384, §4.22) — « ♡ Envie », jamais de l'inventaire", () => {
+  const openWish = { closed_at: null, deleted_at: null };
+
+  it("une fiche-envie s'affiche « ♡ Envie » ; close ou supprimée, elle redevient une fiche sans trace", () => {
+    expect(deriveOwnBookState(row({ wishlist_items: [openWish] }))).toBe("wish");
+    expect(deriveOwnBookState(row({ wishlist_items: [{ closed_at: "2026-12-20T10:00:00Z", deleted_at: null }] }))).toBeNull();
+    expect(deriveOwnBookState(row({ wishlist_items: [{ closed_at: null, deleted_at: "2026-12-20T10:00:00Z" }] }))).toBeNull();
+  });
+
+  it("ce qu'on convoite l'emporte sur l'histoire (emprunt lu, cédé), jamais sur l'inventaire ni la lecture en cours", () => {
+    expect(deriveOwnBookState(row({ readings: [finished("2026-10-01")], wishlist_items: [openWish] }))).toBe("wish");
+    expect(deriveOwnBookState(row({ purchases: [{ purchased_at: "2025-01-01", deleted_at: null }], ownerships: [{ ...shelf, disposed_at: "2025-06-01" }], wishlist_items: [openWish] }))).toBe("wish");
+    expect(deriveOwnBookState(row({ ownerships: [shelf], wishlist_items: [openWish] }))).toBe("pile");
+    expect(deriveOwnBookState(row({ readings: [{ status: "reading", started_at: "2026-12-01", finished_at: null, deleted_at: null }], wishlist_items: [openWish] }))).toBe("reading");
+  });
+
+  it("le tome en envie vaut « wish » pour sa série — un emprunt lu puis convoité reste « lu »", () => {
+    const [wished, readThenWished] = deriveSearchEntries([
+      row({ wishlist_items: [openWish] }),
+      row({ readings: [finished("2026-10-01")], wishlist_items: [openWish] }),
+    ]);
+    expect(wished.seriesVolumeState).toBe("wish");
+    expect(wished.isInInventory).toBe(false);
+    expect(readThenWished.seriesVolumeState).toBe("read");
+  });
+
+  it("deux envies ne font pas une ligne de série : la fiche ne les compte pas", () => {
+    const results = groupSearchResults([onePiece("1", "wish"), onePiece("2", "wish")], [], "one");
+    expect(results.map((result) => result.kind)).toEqual(["book", "book"]);
+  });
+
+  it("une envie se range après le possédé, avant les emprunts", () => {
+    const results = groupSearchResults(
+      [entry({ title: "Emprunt", state: "borrowed-read" }), entry({ title: "Envie", state: "wish" }), entry({ title: "Étagère", state: "owned" })],
+      [],
+      "e",
+    );
+    expect(titles(results)).toEqual(["Étagère", "Envie", "Emprunt"]);
   });
 });

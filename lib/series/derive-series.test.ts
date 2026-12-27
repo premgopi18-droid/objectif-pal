@@ -40,7 +40,7 @@ const declared = (overrides: Partial<SeriesFact>): Partial<SeriesFact> => ({
   ...overrides,
 });
 
-type State = "read" | "pile" | "borrowed-read" | "disposed";
+type State = "read" | "pile" | "borrowed-read" | "disposed" | "wish";
 
 /** Un tome dans un état donné — les faits sont ceux de la règle de pile (§4.6/§4.13). */
 const volume = (number: string | null, state: State, seriesId = "s1"): SeriesBookFact => ({
@@ -61,7 +61,10 @@ const volume = (number: string | null, state: State, seriesId = "s1"): SeriesBoo
       ? []
       : state === "disposed"
         ? [{ ownedSince: "2026-01-01", disposedAt: "2026-06-01", deletedAt: null, declaredAt: "2026-01-01T12:00:00Z" }]
-        : [{ ownedSince: "2026-01-01", disposedAt: null, deletedAt: null, declaredAt: "2026-01-01T12:00:00Z" }],
+        : state === "wish"
+          ? []
+          : [{ ownedSince: "2026-01-01", disposedAt: null, deletedAt: null, declaredAt: "2026-01-01T12:00:00Z" }],
+  isWished: state === "wish",
 });
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
@@ -416,5 +419,52 @@ describe("deriveSeries — la liste", () => {
   it("l'indice GCD se lit par série", () => {
     const list = deriveSeries([a], volumes([1, 2], "read").map((book) => ({ ...book, seriesId: "a" })), new Map([["a", [{ source: "gcd" as const, value: 108, label: null }]]]));
     expect(list[0].knownMax[0]?.value).toBe(108);
+  });
+});
+
+describe("les envies dans une série (#384, §4.22) — affichées, ni comptées, ni manquantes", () => {
+  it("un tome en envie est « ♡ Envie » dans la grille, hors des lus et de la pile", () => {
+    const progress = deriveSeriesProgress(series(declared({ totalVolumes: 4 })), [...volumes([1, 2], "read"), volume("3", "wish")]);
+    expect(progress.volumes.find((entry) => entry.number === 3)?.state).toBe("wish");
+    expect(progress.read).toBe(2);
+    expect(progress.pile).toBe(0);
+  });
+
+  it("une envie ne manque pas : « il te manque » la saute, et le compte des manquants aussi", () => {
+    const progress = deriveSeriesProgress(series(declared({ totalVolumes: 4 })), [...volumes([1, 2], "read"), volume("3", "wish")]);
+    expect(progress.next).toEqual({ kind: "wished", number: 3, bookId: "b-s1-3-wish" });
+    expect(progress.missing).toBe(1); // le T.4 seul
+  });
+
+  it("Blacksad : 6 lus, le T.7 convoité, rien de déclaré — le suivant est l'envie, sans élargir la grille", () => {
+    const progress = deriveSeriesProgress(series(), [...volumes(range(1, 6), "read"), volume("7", "wish")]);
+    expect(progress.gridMax).toBe(6);
+    expect(progress.next).toEqual({ kind: "wished", number: 7, bookId: "b-s1-7-wish" });
+    expect(progress.missing).toBeNull();
+  });
+
+  it("une envie lointaine ne déclenche jamais « il te manque » pour les tomes d'entre-deux", () => {
+    const progress = deriveSeriesProgress(series(), [...volumes([1, 2], "read"), volume("9", "wish")]);
+    expect(progress.gridMax).toBe(2);
+    expect(progress.next).toBeNull();
+    expect(progress.missing).toBeNull();
+  });
+
+  it("le seuil ne compte pas l'envie : un lu + une envie restent sous le seuil", () => {
+    expect(deriveSeriesProgress(series(), [volume("1", "read"), volume("2", "wish")]).isVisible).toBe(false);
+  });
+
+  it("une série d'envies seules n'apparaît nulle part — même avec un fait, même repliée", () => {
+    const wishOnly = series(declared({ id: "s1", totalVolumes: 10 }));
+    const progress = deriveSeriesProgress(wishOnly, [volume("1", "wish"), volume("2", "wish")]);
+    expect(progress.isWishOnly).toBe(true);
+    expect(progress.isVisible).toBe(false);
+    expect(deriveSeries([wishOnly], [volume("1", "wish"), volume("2", "wish")], new Map(), { includeHidden: true })).toEqual([]);
+  });
+
+  it("la moisson des Stats ne propose jamais une envie comme « à lire ensuite »", () => {
+    const progress = deriveSeriesProgress(series(declared({ totalVolumes: 4 })), [...volumes([1, 2], "read"), volume("3", "wish")]);
+    expect(summarizeSeries([progress]).nextToRead).toEqual([]);
+    expect(nextInPileBookIds([progress]).size).toBe(0);
   });
 });

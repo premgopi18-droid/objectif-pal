@@ -138,7 +138,12 @@ Solo au lancement, modèle de données multi-utilisateur dès le départ.
 > **Le lot 2 (#383, specs §4.21, PRs #391 + B) y ajoute le catalogue** — trouver un livre SANS code-barres : cache
 > partagé, séries GCD (index bornés), BnF et OpenLibrary à la frappe, Google Books au tap sous sous-plafond ; le
 > parcours du scan est extrait en hook partagé (`components/scan/use-book-flow.ts`) et le Scanner y mène par
-> « Pas de code-barres ? Cherche-le ». Reste le lot 3 (#384, les envies).
+> « Pas de code-barres ? Cherche-le ». **Le lot 3 (#384, specs §4.22, PRs #394 + B) livre les envies** :
+> `wishlist_items` (une envie = une fiche, une seule ouverte par livre, close `purchased | owned | dropped`), « ♡ Envie »
+> dans la feuille, le segment « Envies » de la Biblio. Acheter ou posséder clôt l'envie, et défaire l'acquisition la
+> rend. Dans les séries et la loupe, l'envie s'affiche sans compter ni manquer (une série d'envies seules est
+> invisible). « J'ai résisté » au Bilan est hors barème : repéré dans le mois et pas acheté ce mois-là.
+> Reste #393 (rapprocher au scan une envie sans code).
 > **Et la règle de l'étagère (#378, specs §4.13)** : un livre déclaré « je possède » sans date puis lu STRICTEMENT
 > après sa déclaration (`ownerships.declared_at`) est une sortie de pile datée — entrée au stock, jamais un flux ;
 > appartenance du jour inchangée (matrice de 192 cas), barème intact, `shelfRead` retiré de la rétrospective.
