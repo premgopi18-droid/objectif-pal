@@ -118,7 +118,9 @@ Six catégories, exclusives. C'est la catégorie qui détermine les points.
      lecture tombent en avril.
    - **Acheté alors qu'il a déjà été terminé un mois précédent** (racheter sa propre copie d'un livre lu en
      médiathèque…) : **pas de malus** — le malus punit ce qui fait grossir la pile à lire, et un livre déjà lu
-     n'y entre pas. (Décision prise à l'implémentation du moteur, 13/07/2026.)
+     n'y entre pas. (Décision prise à l'implémentation du moteur, 13/07/2026.) La pile suit la même règle pour
+     une **déclaration** « je possède » d'un livre déjà lu. Une déclaration sans date d'un livre **pas encore
+     lu**, terminé ensuite, est l'inverse : il attendait dans la pile, et sa lecture l'en sort (§4.13, #378).
    - **L'annulation est par livre, pas par achat** : deux exemplaires du même livre achetés le même mois, un
      seul lu → les deux malus s'annulent. Assumé (le cas est hors du geste réel) — à reconsidérer s'il se
      présente un jour.
@@ -457,6 +459,10 @@ lot, les échecs sont rapportés livre par livre.
   **0 point** (le principe de §4.13 : seuls les mouvements datés alimentent les flux — dater un rattrapage
   d'aujourd'hui fabriquerait un faux pic). Une lecture **en cours** est terminée à la date commune ; en mode
   « date inconnue », elle est refusée (pas de fin inconnue sur une lecture active, décision du 20/07/2026).
+  Sur un livre de l'**étagère** (possédé sans date), la date décide (#378) :
+  - une date commune postérieure à sa déclaration en fait une **sortie lue**, comptée dans son mois ;
+  - « date inconnue » vaut correction (« je l'avais lu autrefois ») : il n'a jamais été dans la pile, et il quitte
+    aussi le stock de départ.
 - **« Je ne le possède plus »** : clôt la possession du lot, datée du jour (sortie par cession — du stock,
   jamais le flux du mois). **Confirmé avant d'agir**, et l'asymétrie est voulue : le geste **unitaire** reste
   sans confirmation (réversible) — c'est le lot qui multiplie la fausse manip, pas le geste.
@@ -690,6 +696,30 @@ préserve l'invariant : *le dernier point vaut toujours la taille réelle de la 
   au lieu de relire la ligne brute, pour que l'action et l'affichage ne divergent plus jamais.
 - Une **fin de lecture non datée prime sur un don** pour la sortie : dater la sortie au don placerait le
   mouvement dans le mauvais mois.
+- **L'étagère lue après sa déclaration sort de la pile** (#378, tranché par Prem le 27/12/2026). Un livre
+  déclaré « je possède » sans date, pas encore lu, puis terminé à une date **strictement postérieure** au jour
+  de sa déclaration, **était** dans la pile. Avant, il disparaissait sans sortie comptée : dix livres de
+  l'étagère lus donnaient « 0 sortie » et un stock qui fondait sans explication.
+  - **L'entrée reste sans date** : elle compte dans le stock de départ, jamais dans un flux. Scanner 80 livres
+    n'affiche toujours aucun pic.
+  - **La sortie est datée** (`exitVia: "finish"`) : une lecture comptée dans les flux, la courbe, la tuile et la
+    rétrospective.
+  - **Déjà lu à la déclaration → jamais en pile**, comme avant. C'est le cas d'une fin sans date (même ajoutée
+    après coup : c'est une correction, pas une sortie) et d'une fin datée du jour de la déclaration ou d'avant.
+    À date égale, la fin l'emporte.
+  - **Le jour de déclaration** est `ownerships.declared_at` (migration du 27/12/2026, rattrapée sur `created_at`).
+    Les trois portes qui **rouvrent** une possession close le remettent à maintenant, car l'épisode courant
+    l'emporte, comme pour le rachat : « je l'avais donné, je le reprends », le rachat #117 et « possédé, déjà
+    lu ». La fusion de doublons garde la plus ancienne.
+  - Le réducteur ramène l'horodatage au **jour local de l'environnement** : l'appareil pour les Stats et la
+    rétrospective, UTC pour les pages serveur. Ça ne change jamais l'appartenance du jour, puisqu'un livre
+    concerné est lu, donc hors pile dans les deux cas. Seule la date d'une sortie passée peut se décaler, et
+    seulement pour une déclaration faite vers minuit.
+  - **L'appartenance du jour ne change pour aucun livre**, ce qui est prouvé sur une matrice de 192 cas croisés
+    (`lib/pal/shelf-rule.test.ts`), garde du doublon compris. Le barème ne lit pas la règle de pile (un test le
+    fige) : aucun bilan ni agrégat du cercle ne bouge.
+  - Mesuré sur le compte de Prem le 27/12/2026 : 36 livres de l'étagère deviennent des sorties lues, dont 22 en
+    septembre. La pile du jour reste à 141.
 - **Les sorties du mois ne comptent que les LECTURES** (#142, 21/07/2026) : la tuile « Pile ce mois-ci »
   raconte le jeu — *acheté vs lu* — pas la gestion d'étagère. Une cession (don, revente) fait maigrir le
   **stock** (« Dans la pile ») et la **courbe** des stats (la physique de l'étagère), mais n'apparaît jamais
@@ -1372,8 +1402,9 @@ abandons et reprises de `summarizeReadingEvents` — le module ne fait que filtr
    date** (« lecture passée », #256) d'un livre **entré dans l'année** n'est ni retirée du départ — il n'y était
    pas — ni rangée dans les sorties : comptée à part et dite, elle est partie avant fin décembre (review #375 ;
    entré avant l'année, il rejoint la ligne de base comme sur la courbe des Stats). Un livre de l'**étagère
-   d'avant** (possédé sans date) lu dans l'année n'a jamais compté dans la pile (règle partagée
-   `derivePileStatus`, §4.13) : la story le **dit** au lieu de le glisser dans les sorties. En story complète,
+   d'avant** (possédé sans date) lu dans l'année **après sa déclaration** part du départ et compte dans les
+   sorties lues, comme tout autre livre (règle partagée `derivePileStatus`, §4.13, #378). Le paragraphe qui le
+   disait à part (`shelfRead`, #375) est retiré : le cas n'existe plus. En story complète,
    une pile qui n'a jamais rien porté (lecteur 100 % emprunts) masque son écran.
 7. **Score de l'année = la somme des douze bilans mensuels**, zéro règle nouvelle (test d'égalité). **Meilleur
    mois** : en lectures, à égalité le plus ancien (règle des Stats) ; au score, parmi les mois d'activité, à
@@ -1446,7 +1477,8 @@ filtrée `user_id`. Tout le reste se passe sur l'appareil, sans aucune requête 
   - La liste affiche 50 lignes, puis « Voir plus ».
 - **Où mène un résultat**
   - Un livre de l'inventaire ouvre sa fiche dans « Tous » (`?livre=`), comme « Modifier la fiche » du Journal :
-    la fiche de la Biblio EST le formulaire d'édition (§4.12).
+    la fiche de la Biblio EST le formulaire d'édition (§4.12). **Confirmé par Prem le 27/12/2026** : pas de vue
+    « voir sans modifier ».
   - Un emprunt mène au Journal, filtré sur son titre. Le Journal cherche dans titre + série : un titre court
     (« Saga ») ramène aussi les autres livres qui le contiennent, assumé.
   - Un cédé sans lecture n'a plus de fiche : sa ligne est inerte.

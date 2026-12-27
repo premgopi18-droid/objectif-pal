@@ -1,5 +1,5 @@
 import type { Database } from "@/lib/supabase/database.types";
-import { bookToMovement } from "@/lib/pal/derive-pal";
+import { bookToMovement, ownershipFactOf, type OwnershipRow } from "@/lib/pal/derive-pal";
 
 /**
  * Le livre est-il ACTUELLEMENT dans la pile ? — le garde du doublon d'achat
@@ -16,7 +16,7 @@ import { bookToMovement } from "@/lib/pal/derive-pal";
 type Tables = Database["public"]["Tables"];
 type PurchaseRecord = Pick<Tables["purchases"]["Row"], "purchased_at" | "deleted_at">;
 type ReadingRecord = Pick<Tables["readings"]["Row"], "status" | "finished_at" | "deleted_at">;
-type OwnershipRecord = Pick<Tables["ownerships"]["Row"], "owned_since" | "disposed_at" | "deleted_at">;
+type OwnershipRecord = OwnershipRow;
 
 export function isBookInPile(
   purchases: PurchaseRecord[],
@@ -37,11 +37,7 @@ export function isBookInPile(
       finishedAt: reading.finished_at,
       deletedAt: reading.deleted_at,
     })),
-    ownerships: ownerships.map((ownership) => ({
-      ownedSince: ownership.owned_since,
-      disposedAt: ownership.disposed_at,
-      deletedAt: ownership.deleted_at,
-    })),
+    ownerships: ownerships.map(ownershipFactOf),
   });
   // Dans la pile = entré (movement non nul) et pas encore sorti — quelle que
   // soit la raison de la sortie, datée ou non (`exited`, pas `exitDate` : un

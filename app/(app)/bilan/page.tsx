@@ -5,6 +5,7 @@ import { PageLoadError } from "@/components/page-load-error";
 import { StatsView } from "@/components/stats/stats-view";
 import { SegmentNav } from "@/components/ui/segment-nav";
 import { readFactVersion, syncMonthlyReports } from "@/lib/bilan/report-sync";
+import { ownershipFactOf } from "@/lib/pal/derive-pal";
 import { fetchReadingEventFacts } from "@/lib/stats/reading-events";
 import { fetchAllRows, fetchAllRowsOrError } from "@/lib/supabase/pagination";
 import { summarizeSeries } from "@/lib/series/derive-series";
@@ -78,7 +79,7 @@ export default async function BilanPage({
             `id, title, category, publisher, series_name, series_id, page_count, issue_number, cover_url, deleted_at,
          purchases (purchased_at, deleted_at),
          readings (status, started_at, finished_at, rating, deleted_at),
-         ownerships (owned_since, disposed_at, deleted_at)`,
+         ownerships (owned_since, disposed_at, deleted_at, declared_at)`,
           )
           .eq("user_id", userId)
           .is("deleted_at", null)
@@ -124,11 +125,7 @@ export default async function BilanPage({
       })),
       // La possession déclarée (#101) : sans elle, la PAL des stats ignorerait
       // les livres possédés sans achat et divergerait du volet Pile (§4.5).
-      ownerships: (row.ownerships ?? []).map((ownership) => ({
-        ownedSince: ownership.owned_since,
-        disposedAt: ownership.disposed_at,
-        deletedAt: ownership.deleted_at,
-      })),
+      ownerships: (row.ownerships ?? []).map(ownershipFactOf),
     }));
 
     if ("error" in loadedSeries) console.error("[bilan] séries:", loadedSeries.error);

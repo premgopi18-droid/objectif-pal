@@ -341,7 +341,6 @@ export function buildYearReviewSlides(
           {pile.borrowedRead > 0 && <> {COPY.pile.borrowed(pile.borrowedRead)}</>}
         </Honest>
         {pile.undatedExits > 0 && <Para>{COPY.pile.undatedExits(pile.undatedExits)}</Para>}
-        {pile.shelfRead > 0 && <Para>{COPY.pile.shelfRead(pile.shelfRead)}</Para>}
       </>
     ),
   });

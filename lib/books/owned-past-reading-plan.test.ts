@@ -13,22 +13,22 @@ describe("planOwnedPastReading", () => {
   });
 
   it("déjà dans la pile (possédé, pas lu) : on garde — redéclarer une lecture n'est pas un échec", () => {
-    const facts = { ...none, ownerships: [{ id: "o1", owned_since: "2026-01-01", disposed_at: null, deleted_at: null }] };
+    const facts = { ...none, ownerships: [{ id: "o1", owned_since: "2026-01-01", disposed_at: null, deleted_at: null, declared_at: "2024-01-01T12:00:00Z" }] };
     expect(planOwnedPastReading(facts)).toEqual({ kind: "keep" });
   });
 
   it("acheté et pas lu : dans la pile aussi — on garde", () => {
-    const facts = { ...none, purchases: [{ purchased_at: "2026-09-01", deleted_at: null }] };
+    const facts = { ...none, purchases: [{ purchased_at: "2026-09-01", deleted_at: null, declared_at: "2024-01-01T12:00:00Z" }] };
     expect(planOwnedPastReading(facts)).toEqual({ kind: "keep" });
   });
 
   it("déclaration close (donné, revendu) : on la ressuscite plutôt que d'en insérer une seconde", () => {
-    const facts = { ...none, ownerships: [{ id: "o1", owned_since: "2025-01-01", disposed_at: "2026-03-01", deleted_at: null }] };
+    const facts = { ...none, ownerships: [{ id: "o1", owned_since: "2025-01-01", disposed_at: "2026-03-01", deleted_at: null, declared_at: "2024-01-01T12:00:00Z" }] };
     expect(planOwnedPastReading(facts)).toEqual({ kind: "revive", ownershipId: "o1" });
   });
 
   it("déclaration supprimée en douceur : elle ne compte pas — possession neuve", () => {
-    const facts = { ...none, ownerships: [{ id: "o1", owned_since: null, disposed_at: null, deleted_at: "2026-02-01" }] };
+    const facts = { ...none, ownerships: [{ id: "o1", owned_since: null, disposed_at: null, deleted_at: "2026-02-01", declared_at: "2024-01-01T12:00:00Z" }] };
     expect(planOwnedPastReading(facts)).toEqual({ kind: "insert" });
   });
 
@@ -36,7 +36,7 @@ describe("planOwnedPastReading", () => {
     const facts = {
       purchases: [],
       readings: [{ status: "finished" as const, finished_at: "2026-05-01", deleted_at: null }],
-      ownerships: [{ id: "o1", owned_since: "2024-12-25", disposed_at: null, deleted_at: null }],
+      ownerships: [{ id: "o1", owned_since: "2024-12-25", disposed_at: null, deleted_at: null, declared_at: "2024-01-01T12:00:00Z" }],
     };
     // L'ancien enchaînement (recordOwnership puis recordPastReading) remettait
     // `owned_since` à null ici : une date connue perdue pour rien.

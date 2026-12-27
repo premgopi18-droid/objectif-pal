@@ -1,6 +1,6 @@
 import { isInInventory } from "@/lib/library/derive-library";
 import { compareText } from "@/lib/locale";
-import { bookToMovement, finishedReadingsOf, inProgressReadingsOf } from "@/lib/pal/derive-pal";
+import { bookToMovement, finishedReadingsOf, inProgressReadingsOf, ownershipFactOf, type OwnershipRow } from "@/lib/pal/derive-pal";
 import { parseVolumeNumber } from "@/lib/resolution/volume-number";
 import { parseSearchQuery, type OwnBookSearchFields } from "@/lib/search/entry-search";
 import { MIN_BOOKS_TO_SHOW_SERIES, seriesVolumeState, type SeriesVolumeState } from "@/lib/series/derive-series";
@@ -36,7 +36,7 @@ export type SearchBookRow = Pick<
   series: Pick<Tables["series"]["Row"], "name"> | null;
   readings: Pick<Tables["readings"]["Row"], "status" | "finished_at" | "deleted_at">[] | null;
   purchases: Pick<Tables["purchases"]["Row"], "purchased_at" | "deleted_at">[] | null;
-  ownerships: Pick<Tables["ownerships"]["Row"], "owned_since" | "disposed_at" | "deleted_at">[] | null;
+  ownerships: OwnershipRow[] | null;
 };
 
 /**
@@ -94,11 +94,7 @@ export function deriveOwnBookState(row: Pick<SearchBookRow, "readings" | "purcha
     const movement = bookToMovement({
       purchases: purchases.map((purchase) => ({ purchasedAt: purchase.purchased_at, deletedAt: purchase.deleted_at })),
       readings,
-      ownerships: ownerships.map((ownership) => ({
-        ownedSince: ownership.owned_since,
-        disposedAt: ownership.disposed_at,
-        deletedAt: ownership.deleted_at,
-      })),
+      ownerships: ownerships.map(ownershipFactOf),
     });
     if (movement !== null && !movement.exited) return "pile";
     return isFinished ? "read" : "owned";
@@ -139,7 +135,7 @@ export function deriveSearchEntries(rows: readonly SearchBookRow[]): SearchEntry
           .map((purchase) => ({ purchasedAt: purchase.purchased_at, deletedAt: purchase.deleted_at })),
         ownerships: (row.ownerships ?? [])
           .filter((ownership) => ownership.deleted_at === null)
-          .map((ownership) => ({ ownedSince: ownership.owned_since, disposedAt: ownership.disposed_at, deletedAt: ownership.deleted_at })),
+          .map(ownershipFactOf),
       }),
       isInInventory: isInInventory(row),
       hasReadings: readings.length > 0,

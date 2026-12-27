@@ -63,6 +63,8 @@ export type YearReviewBookRecord = {
     ownedSince: OwnershipRow["owned_since"];
     disposedAt: OwnershipRow["disposed_at"];
     deletedAt: OwnershipRow["deleted_at"];
+    /** L'horodatage de la déclaration (#378) — ramené au jour de l'APPAREIL par la règle de pile. */
+    declaredAt: string | null;
   }[];
 };
 
@@ -170,12 +172,6 @@ export type YearReviewData = {
      * les sorties datées, ni retirés du départ, où ils n'étaient pas.
      */
     undatedExits: number;
-    /**
-     * Livres de l'étagère d'avant (possession sans date) lus dans l'année : la
-     * règle partagée ne sait pas s'ils attendaient dans la pile, ils n'y
-     * comptent pas (`derivePileStatus`, §4.13). Dit, plutôt que deviné.
-     */
-    shelfRead: number;
   };
   /** Toutes les lectures à la meilleure note de l'année — aucun départage artificiel. */
   topRated: { rating: number; readings: YearReviewReading[] } | null;
@@ -250,7 +246,6 @@ export function deriveYearReview(year: string, currentMonth: Month, facts: YearR
   let pileExitsRead = 0;
   let pileDisposals = 0;
   let pileUndatedExits = 0;
-  let shelfRead = 0;
 
   const addToSet = (map: Map<string, Set<string>>, key: string, value: string) => {
     const set = map.get(key) ?? new Set<string>();
@@ -311,15 +306,10 @@ export function deriveYearReview(year: string, currentMonth: Month, facts: YearR
     // La pile — la règle partagée (#78), jamais réécrite. Une entrée datée APRÈS
     // l'année n'a pas existé pour elle : le livre est ignoré. Les mouvements sans
     // date forment la ligne de base (l'étagère d'avant), comme la courbe des Stats.
+    // L'étagère d'avant lue après sa déclaration y est une sortie lue, comme
+    // les autres (#378) : plus rien à dire à part.
     const movement = bookToMovement(book);
-    if (movement === null) {
-      // Hors pile pour la règle partagée. Un livre de l'étagère d'avant (possédé
-      // sans date) lu dans l'année est ce cas : on le compte pour le DIRE.
-      const ownership = activeOwnershipOf(book.ownerships);
-      const readThisYear = finishedReadings.some((reading) => isInYear(reading.finishedAt));
-      if (ownership !== null && ownership.ownedSince === null && readThisYear) shelfRead += 1;
-      continue;
-    }
+    if (movement === null) continue;
     const { entryDate, exited, exitDate, exitVia } = movement;
     if (entryDate !== null && entryDate > yearEnd) continue;
     const enteredThisYear = entryDate !== null && entryDate >= yearStart;
@@ -456,7 +446,6 @@ export function deriveYearReview(year: string, currentMonth: Month, facts: YearR
       disposals: pileDisposals,
       borrowedRead,
       undatedExits: pileUndatedExits,
-      shelfRead,
     },
     topRated:
       topRating === null
