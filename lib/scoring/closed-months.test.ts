@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildStoredMonthlyReport, listClosedActivityMonths, type BilanReadingFact } from "./closed-months";
+import { buildStoredMonthlyReport, cumulativeYearOf, cumulativeYearsOf, listClosedActivityMonths, type BilanReadingFact } from "./closed-months";
+import { isYearFullyRevealed } from "@/lib/circle/reveal";
+import { addMonths } from "@/lib/dates";
 import { computeMonthlyReport } from "./monthly-report";
 import type { PurchaseFact } from "./types";
 
@@ -142,5 +144,46 @@ describe("buildStoredMonthlyReport", () => {
         isbn: "9791039127967",
       },
     ]);
+  });
+});
+
+describe("cumulativeYearOf (#366)", () => {
+  it("janvier : le cumul reste sur l'année écoulée — décembre est le dernier mois clos", () => {
+    expect(cumulativeYearOf("2027-01")).toBe("2026");
+  });
+
+  it("février : janvier est clos, le cumul bascule sur l'année nouvelle", () => {
+    expect(cumulativeYearOf("2027-02")).toBe("2027");
+  });
+
+  it("le reste de l'année : l'année courante, jusqu'en décembre", () => {
+    expect(cumulativeYearOf("2026-07")).toBe("2026");
+    expect(cumulativeYearOf("2026-12")).toBe("2026");
+  });
+});
+
+describe("cumulativeYearsOf (#366) — les cumuls du cercle", () => {
+  it("janvier : l'année écoulée seule", () => {
+    expect(cumulativeYearsOf("2027-01")).toEqual(["2026"]);
+  });
+
+  it("février : l'année nouvelle dès son premier mois clos, ET l'année écoulée, complète au reveal de décembre", () => {
+    expect(cumulativeYearsOf("2027-02")).toEqual(["2027", "2026"]);
+  });
+
+  it("mars à décembre : l'année courante seule", () => {
+    expect(cumulativeYearsOf("2027-03")).toEqual(["2027"]);
+    expect(cumulativeYearsOf("2026-12")).toEqual(["2026"]);
+  });
+});
+
+describe("cumulativeYearsOf × reveal (#366, review #367) — l'invariant qui relie les deux règles", () => {
+  it("toute année d'appoint (indice ≥ 1) est entièrement révélée au cercle — sur deux années de mois courants", () => {
+    // Si le délai d'auto-reveal change sans que les cumuls suivent, ce test passe au rouge.
+    for (let offset = 0; offset < 24; offset += 1) {
+      const currentMonth = addMonths("2026-01", offset);
+      const [, ...extraYears] = cumulativeYearsOf(currentMonth);
+      for (const year of extraYears) expect(isYearFullyRevealed(year, currentMonth)).toBe(true);
+    }
   });
 });

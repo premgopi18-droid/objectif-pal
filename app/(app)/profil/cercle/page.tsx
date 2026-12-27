@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CircleReportsView } from "@/components/circle/circle-reports-view";
 import { PageLoadError } from "@/components/page-load-error";
 import { getCircleReportsView } from "@/lib/circle/report-queries";
+import { cumulativeYearsOf } from "@/lib/scoring/closed-months";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 /**
@@ -19,9 +20,13 @@ export default async function CircleReportsPage() {
     return <PageLoadError title="Bilans du cercle" message="Session introuvable — reconnecte-toi." />;
   }
 
-  const view = await getCircleReportsView(supabase, userId);
+  // Le mois courant AVANT la requête (review #367) : l'heure JS reste ≤ l'heure SQL
+  // du reveal, donc « février côté page » implique « février côté serveur ».
   const currentMonth = new Date().toISOString().slice(0, 7);
-  const currentYear = currentMonth.slice(0, 4);
+  const view = await getCircleReportsView(supabase, userId);
+  // Les années de cumul = celles des deux derniers mois clos (#366) : l'année écoulée
+  // en janvier, l'année nouvelle ET l'année écoulée (complète) en février.
+  const cumulativeYears = cumulativeYearsOf(currentMonth);
 
   return (
     <section className="flex flex-col gap-5 py-6">
@@ -49,7 +54,7 @@ export default async function CircleReportsPage() {
       ) : (
         <CircleReportsView
           participants={view.participants}
-          currentYear={currentYear}
+          cumulativeYears={cumulativeYears}
           currentMonth={currentMonth}
           myManualReveals={view.myManualReveals}
         />

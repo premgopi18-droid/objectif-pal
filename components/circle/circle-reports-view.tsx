@@ -7,7 +7,7 @@ import { MonthReportCard } from "@/components/circle/month-report-card";
 import { Card } from "@/components/ui/card";
 import { circleMonths, rankParticipants, yearTotal, type RankedEntry } from "@/lib/circle/ranking";
 import type { CircleParticipant } from "@/lib/circle/report-queries";
-import { isRevealedToCircle } from "@/lib/circle/reveal";
+import { isRevealedToCircle, isYearFullyRevealed } from "@/lib/circle/reveal";
 import { formatMonthFrench } from "@/lib/dates";
 import type { Month } from "@/lib/scoring/types";
 import { formatPointsLabel } from "@/lib/scoring/report-text";
@@ -24,15 +24,19 @@ const SECTION_LABEL = "text-xs font-extrabold uppercase tracking-[0.1em] text-in
 
 type CircleReportsViewProps = {
   participants: CircleParticipant[];
-  /** L'année du cumul — `YYYY`, calculée côté serveur (UTC, même convention que la synchro). */
-  currentYear: string;
+  /**
+   * Les années de cumul — `YYYY`, la plus récente d'abord, celles des deux derniers mois clos
+   * (`cumulativeYearsOf`, #366 : janvier → l'année écoulée ; février → l'année nouvelle ET l'année
+   * écoulée, complète), calculées côté serveur (UTC, même convention que la synchro).
+   */
+  cumulativeYears: string[];
   /** Le mois courant (`YYYY-MM`, UTC) — l'état de MON reveal (#243). */
   currentMonth: Month;
   /** Mes reveals manuels — le badge 🔒 sur ma propre ligne (#243). */
   myManualReveals: string[];
 };
 
-export function CircleReportsView({ participants, currentYear, currentMonth, myManualReveals }: CircleReportsViewProps) {
+export function CircleReportsView({ participants, cumulativeYears, currentMonth, myManualReveals }: CircleReportsViewProps) {
   // Les mois verrouillés (#243) participent à la navigation : un mois où tout
   // le cercle attend son émission existe quand même.
   const months = useMemo(
@@ -70,21 +74,28 @@ export function CircleReportsView({ participants, currentYear, currentMonth, myM
     };
   }, [participants, selectedMonth]);
 
-  const yearRanking = useMemo(
+  const yearRankings = useMemo(
     () =>
-      rankParticipants(
-        participants.map((participant) => ({
-          participantId: participant.id,
-          score: yearTotal(
-            Object.values(participant.reportsByMonth).map(({ report }) => ({
-              month: report.month,
-              total: report.total,
+      cumulativeYears
+        .map((year) => ({
+          year,
+          ranking: rankParticipants(
+            participants.map((participant) => ({
+              participantId: participant.id,
+              score: yearTotal(
+                Object.values(participant.reportsByMonth).map(({ report }) => ({
+                  month: report.month,
+                  total: report.total,
+                })),
+                year,
+              ),
             })),
-            currentYear,
           ),
-        })),
-      ),
-    [participants, currentYear],
+        }))
+        // La première section reste toujours (comportement d'avant #366) ; une section
+        // d'appoint où personne n'a joué l'année ne serait que des « — » (review #367).
+        .filter(({ ranking }, index) => index === 0 || ranking.some((entry) => entry.score !== null)),
+    [participants, cumulativeYears],
   );
 
   const participantById = useMemo(
@@ -210,32 +221,40 @@ export function CircleReportsView({ participants, currentYear, currentMonth, myM
         </div>
         <p className="text-xs text-ink3">
           « 🔒 à révéler » : le bilan existe, son propriétaire ne l&apos;a pas encore révélé (bascule automatique
-          au 1ᵉʳ du mois suivant). « — » : pas de bilan ce mois-là. Les deux restent hors classement.
+          le 1ᵉʳ du mois qui suit sa clôture). « — » : pas de bilan ce mois-là. Les deux restent hors classement.
         </p>
       </section>
 
-      <section className="flex flex-col gap-3">
-        <h2 className={SECTION_LABEL}>Cumul {currentYear}</h2>
-        <Card className="flex flex-col gap-2 p-3">
-          {yearRanking.map((entry) => {
-            const participant = participantById.get(entry.participantId);
-            if (participant === undefined) return null;
-            return (
-              <div key={participant.id} className="flex items-center gap-3">
-                <RankBadge entry={entry} />
-                <ParticipantAvatar displayName={participant.displayName} avatarUrl={participant.avatarUrl} />
-                <span className="min-w-0 flex-1 truncate text-sm font-bold">
-                  {participant.displayName}
-                  {participant.isMe && <span className="font-semibold text-ink3"> (moi)</span>}
-                </span>
-                <span className="shrink-0 text-sm font-black">
-                  {entry.score !== null ? formatPointsLabel(entry.score) : <span className="text-ink3">—</span>}
-                </span>
-              </div>
-            );
-          })}
-        </Card>
-      </section>
+      {yearRankings.map(({ year, ranking }) => (
+        <section key={year} className="flex flex-col gap-3">
+          <h2 className={SECTION_LABEL}>Cumul {year}</h2>
+          <Card className="flex flex-col gap-2 p-3">
+            {ranking.map((entry) => {
+              const participant = participantById.get(entry.participantId);
+              if (participant === undefined) return null;
+              return (
+                <div key={participant.id} className="flex items-center gap-3">
+                  <RankBadge entry={entry} />
+                  <ParticipantAvatar displayName={participant.displayName} avatarUrl={participant.avatarUrl} />
+                  <span className="min-w-0 flex-1 truncate text-sm font-bold">
+                    {participant.displayName}
+                    {participant.isMe && <span className="font-semibold text-ink3"> (moi)</span>}
+                  </span>
+                  <span className="shrink-0 text-sm font-black">
+                    {entry.score !== null ? formatPointsLabel(entry.score) : <span className="text-ink3">—</span>}
+                  </span>
+                </div>
+              );
+            })}
+          </Card>
+          {/* L'année dont décembre s'est auto-révélé chez tout le cercle (#243) : complète
+              — pas figée, une édition rétroactive peut encore la recalculer. La condition
+              vient de la règle de reveal elle-même, pas de la position de la section. */}
+          {isYearFullyRevealed(year, currentMonth) && (
+            <p className="text-xs text-ink3">{year} est complète : tous ses mois sont révélés au cercle.</p>
+          )}
+        </section>
+      ))}
     </div>
   );
 }

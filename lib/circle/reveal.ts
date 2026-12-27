@@ -22,6 +22,16 @@ export function isAutoRevealed(month: Month, currentMonth: Month): boolean {
   return month < addMonths(currentMonth, -1);
 }
 
+/**
+ * Une année est-elle visible ENTIÈRE du cercle, quel que soit le geste de
+ * chacun (#366) ? Vrai quand son dernier mois, décembre, s'est auto-révélé.
+ * C'est la condition de la note « {année} est complète » du cumul : dérivée
+ * de la règle de reveal, elle suit tout changement de délai de bascule.
+ */
+export function isYearFullyRevealed(year: string, currentMonth: Month): boolean {
+  return isAutoRevealed(`${year}-12`, currentMonth);
+}
+
 /** Un mois est-il visible du cercle — révélé à la main, ou basculé par le temps ? */
 export function isRevealedToCircle(month: Month, manualReveals: readonly Month[], currentMonth: Month): boolean {
   return manualReveals.includes(month) || isAutoRevealed(month, currentMonth);

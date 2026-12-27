@@ -1,3 +1,4 @@
+import { addMonths } from "@/lib/dates";
 import { computeMonthlyReport } from "./monthly-report";
 import type { Month, MonthlyObjective, MonthlyReport, PurchaseFact, ReadingFact } from "./types";
 
@@ -75,6 +76,34 @@ export function listClosedActivityMonths(
     months.add(month);
   }
   return [...months].filter((month) => month < currentMonth).sort();
+}
+
+/**
+ * L'année du CUMUL (#366) : celle du dernier mois clos, pas celle du mois
+ * courant. En janvier, le dernier mois clos est décembre de l'année écoulée :
+ * le cumul reste donc celui de l'année qui vient de finir pendant tout
+ * janvier — le mois de l'émission qui en fait le bilan — et bascule sur
+ * l'année nouvelle le 1ᵉʳ février, quand janvier se clôt. Une seule règle pour
+ * la carte de paliste (la mienne comme celle d'un ami) et le cumul du cercle.
+ */
+export function cumulativeYearOf(currentMonth: Month): string {
+  return addMonths(currentMonth, -1).slice(0, 4);
+}
+
+/**
+ * Les années de cumul à afficher au cercle (#366), la plus récente d'abord :
+ * celles des DEUX derniers mois clos. Le second mois existe pour le reveal
+ * (#243) — un mois s'auto-révèle un mois entier après sa clôture, donc
+ * décembre le 1ᵉʳ février :
+ *  - janvier : novembre + décembre → l'année écoulée seule (décembre peut
+ *    encore être 🔒 chez un ami) ;
+ *  - février : décembre + janvier → l'année nouvelle (dès son premier mois
+ *    clos) ET l'année écoulée, désormais complète pour tout le cercle ;
+ *  - de mars à décembre : l'année courante seule.
+ */
+export function cumulativeYearsOf(currentMonth: Month): string[] {
+  const years = [addMonths(currentMonth, -1), addMonths(currentMonth, -2)].map((month) => month.slice(0, 4));
+  return [...new Set(years)];
 }
 
 /** La ligne d'agrégat d'un mois — le moteur fait le score, on emballe. */

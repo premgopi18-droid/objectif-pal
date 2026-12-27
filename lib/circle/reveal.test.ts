@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoRevealMonth, isAutoRevealed, isRevealedToCircle } from "./reveal";
+import { autoRevealMonth, isAutoRevealed, isRevealedToCircle, isYearFullyRevealed } from "./reveal";
 
 describe("isAutoRevealed — le miroir du prédicat SQL (#243)", () => {
   it("le dernier mois clos reste verrouillé, l'avant-dernier est auto-révélé", () => {
@@ -36,5 +36,16 @@ describe("autoRevealMonth", () => {
   it("juillet bascule le 1er septembre — année comprise", () => {
     expect(autoRevealMonth("2026-07")).toBe("2026-09");
     expect(autoRevealMonth("2025-12")).toBe("2026-02");
+  });
+});
+
+describe("isYearFullyRevealed (#366) — la note « {année} est complète » du cumul", () => {
+  it("janvier : décembre est le dernier mois clos, encore verrouillable → l'année écoulée n'est pas complète", () => {
+    expect(isYearFullyRevealed("2026", "2027-01")).toBe(false);
+  });
+
+  it("février : décembre s'est auto-révélé → l'année écoulée est complète, la nouvelle non", () => {
+    expect(isYearFullyRevealed("2026", "2027-02")).toBe(true);
+    expect(isYearFullyRevealed("2027", "2027-02")).toBe(false);
   });
 });
