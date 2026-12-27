@@ -74,8 +74,12 @@ export type YearReviewFacts = {
   picks: { month: Month; kind: PickKind; readingId: string }[];
   /** Le journal d'états (abandons, reprises) — vide si son chargement a échoué. */
   readingEvents: ReadingEventFact[];
-  /** `profiles.created_at` — l'arrivée dans l'app, `null` si inconnue. */
-  arrivedAt: string | null;
+  /**
+   * Le mois d'arrivée dans l'app (`profiles.created_at`), `null` si inconnu. Au
+   * fuseau de l'APPAREIL, calculé par l'appelant : une inscription le 1ᵉʳ juillet à
+   * 00:30 à Paris est en juillet, pas en juin (UTC).
+   */
+  arrivalMonth: Month | null;
 };
 
 /**
@@ -111,6 +115,8 @@ export type YearReviewData = {
   format: "full" | "debut";
   /** Le mois d'arrivée quand il tombe dans l'année — « depuis ton arrivée en juillet ». */
   arrivalMonth: Month | null;
+  /** L'arrivée est POSTÉRIEURE à l'année : l'app ne la suivait pas encore, toute lecture y est datée après coup. */
+  arrivedAfterYear: boolean;
   /** Les mois de l'année avec une activité datée (fin, achat ou objectif) — « 6 mois de bilans ». */
   activeMonthCount: number;
   volume: {
@@ -158,6 +164,18 @@ export type YearReviewData = {
     disposals: number;
     /** Lectures de l'année de livres jamais possédés : des points, pas de pile (§4.5). */
     borrowedRead: number;
+    /**
+     * Livres ENTRÉS dans l'année puis sortis sans date (« lecture passée » sans
+     * date, #256) : partis avant fin décembre, on ne sait pas quand — ni dans
+     * les sorties datées, ni retirés du départ, où ils n'étaient pas.
+     */
+    undatedExits: number;
+    /**
+     * Livres de l'étagère d'avant (possession sans date) lus dans l'année : la
+     * règle partagée ne sait pas s'ils attendaient dans la pile, ils n'y
+     * comptent pas (`derivePileStatus`, §4.13). Dit, plutôt que deviné.
+     */
+    shelfRead: number;
   };
   /** Toutes les lectures à la meilleure note de l'année — aucun départage artificiel. */
   topRated: { rating: number; readings: YearReviewReading[] } | null;
@@ -231,6 +249,8 @@ export function deriveYearReview(year: string, currentMonth: Month, facts: YearR
   let pileEntries = 0;
   let pileExitsRead = 0;
   let pileDisposals = 0;
+  let pileUndatedExits = 0;
+  let shelfRead = 0;
 
   const addToSet = (map: Map<string, Set<string>>, key: string, value: string) => {
     const set = map.get(key) ?? new Set<string>();
@@ -292,13 +312,27 @@ export function deriveYearReview(year: string, currentMonth: Month, facts: YearR
     // l'année n'a pas existé pour elle : le livre est ignoré. Les mouvements sans
     // date forment la ligne de base (l'étagère d'avant), comme la courbe des Stats.
     const movement = bookToMovement(book);
-    if (movement === null) continue;
+    if (movement === null) {
+      // Hors pile pour la règle partagée. Un livre de l'étagère d'avant (possédé
+      // sans date) lu dans l'année est ce cas : on le compte pour le DIRE.
+      const ownership = activeOwnershipOf(book.ownerships);
+      const readThisYear = finishedReadings.some((reading) => isInYear(reading.finishedAt));
+      if (ownership !== null && ownership.ownedSince === null && readThisYear) shelfRead += 1;
+      continue;
+    }
     const { entryDate, exited, exitDate, exitVia } = movement;
     if (entryDate !== null && entryDate > yearEnd) continue;
-    if (entryDate === null || entryDate < yearStart) pileStart += 1;
-    else pileEntries += 1;
+    const enteredThisYear = entryDate !== null && entryDate >= yearStart;
+    if (enteredThisYear) pileEntries += 1;
+    else pileStart += 1;
     if (!exited) continue;
-    if (exitDate === null || exitDate < yearStart) pileStart -= 1;
+    if (exitDate === null) {
+      // Une sortie sans date ne précède jamais son entrée : entré dans l'année, le
+      // livre en est sorti DANS l'année ou après — on le compte à part. Entré
+      // avant (ou sans date), il rejoint la ligne de base, comme la courbe des Stats.
+      if (enteredThisYear) pileUndatedExits += 1;
+      else pileStart -= 1;
+    } else if (exitDate < yearStart) pileStart -= 1;
     else if (exitDate <= yearEnd) {
       if (exitVia === "disposal") pileDisposals += 1;
       else pileExitsRead += 1;
@@ -323,13 +357,16 @@ export function deriveYearReview(year: string, currentMonth: Month, facts: YearR
     ).filter((month) => yearOf(month) === year),
   );
 
-  const arrivalMonth = facts.arrivedAt !== null && yearOf(facts.arrivedAt) === year ? facts.arrivedAt.slice(0, 7) : null;
+  // L'arrivée dans l'app : dans l'année (« depuis juillet »), APRÈS l'année
+  // (l'app ne la suivait pas encore : tout y est daté après coup), ou avant.
+  const arrivalMonth = facts.arrivalMonth !== null && yearOf(facts.arrivalMonth) === year ? facts.arrivalMonth : null;
+  const arrivedAfterYear = facts.arrivalMonth !== null && yearOf(facts.arrivalMonth) > year;
 
   const yearMonths: YearReviewMonth[] = reports.map((report) => ({
     month: report.month,
     finished: finishedByMonth.get(report.month) ?? 0,
     score: report.total,
-    beforeArrival: arrivalMonth !== null && report.month < arrivalMonth,
+    beforeArrival: arrivedAfterYear || (arrivalMonth !== null && report.month < arrivalMonth),
   }));
 
   let bestMonthByFinished: YearReviewData["bestMonthByFinished"] = null;
@@ -403,6 +440,7 @@ export function deriveYearReview(year: string, currentMonth: Month, facts: YearR
     year,
     format: isFull ? "full" : "debut",
     arrivalMonth,
+    arrivedAfterYear,
     activeMonthCount: activeMonths.size,
     volume: { finished, pages, withoutPageCount, undatedFinished },
     categories: { counts, points, top: topCategory },
@@ -412,11 +450,13 @@ export function deriveYearReview(year: string, currentMonth: Month, facts: YearR
     score,
     pile: {
       start: pileStart,
-      end: pileStart + pileEntries - pileExitsRead - pileDisposals,
+      end: pileStart + pileEntries - pileExitsRead - pileDisposals - pileUndatedExits,
       entries: pileEntries,
       exitsRead: pileExitsRead,
       disposals: pileDisposals,
       borrowedRead,
+      undatedExits: pileUndatedExits,
+      shelfRead,
     },
     topRated:
       topRating === null

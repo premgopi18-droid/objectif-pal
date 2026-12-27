@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, unstable_rethrow } from "next/navigation";
 import { PageLoadError } from "@/components/page-load-error";
 import { YearReviewStory } from "@/components/year-review/year-review-story";
 import { fetchReadingEventFacts } from "@/lib/stats/reading-events";
@@ -6,6 +6,7 @@ import { fetchAllRows } from "@/lib/supabase/pagination";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { MonthlyObjective } from "@/lib/scoring/types";
 import type { YearReviewBookRecord, YearReviewFacts } from "@/lib/year-review/derive-year-review";
+import { parseYearReviewOrigin, yearReviewReturnHref } from "@/lib/year-review/routes";
 
 /**
  * La rétrospective d'une année (#370, specs §4.19) — `/bilan/annee/2026`
@@ -20,8 +21,14 @@ import type { YearReviewBookRecord, YearReviewFacts } from "@/lib/year-review/de
  */
 const YEAR_PATTERN = /^\d{4}$/;
 
-export default async function YearReviewPage({ params }: { params: Promise<{ an: string }> }) {
-  const { an: year } = await params;
+export default async function YearReviewPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ an: string }>;
+  searchParams: Promise<{ depuis?: string }>;
+}) {
+  const [{ an: year }, { depuis }] = await Promise.all([params, searchParams]);
   if (!YEAR_PATTERN.test(year)) notFound();
 
   const supabase = await createServerSupabaseClient();
@@ -84,6 +91,8 @@ export default async function YearReviewPage({ params }: { params: Promise<{ an:
       supabase.from("profiles").select("created_at, display_name").eq("id", userId).single(),
     ]);
   } catch (error) {
+    // Ne jamais avaler un signal de Next (rendu dynamique, redirection) — #337.
+    unstable_rethrow(error);
     console.error("[annee] livres:", error);
     return <PageLoadError title={`Ton année ${year}`} message="Impossible de charger ta rétrospective — réessaie." />;
   }
@@ -130,7 +139,13 @@ export default async function YearReviewPage({ params }: { params: Promise<{ an:
     ]),
   );
 
-  const facts: YearReviewFacts = {
+  // Le profil n'est pas indispensable (pseudo et mois d'arrivée ont un repli) :
+  // son échec ne bloque pas la story, mais il se dit dans les logs.
+  if (profileResult.error) console.error("[annee] profil:", profileResult.error);
+
+  // Le mois d'arrivée se calcule côté client (fuseau de l'appareil) : le
+  // serveur ne transmet que l'horodatage.
+  const facts: Omit<YearReviewFacts, "arrivalMonth"> = {
     books,
     objectivesByMonth,
     picks: (picksResult.data ?? []).map((row) => ({
@@ -139,8 +154,15 @@ export default async function YearReviewPage({ params }: { params: Promise<{ an:
       readingId: row.reading_id,
     })),
     readingEvents: readingEvents ?? [],
-    arrivedAt: profileResult.data?.created_at ?? null,
   };
 
-  return <YearReviewStory year={year} facts={facts} displayName={profileResult.data?.display_name ?? "Paliste"} />;
+  return (
+    <YearReviewStory
+      year={year}
+      facts={facts}
+      arrivedAt={profileResult.data?.created_at ?? null}
+      displayName={profileResult.data?.display_name ?? "Paliste"}
+      returnHref={yearReviewReturnHref(parseYearReviewOrigin(depuis))}
+    />
+  );
 }

@@ -37,19 +37,26 @@ export const YEAR_REVIEW_COPY = {
   tapHint: "Touche à droite pour avancer, à gauche pour revenir.",
   tapBack: "‹ retour",
   tapNext: "suivant ›",
+  loading: "Chargement de la rétrospective",
 
   cover: {
     leadFull: "Ta pile, tes lectures, tes choix — mois après mois.",
     leadDebut: (activeMonths: number) => `${pluralize(activeMonths, "mois", "mois")}, c'est un début. Voilà ce qu'ils racontent.`,
-    since: (arrivalMonth: Month | null) =>
-      arrivalMonth === null ? "Toute l'année" : `L'app te suit depuis ${formatMonthNameFrench(arrivalMonth)}`,
+    since: (arrivalMonth: Month | null, arrivedAfterYear: boolean) =>
+      arrivedAfterYear
+        ? "Avant ton arrivée dans l'app"
+        : arrivalMonth === null
+          ? "Toute l'année"
+          : `L'app te suit depuis ${formatMonthNameFrench(arrivalMonth)}`,
     activeMonths: (count: number) => pluralize(count, "mois de bilan", "mois de bilans"),
   },
 
   volume: {
     kicker: (year: string) => `En ${year}, tu as terminé`,
     unit: (finished: number) => pluralNoun(finished, "lecture"),
-    sinceArrival: (arrivalMonth: Month) => `depuis ton arrivée en ${formatMonthNameFrench(arrivalMonth)}`,
+    /** Le total compte AUSSI les lectures rétrodatées d'avant l'arrivée : on dit combien sont d'après. */
+    sinceArrival: (count: number, arrivalMonth: Month) =>
+      `dont ${formatNumber(count)} depuis ton arrivée en ${formatMonthNameFrench(arrivalMonth)}`,
     pages: (pages: number) => pluralize(pages, "page"),
     pagesKnownOn: (known: number) => `— sur ${pluralize(known, "lecture")} où le nombre de pages est connu`,
     undatedTitle: "Hors de l'année :",
@@ -72,9 +79,10 @@ export const YEAR_REVIEW_COPY = {
     monthBar: (month: Month, finished: number) => `${formatMonthNameFrench(month)} : ${pluralize(finished, "lecture")}`,
     legendBest: "record",
     legendRetro: "lu avant ton arrivée, daté après coup",
-    retroTitle: (arrivalMonth: Month) => `Avant ${formatMonthNameFrench(arrivalMonth)},`,
-    retro:
-      "l'app ne te suivait pas : ces barres sont des « déjà lu » auxquels tu as donné une date. Leurs points sont dans les bilans de ces mois-là.",
+    retroTitle: (arrivalMonth: Month | null, year: string) =>
+      arrivalMonth === null ? `En ${year},` : `Avant ${formatMonthNameFrench(arrivalMonth)},`,
+    retro: (arrivedAfterYear: boolean) =>
+      `l'app ne te suivait ${arrivedAfterYear ? "pas encore" : "pas"} : ces barres sont des « déjà lu » auxquels tu as donné une date. Leurs points sont dans les bilans de ces mois-là.`,
   },
 
   pile: {
@@ -95,6 +103,10 @@ export const YEAR_REVIEW_COPY = {
       `pas « au 1ᵉʳ janvier » : ton étagère d'avant, déclarée sans date, et ce qui est entré avant ${year} avec une date. L'app ne sait pas quelle était ta pile au réveillon — elle ne l'invente pas.`,
     borrowed: (count: number) =>
       `Et ${pluralize(count, "lecture d'emprunt", "lectures d'emprunt")} : des points, mais jamais une sortie de pile.`,
+    undatedExits: (count: number) =>
+      `${pluralize(count, "livre entré cette année est sorti", "livres entrés cette année sont sortis")} sans date : partis avant fin décembre, mais on ne sait pas quand — ils ne sont pas dans les sorties.`,
+    shelfRead: (count: number) =>
+      `${pluralize(count, "livre de ton étagère d'avant, lu", "livres de ton étagère d'avant, lus")} cette année : déclarés sans date, l'app ne sait pas s'ils attendaient dans ta pile — ils n'y comptent pas.`,
   },
 
   score: {

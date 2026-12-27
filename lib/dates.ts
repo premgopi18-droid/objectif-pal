@@ -63,6 +63,16 @@ export function localCurrentMonth(): string {
 }
 
 /**
+ * Le mois LOCAL (fuseau de l'APPAREIL) d'un horodatage ISO — à Paris,
+ * `2026-06-30T22:30:00Z` est en juillet. `null` si l'horodatage est illisible.
+ */
+export function localMonthOfTimestamp(timestamp: string): string | null {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return null;
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/**
  * Le nombre de JOURS entre deux dates calendaires `YYYY-MM-DD` (`to − from`,
  * signé). On reconstruit les deux dates en UTC — même fuseau des deux côtés,
  * donc aucun décalage possible — et on divise par la durée d'un jour : pas

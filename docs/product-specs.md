@@ -1332,7 +1332,7 @@ nouveau thème suit la §4.15.
 
 ### 4.19 La rétrospective de l'année (epic #369, lot A #370, décisions du 27/12/2026)
 
-> Maquette : `docs/protos/proto-year-review.html`. Lots : **A #370** (moteur + story + entrées, livré),
+> Maquette : `docs/protos/proto-year-review.html`. Lots : **A #370** (moteur + story + entrées, ce lot),
 > B #371 (carte et texte d'antenne de l'année), C #372 (palmarès du cercle), D #373 (« œuvre de l'année »).
 
 **Ce que c'est.** Une story plein écran qui raconte une année **close** : volume, catégorie reine, mois record,
@@ -1350,20 +1350,31 @@ abandons et reprises de `summarizeReadingEvents` — le module ne fait que filtr
    datée). Rien ne s'annonce pour une année sans lecture datée. Les règles vivent dans
    `lib/year-review/availability.ts` (pur, la date du jour en argument — fuseau de l'appareil).
 2. **Route** `/bilan/annee/2026` (URL française gelée, §4.18). Un segment qui n'est pas une année → 404 ; une
-   année future ou sans lecture n'est **pas** une erreur : une carte calme donne rendez-vous. La story est un
-   **calque fixe** au-dessus de la barre d'onglets (pas de groupe de routes dédié).
+   année future ou sans lecture n'est **pas** une erreur : une carte calme donne rendez-vous. La story est une
+   **vraie modale** (`role="dialog"`, portée dans `<body>`, le reste de la page `inert`) au-dessus de la barre
+   d'onglets — pas de groupe de routes dédié. Rien ne se dérive avant de connaître le **jour de l'appareil**
+   (`useDeviceToday`) : au réveillon, le serveur (UTC) n'a pas encore clos l'année quand Paris l'a fait.
 3. **Story au tap, jamais d'avance automatique** — le rythme appartient à l'antenne. Tiers gauche = retour, le
-   reste = suivant, flèches du clavier, Échap et ✕ ramènent au Bilan, boutons « Écran précédent / suivant »
+   reste = suivant, flèches du clavier (sans modificateur : Alt+← reste au navigateur), Échap et ✕ ramènent
+   d'où l'on vient (volet Bilan, ou Stats via `?depuis=stats`), boutons « Écran précédent / suivant »
    visibles au focus pour le clavier et les lecteurs d'écran. Les animations (barres qui poussent, entrée des
    écrans) sont coupées par le bloc `prefers-reduced-motion` global.
 4. **Seules les lectures datées ont une année** (§4.13). Les « déjà lu » sans date sont comptés à part et nommés
    (« Hors de l'année »), jamais glissés dans un mois. Une relecture compte deux fois, comme les Stats.
-5. **Arrivée dans l'année** (`profiles.created_at`) : « depuis ton arrivée en juillet » ; les lectures rétrodatées
-   d'avant l'arrivée comptent (leurs points sont dans les bilans de ces mois) et sont **hachurées** sur le graphe.
+5. **L'arrivée** (`profiles.created_at`, au mois du fuseau de l'appareil). Dans l'année : « dont 12 depuis ton
+   arrivée en juillet » ; les lectures rétrodatées d'avant l'arrivée comptent (leurs points sont dans les bilans
+   de ces mois) et sont **hachurées** sur le graphe. Arrivée **après** l'année (une année entièrement rétrodatée) :
+   « Avant ton arrivée dans l'app », les douze mois hachurés.
 6. **Pas de « PAL au 1ᵉʳ janvier »** : l'app ne la connaît pas. Le voyage part d'un **« au départ »** = l'étagère
    d'avant (sans date) + les mouvements datés d'avant l'année, et arrive à la taille fin décembre ; une entrée
    datée après l'année est ignorée. Entrées, sorties lues et cessions sont séparées (#142), le solde qui fond est
-   vert. Les lectures d'emprunt sont rappelées : des points, jamais une sortie de pile (§4.5).
+   vert. Les lectures d'emprunt sont rappelées : des points, jamais une sortie de pile (§4.5). Une **sortie sans
+   date** (« lecture passée », #256) d'un livre **entré dans l'année** n'est ni retirée du départ — il n'y était
+   pas — ni rangée dans les sorties : comptée à part et dite, elle est partie avant fin décembre (review #375 ;
+   entré avant l'année, il rejoint la ligne de base comme sur la courbe des Stats). Un livre de l'**étagère
+   d'avant** (possédé sans date) lu dans l'année n'a jamais compté dans la pile (règle partagée
+   `derivePileStatus`, §4.13) : la story le **dit** au lieu de le glisser dans les sorties. En story complète,
+   une pile qui n'a jamais rien porté (lecteur 100 % emprunts) masque son écran.
 7. **Score de l'année = la somme des douze bilans mensuels**, zéro règle nouvelle (test d'égalité). **Meilleur
    mois** : en lectures, à égalité le plus ancien (règle des Stats) ; au score, parmi les mois d'activité, à
    égalité le plus récent (règle de la carte de paliste).

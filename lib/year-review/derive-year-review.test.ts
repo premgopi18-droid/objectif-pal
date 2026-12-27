@@ -56,7 +56,7 @@ const facts = (books: YearReviewBookRecord[], overrides: Partial<YearReviewFacts
   objectivesByMonth: {},
   picks: [],
   readingEvents: [],
-  arrivedAt: null,
+  arrivalMonth: null,
   ...overrides,
 });
 
@@ -157,6 +157,14 @@ describe("deriveYearReview — le score de l'année", () => {
     expect(review.score.objectivesAchieved).toBe(1); // mai : 3 BD + le roman ; septembre : pas de roman
   });
 
+  it("un livre retiré ne pèse plus au score : ni son achat, ni sa lecture (parité avec le volet Bilan)", () => {
+    const kept = fullYearBooks();
+    const removed = book({ category: "roman", purchasedAt: ["2026-05-10"], readings: [{ finishedAt: "2026-06-20" }], deletedAt: "2026-07-01" });
+    const withRemoved = ready(deriveYearReview("2026", "2027-01", facts([...kept, removed])));
+    const without = ready(deriveYearReview("2026", "2027-01", facts(kept)));
+    expect(withRemoved.score).toEqual(without.score);
+  });
+
   it("un malus effacé par une lecture d'un mois suivant… ne l'est pas (règle du moteur, inchangée)", () => {
     const books = [...fullYearBooks(), book({ purchasedAt: ["2026-04-01"], readings: [{ finishedAt: "2026-06-01" }] })];
     const review = ready(deriveYearReview("2026", "2027-01", facts(books)));
@@ -166,13 +174,10 @@ describe("deriveYearReview — le score de l'année", () => {
 
 describe("deriveYearReview — les meilleurs mois (deux règles existantes, gardées)", () => {
   it("en lectures : à égalité, le plus ANCIEN", () => {
-    const books = [
-      ...fullYearBooks().slice(0, 4),
-      ...["2026-10-01", "2026-10-02", "2026-11-01", "2026-11-02", "2026-11-03", "2026-12-01"].map((finishedAt) => book({ readings: [{ finishedAt }] })),
-    ];
-    // mars 2, mai 3 (les 3 premiers de fullYearBooks… ici 2 en mars, 2 en mai), novembre 3
-    const review = ready(deriveYearReview("2026", "2027-01", facts(books)));
-    expect(review.bestMonthByFinished).toEqual({ month: "2026-11", finished: 3 });
+    // Mai et novembre à 3 lectures chacun, VRAIE égalité au maximum ; mars et décembre en dessous.
+    const dates = ["2026-03-01", "2026-05-01", "2026-05-02", "2026-05-03", "2026-11-01", "2026-11-02", "2026-11-03", "2026-12-01", "2026-12-02", "2026-03-02"];
+    const review = ready(deriveYearReview("2026", "2027-01", facts(dates.map((finishedAt) => book({ readings: [{ finishedAt }] })))));
+    expect(review.bestMonthByFinished).toEqual({ month: "2026-05", finished: 3 });
   });
 
   it("au score : à égalité, le plus RÉCENT, parmi les mois d'activité seulement", () => {
@@ -208,6 +213,33 @@ describe("deriveYearReview — le voyage de la pile", () => {
     const review = ready(deriveYearReview("2026", "2027-02", facts(books)));
     expect(review.pile).toMatchObject({ start: 2, entries: 3, exitsRead: 1, disposals: 1 });
     expect(review.pile.end).toBe(2 + 3 - 1 - 1);
+    // Le « possédé sans date, lu en avril » est DIT, pas glissé dans la pile.
+    expect(review.pile.shelfRead).toBe(1);
+  });
+
+  it("une sortie SANS date d'un livre entré dans l'année : ni retirée du départ, ni dans les sorties (review #375)", () => {
+    // Quatre achats d'avril marqués « lecture passée » sans date (#256), un achat de juin resté en pile.
+    const books = [
+      ...fullYearBooks(),
+      ...Array.from({ length: 4 }, () => book({ purchasedAt: ["2026-04-10"], readings: [{ finishedAt: null }] })),
+      book({ purchasedAt: ["2026-06-01"] }),
+    ];
+    const review = ready(deriveYearReview("2026", "2027-01", facts(books)));
+    expect(review.pile).toMatchObject({ start: 0, entries: 5, exitsRead: 0, disposals: 0, undatedExits: 4, end: 1 });
+    // Le solde dit la vérité : un livre de plus, pas cinq.
+    expect(review.pile.end - review.pile.start).toBe(1);
+  });
+
+  it("une sortie sans date d'un livre entré AVANT l'année rejoint la ligne de base (comme la courbe des Stats)", () => {
+    const books = [...fullYearBooks(), book({ purchasedAt: ["2025-06-01"], readings: [{ finishedAt: null }] })];
+    const review = ready(deriveYearReview("2026", "2027-01", facts(books)));
+    expect(review.pile).toMatchObject({ start: 0, entries: 0, undatedExits: 0, end: 0 });
+  });
+
+  it("un livre d'avant l'année lu dans l'année est une sortie lue", () => {
+    const books = [...fullYearBooks(), book({ purchasedAt: ["2025-06-01"], readings: [{ finishedAt: "2026-02-01" }] })];
+    const review = ready(deriveYearReview("2026", "2027-01", facts(books)));
+    expect(review.pile).toMatchObject({ start: 1, entries: 0, exitsRead: 1, end: 0 });
   });
 
   it("une lecture de livre jamais possédé est un emprunt : des points, pas de pile", () => {
@@ -296,7 +328,7 @@ describe("deriveYearReview — goûts, distinctions, série, éditeur, rythme", 
 
 describe("deriveYearReview — l'arrivée dans l'app", () => {
   it("arrivée dans l'année : le mois est connu, les mois d'avant sont marqués « daté après coup »", () => {
-    const review = ready(deriveYearReview("2026", "2027-01", facts(fullYearBooks(), { arrivedAt: "2026-07-13T09:00:00+00:00" })));
+    const review = ready(deriveYearReview("2026", "2027-01", facts(fullYearBooks(), { arrivalMonth: "2026-07" })));
     expect(review.arrivalMonth).toBe("2026-07");
     expect(review.months.find((month) => month.month === "2026-03")?.beforeArrival).toBe(true);
     expect(review.months.find((month) => month.month === "2026-09")?.beforeArrival).toBe(false);
@@ -304,9 +336,20 @@ describe("deriveYearReview — l'arrivée dans l'app", () => {
     expect(review.volume.finished).toBe(10);
   });
 
-  it("arrivée une autre année : rien à signaler", () => {
-    const review = ready(deriveYearReview("2026", "2027-01", facts(fullYearBooks(), { arrivedAt: "2025-03-01T09:00:00+00:00" })));
+  it("arrivée une année d'AVANT : rien à signaler", () => {
+    const review = ready(deriveYearReview("2026", "2027-01", facts(fullYearBooks(), { arrivalMonth: "2025-03" })));
     expect(review.arrivalMonth).toBeNull();
+    expect(review.arrivedAfterYear).toBe(false);
     expect(review.months.every((month) => !month.beforeArrival)).toBe(true);
+  });
+
+  it("arrivée une année d'APRÈS : l'app ne suivait pas encore, tous les mois sont « datés après coup »", () => {
+    const review = ready(deriveYearReview("2025", "2027-01", facts(fullYearBooks().map((record) => ({
+      ...record,
+      readings: record.readings.map((reading) => ({ ...reading, finishedAt: reading.finishedAt?.replace("2026-", "2025-") ?? null })),
+    })), { arrivalMonth: "2026-07" })));
+    expect(review.arrivalMonth).toBeNull();
+    expect(review.arrivedAfterYear).toBe(true);
+    expect(review.months.every((month) => month.beforeArrival)).toBe(true);
   });
 });

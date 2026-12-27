@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReviewYear, YearReviewAnnouncement } from "@/lib/year-review/availability";
 import { YEAR_REVIEW_COPY as COPY } from "@/lib/year-review/copy";
+import { yearReviewHref } from "@/lib/year-review/routes";
 
 /**
  * Les portes de la rétrospective (#370, specs §4.19) : la ligne d'annonce de
@@ -8,8 +9,6 @@ import { YEAR_REVIEW_COPY as COPY } from "@/lib/year-review/copy";
  * toujours (volet Stats). Purement présentatiels — QUAND les montrer se décide
  * dans `lib/year-review/availability.ts`.
  */
-
-export const yearReviewHref = (year: string) => `/bilan/annee/${year}`;
 
 const FOCUS_CLASSES = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan";
 
@@ -52,7 +51,7 @@ export function YearReviewYears({ years }: { years: ReviewYear[] }) {
       {years.map(({ year, finished }) => (
         <li key={year} className="shrink-0">
           <Link
-            href={yearReviewHref(year)}
+            href={yearReviewHref(year, "stats")}
             aria-label={COPY.entry.openLabel(year)}
             className={`flex items-center gap-3 rounded-card border border-line bg-card px-4 py-3 transition active:scale-[0.97] ${FOCUS_CLASSES}`}
           >

@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { PalCurve } from "@/components/stats/pal-curve";
 import { Card } from "@/components/ui/card";
 import { StatTile } from "@/components/ui/stat-tile";
+import { useDeviceToday } from "@/components/year-review/use-device-today";
 import { YearReviewYears } from "@/components/year-review/year-review-entry";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { formatMonthFrench, localCurrentMonth, localToday } from "@/lib/dates";
@@ -153,14 +154,19 @@ export function StatsView({ records, readingEvents, seriesSummary = null }: Stat
     [records, currentMonth, today, readingEvents],
   );
   const curvePoints = useMemo(() => fillMonthGaps(report.pal.cumulativeByMonth), [report]);
-  // « Mes années » (#370, §4.19) : une puce par année close avec des lectures datées.
+  // « Mes années » (#370, §4.19) : une puce par année close avec des lectures
+  // datées. Au jour de l'APPAREIL, attendu après l'hydratation (review #375) :
+  // au réveillon, le serveur (UTC) n'a pas encore clos l'année.
+  const deviceToday = useDeviceToday();
   const reviewYears = useMemo(
     () =>
-      listReviewYears(
-        records.flatMap((record) => (record.deletedAt === null ? finishedDatesOf(record.readings) : [])),
-        currentMonth,
-      ),
-    [records, currentMonth],
+      deviceToday === null
+        ? []
+        : listReviewYears(
+            records.flatMap((record) => (record.deletedAt === null ? finishedDatesOf(record.readings) : [])),
+            deviceToday.slice(0, 7),
+          ),
+    [records, deviceToday],
   );
 
   const { pal, volume, breakdown, ratings, rythme, series, tastes, monthly } = report;

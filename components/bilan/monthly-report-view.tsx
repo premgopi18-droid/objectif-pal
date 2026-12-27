@@ -9,10 +9,11 @@ import { ShareSheet } from "@/components/bilan/share-sheet";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Toast } from "@/components/ui/toast";
+import { useDeviceToday } from "@/components/year-review/use-device-today";
 import { YearReviewAnnouncementCard } from "@/components/year-review/year-review-entry";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { ALL_PICK_KINDS, type PickKind } from "@/lib/books/pick-kinds";
-import { addMonths, formatMonthFrench, localCurrentMonth, localToday } from "@/lib/dates";
+import { addMonths, formatMonthFrench, localCurrentMonth } from "@/lib/dates";
 import { applyObjectiveUpdate, findLatestObjectiveBefore } from "@/lib/goals/previous-objective";
 import { computeMonthlyReport } from "@/lib/scoring/monthly-report";
 import { formatPoints, reportToText, type PickLine } from "@/lib/scoring/report-text";
@@ -113,7 +114,9 @@ export function MonthlyReportView({
 }: MonthlyReportViewProps) {
   const currentMonth = localCurrentMonth();
   const [month, setMonth] = useState(currentMonth);
-  const today = localToday();
+  // Le jour de l'APPAREIL, attendu après l'hydratation (review #375) : au réveillon,
+  // le serveur (UTC) et l'appareil ne sont pas dans la même année.
+  const deviceToday = useDeviceToday();
   const [isShareSheetOpen, setIsShareSheetOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [copyFallbackText, setCopyFallbackText] = useState<string | null>(null);
@@ -194,8 +197,8 @@ export function MonthlyReportView({
   // 15 au 31 décembre, la bannière tout janvier — seulement s'il y a des
   // lectures datées à raconter (`readings` = les terminées, tous mois).
   const announcement = useMemo(
-    () => yearReviewAnnouncement(today, readings.map((reading) => reading.finishedAt)),
-    [today, readings],
+    () => (deviceToday === null ? null : yearReviewAnnouncement(deviceToday, readings.map((reading) => reading.finishedAt))),
+    [deviceToday, readings],
   );
 
   const unreadCount = report.unreadPurchaseCount;

@@ -2,108 +2,274 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { localCurrentMonth } from "@/lib/dates";
+import {
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
+import { localMonthOfTimestamp } from "@/lib/dates";
 import { YEAR_REVIEW_COPY as COPY } from "@/lib/year-review/copy";
-import { deriveYearReview, type YearReviewData, type YearReviewFacts } from "@/lib/year-review/derive-year-review";
+import {
+  deriveYearReview,
+  type YearReviewData,
+  type YearReviewFacts,
+} from "@/lib/year-review/derive-year-review";
+import { useDeviceToday } from "./use-device-today";
 import { buildYearReviewSlides, glowBackground } from "./year-review-slides";
 
 /**
  * La rétrospective plein écran (#370, specs §4.19). Le calcul se fait ICI,
- * côté client : « l'année est close » se juge au mois de l'APPAREIL (comme
- * les Stats), et la fonction pure ne coûte qu'une passe sur les livres.
+ * côté client : « l'année est close » se juge au jour de l'APPAREIL, qu'on
+ * attend avant de rien dériver (`useDeviceToday` — le serveur est en UTC, et
+ * l'heure d'ouverture est minuit pile au réveillon).
  *
- * Un calque fixé au-dessus de la barre d'onglets (z-40 > z-10 de la nav) :
- * la route reste sous `(app)`, la story la recouvre — pas de groupe de routes
- * dédié pour un seul écran.
+ * Une vraie modale : portée dans `<body>`, au-dessus de la barre d'onglets, le
+ * reste de la page rendu `inert` (le Tab ne s'échappe pas vers une nav cachée)
+ * — la route reste sous `(app)`, sans groupe de routes dédié pour un écran.
  */
-const BILAN_HREF = "/bilan";
 
 const LINK_CLASSES =
   "inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-3 text-[15px] font-bold transition active:scale-[0.97] " +
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan";
 
-const FOCUS_BUTTON_CLASSES = "rounded-lg bg-card2 px-3 py-2 text-sm font-bold text-ink focus-visible:outline-2 focus-visible:outline-cyan";
+const FOCUS_BUTTON_CLASSES =
+  "rounded-lg bg-card2 px-3 py-2 text-sm font-bold text-ink focus-visible:outline-2 focus-visible:outline-cyan";
 
-export function YearReviewStory({ year, facts, displayName }: { year: string; facts: YearReviewFacts; displayName: string }) {
-  const currentMonth = localCurrentMonth();
-  const review = useMemo(() => deriveYearReview(year, currentMonth, facts), [year, currentMonth, facts]);
+type YearReviewStoryProps = {
+  year: string;
+  /** Les faits, sans le mois d'arrivée — calculé ici, au fuseau de l'appareil. */
+  facts: Omit<YearReviewFacts, "arrivalMonth">;
+  /** `profiles.created_at`, horodatage ISO. */
+  arrivedAt: string | null;
+  displayName: string;
+  /** Là d'où l'on vient : le volet Bilan, ou les Stats (« Mes années »). */
+  returnHref: string;
+};
 
-  if (review.kind !== "ready") {
+export function YearReviewStory({
+  year,
+  facts,
+  arrivedAt,
+  displayName,
+  returnHref,
+}: YearReviewStoryProps) {
+  const today = useDeviceToday();
+  const review = useMemo(() => {
+    if (today === null) return null;
+    const arrivalMonth =
+      arrivedAt === null ? null : localMonthOfTimestamp(arrivedAt);
+    return deriveYearReview(year, today.slice(0, 7), {
+      ...facts,
+      arrivalMonth,
+    });
+  }, [today, year, facts, arrivedAt]);
+
+  // Avant de connaître le jour de l'appareil : la silhouette du chargement.
+  if (today === null || review === null) {
     return (
-      <div className="fixed inset-0 z-40 overflow-y-auto bg-bg0" style={{ backgroundImage: glowBackground(["violet", "cyan"]) }}>
-        <div className="mx-auto flex min-h-full max-w-md flex-col justify-center gap-4 px-6 py-12">
-          <p aria-hidden className="text-4xl">
-            {review.kind === "not-yet" ? "📼" : "🌱"}
-          </p>
-          <h1 className="text-3xl font-black text-ink">
-            {review.kind === "not-yet" ? COPY.rendezVous.notYetTitle(year) : COPY.rendezVous.emptyTitle(year)}
-          </h1>
-          <p className="text-[15px] leading-relaxed text-ink2">
-            {review.kind === "not-yet" ? COPY.rendezVous.notYet(year) : COPY.rendezVous.empty(year)}
-          </p>
-          <Link href={BILAN_HREF} className={`${LINK_CLASSES} mt-2 bg-grad text-bg0 shadow-grad`}>
-            {COPY.rendezVous.back}
-          </Link>
-        </div>
+      <div
+        role="status"
+        aria-label={COPY.loading}
+        className="fixed inset-0 z-40 grid place-items-center bg-bg0"
+      >
+        <div
+          aria-hidden
+          className="h-1 w-24 animate-pulse rounded-full bg-grad"
+        />
       </div>
     );
   }
 
-  return <StoryPlayer data={review} displayName={displayName} />;
+  if (review.kind !== "ready") {
+    return (
+      <ModalShell
+        label={COPY.storyLabel(year)}
+        glow={glowBackground(["violet", "cyan"])}
+        returnHref={returnHref}
+      >
+        <div className="mx-auto flex min-h-full max-w-md flex-col justify-center gap-4 overflow-y-auto px-6 py-12">
+          <p aria-hidden className="text-4xl">
+            {review.kind === "not-yet" ? "📼" : "🌱"}
+          </p>
+          <h1 className="text-3xl font-black text-ink">
+            {review.kind === "not-yet"
+              ? COPY.rendezVous.notYetTitle(year)
+              : COPY.rendezVous.emptyTitle(year)}
+          </h1>
+          <p className="text-[15px] leading-relaxed text-ink2">
+            {review.kind === "not-yet"
+              ? COPY.rendezVous.notYet(year)
+              : COPY.rendezVous.empty(year)}
+          </p>
+          <Link
+            href={returnHref}
+            replace
+            className={`${LINK_CLASSES} mt-2 bg-grad text-bg0 shadow-grad`}
+          >
+            {COPY.rendezVous.back}
+          </Link>
+        </div>
+      </ModalShell>
+    );
+  }
+
+  // « Tes débuts » ne promet la suite que pour la DERNIÈRE année close.
+  const isLatestClosedYear = Number(year) === Number(today.slice(0, 4)) - 1;
+  return (
+    <StoryPlayer
+      data={review}
+      displayName={displayName}
+      returnHref={returnHref}
+      isLatestClosedYear={isLatestClosedYear}
+    />
+  );
 }
 
-function StoryPlayer({ data, displayName }: { data: YearReviewData; displayName: string }) {
+/**
+ * Le calque modal commun (story et carte « rendez-vous ») : portail dans
+ * `<body>`, tout le reste `inert` le temps de l'ouverture, Échap ramène d'où
+ * l'on vient. `dialogRef` (facultatif) laisse l'appelant y rendre le focus.
+ */
+function ModalShell({
+  label,
+  glow,
+  returnHref,
+  onKeyDown,
+  dialogRef: providedRef,
+  children,
+}: {
+  label: string;
+  glow: string;
+  returnHref: string;
+  onKeyDown?: (event: KeyboardEvent) => void;
+  dialogRef?: RefObject<HTMLDivElement | null>;
+  children: ReactNode;
+}) {
   const router = useRouter();
-  const slides = useMemo(() => buildYearReviewSlides(data), [data]);
+  const ownRef = useRef<HTMLDivElement>(null);
+  const dialogRef = providedRef ?? ownRef;
+
+  // Le reste du document sort de l'arbre d'accessibilité et du focus.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog === null) return;
+    dialog.focus();
+    const siblings = Array.from(document.body.children).filter(
+      (element): element is HTMLElement =>
+        element instanceof HTMLElement &&
+        !element.contains(dialog) &&
+        !element.inert,
+    );
+    for (const element of siblings) element.inert = true;
+    return () => {
+      for (const element of siblings) element.inert = false;
+    };
+  }, [dialogRef]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      // Les raccourcis du navigateur (Alt+← = retour…) ne sont pas à nous.
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+        return;
+      if (event.key === "Escape") {
+        router.replace(returnHref);
+        return;
+      }
+      onKeyDown?.(event);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onKeyDown, returnHref, router]);
+
+  return createPortal(
+    <div
+      ref={dialogRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+      className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-bg0 outline-none"
+      style={{ backgroundImage: glow }}
+    >
+      {children}
+    </div>,
+    document.body,
+  );
+}
+
+function StoryPlayer({
+  data,
+  displayName,
+  returnHref,
+  isLatestClosedYear,
+}: {
+  data: YearReviewData;
+  displayName: string;
+  returnHref: string;
+  isLatestClosedYear: boolean;
+}) {
+  const slides = useMemo(
+    () => buildYearReviewSlides(data, { isLatestClosedYear }),
+    [data, isLatestClosedYear],
+  );
   const [index, setIndex] = useState(0);
-  const regionRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const isFirst = index === 0;
   const isLast = index === slides.length - 1;
   const slide = slides[index];
 
   const go = useCallback(
-    (offset: number) => setIndex((current) => Math.max(0, Math.min(slides.length - 1, current + offset))),
+    (offset: number) =>
+      setIndex((current) =>
+        Math.max(0, Math.min(slides.length - 1, current + offset)),
+      ),
     [slides.length],
   );
 
-  // Un tap sur le contenu : le tiers gauche recule, le reste avance — sauf sur
-  // un lien ou un bouton, qui garde son geste à lui.
-  const onTap = (event: MouseEvent<HTMLDivElement>) => {
-    if (event.target instanceof Element && event.target.closest("a, button")) return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    go(event.clientX - bounds.left < bounds.width / 3 ? -1 : 1);
-  };
-
-  // Le clavier, sur toute la fenêtre : la story est modale. Le focus part sur
-  // le calque à l'ouverture pour que les flèches marchent sans clic préalable.
-  useEffect(() => {
-    regionRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent) => {
       if (event.key === "ArrowRight") {
         event.preventDefault();
         go(1);
       } else if (event.key === "ArrowLeft") {
         event.preventDefault();
         go(-1);
-      } else if (event.key === "Escape") {
-        router.push(BILAN_HREF);
       }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [go, router]);
+    },
+    [go],
+  );
+
+  // Un bouton qui disparaît (« Revoir depuis le début ») laisserait le focus
+  // sur `<body>` : à chaque écran, le focus revient au calque s'il l'a quitté.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.contains(document.activeElement)) dialog.focus();
+  }, [index]);
+
+  // Un tap sur le contenu : le tiers gauche recule, le reste avance — sauf sur
+  // un lien ou un bouton, qui garde son geste à lui.
+  const onTap = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.target instanceof Element && event.target.closest("a, button"))
+      return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    go(event.clientX - bounds.left < bounds.width / 3 ? -1 : 1);
+  };
 
   return (
-    <div
-      ref={regionRef}
-      tabIndex={-1}
-      role="region"
-      aria-roledescription="story"
-      aria-label={COPY.storyLabel(data.year)}
-      className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-bg0 outline-none"
-      style={{ backgroundImage: glowBackground(slide.glow) }}
+    <ModalShell
+      label={COPY.storyLabel(data.year)}
+      glow={glowBackground(slide.glow)}
+      returnHref={returnHref}
+      onKeyDown={handleKeyDown}
+      dialogRef={dialogRef}
     >
-      <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col pt-[max(env(safe-area-inset-top),0.75rem)]">
+      <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col overflow-hidden pt-[max(env(safe-area-inset-top),0.75rem)]">
         {/* La progression : un trait par écran. */}
         <div aria-hidden className="flex gap-1 px-4">
           {slides.map((candidate, position) => (
@@ -115,18 +281,27 @@ function StoryPlayer({ data, displayName }: { data: YearReviewData; displayName:
         </div>
 
         <header className="relative z-20 flex items-center gap-3 px-4 pt-3">
-          <span aria-hidden className="grid size-9 place-items-center rounded-full bg-grad text-sm font-black text-bg0">
-            {displayName.charAt(0).toUpperCase()}
+          <span
+            aria-hidden
+            className="grid size-9 place-items-center rounded-full bg-grad text-sm font-black text-bg0"
+          >
+            {/* `Array.from` découpe en caractères : un emoji en tête de pseudo reste entier. */}
+            {(Array.from(displayName)[0] ?? "").toUpperCase()}
           </span>
           <span className="min-w-0 flex-1 leading-tight">
-            <span className="block truncate text-sm font-bold text-ink">{displayName}</span>
+            <span className="block truncate text-sm font-bold text-ink">
+              {displayName}
+            </span>
             <span className="block text-xs text-ink3">
               {COPY.formatTitle[data.format]} {data.year}
             </span>
           </span>
-          <span className="text-xs font-bold tabular-nums text-ink3">{COPY.progress(index, slides.length)}</span>
+          <span className="text-xs font-bold tabular-nums text-ink3">
+            {COPY.progress(index, slides.length)}
+          </span>
           <Link
-            href={BILAN_HREF}
+            href={returnHref}
+            replace
             aria-label={COPY.close}
             className="grid size-11 place-items-center rounded-full text-xl text-ink2 transition hover:text-ink focus-visible:outline-2 focus-visible:outline-cyan"
           >
@@ -134,29 +309,55 @@ function StoryPlayer({ data, displayName }: { data: YearReviewData; displayName:
           </Link>
         </header>
 
-        {/* Le clavier et les lecteurs d'écran ont leurs vrais boutons (visibles au focus). */}
+        {/* Le clavier et les lecteurs d'écran ont leurs vrais boutons, visibles
+                au focus. `aria-disabled` plutôt que `disabled` : un bouton désactivé
+                perdrait le focus au dernier écran. */}
         <div className="relative z-20 flex justify-between px-4">
-          <button type="button" onClick={() => go(-1)} disabled={index === 0} className={`sr-only focus:not-sr-only ${FOCUS_BUTTON_CLASSES}`}>
+          <button
+            type="button"
+            onClick={() => go(-1)}
+            aria-disabled={isFirst}
+            className={`sr-only focus:not-sr-only aria-disabled:opacity-40 ${FOCUS_BUTTON_CLASSES}`}
+          >
             {COPY.previous}
           </button>
-          <button type="button" onClick={() => go(1)} disabled={isLast} className={`sr-only focus:not-sr-only ${FOCUS_BUTTON_CLASSES}`}>
+          <button
+            type="button"
+            onClick={() => go(1)}
+            aria-disabled={isLast}
+            className={`sr-only focus:not-sr-only aria-disabled:opacity-40 ${FOCUS_BUTTON_CLASSES}`}
+          >
             {COPY.next}
           </button>
         </div>
 
-        {/* La zone de tap EST le contenu (il défile si l'écran est petit) : le
-            tiers gauche recule, le reste avance ; ses propres liens et boutons
-            gardent leur tap. `key` rejoue l'entrée à chaque écran ; `my-auto`
-            centre sans rogner le haut d'un contenu qui déborde. */}
-        <div aria-live="polite" onClick={onTap} className="relative z-10 flex flex-1 cursor-pointer flex-col overflow-y-auto px-6 pb-8 pt-4">
-          <div key={slide.key} className="my-auto animate-[slide-in_350ms_ease-out]">
+        {/* La zone de tap EST le contenu (il défile si l'écran est petit). `key`
+                rejoue l'entrée à chaque écran ; `my-auto` centre sans rogner le haut
+                d'un contenu qui déborde. */}
+        <div
+          aria-live="polite"
+          onClick={onTap}
+          className="relative z-10 flex flex-1 cursor-pointer flex-col overflow-y-auto px-6 pb-8 pt-4"
+        >
+          <div
+            key={slide.key}
+            className="my-auto animate-[slide-in_350ms_ease-out]"
+          >
             {slide.content}
             {isLast && (
               <div className="mt-7 flex flex-col gap-2.5">
-                <button type="button" onClick={() => setIndex(0)} className={`${LINK_CLASSES} border border-line bg-card2 text-ink`}>
+                <button
+                  type="button"
+                  onClick={() => setIndex(0)}
+                  className={`${LINK_CLASSES} border border-line bg-card2 text-ink`}
+                >
                   {COPY.recap.restart}
                 </button>
-                <Link href={BILAN_HREF} className={`${LINK_CLASSES} bg-grad text-bg0 shadow-grad`}>
+                <Link
+                  href={returnHref}
+                  replace
+                  className={`${LINK_CLASSES} bg-grad text-bg0 shadow-grad`}
+                >
                   {COPY.recap.back}
                 </Link>
               </div>
@@ -164,13 +365,16 @@ function StoryPlayer({ data, displayName }: { data: YearReviewData; displayName:
           </div>
         </div>
 
-        {index === 0 && (
-          <div aria-hidden className="pointer-events-none flex justify-between px-6 pb-[max(env(safe-area-inset-bottom),1rem)] text-xs font-bold text-ink3">
+        {isFirst && (
+          <div
+            aria-hidden
+            className="pointer-events-none flex justify-between px-6 pb-[max(env(safe-area-inset-bottom),1rem)] text-xs font-bold text-ink3"
+          >
             <span>{COPY.tapBack}</span>
             <span>{COPY.tapNext}</span>
           </div>
         )}
       </div>
-    </div>
+    </ModalShell>
   );
 }

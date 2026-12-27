@@ -118,10 +118,16 @@ function topCategoryByPoints(points: Record<BookCategory, number>): BookCategory
 
 const pileTone = (balance: number) => (balance < 0 ? "text-green" : balance > 0 ? "text-red" : "text-ink");
 
-export function buildYearReviewSlides(data: YearReviewData): YearReviewSlide[] {
+export function buildYearReviewSlides(
+  data: YearReviewData,
+  /** `isLatestClosedYear` : « Tes débuts » ne promet la suite que pour la dernière année close. */
+  { isLatestClosedYear }: { isLatestClosedYear: boolean },
+): YearReviewSlide[] {
   const { year, volume, categories, score, pile } = data;
   const isFull = data.format === "full";
   const balance = pile.end - pile.start;
+  // Les lectures d'après l'arrivée — le total compte aussi les rétrodatées.
+  const finishedSinceArrival = data.months.reduce((sum, point) => (point.beforeArrival ? sum : sum + point.finished), 0);
   const slides: YearReviewSlide[] = [];
 
   // 0 · La couverture.
@@ -140,7 +146,7 @@ export function buildYearReviewSlides(data: YearReviewData): YearReviewSlide[] {
           <Soft>{isFull ? COPY.cover.leadFull : COPY.cover.leadDebut(data.activeMonthCount)}</Soft>
         </Lead>
         <div className="mt-5 flex flex-wrap gap-2">
-          <Pill accent>{COPY.cover.since(data.arrivalMonth)}</Pill>
+          <Pill accent>{COPY.cover.since(data.arrivalMonth, data.arrivedAfterYear)}</Pill>
           <Pill>{COPY.cover.activeMonths(data.activeMonthCount)}</Pill>
         </div>
         <p className="mt-8 text-sm text-ink3">{COPY.tapHint}</p>
@@ -161,7 +167,9 @@ export function buildYearReviewSlides(data: YearReviewData): YearReviewSlide[] {
         </Big>
         <Lead>
           {COPY.volume.unit(volume.finished)}{" "}
-          {data.arrivalMonth !== null && <Soft>{COPY.volume.sinceArrival(data.arrivalMonth)}</Soft>}
+          {data.arrivalMonth !== null && finishedSinceArrival < volume.finished && (
+            <Soft>{COPY.volume.sinceArrival(finishedSinceArrival, data.arrivalMonth)}</Soft>
+          )}
         </Lead>
         {volume.pages > 0 && (
           <Lead>
@@ -190,8 +198,11 @@ export function buildYearReviewSlides(data: YearReviewData): YearReviewSlide[] {
     const top = categories.top;
     const maxCount = top.count;
     const byPoints = topCategoryByPoints(categories.points);
+    // Le même départage que la reine (le compte, puis les points) : à égalité,
+    // la reine est en tête de liste, pas après sa rivale.
     const ranked = ALL_CATEGORIES.filter((category) => categories.counts[category] > 0).sort(
-      (left, right) => categories.counts[right] - categories.counts[left],
+      (left, right) =>
+        categories.counts[right] - categories.counts[left] || categories.points[right] - categories.points[left],
     );
     slides.push({
       key: "category",
@@ -246,19 +257,23 @@ export function buildYearReviewSlides(data: YearReviewData): YearReviewSlide[] {
               const isBest = point.month === best.month;
               const retro = point.beforeArrival && point.finished > 0;
               return (
-                <li key={point.month} className="flex h-full flex-col items-center justify-end gap-1">
+                <li key={point.month} className="flex h-full flex-col items-center gap-1">
                   <span className="sr-only">{COPY.months.monthBar(point.month, point.finished)}</span>
-                  <span aria-hidden className={`text-[11px] font-black tabular-nums ${isBest ? "text-cyan" : "text-ink2"}`}>
+                  <span aria-hidden className={`h-4 text-[11px] font-black leading-4 tabular-nums ${isBest ? "text-cyan" : "text-ink2"}`}>
                     {point.finished > 0 ? formatNumber(point.finished) : ""}
                   </span>
-                  <span
-                    aria-hidden
-                    className={`w-full origin-bottom animate-[bar-grow-y_700ms_ease-out] rounded-t ${
-                      isBest ? "bg-cyan" : retro ? "border border-amber bg-[repeating-linear-gradient(135deg,var(--amber)_0_2px,transparent_2px_4px)]" : "bg-violet"
-                    }`}
-                    style={{ height: `${(point.finished / maxFinished) * 100}%` }}
-                  />
-                  <span aria-hidden className="text-[11px] font-bold text-ink3">
+                  {/* La barre vit dans SON conteneur : le % de hauteur se calcule sur
+                      l'espace des barres seul, labels exclus — sinon le record
+                      rétrécit et les mois forts s'écrasent à sa hauteur. */}
+                  <span aria-hidden className="relative w-full flex-1">
+                    <span
+                      className={`absolute inset-x-0 bottom-0 origin-bottom animate-[bar-grow-y_700ms_ease-out] rounded-t ${
+                        isBest ? "bg-cyan" : retro ? "border border-amber bg-[repeating-linear-gradient(135deg,var(--amber)_0_2px,transparent_2px_4px)]" : "bg-violet"
+                      }`}
+                      style={{ height: `${(point.finished / maxFinished) * 100}%` }}
+                    />
+                  </span>
+                  <span aria-hidden className="h-4 text-[11px] font-bold leading-4 text-ink3">
                     {MONTH_INITIALS[index]}
                   </span>
                 </li>
@@ -277,16 +292,20 @@ export function buildYearReviewSlides(data: YearReviewData): YearReviewSlide[] {
               </span>
             )}
           </div>
-          {hasRetro && data.arrivalMonth !== null && (
-            <Honest title={COPY.months.retroTitle(data.arrivalMonth)}>{COPY.months.retro}</Honest>
+          {hasRetro && (
+            <Honest title={COPY.months.retroTitle(data.arrivalMonth, year)}>{COPY.months.retro(data.arrivedAfterYear)}</Honest>
           )}
         </>
       ),
     });
   }
 
-  // 4 · Le voyage de la pile — jamais une « PAL au 1ᵉʳ janvier ».
-  slides.push({
+  // 4 · Le voyage de la pile — jamais une « PAL au 1ᵉʳ janvier ». En story
+  // complète, une pile qui n'a jamais rien porté (lecteur 100 % emprunts) ne
+  // raconte rien et se masque ; « Tes débuts » le garde, il est de ses 5 écrans.
+  const pileIsEmpty =
+    pile.start === 0 && pile.entries === 0 && pile.exitsRead === 0 && pile.disposals === 0 && pile.undatedExits === 0;
+  if (!isFull || !pileIsEmpty) slides.push({
     key: "pile",
     glow: [balance <= 0 ? "green" : "red", "violet"],
     content: (
@@ -321,6 +340,8 @@ export function buildYearReviewSlides(data: YearReviewData): YearReviewSlide[] {
           {COPY.pile.honest(year)}
           {pile.borrowedRead > 0 && <> {COPY.pile.borrowed(pile.borrowedRead)}</>}
         </Honest>
+        {pile.undatedExits > 0 && <Para>{COPY.pile.undatedExits(pile.undatedExits)}</Para>}
+        {pile.shelfRead > 0 && <Para>{COPY.pile.shelfRead(pile.shelfRead)}</Para>}
       </>
     ),
   });
@@ -519,7 +540,7 @@ export function buildYearReviewSlides(data: YearReviewData): YearReviewSlide[] {
             </div>
           ))}
         </dl>
-        {!isFull && <Para>{COPY.recap.debutNext(year)}</Para>}
+        {!isFull && isLatestClosedYear && <Para>{COPY.recap.debutNext(year)}</Para>}
       </>
     ),
   });
