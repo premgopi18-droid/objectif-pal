@@ -1,7 +1,8 @@
 # Objectif PAL — Specs produit
 
 > **Source de vérité du produit.** Toute décision prise en conversation atterrit ici.
-> Dernière révision : 13/07/2026 — document réécrit à plat après arbitrage des sources de métadonnées.
+> Dernière révision : 27/12/2026 — §4.11 reprise des cibles de l'objectif (#363) ; 17/09/2026 — §4.18
+> internationalisation (décisions et lot d'hygiène).
 
 ---
 
@@ -16,7 +17,7 @@ PWA mobile-first adossée à l'émission **Objectif PAL** (Prem & Léna), dont l
 Le geste central : je commence un livre → je scanne son code-barres → il entre dans mes lectures, classé dans la
 bonne catégorie. À la fin du mois, l'app me sort le bilan que je lis à l'antenne.
 
-- Langue UI : **français**. Langue du code : **anglais**.
+- Langue UI : **français**. Langue du code : **anglais**. Internationalisation : décisions en **§4.18** (locale dans le profil, URL gelées, `next-intl`).
 - **Solo au lancement**, mais **modèle de données multi-utilisateur dès le départ** (`user_id` partout, RLS
   activée) : brancher la comparaison Prem vs Léna plus tard ne doit demander aucune migration douloureuse.
   Horizon connu : **4-5 utilisateurs**.
@@ -1245,6 +1246,61 @@ faits, historique, RPC de fusion/renommage, dérivation pure `lib/series/`) ; **
 fiche, trois gestes) ; **C** (#293) les retombées (Stats, roulette).
 
 ---
+
+### 4.18 Internationalisation — préparer le terrain (décisions du 17/09/2026)
+
+> Épic GitHub : **#328**. Rien n'est traduit à ce jour : cette section fixe les **décisions structurantes**
+> pour que la bascule vers une deuxième langue reste possible sans rien casser, et le **lot d'hygiène** qui
+> garde la porte ouverte pendant qu'on continue à construire en français.
+
+**Le terrain, mesuré le 17/09/2026.** Le français vit dans ~90 fichiers JSX (~800-1 000 chaînes), ~124 chaînes
+dans `lib/` (13 Server Actions, texte copiable du bilan, copy des séries), ~62 `raise exception 'UX: …'` en SQL,
+1 module de dates (`lib/dates.ts`, sans `Intl`), 5 sites `"fr-FR"`, 23 `localeCompare` (dont 7 avec `"fr"`
+explicite, le reste sans locale). **Ce qui est déjà neutre** : les enums SQL, le jsonb de `monthly_reports`,
+l'export CSV (colonnes anglaises), la recherche du journal (`unaccent` + `lower`, aucun dictionnaire `french`),
+le callback d'auth (des codes, pas des phrases), et les composants `components/ui/`. **Ce qui est le plus
+coûteux** : les cartes de partage (§4.15) — les libellés du tableau sont **cuits dans les 10 fonds WebP**, le
+moteur ne dessine que le pseudo, le mois, le score et l'initiale ; polices auto-hébergées **latin seulement**.
+
+**Décisions (toutes tranchées).**
+
+1. **La locale vit dans le profil, pas dans l'URL.** Pas de segment `/[lang]/` : l'app est une PWA derrière une
+   auth, sans robots ni sitemap — le routage i18n de Next n'apporte rien et coûterait proxy, matcher, chemins
+   publics, nav et tests. Colonne `profiles.locale` (à créer au moment du chantier) + cookie pour le premier
+   rendu serveur.
+2. **Les URL et clés de query en français sont gelées** : `/bibliotheque`, `/bilan`, `/finition`, `/profil/…`,
+   `etat=`, `serie=`, `mois=`, tri `ajout` / `activite` sont des **identifiants opaques**, comme des slugs. On ne
+   les traduira jamais.
+3. **Réglage explicite** dans `/profil/reglages`, avec la langue du navigateur comme valeur par défaut au premier
+   login. Un lecteur francophone sur un téléphone en anglais doit pouvoir rester en français.
+4. **Bibliothèque : `next-intl`, en mode sans routage.** Messages ICU (pluriels, genre), `getTranslations` dans
+   les Server Actions pour traduire les erreurs côté serveur, messages découpés par page.
+5. **Restent en français quelle que soit la langue de l'UI, au premier lot** : les cartes de partage (§4.15), le
+   texte copiable « pour l'antenne » (§4.7, lu par Léna), et la chaîne d'identification (BnF est un dépôt légal
+   français : le taux de reconnaissance ne suit pas la langue de l'UI — à dire honnêtement, pas à vendre).
+6. **Les refus SQL lèvent une clé, pas une phrase.** Le préfixe `UX: ` reste, suivi d'une **clé stable**
+   (`UX: series_name_invalid`) ; `userFacingSqlError` (`lib/supabase/user-facing-sql-error.ts`, point d'entrée
+   unique) la traduit via un catalogue TypeScript. Une valeur inconnue du catalogue s'affiche telle quelle :
+   les ~62 phrases existantes continuent de marcher et migrent au fil de l'eau. Obligatoire pour toute
+   **nouvelle** RPC.
+
+**Le lot d'hygiène (lot 0, à faire maintenant).** Un module `lib/locale.ts` qui porte la locale de l'app et
+centralise **collation** (`compareText`), **casse** (`toUpperCase` / `toLowerCase` localisés), **nombres** et
+**pluriel** (`Intl.PluralRules`) ; `lang` du layout, de la page d'erreur globale et du manifest lus depuis la
+même constante ; `lib/dates.ts` renommé sans « French » dans les noms et alimenté par `Intl.DateTimeFormat`
+(comportement identique, les tests font foi). Il corrige au passage une **incohérence réelle** : les stats
+trient titres, séries et éditeurs **sans locale** alors que le segment Séries trie **avec `"fr"`** — le même
+parc ne s'ordonne pas pareil selon l'écran.
+
+**Règles de code, dès maintenant** (reportées dans CLAUDE.md) : aucune logique linguistique dans le code
+(pas de `n > 1 ? "s" : ""`, pas de `pt`/`pts` à la main, pas de virgule décimale posée en dur) — on passe par
+`lib/locale.ts` (créé par le lot 0 #329, pas encore livré au 27/12/2026) ; les libellés d'un domaine dans son fichier de copy (modèle : `lib/series/copy.ts`,
+`lib/books/categories.ts`, `lib/books/pick-kinds.ts`) ; pour les nouveaux thèmes de cartes, **le moteur dessine
+les libellés**, rien de nouveau ne se cuit dans un fond.
+
+**Ce qui n'est PAS décidé** (et n'a pas à l'être aujourd'hui) : la deuxième langue elle-même, la date du
+chantier, et le sort des cartes (refaire 10 fonds par langue, ou refondre les thèmes pour que le moteur dessine
+tout).
 
 ## 5. Le scan — architecture
 
