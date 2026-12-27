@@ -7,7 +7,7 @@ import { MonthReportCard } from "@/components/circle/month-report-card";
 import { Card } from "@/components/ui/card";
 import { circleMonths, rankParticipants, yearTotal, type RankedEntry } from "@/lib/circle/ranking";
 import type { CircleParticipant } from "@/lib/circle/report-queries";
-import { isRevealedToCircle } from "@/lib/circle/reveal";
+import { isRevealedToCircle, isYearFullyRevealed } from "@/lib/circle/reveal";
 import { formatMonthFrench } from "@/lib/dates";
 import type { Month } from "@/lib/scoring/types";
 import { formatPointsLabel } from "@/lib/scoring/report-text";
@@ -76,21 +76,25 @@ export function CircleReportsView({ participants, cumulativeYears, currentMonth,
 
   const yearRankings = useMemo(
     () =>
-      cumulativeYears.map((year) => ({
-        year,
-        ranking: rankParticipants(
-          participants.map((participant) => ({
-            participantId: participant.id,
-            score: yearTotal(
-              Object.values(participant.reportsByMonth).map(({ report }) => ({
-                month: report.month,
-                total: report.total,
-              })),
-              year,
-            ),
-          })),
-        ),
-      })),
+      cumulativeYears
+        .map((year) => ({
+          year,
+          ranking: rankParticipants(
+            participants.map((participant) => ({
+              participantId: participant.id,
+              score: yearTotal(
+                Object.values(participant.reportsByMonth).map(({ report }) => ({
+                  month: report.month,
+                  total: report.total,
+                })),
+                year,
+              ),
+            })),
+          ),
+        }))
+        // La première section reste toujours (comportement d'avant #366) ; une section
+        // d'appoint où personne n'a joué l'année ne serait que des « — » (review #367).
+        .filter(({ ranking }, index) => index === 0 || ranking.some((entry) => entry.score !== null)),
     [participants, cumulativeYears],
   );
 
@@ -217,11 +221,11 @@ export function CircleReportsView({ participants, cumulativeYears, currentMonth,
         </div>
         <p className="text-xs text-ink3">
           « 🔒 à révéler » : le bilan existe, son propriétaire ne l&apos;a pas encore révélé (bascule automatique
-          au 1ᵉʳ du mois suivant). « — » : pas de bilan ce mois-là. Les deux restent hors classement.
+          le 1ᵉʳ du mois qui suit sa clôture). « — » : pas de bilan ce mois-là. Les deux restent hors classement.
         </p>
       </section>
 
-      {yearRankings.map(({ year, ranking }, index) => (
+      {yearRankings.map(({ year, ranking }) => (
         <section key={year} className="flex flex-col gap-3">
           <h2 className={SECTION_LABEL}>Cumul {year}</h2>
           <Card className="flex flex-col gap-2 p-3">
@@ -243,10 +247,11 @@ export function CircleReportsView({ participants, cumulativeYears, currentMonth,
               );
             })}
           </Card>
-          {/* La seconde section n'existe qu'en février : l'année écoulée, dont décembre
-              vient de s'auto-révéler chez tout le cercle (#243) — elle est définitive. */}
-          {index > 0 && (
-            <p className="text-xs text-ink3">{year} est définitive : tous ses mois sont révélés au cercle.</p>
+          {/* L'année dont décembre s'est auto-révélé chez tout le cercle (#243) : complète
+              — pas figée, une édition rétroactive peut encore la recalculer. La condition
+              vient de la règle de reveal elle-même, pas de la position de la section. */}
+          {isYearFullyRevealed(year, currentMonth) && (
+            <p className="text-xs text-ink3">{year} est complète : tous ses mois sont révélés au cercle.</p>
           )}
         </section>
       ))}

@@ -20,8 +20,10 @@ export default async function CircleReportsPage() {
     return <PageLoadError title="Bilans du cercle" message="Session introuvable — reconnecte-toi." />;
   }
 
-  const view = await getCircleReportsView(supabase, userId);
+  // Le mois courant AVANT la requête (review #367) : l'heure JS reste ≤ l'heure SQL
+  // du reveal, donc « février côté page » implique « février côté serveur ».
   const currentMonth = new Date().toISOString().slice(0, 7);
+  const view = await getCircleReportsView(supabase, userId);
   // Les années de cumul = celles des deux derniers mois clos (#366) : l'année écoulée
   // en janvier, l'année nouvelle ET l'année écoulée (complète) en février.
   const cumulativeYears = cumulativeYearsOf(currentMonth);

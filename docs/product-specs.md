@@ -878,7 +878,7 @@ bonus, pas de podium officiel, **un ordre d'affichage** dérivé des agrégats d
   #367) : décembre s'auto-révèle le 1ᵉʳ février (§ reveal), donc en janvier le décembre d'un ami qui ne
   révèle pas à la main est encore 🔒 et son cumul de l'année écoulée court sur onze mois. En **février**,
   le cercle montre les deux : **Cumul de l'année nouvelle** (dès janvier clos) **et Cumul de l'année
-  écoulée**, désormais complet pour tout le monde (« définitive »). De mars à décembre, l'année courante
+  écoulée**, désormais complet pour tout le monde (« complète » — tous ses mois révélés, pas figés : une édition rétroactive la recalcule encore ; condition dérivée de la règle de reveal, `isYearFullyRevealed`). De mars à décembre, l'année courante
   seule. La carte de paliste, plus compacte, suit le dernier mois clos : l'année nouvelle dès février.
 - **L'ami sans ligne un mois donné s'affiche « — », hors classement** : pas de ligne = pas de bilan à
   raconter. Le zéro reste réservé à un mois **joué** (une ligne existe : achats sans lecture, objectif
@@ -900,7 +900,7 @@ Le Profil d'aujourd'hui est une page de réglages. Il se refond en **espace pers
   le reveal : une distinction du mois courant n'y compte pas encore). Décisions du lot C (15/08/2026) :
   à **égalité** de meilleur mois, le plus **récent** l'emporte (la forme du moment bat le souvenir) ;
   l'année du cumul est celle du dernier mois clos (#366) — en janvier, l'année écoulée ; un total à
-  **zéro** ne reste possible que pour un compte sans aucun mois clos dans cette année. La carte est aussi
+  **zéro** ne reste possible que pour un compte sans mois clos visible dans cette année — aucun, ou (vu par un ami) seulement des mois encore 🔒. La carte est aussi
   un aperçu honnête de *ce que tes amis voient de toi* — le **même composant** rend la mienne et celle
   d'une fiche ami, la garantie est structurelle — **à un mois près** : mon dernier mois clos y compte dès
   sa clôture, chez mes amis seulement à son reveal (#243). La vue exacte, c'est le spectateur (#252).
