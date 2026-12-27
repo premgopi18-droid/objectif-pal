@@ -41,6 +41,11 @@ export async function fetchAllRows<T>(
   fetchPage: (from: number, to: number) => Promise<T[]>,
   { maxRows = Number.POSITIVE_INFINITY }: FetchAllRowsOptions = {},
 ): Promise<T[]> {
+  // Un plafond invalide (NaN, négatif, fractionnaire) est un bug d'appelant :
+  // le laisser passer rendrait une liste vide ou une boucle de pages vides.
+  if (maxRows !== Number.POSITIVE_INFINITY && !(Number.isInteger(maxRows) && maxRows >= 0)) {
+    throw new Error(`fetchAllRows : maxRows invalide (${maxRows})`);
+  }
   const rows: T[] = [];
   for (let pageIndex = 0; pageIndex < MAX_PAGES; pageIndex++) {
     const from = rows.length;
@@ -86,4 +91,29 @@ export async function fetchAllRowsOrError<T>(
     if (error instanceof PageFetchError) return { data: null, error: { message: error.message } };
     throw error;
   }
+}
+
+/**
+ * La pagination PAR CLÉ (review 2 de #379), pour les lectures où une ligne
+ * manquée coûte cher — la purge, qui supprimerait une couverture vivante.
+ * L'offset saute une ligne quand une autre sort de l'ensemble entre deux pages
+ * (un compte supprimé en cascade, par exemple) ; ici chaque page reprend APRÈS
+ * la dernière clé lue (`.gt(clé, dernière)`), triée sur cette clé UNIQUE —
+ * rien ne se décale. L'appelant trie et filtre sur la même clé que `keyOf`.
+ */
+export async function fetchAllRowsByKey<T>(
+  fetchPage: (afterKey: string | null, pageSize: number) => PageResponse<T>,
+  keyOf: (row: T) => string,
+): Promise<{ data: T[]; error: null } | { data: null; error: { message: string } }> {
+  const rows: T[] = [];
+  let afterKey: string | null = null;
+  for (let pageIndex = 0; pageIndex < MAX_PAGES; pageIndex++) {
+    const { data: page, error } = await fetchPage(afterKey, POSTGREST_MAX_ROWS);
+    if (error) return { data: null, error: { message: error.message } };
+    const pageRows = page ?? [];
+    rows.push(...pageRows);
+    if (pageRows.length < POSTGREST_MAX_ROWS) return { data: rows, error: null };
+    afterKey = keyOf(pageRows[pageRows.length - 1]);
+  }
+  throw new Error(`fetchAllRowsByKey : plus de ${MAX_PAGES} pages — fetcher suspect ou volume anormal`);
 }

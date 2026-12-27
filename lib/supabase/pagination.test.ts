@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fetchAllRows, fetchAllRowsOrError, POSTGREST_MAX_ROWS } from "./pagination";
+import { fetchAllRows, fetchAllRowsByKey, fetchAllRowsOrError, POSTGREST_MAX_ROWS } from "./pagination";
 
 /**
  * L'anti-troncature (#178) : la boucle doit ramener TOUT, y compris quand le
@@ -54,6 +54,24 @@ describe("fetchAllRows", () => {
     expect(fetchPage).toHaveBeenCalledTimes(2);
   });
 
+  it("maxRows multiple exact du plafond : aucune page vide en trop", async () => {
+    const fetchPage = pageFetcher(POSTGREST_MAX_ROWS * 3);
+    expect(await fetchAllRows(fetchPage, { maxRows: POSTGREST_MAX_ROWS * 2 })).toHaveLength(POSTGREST_MAX_ROWS * 2);
+    expect(fetchPage).toHaveBeenCalledTimes(2);
+  });
+
+  it("maxRows à 0 : aucune requête", async () => {
+    const fetchPage = pageFetcher(10);
+    expect(await fetchAllRows(fetchPage, { maxRows: 0 })).toEqual([]);
+    expect(fetchPage).not.toHaveBeenCalled();
+  });
+
+  it("maxRows invalide (NaN, négatif, fractionnaire) : erreur claire, jamais une liste vide", async () => {
+    for (const maxRows of [Number.NaN, -1, 1.5]) {
+      await expect(fetchAllRows(pageFetcher(10), { maxRows })).rejects.toThrow(/maxRows invalide/);
+    }
+  });
+
   it("maxRows sous une page : un aller-retour, fin détectée sur la page courte", async () => {
     const fetchPage = pageFetcher(10);
     expect(await fetchAllRows(fetchPage, { maxRows: 51 })).toHaveLength(10);
@@ -93,6 +111,13 @@ describe("fetchAllRowsOrError", () => {
     expect(fetchPage).toHaveBeenCalledTimes(2);
   });
 
+  it("transmet maxRows à la pagination", async () => {
+    const rows = Array.from({ length: 50 }, (_, index) => index);
+    const fetchPage = vi.fn((from: number, to: number) => ok(rows.slice(from, to + 1)));
+    expect(await fetchAllRowsOrError(fetchPage, { maxRows: 11 })).toEqual({ data: rows.slice(0, 11), error: null });
+    expect(fetchPage).toHaveBeenCalledWith(0, 10);
+  });
+
   it("data null sans erreur vaut une page vide", async () => {
     expect(await fetchAllRowsOrError(() => Promise.resolve({ data: null, error: null }))).toEqual({ data: [], error: null });
   });
@@ -100,5 +125,52 @@ describe("fetchAllRowsOrError", () => {
   it("une exception étrangère (signal Next, bug) remonte telle quelle", async () => {
     const signal = new Error("Dynamic server usage");
     await expect(fetchAllRowsOrError(() => Promise.reject(signal))).rejects.toBe(signal);
+  });
+});
+
+/**
+ * La pagination PAR CLÉ (review 2 de #379) : la purge ne doit jamais sauter une
+ * ligne, même quand l'ensemble rétrécit entre deux pages.
+ */
+describe("fetchAllRowsByKey", () => {
+  type Row = { id: string };
+  const idsOf = (count: number) => Array.from({ length: count }, (_, index) => ({ id: String(index).padStart(6, "0") }));
+  /** Une table triée sur `id` : la page commence APRÈS la clé, comme `.gt("id", …)`. */
+  const keyedFetcher = (table: Row[]) =>
+    vi.fn(async (afterKey: string | null, pageSize: number) => ({
+      data: table.filter((row) => afterKey === null || row.id > afterKey).slice(0, pageSize),
+      error: null,
+    }));
+
+  it("au-delà du plafond : tout, une seule fois, page reprise après la dernière clé", async () => {
+    const table = idsOf(POSTGREST_MAX_ROWS + 5);
+    const fetchPage = keyedFetcher(table);
+    const result = await fetchAllRowsByKey(fetchPage, (row) => row.id);
+    expect(result.data).toEqual(table);
+    expect(fetchPage).toHaveBeenNthCalledWith(2, table[POSTGREST_MAX_ROWS - 1].id, POSTGREST_MAX_ROWS);
+  });
+
+  it("une ligne supprimée entre deux pages ne fait sauter AUCUNE autre ligne (là où l'offset en perdrait une)", async () => {
+    const table = idsOf(POSTGREST_MAX_ROWS + 5);
+    const result = await fetchAllRowsByKey(
+      async (afterKey, pageSize) => {
+        const page = table.filter((row) => afterKey === null || row.id > afterKey).slice(0, pageSize);
+        // Après la 1ʳᵉ page, une ligne DÉJÀ lue disparaît (suppression en cascade).
+        if (afterKey === null) table.splice(3, 1);
+        return { data: page, error: null };
+      },
+      (row) => row.id,
+    );
+    expect(result.data).toHaveLength(POSTGREST_MAX_ROWS + 5);
+    expect(new Set(result.data?.map((row) => row.id)).size).toBe(POSTGREST_MAX_ROWS + 5);
+  });
+
+  it("une page en erreur : l'erreur, jamais un partiel", async () => {
+    const fullPage = idsOf(POSTGREST_MAX_ROWS);
+    const result = await fetchAllRowsByKey(
+      async (afterKey) => (afterKey === null ? { data: fullPage, error: null } : { data: null, error: { message: "boom" } }),
+      (row: Row) => row.id,
+    );
+    expect(result).toEqual({ data: null, error: { message: "boom" } });
   });
 });

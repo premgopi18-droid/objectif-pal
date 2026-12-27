@@ -30,7 +30,7 @@
  */
 
 import { COVERS_BUCKET, coverStoragePathFromUrl } from "@/lib/books/cover-photo";
-import { fetchAllRowsOrError, type PageResponse } from "@/lib/supabase/pagination";
+import { fetchAllRowsByKey, type PageResponse } from "@/lib/supabase/pagination";
 import { createAdminClientFromEnv, isDryRun } from "./lib/env.mjs";
 import { isOrphan } from "./maintenance-verdict.mjs";
 
@@ -44,44 +44,59 @@ const PAGE = 100;
 // ── 1. Les chemins RÉFÉRENCÉS — books (soft-supprimés compris), inbox en
 //       attente, contributions vivantes du pool (#278).
 const referenced = new Set<string>();
-// Triées sur `id` (#377, review) : une pagination par OFFSET sans ordre peut
-// SAUTER une ligne entre deux pages — ici, un chemin référencé manqué, c'est
-// une couverture vivante supprimée du bucket, sans retour possible.
-type CoverRow = { cover_url: string | null };
-const sources: { table: string; page: (from: number, to: number) => PageResponse<CoverRow> }[] = [
-  {
-    table: "books",
-    page: (from, to) => admin.from("books").select("cover_url").not("cover_url", "is", null).order("id", { ascending: true }).range(from, to),
-  },
+// Lues PAR CLÉ (`id`, review 2 de #379) : une pagination par offset saute une
+// ligne quand une autre sort de l'ensemble entre deux pages (un compte supprimé
+// en cascade pendant la purge) — ici, un chemin référencé manqué, c'est une
+// couverture vivante supprimée du bucket, sans retour possible.
+//
+// L'ORDRE des sources compte : la boîte de finition AVANT les livres. Finaliser
+// un élément crée le livre (qui reprend sa photo) PUIS passe l'élément à
+// `completed` : lue dans cet ordre, la photo est vue au moins une fois — dans
+// l'ordre inverse, une finalisation entre les deux lectures la rendait
+// invisible des deux, donc purgeable.
+type CoverRow = { id: string; cover_url: string | null };
+const sources: { table: string; page: (afterId: string | null, pageSize: number) => PageResponse<CoverRow> }[] = [
   {
     table: "scan_inbox",
-    page: (from, to) =>
-      admin
+    page: (afterId, pageSize) => {
+      const query = admin
         .from("scan_inbox")
-        .select("cover_url")
+        .select("id, cover_url")
         .not("cover_url", "is", null)
         .eq("status", "pending")
         .is("deleted_at", null)
         .order("id", { ascending: true })
-        .range(from, to),
+        .limit(pageSize);
+      return afterId === null ? query : query.gt("id", afterId);
+    },
+  },
+  {
+    // Soft-supprimés COMPRIS : leur couverture reste référencée (restauration).
+    table: "books",
+    page: (afterId, pageSize) => {
+      const query = admin.from("books").select("id, cover_url").not("cover_url", "is", null).order("id", { ascending: true }).limit(pageSize);
+      return afterId === null ? query : query.gt("id", afterId);
+    },
   },
   {
     table: "cover_contributions",
-    page: (from, to) =>
-      admin
+    page: (afterId, pageSize) => {
+      const query = admin
         .from("cover_contributions")
-        .select("cover_url")
+        .select("id, cover_url")
         .not("cover_url", "is", null)
         .is("deleted_at", null)
         .order("id", { ascending: true })
-        .range(from, to),
+        .limit(pageSize);
+      return afterId === null ? query : query.gt("id", afterId);
+    },
   },
 ];
 
-// La pagination PARTAGÉE (lib/supabase/pagination) : une page en erreur arrête
-// tout — jamais une liste de référencés incomplète, qui ferait purger du vivant.
+// Une page en erreur arrête tout — jamais une liste de référencés incomplète,
+// qui ferait purger du vivant.
 for (const source of sources) {
-  const { data, error } = await fetchAllRowsOrError(source.page);
+  const { data, error } = await fetchAllRowsByKey(source.page, (row) => row.id);
   if (error) throw new Error(`${source.table} : ${error.message}`);
   for (const row of data) {
     const path = coverStoragePathFromUrl(row.cover_url, url);

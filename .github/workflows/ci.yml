@@ -42,7 +42,7 @@ jobs:
       - run: node scripts/check-bundle-budget.mjs
 
   contrat-prod:
-    name: Contrats prod (#60 + cloisonnement RLS)
+    name: Contrats prod (#60 + cloisonnement RLS + plafond PostgREST)
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     steps:

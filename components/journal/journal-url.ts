@@ -60,10 +60,10 @@ export function parseJournalSort(searchParams: RawSearchParams): JournalSort {
 export const JOURNAL_PAGE_SIZE = 50;
 /**
  * Le plafond de profondeur — au-delà, une URL forgée ne charge pas plus. Très
- * au-dessus de tout journal réel (le plus gros compte a 788 livres au
+ * au-dessus de tout journal réel (le plus gros compte a 484 lectures au
  * 27/12/2026) ; la fenêtre est lue PAR PAGES (#377), le plafond ne borne que le
- * coût du rendu. Atteint, « Charger plus » disparaît : filtres et recherche
- * fouillent toujours le journal entier, côté SQL.
+ * coût du rendu. Atteint, « Charger plus » disparaît et la liste le dit : filtres
+ * et recherche fouillent toujours le journal entier, côté SQL.
  */
 export const JOURNAL_MAX_DEPTH = 5000;
 

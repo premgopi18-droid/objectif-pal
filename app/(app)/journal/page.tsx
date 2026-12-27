@@ -14,15 +14,17 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 /**
  * La fenêtre du journal (les `rowCount` premières lignes), lue PAR PAGES
- * (#377) : en un seul appel, PostgREST la coupait à 1 000 lignes — la ligne
- * témoin de « Charger plus » disparaissait, et le bouton avec. Le compte exact
- * vient de la 1ʳᵉ page, la seule qui le demande.
+ * (#377) : en un seul appel, PostgREST la coupait à 1 000 lignes. Le compte
+ * exact vient de la 1ʳᵉ page, la seule qui le demande — c'est lui qui dit
+ * s'il reste à charger (plus de ligne témoin, review 2 de #379).
  */
 async function fetchJournalWindow<T>(
   fetchPage: (from: number, to: number, withCount: boolean) => PageResponse<T> & PromiseLike<{ count: number | null }>,
   rowCount: number,
 ) {
-  let count: number | null = null;
+  // Le type est posé à la main : TypeScript ne voit pas l'affectation faite
+  // dans le callback, et réduirait `count` à `null` (review 2 de #379).
+  let count = null as number | null;
   const result = await fetchAllRowsOrError(
     async (from, to) => {
       const page = await fetchPage(from, to, from === 0);
@@ -112,9 +114,8 @@ export default async function JournalPage({
     return ordered.order("id", { ascending: true });
   };
 
-  // depth + 1 : la ligne de trop dit s'il reste quelque chose à charger.
   const [entriesResult, optionsResult] = await Promise.all([
-    fetchJournalWindow((from, to, withCount) => buildEntriesQuery(withCount).range(from, to), depth + 1),
+    fetchJournalWindow((from, to, withCount) => buildEntriesQuery(withCount).range(from, to), depth),
     // Les options des selects (séries, mois) se dérivent du journal ENTIER,
     // pas de la tranche : 2 colonnes par lecture, paginé anti-troncature
     // (#178) — quelques Ko, pas quelques centaines.
@@ -134,11 +135,19 @@ export default async function JournalPage({
     return <PageLoadError title="Journal" message="Impossible de charger le journal — réessaie." />;
   }
 
-  // Au plafond, plus de « Charger plus » : il ne chargerait rien de plus.
-  const hasMore = rows.length > depth && depth < JOURNAL_MAX_DEPTH;
+  // Le compte exact (filtres et recherche compris) dit s'il reste à charger.
+  // Au plafond, plus de « Charger plus » — il ne chargerait rien de plus — et
+  // la liste le DIT (`isCapped`), au lieu de s'arrêter en silence.
+  const remaining = count !== null && count > rows.length;
+  const hasMore = remaining && depth < JOURNAL_MAX_DEPTH;
+  const isCapped = remaining && depth >= JOURNAL_MAX_DEPTH;
   // La frontière snake_case → camelCase : la seule couche qui voit les noms
   // de colonnes de la vue.
-  const entries: JournalEntry[] = rows.slice(0, depth).map((row) => ({
+  // Dédoublonnées par `id` (review 2 de #379) : une écriture entre deux pages
+  // peut, en pagination par offset, servir une ligne deux fois — et une clé
+  // React en double.
+  const uniqueRows = [...new Map(rows.map((row) => [row.id, row])).values()];
+  const entries: JournalEntry[] = uniqueRows.slice(0, depth).map((row) => ({
     id: row.id as string,
     status: row.status as JournalEntry["status"],
     startedAt: row.started_at,
@@ -176,6 +185,7 @@ export default async function JournalPage({
         search={search}
         totalCount={count ?? entries.length}
         hasMore={hasMore}
+        isCapped={isCapped}
         depth={depth}
         seriesOptions={seriesOptions}
         monthOptions={monthOptions}

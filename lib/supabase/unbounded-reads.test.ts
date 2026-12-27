@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { POSTGREST_MAX_ROWS } from "./pagination";
 
 /**
  * Contrat anti-troncature (#377), dans l'esprit de ceux du scanner (#60) et des
@@ -26,16 +27,25 @@ import { describe, expect, it } from "vitest";
  *     `.range(0, depth)` demanderait au serveur plus que son plafond (le bug du
  *     Journal au-delà de 1 000 lectures, review #379).
  *  3. Un `.range` est TRIÉ (`.order`) : une pagination par offset sans ordre
- *     peut sauter une ligne entre deux pages.
+ *     peut sauter une ligne entre deux pages. Que la clé soit UNIQUE, le
+ *     contrat ne peut pas le savoir : ça se vérifie en review.
+ *  4. Un `.limit` littéral ne dépasse pas le plafond : au-delà, PostgREST
+ *     tronquerait quand même.
+ *  5. Un `.from("t")` sans opération dans sa chaîne (le `.select` viendrait
+ *     dans une autre instruction) est signalé comme une lecture non bornée :
+ *     on ne justifie que ce qu'on voit.
  *
  * Ce qui ne peut PAS dépasser le seuil par construction s'inscrit dans
  * `BOUNDED_BY_DESIGN`, avec sa raison et son NOMBRE exact d'occurrences : une
  * nouvelle lecture du même fichier sur la même table fait échouer le test, une
  * justification devenue sans objet aussi.
  *
- * Limite assumée : une requête construite en plusieurs instructions
- * (`let query = …; query = query.eq(…)`) n'est vue qu'à sa racine — elle
- * s'inscrit donc ici, et sa borne se vérifie à la review.
+ * Limites assumées (review 2 de #379) : une requête construite en plusieurs
+ * instructions (`let query = …; query = query.eq(…)`) n'est vue qu'à sa racine
+ * — elle s'inscrit donc ici, et sa borne se vérifie à la review ; la règle 2 se
+ * contourne avec une fonction `(a, b)` appelée à la main ; un compte par clé
+ * laisse passer l'ÉCHANGE d'une lecture contre une autre dans le même fichier.
+ * Le contrat attrape la dérive ordinaire, pas la malveillance.
  */
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -111,7 +121,22 @@ const WRITE_METHODS = new Set(["insert", "update", "upsert", "delete"]);
 const NON_SUPABASE_RECEIVERS = new Set(["Array", "Buffer", "Uint8Array", "Object", "Promise"]);
 
 type ChainLink = { name: string; call: ts.CallExpression };
-type Finding = { key: string; line: number; problem: "unbounded" | "range-outside-page" | "range-unordered" };
+type Finding = {
+  key: string;
+  line: number;
+  problem: "unbounded" | "range-outside-page" | "range-unordered" | "limit-over-cap";
+};
+
+/** `(x)`, `x!`, `x as T`, `x satisfies T` : des enveloppes qui ne changent pas la requête. */
+const isTransparentWrapper = (node: ts.Node): node is ts.ParenthesizedExpression | ts.NonNullExpression | ts.AsExpression | ts.SatisfiesExpression =>
+  ts.isParenthesizedExpression(node) || ts.isNonNullExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node);
+
+/** Remonte les enveloppes transparentes : `(supabase.from("t") as X).select` reste une chaîne. */
+function unwrapUpward(node: ts.Expression): ts.Expression {
+  let current = node;
+  while (isTransparentWrapper(current.parent) && current.parent.expression === current) current = current.parent;
+  return current;
+}
 
 const parse = (fileName: string, source: string) =>
   ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, fileName.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
@@ -136,7 +161,7 @@ function setReturningFunctions(typesSource: string): Set<string> {
 /** Les maillons chaînés APRÈS `.from(…)` / `.rpc(…)` — tant que l'appel suivant porte sur le résultat du précédent. */
 function chainAfter(root: ts.CallExpression): ChainLink[] {
   const links: ChainLink[] = [];
-  let current: ts.Expression = root;
+  let current: ts.Expression = unwrapUpward(root);
   while (
     ts.isPropertyAccessExpression(current.parent) &&
     current.parent.expression === current &&
@@ -144,7 +169,7 @@ function chainAfter(root: ts.CallExpression): ChainLink[] {
     current.parent.parent.expression === current.parent
   ) {
     links.push({ name: current.parent.name.text, call: current.parent.parent });
-    current = current.parent.parent;
+    current = unwrapUpward(current.parent.parent);
   }
   return links;
 }
@@ -193,10 +218,15 @@ function analyze(file: string, source: string, setReturning: Set<string>): Findi
 
       if (method === "from" && !NON_SUPABASE_RECEIVERS.has(receiver) && !receiver.endsWith(".storage")) {
         target = argument && ts.isStringLiteralLike(argument) ? argument.text : "<table dynamique>";
-        isRead = names.has("select") && ![...names].some((name) => WRITE_METHODS.has(name));
-      } else if (method === "rpc" && argument && ts.isStringLiteralLike(argument)) {
-        target = `rpc:${argument.text}`;
-        isRead = setReturning.has(argument.text);
+        const isWrite = [...names].some((name) => WRITE_METHODS.has(name));
+        // Sans `.select` ni écriture dans sa chaîne, l'opération viendra plus
+        // loin, hors de vue : traitée comme une lecture, à justifier (règle 5).
+        isRead = !isWrite;
+      } else if (method === "rpc" && argument !== undefined) {
+        // Une fonction nommée par une variable : on ne sait pas ce qu'elle rend
+        // — traitée comme une lecture, à justifier (review 2 de #379).
+        target = ts.isStringLiteralLike(argument) ? `rpc:${argument.text}` : "rpc:<fonction dynamique>";
+        isRead = ts.isStringLiteralLike(argument) ? setReturning.has(argument.text) : true;
       }
 
       if (target !== null && isRead) {
@@ -210,6 +240,12 @@ function analyze(file: string, source: string, setReturning: Set<string>): Findi
         for (const link of links.filter((candidate) => candidate.name === "range")) {
           if (!rangeUsesPageBounds(link.call)) findings.push({ key, line, problem: "range-outside-page" });
           if (!names.has("order")) findings.push({ key, line, problem: "range-unordered" });
+        }
+        for (const link of links.filter((candidate) => candidate.name === "limit")) {
+          const size = link.call.arguments[0];
+          if (size !== undefined && ts.isNumericLiteral(size) && Number(size.text) > POSTGREST_MAX_ROWS) {
+            findings.push({ key, line, problem: "limit-over-cap" });
+          }
         }
       }
     }
@@ -259,6 +295,10 @@ describe("aucune lecture de liste tronquée (#377 — PostgREST coupe en silence
     expect(findings.filter((finding) => finding.problem === "range-unordered").map(describeFinding)).toEqual([]);
   });
 
+  it(`chaque .limit littéral reste sous le plafond (${POSTGREST_MAX_ROWS})`, () => {
+    expect(findings.filter((finding) => finding.problem === "limit-over-cap").map(describeFinding)).toEqual([]);
+  });
+
   it("les types générés disent bien quelles RPC rendent une table", () => {
     expect(SET_RETURNING.has("get_circle_monthly_reports")).toBe(true);
     expect(SET_RETURNING.has("consume_action_quota")).toBe(false);
@@ -298,6 +338,19 @@ describe("le détecteur lui-même (témoins)", () => {
     const setReturning = new Set(["get_circle_monthly_picks"]);
     expect(problems(`supabase.rpc("get_circle_monthly_picks");`, setReturning)).toEqual(["unbounded@1"]);
     expect(problems(`supabase.rpc("consume_action_quota", { action_kind: "scan" });`, setReturning)).toEqual([]);
+  });
+
+  it("voit à travers les parenthèses, « ! » et « as » (review 2 de #379)", () => {
+    expect(problems(`(supabase.from("books")).select("id");`)).toEqual(["unbounded@1"]);
+    expect(problems(`supabase.from("books")!.select("id");`)).toEqual(["unbounded@1"]);
+    expect(problems(`(supabase.from("books") as Builder).select("id").limit(10);`)).toEqual([]);
+  });
+
+  it("signale un .from sans opération dans sa chaîne, un .limit trop large et une RPC nommée par variable", () => {
+    expect(problems(`const books = supabase.from("books");\nbooks.select("id");`)).toEqual(["unbounded@1"]);
+    expect(problems(`supabase.from("books").select("id").limit(5000);`)).toEqual(["limit-over-cap@1"]);
+    expect(problems(`supabase.from("books").select("id").limit(500);`)).toEqual([]);
+    expect(analyze("temoin.ts", `supabase.rpc(name);`, new Set()).map((finding) => finding.key)).toEqual(["temoin.ts::rpc:<fonction dynamique>"]);
   });
 
   it("signale une table dynamique — on ne justifie que ce qu'on nomme", () => {

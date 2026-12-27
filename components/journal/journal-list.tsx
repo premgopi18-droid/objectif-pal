@@ -28,6 +28,7 @@ import { FUTURE_DATE_MESSAGE } from "@/lib/books/errors";
 import { ALL_CATEGORIES, CATEGORY_LABELS } from "@/lib/books/categories";
 import { formatBookSubtitle } from "@/lib/books/format";
 import { formatDateFrench, formatMonthFrench, localToday } from "@/lib/dates";
+import { formatNumber } from "@/lib/locale";
 import { formatPointsLabel } from "@/lib/scoring/report-text";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
 import type { BookCategory, ReadingStatus } from "@/lib/scoring/types";
@@ -35,6 +36,7 @@ import type { ComponentProps } from "react";
 import { monthSeparatorBefore, UNDATED_SEPARATOR } from "./month-separator";
 import {
   DEFAULT_JOURNAL_SORT,
+  JOURNAL_MAX_DEPTH,
   JOURNAL_PAGE_SIZE,
   NO_JOURNAL_FILTERS,
   hasActiveJournalFilters,
@@ -136,6 +138,7 @@ export function JournalList({
   search,
   totalCount,
   hasMore,
+  isCapped = false,
   depth,
   seriesOptions,
   monthOptions,
@@ -149,6 +152,8 @@ export function JournalList({
   /** Le total qui matche les filtres (toutes pages confondues). */
   totalCount: number;
   hasMore: boolean;
+  /** La liste est au plafond `JOURNAL_MAX_DEPTH` et il reste des lectures (#377) : on le dit. */
+  isCapped?: boolean;
   depth: number;
   /** Les options des selects — dérivées du journal ENTIER, pas de la tranche. */
   seriesOptions: string[];
@@ -440,6 +445,12 @@ export function JournalList({
                 ? "Chargement…"
                 : `Charger plus (${totalCount - visible.length} restante${totalCount - visible.length > 1 ? "s" : ""})`}
             </Button>
+          )}
+          {isCapped && (
+            <p className="text-center text-sm text-ink2">
+              La liste s&apos;arrête aux {formatNumber(JOURNAL_MAX_DEPTH)} premières lectures : affine avec les
+              filtres ou la recherche pour aller plus loin.
+            </p>
           )}
         </div>
       )}

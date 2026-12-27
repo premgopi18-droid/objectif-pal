@@ -2124,8 +2124,13 @@ mensuel est une requête par mois, sur ces deux tables, et rien d'autre.
 **Aucune lecture de liste n'est tronquée** (#377). PostgREST plafonne toute réponse à `max_rows` (1 000)
 **sans erreur** : une liste non bornée rend les 1 000 premières lignes, et ni le build ni les tests ne le voient.
 Toute lecture de liste passe donc par `fetchAllRows` / `fetchAllRowsOrError` (`lib/supabase/pagination.ts`).
-Les pages font 1 000 lignes, sont triées sur une clé unique, et un seul aller-retour suffit sous le seuil.
-`maxRows` sert aux fenêtres, comme le « Charger plus » du Journal. C'est le cas :
+Les pages font 1 000 lignes, sont **triées** (`.order`, sur l'`id` le plus souvent), et un seul aller-retour
+suffit sous le seuil. `maxRows` sert aux fenêtres, comme le « Charger plus » du Journal (5 000 lectures au plus :
+au-delà, la liste le dit et renvoie aux filtres). La pagination par offset ne voit pas les écritures concurrentes :
+une ligne insérée ou supprimée entre deux pages peut décaler la suivante — assumé pour l'affichage, qu'un
+rechargement corrige. La purge, elle, pagine **par clé** (`fetchAllRowsByKey`, `id > dernier vu`) et lit la
+boîte de finition AVANT les livres : un item terminé crée son livre avant de passer `completed`, donc la
+couverture qui change de mains en cours de lecture est vue au moins une fois. C'est le cas :
 - des Stats, de la Pile, de la Biblio « Tous », des séries et de la boîte de finition ;
 - de la fenêtre et des filtres du Journal ;
 - des bilans et coups de cœur du cercle ;
@@ -2134,9 +2139,12 @@ Les pages font 1 000 lignes, sont triées sur une clé unique, et un seul aller-
 
 Le contrat `lib/supabase/unbounded-reads.test.ts` lit le code par l'analyseur de TypeScript. Toute lecture
 `.select(` ou toute RPC qui rend une table (déduit des types générés) doit être bornée ou **justifiée, au nombre
-exact d'occurrences**. Tout `.range` doit être trié et ne prendre que les bornes de sa page. Limite assumée :
-une requête construite en plusieurs instructions n'est vue qu'à sa racine. Elle est donc justifiée à la main
-et vérifiée en review. Enfin, `supabase/config.toml` ne règle que le local : le plafond **de la prod** (1 000,
+exact d'occurrences**. Tout `.range` doit être trié et ne prendre que les bornes de sa page, et aucun `.limit`
+littéral ne dépasse le plafond. Un `.from` sans opération dans sa chaîne et une RPC nommée par une variable
+comptent comme des lectures à justifier. Que la clé de tri soit **unique**, le contrat ne le sait pas : c'est la
+review. Limites assumées : une requête construite en plusieurs instructions n'est vue qu'à sa racine (justifiée
+à la main, vérifiée en review), et un compte par clé laisse passer l'échange d'une lecture contre une autre dans
+le même fichier — le contrat attrape la dérive ordinaire, pas la malveillance. Enfin, `supabase/config.toml` ne règle que le local : le plafond **de la prod** (1 000,
 vérifié le 27/12/2026) est mesuré chaque jour par `lib/supabase/max-rows.integration.test.ts`. Une prod
 plafonnée plus bas ferait passer chaque page pour la dernière. Mesuré le 27/12/2026 : 788 livres pour le plus
 gros compte, 545 séries et 530 identifiants au référentiel.

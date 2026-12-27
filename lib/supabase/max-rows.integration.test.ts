@@ -19,12 +19,23 @@ import { POSTGREST_MAX_ROWS } from "@/lib/supabase/pagination";
  * Mêmes comptes de TEST que le cloisonnement RLS, même job quotidien.
  */
 
-const shouldRun =
-  process.env.INTEGRATION_ISOLATION === "1" &&
-  !!process.env.NEXT_PUBLIC_SUPABASE_URL &&
-  !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY &&
-  !!process.env.ISOLATION_TEST_USER_A_EMAIL &&
-  !!process.env.ISOLATION_TEST_USER_A_PASSWORD;
+const REQUIRED_ENV = [
+  "NEXT_PUBLIC_SUPABASE_URL",
+  "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+  "ISOLATION_TEST_USER_A_EMAIL",
+  "ISOLATION_TEST_USER_A_PASSWORD",
+] as const;
+const isRequested = process.env.INTEGRATION_ISOLATION === "1";
+const missingEnv = REQUIRED_ENV.filter((name) => !process.env[name]);
+const shouldRun = isRequested && missingEnv.length === 0;
+
+// Demandé mais un secret manque (renommé, expiré côté Actions) : on ÉCHOUE au
+// lieu de sauter — un contrat qui se tait en vert ne prouve rien (review 2 de #379).
+describe.runIf(isRequested && missingEnv.length > 0)("le plafond PostgREST de la prod (max_rows)", () => {
+  it("a tous ses secrets", () => {
+    expect(missingEnv).toEqual([]);
+  });
+});
 
 // 30 s comme les autres contrats prod (runner aux US ↔ base en Europe).
 const INTEGRATION_TIMEOUT_MS = 30000;
