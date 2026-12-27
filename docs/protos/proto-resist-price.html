@@ -463,8 +463,8 @@
   <section class="proto">
     <span class="tag">D · Recherche</span>
     <h2>Le livre entendu dans un podcast : titre + auteur</h2>
-    <p class="note"><b>Nouvelle capacité.</b> On cherche par titre et/ou auteur dans quatre sources gratuites,
-    interrogées en parallèle. On choisit l'<b>édition</b>, qui donne l'ISBN. L'ISBN repasse par la <b>cascade du
+    <p class="note"><b>Nouvelle capacité.</b> On cherche par titre et/ou auteur dans des sources gratuites :
+    BnF, OpenLibrary et GCD à la frappe, Google Books au tap « Chercher plus loin ». On choisit l'<b>édition</b>, qui donne l'ISBN. L'ISBN repasse par la <b>cascade du
     scan</b>, qui existe déjà : la fiche arrive complète, prix BnF compris, dans <b>la même feuille</b>. Essaie
     « weir » en auteur, « saga », ou un titre inventé pour voir l'état vide.</p>
     <button class="replay" onclick="resetD()">↺ Rejouer</button>
@@ -546,28 +546,20 @@
 
 <div class="foot">
   <h2>Décisions proposées <span class="pill new">à valider par Prem</span></h2>
-  <p class="warn"><b>⚖️ À arbitrer (review #374) — I4 · deux modèles de wishlist.</b>
-    <code>proto-releases-push.html</code> (décision 10) pose « Je le veux » sur un tome à paraître <b>sans ISBN ni fiche</b>,
-    clé <i>série + numéro</i>. Ici, une envie est <code>wishlist_items.book_id</code> créé par <code>findOrCreateBook</code>,
-    <code>origin</code> n'a pas de valeur « sortie », et « ♡ tome suivant » n'arrive qu'en lot 2. Et un tome non paru, qu'on
-    ne peut pas acheter, compterait toujours dans « J'ai résisté ».
-    <b>Option A</b> (ce modèle) : « Je le veux » crée une fiche série + numéro via <code>findOrCreateBook</code>,
-    <code>origin = release</code>, et l'envie n'entre dans « J'ai résisté » qu'à partir de sa date de sortie.
-    <b>Option B</b> (modèle releases-push) : une envie sans fiche (<code>series_id</code> + numéro, <code>book_id</code> nul)
-    qui devient une fiche au scan ou à l'ISBN annoncé ; <code>wishlist_items</code> l'accepte, « J'ai résisté » l'ignore
-    tant qu'elle n'est pas parue.</p>
-  <p class="warn"><b>⚖️ À arbitrer (review #374) — I5 · la date d'une envie importée.</b>
-    <code>proto-onboarding-import-offline.html</code> (décision 16) garde les envies d'un export Goodreads pour la wishlist,
-    sans dire quelle date elles prennent, et <code>origin</code> n'a pas de valeur <code>import</code>.
-    <b>Option A</b> : <code>wished_at</code> = la « Date Added » — des résistances rétroactives dans des mois clos déjà
-    racontés, sauf à leur transposer la règle 10 de l'import. <b>Option B</b> : <code>wished_at</code> = la date d'import, avec
-    <code>origin = import</code> exclu du compteur — sinon « J'ai résisté à 85 livres » le mois de l'import.</p>
-  <p class="warn"><b>⚖️ À arbitrer (review #374) — I6 · une recherche par titre, deux règles.</b>
-    Ici (cadran D), Google Books est interrogé <b>en parallèle à chaque recherche</b> ; <code>proto-catalog-search.html</code>
-    (décision 4) décrit la même porte avec Google Books <b>jamais à la frappe</b>, au tap « Chercher plus loin », sous un
-    sous-plafond de 100/jour pris sur les 900. Les deux protos disent pourtant que c'est la même recherche, porte du scan.
-    <b>Option A</b> : la règle de catalog-search partout (BnF + OpenLibrary + GCD à la frappe, Google au tap).
-    <b>Option B</b> : la règle d'ici (4 sources en parallèle), en acceptant que la recherche consomme le quota du scan.</p>
+  <p class="warn" style="border-left-color:var(--green)"><b style="color:var(--green)">✅ Tranché par Prem le 27/12/2026 (review #374) — I4 · une envie est une fiche livre.</b>
+    Le modèle de ce proto l'emporte : une envie est <code>wishlist_items.book_id</code>, la fiche créée par
+    <code>findOrCreateBook</code>. « Je le veux » sur un tome à paraître (<code>proto-releases-push.html</code>) crée donc une
+    fiche série + numéro, sans ISBN (<code>books.isbn</code> est nullable), avec <code>origin = release</code>. Un tome non paru
+    ne s'achète pas : l'envie n'entre dans « J'ai résisté » qu'<b>à partir de sa date de sortie</b>.</p>
+  <p class="warn" style="border-left-color:var(--green)"><b style="color:var(--green)">✅ Tranché par Prem le 27/12/2026 (review #374) — I5 · une envie importée prend la date de l'import.</b>
+    <code>wished_at</code> = le jour de l'import, avec <code>origin = import</code>. Les envies importées sont <b>exclues du
+    compteur</b> « J'ai résisté » : sans quoi le mois de l'import afficherait « J'ai résisté à 85 livres ». Aucune
+    résistance rétroactive dans un mois clos.</p>
+  <p class="warn" style="border-left-color:var(--green)"><b style="color:var(--green)">✅ Tranché par Prem le 27/12/2026 (review #374) — I6 · Google Books au tap seulement.</b>
+    La règle de <code>proto-catalog-search.html</code> vaut partout : BnF, OpenLibrary et GCD local à la frappe ; Google
+    Books <b>jamais à la frappe</b>, seulement au tap « Chercher plus loin », sous un sous-plafond de 100/jour pris sur les
+    900 du scan (<code>kind</code> <code>catalog_search</code>). Le cadran D et la ligne « Recherche titre + auteur » plus bas
+    suivent cette règle. Reste à arbitrer : le moteur de « ta bibliothèque » (voir <code>proto-search-scan-context.html</code>).</p>
   <p class="warn"><b>⚖️ Rappel I7 (review #374).</b> Une envie est une fiche sans achat, possession ni lecture : elle fuirait
     aussi dans la recherche globale et dans le seuil de la carte de série au scan de <code>proto-search-scan-context.html</code>
     (voir son encart), pas seulement dans le segment Séries (plus bas).</p>
@@ -624,7 +616,7 @@
     <tbody>
       <tr><td><b>Table <code>wishlist_items</code></b> <span class="pill new">nouveau</span></td>
         <td><code>id</code>, <code>user_id</code> (cascade sur <code>profiles</code>), <code>book_id</code>, <code>wished_at</code> <b>date</b>,
-          <code>origin</code> (scan | title_search | manual), <code>note</code> (borné), <code>purchase_id</code> (nul tant que non acheté),
+          <code>origin</code> (scan | title_search | manual | release | import), <code>note</code> (borné), <code>purchase_id</code> (nul tant que non acheté),
           <code>dropped_at</code> date, <code>created_at</code>, <code>deleted_at</code>. Un index unique partiel « une envie active par livre ». RLS own.
           C'est la règle « une table par action » de §4.1, et la migration demande <code>npm run db:types</code>.</td>
         <td>Aucune table wishlist ni colonne prix aujourd'hui (grep <code>wishlist|price</code> : rien dans <code>components/</code>
@@ -642,10 +634,10 @@
           une intention sans branche casse le build).</td></tr>
       <tr><td><b>Recherche titre + auteur</b> <span class="pill new">nouveau</span></td>
         <td>Une action <code>searchBooksByTitle</code> sous quota (nouveau <code>kind</code> de <code>consume_action_quota</code>),
-          avec 4 sources en parallèle sous budget :
-          <b>BnF SRU</b> <code>bib.title</code> / <code>bib.author</code> (VF) ; <b>Google Books</b> <code>intitle:</code>/<code>inauthor:</code>
-          (clé existante, <b>quota global 900/j partagé avec le scan</b>) ; <b>OpenLibrary</b> <code>search.json</code> ;
-          <b>GCD local</b> pour les comics (zéro quota). L'édition choisie donne un ISBN, qui repart dans le lookup existant.</td>
+          avec, à la frappe, <b>BnF SRU</b> <code>bib.title</code> / <code>bib.author</code> (VF), <b>OpenLibrary</b>
+          <code>search.json</code> et <b>GCD local</b> pour les comics (zéro quota) ; <b>Google Books</b>
+          <code>intitle:</code>/<code>inauthor:</code> seulement au tap « Chercher plus loin », sous un sous-plafond de 100/jour
+          pris sur les 900 partagés avec le scan (arbitrage du 27/12/2026). L'édition choisie donne un ISBN, qui repart dans le lookup existant.</td>
         <td>Le CQL BnF titre/auteur existe dans <code>searchSeriesFloors</code> (<code>providers/bnf.ts</code>), mais il ne rend
           que des planchers de série, avec des pages de 100 et « ~20 s pour 3 pages » : <b>une page courte en interactif est à mesurer</b>.
           Google Books n'utilise que <code>q=isbn:</code>. OpenLibrary : <code>searchEditionCovers</code> rend déjà

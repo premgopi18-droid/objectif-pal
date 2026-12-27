@@ -2156,7 +2156,27 @@ sans réécrire l'app**. Le lock-in ne vient jamais de l'outil, il vient de ses 
 - **Wishlist et favoris** : scanner en librairie un bouquin qu'on ne prend pas (wishlist), marquer ses coups de
   cœur (favoris). **L'architecture les accueille déjà** — ce sera un bouton de plus sur la feuille du scan et une
   table par action. Et la wishlist nourrit la santé de la PAL : *ce que je convoite* vs *ce que j'achète* vs *ce
-  que je lis*, c'est le récit complet de l'émission.
+  que je lis*, c'est le récit complet de l'émission. Maquettes : `docs/protos/proto-resist-price.html` (« J'ai
+  résisté »), `proto-releases-push.html` (« Je le veux » sur une sortie), `proto-onboarding-import-offline.html`
+  (import Goodreads). **Arbitré par Prem le 27/12/2026** (review #374) :
+  - **Une envie est une fiche livre.** `wishlist_items.book_id` pointe sur une fiche `books` créée par
+    `findOrCreateBook`, jamais une envie sans fiche. « Je le veux » sur un tome à paraître crée une fiche série +
+    numéro sans ISBN (`books.isbn` est nullable), `origin = release`. Un tome non paru ne s'achète pas : l'envie
+    n'entre dans « J'ai résisté » qu'à partir de sa date de sortie.
+  - **Une envie importée prend la date de l'import**, pas la « Date Added » de Goodreads, avec `origin = import`.
+    Les envies importées sont exclues du compteur « J'ai résisté » : ni « J'ai résisté à 85 livres » le mois de
+    l'import, ni résistance rétroactive dans un mois clos.
+  - **Reste à trancher :** une envie étant une fiche sans achat, possession ni lecture, elle fuirait dans la
+    recherche globale et dans le seuil de la carte de série au scan (`proto-search-scan-context.html`, I7) :
+    l'exclure, ou l'afficher comme « ♡ Envie » sans la compter.
+- **Recherche par titre et auteur** (`docs/protos/proto-catalog-search.html`) : trouver un livre entendu dans un
+  podcast, sans code-barres. **Arbitré par Prem le 27/12/2026** (review #374) : **Google Books au tap seulement.**
+  BnF, OpenLibrary et GCD local répondent à la frappe ; Google Books n'est jamais interrogé à la frappe, seulement
+  au tap « Chercher plus loin », sous un sous-plafond de 100/jour pris sur les 900 du scan (`kind` `catalog_search`).
+  La règle vaut aussi pour la porte du scan (`proto-resist-price.html`). OpenLibrary y sert de source de
+  recherche : l'écart du §13 visait l'identification au scan, et elle est branchée depuis le 19/07/2026 pour les
+  couvertures puis les « autres éditions » par titre (§5.4). **Reste à trancher :** le moteur de
+  l'étage « ta bibliothèque » (`ilike` serveur ou l'index en mémoire de la loupe, `proto-search-scan-context.html`).
 - **Mode multi** (P2) : la comparaison mensuelle est **spécifiée en §4.14** (amis, 15/08/2026) ; reste ici
   le « meilleur paliste du mois » (+5), qui touche au barème et exige un cercle de référence officiel.
 - **Notifications** : rappel de fin de mois, objectif presque atteint — et les demandes d'ami (§4.14) s'y
