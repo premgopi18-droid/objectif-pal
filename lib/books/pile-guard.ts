@@ -15,12 +15,11 @@ import { bookToMovement, ownershipFactOf, readingFactOf, type OwnershipRow, type
  */
 type Tables = Database["public"]["Tables"];
 type PurchaseRecord = Pick<Tables["purchases"]["Row"], "purchased_at" | "deleted_at">;
-type ReadingRecord = ReadingRow;
 type OwnershipRecord = OwnershipRow;
 
 export function isBookInPile(
   purchases: PurchaseRecord[],
-  readings: ReadingRecord[],
+  readings: ReadingRow[],
   ownerships: OwnershipRecord[] = [],
 ): boolean {
   // Le réducteur partagé (#78/#94), via un adaptateur fin snake_case → camelCase

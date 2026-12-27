@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ownershipFactOf } from "@/lib/pal/derive-pal";
+import { ownershipFactOf, readingFactOf } from "@/lib/pal/derive-pal";
 import { deriveSeries } from "@/lib/series/derive-series";
 import {
   deriveOwnBookState,
@@ -222,7 +222,7 @@ describe("le résumé d'une série dans la loupe = sa fiche (review #385, B1)", 
         coverUrl: null,
         publisher: null,
         purchases: (book.purchases ?? []).map((purchase) => ({ purchasedAt: purchase.purchased_at, deletedAt: purchase.deleted_at })),
-        readings: (book.readings ?? []).map((reading) => ({ status: reading.status, startedAt: null, finishedAt: reading.finished_at, deletedAt: reading.deleted_at })),
+        readings: (book.readings ?? []).map(readingFactOf),
         ownerships: (book.ownerships ?? []).map(ownershipFactOf),
       })),
       new Map(),

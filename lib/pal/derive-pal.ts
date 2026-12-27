@@ -82,7 +82,7 @@ export type PileInput = {
      * remis à jour quand une possession close est rouverte. Ne sert qu'à
      * l'étagère sans date : une fin STRICTEMENT postérieure est une sortie de
      * pile, une fin antérieure dit « déjà lu » ; une fin du jour même aussi, sauf
-     * lecture au début connu (#389). `null` = le jour est illisible :
+     * lecture commencée ce jour-là (#389). `null` = le jour est illisible :
      * comportement d'avant #378, par prudence.
      */
     declaredOn: IsoDate | null;
@@ -90,12 +90,14 @@ export type PileInput = {
   /** Les dates de fin des lectures terminées DATÉES. */
   finishedDates: IsoDate[];
   /**
-   * Parmi elles, celles des lectures au DÉBUT CONNU (#389) — une par lecture,
-   * répétitions comprises. Une lecture vécue (« je commence » remplit
-   * `started_at`) ; tous les gestes de rattrapage le laissent vide. Ne sert
-   * qu'à départager une fin du jour même de la déclaration.
+   * Parmi elles, celles des lectures COMMENCÉES ET FINIES LE MÊME JOUR (#389) —
+   * une par lecture, répétitions comprises ; un sous-ensemble de
+   * `finishedDates` par construction (`sameDayReadDatesOf`). Ne sert qu'à
+   * départager une fin tombée le jour d'une acquisition : vécue ce jour-là,
+   * donc après l'acquisition. « Je commence » remplit le début ; aucun geste de
+   * rattrapage ne le fait (seule l'édition du journal peut le poser à la main).
    */
-  finishedDatesWithKnownStart: IsoDate[];
+  sameDayReadDates: IsoDate[];
   /** Au moins une lecture terminée sans date connue (« déjà lu », #101). */
   hasUndatedFinish: boolean;
 };
@@ -131,11 +133,20 @@ export function derivePileStatus({
   purchaseDates,
   ownership,
   finishedDates,
-  finishedDatesWithKnownStart,
+  sameDayReadDates,
   hasUndatedFinish,
 }: PileInput): PileStatus {
   const finished = [...finishedDates].sort();
   const hasAnyFinish = finished.length > 0 || hasUndatedFinish;
+
+  // DÉJÀ LU au moment d'une acquisition du jour `day` (§3.3) : une fin
+  // antérieure, ou une fin du jour même — à date égale, la fin l'emporte, SAUF
+  // lecture commencée et finie ce jour-là (#389) : acheté (ou déclaré), lu et
+  // fini dans la journée, le livre est bien passé par la pile. Compté par
+  // lecture : un seul rattrapage du jour suffit à dire « déjà lu ».
+  const countOn = (dates: IsoDate[], day: IsoDate) => dates.filter((end) => end === day).length;
+  const wasReadBy = (day: IsoDate) =>
+    finished.some((end) => end < day) || countOn(finished, day) > countOn(sameDayReadDates, day);
 
   // ACQUISITIONS : les achats actifs et la possession déclarée. Une déclaration
   // sans `ownedSince` est une acquisition à date INCONNUE (l'étagère d'avant).
@@ -149,7 +160,7 @@ export function derivePileStatus({
 
   // ENTRÉE : la première acquisition qui n'était pas déjà lue (§3.3) — racheter
   // (ou déclarer) un livre déjà terminé ne fait pas grossir la pile.
-  const entryDate = datedAcquisitions.find((acquiredAt) => !finished.some((end) => end <= acquiredAt)) ?? null;
+  const entryDate = datedAcquisitions.find((acquiredAt) => !wasReadBy(acquiredAt)) ?? null;
 
   // LE RACHAT (#117) : une acquisition datée STRICTEMENT postérieure à la
   // cession ROUVRE la pile — la cession close un épisode de possession, elle ne
@@ -172,7 +183,7 @@ export function derivePileStatus({
   if (disposedDate !== null) {
     const reacquiredAt =
       datedAcquisitions.find(
-        (acquiredAt) => acquiredAt > disposedDate && !finished.some((end) => end <= acquiredAt),
+        (acquiredAt) => acquiredAt > disposedDate && !wasReadBy(acquiredAt),
       ) ?? null;
     if (reacquiredAt !== null) {
       const finishExit = finished.find((end) => end >= reacquiredAt) ?? null;
@@ -197,19 +208,14 @@ export function derivePileStatus({
     }
     // Terminé (#378). « Je possède un livre que j'ai DÉJÀ lu » n'est pas une
     // entrée en pile (§3.3) : une fin sans date (« je l'avais lu autrefois »,
-    // même ajoutée après coup), une fin antérieure à la déclaration. Mais
-    // déclaré NON lu puis terminé après, il ÉTAIT dans la pile : entrée sans
-    // date (le stock, jamais un flux — scanner 80 livres n'affiche aucun pic),
-    // sortie DATÉE (une lecture, comptée).
+    // même ajoutée après coup), ou déjà lu au jour de la déclaration
+    // (`wasReadBy`, même règle que pour un achat). Mais déclaré NON lu puis
+    // terminé ensuite, il ÉTAIT dans la pile : entrée sans date (le stock,
+    // jamais un flux — scanner 80 livres n'affiche aucun pic), sortie DATÉE (une
+    // lecture, comptée).
     const declaredOn = ownership?.declaredOn ?? null;
-    if (declaredOn === null || hasUndatedFinish || finished.some((end) => end < declaredOn)) return neverInPile();
-    // Le jour MÊME (#389) : une lecture au début connu a été vécue — déclaré,
-    // commencé et fini dans la journée, c'est une sortie. Sans début, c'est un
-    // rattrapage (« Possédé, déjà lu » daté du jour) : déjà lu. Compté par
-    // lecture : un seul rattrapage du jour suffit à dire « déjà lu ».
-    const countOn = (dates: IsoDate[]) => dates.filter((end) => end === declaredOn).length;
-    if (countOn(finished) > countOn(finishedDatesWithKnownStart)) return neverInPile();
-    // Toutes les fins sont vécues après la déclaration : la première sort le livre. Même
+    if (declaredOn === null || hasUndatedFinish || wasReadBy(declaredOn)) return neverInPile();
+    // Aucune fin n'était acquise à la déclaration : la première sort le livre. Même
     // arbitrage qu'en bas avec une cession : la plus tôt l'emporte, la lecture à
     // date égale (on lit un livre avant de s'en séparer).
     const finishExit = finished[0];
@@ -319,11 +325,14 @@ export function finishedDatesOf<R extends ReadingFact>(readings: R[]): IsoDate[]
 }
 
 /**
- * Les fins datées des lectures au DÉBUT CONNU (#389) — les lectures vécues :
- * « je commence » remplit `started_at`, aucun geste de rattrapage ne le fait.
+ * Les fins des lectures COMMENCÉES ET FINIES LE MÊME JOUR (#389) — vécues dans
+ * la journée : « je commence » remplit `started_at`, aucun geste de rattrapage
+ * ne le fait. Une par lecture, répétitions comprises.
  */
-export function finishedDatesWithKnownStartOf<R extends ReadingFact>(readings: R[]): IsoDate[] {
-  return finishedDatesOf(finishedReadingsOf(readings).filter((reading) => reading.startedAt !== null));
+export function sameDayReadDatesOf<R extends ReadingFact>(readings: R[]): IsoDate[] {
+  return finishedReadingsOf(readings).flatMap((reading) =>
+    reading.finishedAt !== null && reading.startedAt === reading.finishedAt ? [reading.finishedAt as IsoDate] : [],
+  );
 }
 
 /**
@@ -390,7 +399,7 @@ export function bookToMovement<
             declaredOn: appDateOfTimestamp(ownership.declaredAt) as IsoDate | null,
           },
     finishedDates,
-    finishedDatesWithKnownStart: finishedDatesWithKnownStartOf(book.readings),
+    sameDayReadDates: sameDayReadDatesOf(book.readings),
     hasUndatedFinish: finishedReadings.length > finishedDates.length,
   });
   if (!status.entered) return null;

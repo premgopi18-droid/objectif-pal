@@ -340,6 +340,8 @@ export async function updateReadingDetails(
 
   revalidatePath("/journal");
   revalidatePath("/bilan");
+  // Les dates d'une lecture décident de la pile (#378, #389) : la Biblio aussi.
+  revalidatePath("/bibliotheque");
   return { ok: true };
 }
 
