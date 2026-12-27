@@ -10,6 +10,8 @@ import { bookToMovement, derivePal, derivePileStatus, isInPileNow, type PalBookR
  * SANS date, pas encore lu, puis terminé STRICTEMENT après le jour de sa
  * déclaration, ÉTAIT dans la pile — entrée sans date (le stock), sortie datée
  * (une lecture). Déjà lu au moment de la déclaration, il n'y a jamais été.
+ * Le jour MÊME (#389) : une lecture au début connu (vécue) est une sortie, une
+ * lecture sans début (un rattrapage) dit « déjà lu ».
  *
  * Le jour de déclaration se lit dans le fuseau FIXE de l'app (Europe/Paris,
  * review #386) : le test ne dépend pas du fuseau de la machine qui le lance
@@ -23,7 +25,14 @@ const shelf = (declaredOn: IsoDate | null, disposedAt: IsoDate | null = null): P
 });
 
 const status = (input: Partial<PileInput>) =>
-  derivePileStatus({ purchaseDates: [], ownership: null, finishedDates: [], hasUndatedFinish: false, ...input });
+  derivePileStatus({
+    purchaseDates: [],
+    ownership: null,
+    finishedDates: [],
+    finishedDatesWithKnownStart: [],
+    hasUndatedFinish: false,
+    ...input,
+  });
 
 describe("derivePileStatus — l'étagère lue après sa déclaration (#378)", () => {
   it("terminé le lendemain de la déclaration : entré sans date, sorti par une lecture datée", () => {
@@ -36,9 +45,29 @@ describe("derivePileStatus — l'étagère lue après sa déclaration (#378)", (
     });
   });
 
-  it("terminé le jour même, ou avant : « déjà lu », jamais en pile (à date égale, la fin l'emporte)", () => {
+  it("terminé avant, ou le jour même sans début connu (un rattrapage) : « déjà lu », jamais en pile", () => {
     expect(status({ ownership: shelf("2026-03-01"), finishedDates: ["2026-03-01"] }).entered).toBe(false);
     expect(status({ ownership: shelf("2026-03-01"), finishedDates: ["2025-12-24"] }).entered).toBe(false);
+    // Une lecture vécue AVANT la déclaration reste un « déjà lu », début connu ou non.
+    expect(
+      status({ ownership: shelf("2026-03-01"), finishedDates: ["2025-12-24"], finishedDatesWithKnownStart: ["2025-12-24"] }).entered,
+    ).toBe(false);
+  });
+
+  it("déclaré, commencé et fini le même jour (#389) : entré sans date, sorti par une lecture du jour", () => {
+    expect(
+      status({ ownership: shelf("2026-03-01"), finishedDates: ["2026-03-01"], finishedDatesWithKnownStart: ["2026-03-01"] }),
+    ).toEqual({ entered: true, entryDate: null, exited: true, exitDate: "2026-03-01", exitVia: "finish" });
+  });
+
+  it("le jour même, un seul rattrapage suffit à dire « déjà lu » — compté par lecture", () => {
+    expect(
+      status({
+        ownership: shelf("2026-03-01"),
+        finishedDates: ["2026-03-01", "2026-03-01"],
+        finishedDatesWithKnownStart: ["2026-03-01"],
+      }).entered,
+    ).toBe(false);
   });
 
   it("une fin sans date (« je l'avais lu autrefois », même ajoutée après coup) ne vaut jamais sortie", () => {
@@ -82,7 +111,7 @@ describe("derivePileStatus — l'étagère lue après sa déclaration (#378)", (
 
 describe("bookToMovement — le jour de déclaration vient de l'horodatage", () => {
   const ownership = (declaredAt: string) => ({ ownedSince: null, disposedAt: null, deletedAt: null, declaredAt });
-  const read = (finishedAt: string) => ({ status: "finished", finishedAt, deletedAt: null });
+  const read = (finishedAt: string) => ({ status: "finished", startedAt: null, finishedAt, deletedAt: null });
 
   it("l'horodatage est ramené au jour, comparé aux fins", () => {
     expect(bookToMovement({ purchases: [], readings: [read("2026-03-02")], ownerships: [ownership("2026-03-01T12:00:00Z")] })).toMatchObject({
@@ -102,6 +131,19 @@ describe("bookToMovement — le jour de déclaration vient de l'horodatage", () 
     });
     // 23 h 30 UTC le 1ᵉʳ mars = 00 h 30 le 2 à Paris : déclaré le 2, lu le 2 → « déjà lu ».
     expect(bookToMovement({ purchases: [], readings: [read("2026-03-02")], ownerships: [ownership("2026-03-01T23:30:00Z")] })).toBeNull();
+  });
+
+  it("une lecture au début connu, finie le jour de la déclaration, sort le livre (#389)", () => {
+    const lived = { status: "finished", startedAt: "2026-03-01", finishedAt: "2026-03-01", deletedAt: null };
+    expect(bookToMovement({ purchases: [], readings: [lived], ownerships: [ownership("2026-03-01T08:00:00Z")] })).toMatchObject({
+      entryDate: null,
+      exitDate: "2026-03-01",
+      exitVia: "finish",
+    });
+    // Commencée avant la déclaration (le livre était en cours), finie le jour même : aussi une sortie.
+    expect(
+      bookToMovement({ purchases: [], readings: [{ ...lived, startedAt: "2026-02-20" }], ownerships: [ownership("2026-03-01T08:00:00Z")] }),
+    ).toMatchObject({ exitDate: "2026-03-01", exitVia: "finish" });
   });
 
   it("un horodatage illisible retombe sur la prudence", () => {
@@ -127,15 +169,25 @@ describe("l'appartenance du jour est inchangée sur toute la matrice", () => {
     { ownedSince: "2026-01-10", disposedAt: null, declaredOn: "2026-03-01" },
     { ownedSince: "2026-01-10", disposedAt: "2026-04-15", declaredOn: "2026-03-01" },
   ];
-  const finishOptions: { finishedDates: IsoDate[]; hasUndatedFinish: boolean }[] = [
-    { finishedDates: [], hasUndatedFinish: false },
-    { finishedDates: ["2026-02-15"], hasUndatedFinish: false },
-    { finishedDates: ["2026-03-01"], hasUndatedFinish: false },
-    { finishedDates: ["2026-03-02"], hasUndatedFinish: false },
-    { finishedDates: ["2026-05-01"], hasUndatedFinish: false },
-    { finishedDates: ["2026-05-01", "2026-09-01"], hasUndatedFinish: false },
-    { finishedDates: [], hasUndatedFinish: true },
-    { finishedDates: ["2026-05-01"], hasUndatedFinish: true },
+  const finish = (finishedDates: IsoDate[], hasUndatedFinish = false, finishedDatesWithKnownStart: IsoDate[] = []) => ({
+    finishedDates,
+    finishedDatesWithKnownStart,
+    hasUndatedFinish,
+  });
+  const finishOptions = [
+    finish([]),
+    finish(["2026-02-15"]),
+    finish(["2026-02-15"], false, ["2026-02-15"]),
+    finish(["2026-03-01"]),
+    finish(["2026-03-01"], false, ["2026-03-01"]), // vécue le jour de la déclaration (#389)
+    finish(["2026-03-01", "2026-03-01"], false, ["2026-03-01"]), // un rattrapage ET une lecture vécue, le même jour
+    finish(["2026-03-02"]),
+    finish(["2026-03-02"], false, ["2026-03-02"]),
+    finish(["2026-05-01"]),
+    finish(["2026-05-01", "2026-09-01"]),
+    finish([], true),
+    finish(["2026-05-01"], true),
+    finish(["2026-03-01"], true, ["2026-03-01"]),
   ];
 
   const cases = purchaseOptions.flatMap((purchaseDates) =>
@@ -156,10 +208,14 @@ describe("l'appartenance du jour est inchangée sur toute la matrice", () => {
       return JSON.stringify(before) !== JSON.stringify(derivePileStatus(input));
     });
     expect(changed.length).toBeGreaterThan(0);
+    expect(changed.some((input) => input.finishedDates.includes("2026-03-01"))).toBe(true); // le jour même vécu (#389) en fait partie
+    const countOn = (dates: IsoDate[], day: IsoDate) => dates.filter((end) => end === day).length;
     for (const input of changed) {
       expect(input.ownership?.ownedSince).toBeNull();
       expect(input.hasUndatedFinish).toBe(false);
-      expect(input.finishedDates.every((end) => end > "2026-03-01")).toBe(true);
+      // Toutes les fins après la déclaration — ou le jour même, chacune vécue (#389).
+      expect(input.finishedDates.every((end) => end >= "2026-03-01")).toBe(true);
+      expect(countOn(input.finishedDates, "2026-03-01")).toBeLessThanOrEqual(countOn(input.finishedDatesWithKnownStart, "2026-03-01"));
     }
   });
 
@@ -167,8 +223,18 @@ describe("l'appartenance du jour est inchangée sur toute la matrice", () => {
     const toRows = (input: (typeof cases)[number], declaredAt: string) => ({
       purchases: input.purchaseDates.map((purchasedAt) => ({ purchased_at: purchasedAt, deleted_at: null })),
       readings: [
-        ...input.finishedDates.map((finishedAt) => ({ status: "finished" as const, finished_at: finishedAt, deleted_at: null })),
-        ...(input.hasUndatedFinish ? [{ status: "finished" as const, finished_at: null, deleted_at: null }] : []),
+        // Une ligne par fin : les fins au début connu reçoivent leur début (le jour même), les autres non.
+        ...input.finishedDates.map((finishedAt, index) => ({
+          status: "finished" as const,
+          started_at:
+            input.finishedDates.slice(0, index + 1).filter((end) => end === finishedAt).length <=
+            input.finishedDatesWithKnownStart.filter((end) => end === finishedAt).length
+              ? finishedAt
+              : null,
+          finished_at: finishedAt,
+          deleted_at: null,
+        })),
+        ...(input.hasUndatedFinish ? [{ status: "finished" as const, started_at: null, finished_at: null, deleted_at: null }] : []),
       ],
       ownerships:
         input.ownership === null
@@ -199,7 +265,7 @@ describe("derivePal — la sortie entre dans les flux, l'entrée reste au stock"
     cover_url: null,
     deleted_at: null,
     purchases: [],
-    readings: [{ status: "finished", finished_at: finishedAt, deleted_at: null }],
+    readings: [{ status: "finished", started_at: null, finished_at: finishedAt, deleted_at: null }],
     ownerships: [{ id: "o-1", owned_since: null, disposed_at: null, deleted_at: null, declared_at: "2026-03-01T12:00:00Z" }],
   });
 

@@ -1,4 +1,4 @@
-import { bookToMovement, ownershipFactOf, type OwnershipRow } from "@/lib/pal/derive-pal";
+import { bookToMovement, ownershipFactOf, readingFactOf, type OwnershipRow, type ReadingRow } from "@/lib/pal/derive-pal";
 import { buildSearchIndex, OWN_BOOK_SEARCH_FIELDS, searchIndex } from "@/lib/search/entry-search";
 import { sortEntriesBy, type EntrySortOption } from "@/lib/sort/entry-sort";
 import type { BookCategory } from "@/lib/scoring/types";
@@ -103,7 +103,7 @@ export type LibraryEntry = {
 
 /** Les faits minimaux de la règle d'inventaire — la forme des embeds PostgREST. */
 export type InventoryFacts = {
-  readings: Pick<Tables["readings"]["Row"], "status" | "finished_at" | "deleted_at">[] | null;
+  readings: ReadingRow[] | null;
   purchases: Pick<Tables["purchases"]["Row"], "purchased_at" | "deleted_at">[] | null;
   ownerships?: OwnershipRow[] | null;
 };
@@ -126,7 +126,7 @@ export function isInInventory(facts: InventoryFacts): boolean {
   if (isOwned) return true;
   const movement = bookToMovement({
     purchases: purchases.map((purchase) => ({ purchasedAt: purchase.purchased_at, deletedAt: purchase.deleted_at })),
-    readings: readings.map((reading) => ({ status: reading.status, finishedAt: reading.finished_at, deletedAt: reading.deleted_at })),
+    readings: readings.map(readingFactOf),
     ownerships: ownerships.map(ownershipFactOf),
   });
   return movement !== null && !movement.exited;

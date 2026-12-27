@@ -33,11 +33,11 @@ function bought(purchasedAt: string) {
 }
 
 function finished(finishedAt: string, overrides: Partial<NonNullable<PalBookRecord["readings"]>[number]> = {}) {
-  return { status: "finished" as const, finished_at: finishedAt, deleted_at: null, ...overrides };
+  return { status: "finished" as const, started_at: null, finished_at: finishedAt, deleted_at: null, ...overrides };
 }
 
 function inProgress() {
-  return { status: "reading" as const, finished_at: null, deleted_at: null };
+  return { status: "reading" as const, started_at: null, finished_at: null, deleted_at: null };
 }
 
 let ownershipCounter = 0;
@@ -58,7 +58,7 @@ function owns(
 
 /** « Je l'ai déjà lu », sans savoir quand (#101). */
 function finishedUndated() {
-  return { status: "finished" as const, finished_at: null, deleted_at: null };
+  return { status: "finished" as const, started_at: null, finished_at: null, deleted_at: null };
 }
 
 describe("les cas nominaux", () => {
@@ -401,7 +401,7 @@ describe("acquis et retiré le même jour (#162 — le bug Monster, vu en prod)"
     const result = derivePal([
       book({
         ownerships: [owns({ ownedSince: "2026-07-24", disposedAt: "2026-07-24" })],
-        readings: [{ status: "abandoned", finished_at: null, deleted_at: null }],
+        readings: [{ status: "abandoned", started_at: null, finished_at: null, deleted_at: null }],
       }),
     ]);
     expect(result.entries).toEqual([]);
@@ -477,7 +477,7 @@ describe("bookToMovement — le réducteur partagé faits → mouvement (#78)", 
     status: "finished" | "reading" | "abandoned",
     finishedAt: string | null = null,
     deletedAt: string | null = null,
-  ) => ({ status, finishedAt, deletedAt });
+  ) => ({ status, startedAt: null, finishedAt, deletedAt });
 
   it("aucun achat (emprunt) : pas de mouvement — le livre n'entre jamais en pile", () => {
     expect(bookToMovement({ purchases: [], readings: [reading("finished", "2026-07-10")] })).toBeNull();
@@ -540,7 +540,7 @@ describe("l'ordre de la pile (#146) — les en-cours en tête", () => {
       book({
         id: "en-cours",
         purchases: [bought("2026-07-10")],
-        readings: [{ status: "reading", finished_at: null, deleted_at: null }],
+        readings: [{ status: "reading", started_at: null, finished_at: null, deleted_at: null }],
       }),
       book({ id: "etagere-sans-date", ownerships: [owns()] }),
     ]);

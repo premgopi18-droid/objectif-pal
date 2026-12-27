@@ -461,9 +461,10 @@ lot, les échecs sont rapportés livre par livre.
   « date inconnue », elle est refusée (pas de fin inconnue sur une lecture active, décision du 20/07/2026).
   Sur un livre de l'**étagère** (possédé sans date), la date décide (#378) :
   - une date commune postérieure à sa déclaration en fait une **sortie lue**, comptée dans son mois ;
-  - une date commune du jour de la déclaration ou d'avant dit « déjà lu à la déclaration » : il n'a jamais été
-    dans la pile. Les points restent au bilan du mois choisi (le barème ne lit pas la pile), sans sortie de
-    pile comptée ;
+  - une date commune d'avant la déclaration, ou du jour même pour un livre qui n'était pas en cours (la lecture
+    créée n'a pas de début : un rattrapage, #389), dit « déjà lu à la déclaration » : il n'a jamais été dans la
+    pile. Les points restent au bilan du mois choisi (le barème ne lit pas la pile), sans sortie de pile
+    comptée. Une lecture **en cours** terminée le jour même garde son début : c'est une sortie lue ;
   - « date inconnue » vaut correction (« je l'avais lu autrefois ») : il n'a jamais été dans la pile, et il quitte
     aussi le stock de départ.
 - **« Je ne le possède plus »** : clôt la possession du lot, datée du jour (sortie par cession — du stock,
@@ -701,15 +702,21 @@ préserve l'invariant : *le dernier point vaut toujours la taille réelle de la 
   mouvement dans le mauvais mois.
 - **L'étagère lue après sa déclaration sort de la pile** (#378, tranché par Prem le 27/12/2026). Un livre
   déclaré « je possède » sans date, pas encore lu, puis terminé à une date **strictement postérieure** au jour
-  de sa déclaration, **était** dans la pile. Avant, il disparaissait sans sortie comptée : dix livres de
+  de sa déclaration (ou le jour même, pour une lecture au début connu, #389), **était** dans la pile. Avant, il disparaissait sans sortie comptée : dix livres de
   l'étagère lus donnaient « 0 sortie » et un stock qui fondait sans explication.
   - **L'entrée reste sans date** : elle compte dans le stock de départ, jamais dans un flux. Scanner 80 livres
     n'affiche toujours aucun pic.
   - **La sortie est datée** (`exitVia: "finish"`) : une lecture comptée dans les flux, la courbe, la tuile et la
     rétrospective.
   - **Déjà lu à la déclaration → jamais en pile**, comme avant. C'est le cas d'une fin sans date (même ajoutée
-    après coup : c'est une correction, pas une sortie) et d'une fin datée du jour de la déclaration ou d'avant.
-    À date égale, la fin l'emporte.
+    après coup : c'est une correction, pas une sortie) et d'une fin datée d'avant la déclaration.
+  - **Le jour même, le début de la lecture décide** (#389, tranché par Prem le 27/12/2026 : « on peut très bien
+    déclarer, lire et finir le même jour »). Une lecture au **début connu** (`readings.started_at`, rempli par
+    « je commence ») a été vécue : déclaré, commencé et fini dans la journée, c'est une **sortie datée**. Une
+    lecture **sans début** est un rattrapage (« Possédé, déjà lu », « Marquer comme lus » daté du jour, aucun ne
+    remplit le début) : déjà lu. Le compte se fait par lecture, donc un seul rattrapage du jour suffit à dire
+    « déjà lu ». Mesuré sur le compte de Prem : 20 livres, surtout des fascicules scannés puis lus le soir même
+    (septembre 31 → 42 sorties lues).
   - **Le jour de déclaration** est `ownerships.declared_at` (migration du 27/12/2026, rattrapée sur `created_at`).
     Les trois portes qui **rouvrent** une possession close le remettent à maintenant, car l'épisode courant
     l'emporte, comme pour le rachat : « je l'avais donné, je le reprends », le rachat #117 et « possédé, déjà
@@ -720,7 +727,7 @@ préserve l'invariant : *le dernier point vaut toujours la taille réelle de la 
     `lib/dates.ts`), et non au fuseau de l'environnement. Le serveur (UTC, tuile de la Pile) et l'appareil
     (Stats, rétrospective) dérivent donc la même pile à la même date, même pour une déclaration faite vers
     minuit.
-  - **L'appartenance du jour ne change pour aucun livre**, ce qui est prouvé sur une matrice de 192 cas croisés
+  - **L'appartenance du jour ne change pour aucun livre**, ce qui est prouvé sur une matrice de 312 cas croisés
     (`lib/pal/shelf-rule.test.ts`), garde du doublon compris. Le barème ne lit pas la règle de pile (un test le
     fige) : aucun bilan ni agrégat du cercle ne bouge.
   - Mesuré sur le compte de Prem le 27/12/2026 : 36 livres de l'étagère deviennent des sorties lues, dont 22 en

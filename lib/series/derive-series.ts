@@ -17,6 +17,7 @@ import {
   activePurchasesOf,
   derivePileStatus,
   finishedDatesOf,
+  finishedDatesWithKnownStartOf,
   finishedReadingsOf,
   isInPileNow,
   type OwnershipFact,
@@ -167,6 +168,7 @@ export const seriesVolumeState = (book: Pick<SeriesBookFact, "purchases" | "read
       ? { ownedSince: ownership.ownedSince, disposedAt: ownership.disposedAt, declaredOn: appDateOfTimestamp(ownership.declaredAt) }
       : null,
     finishedDates: finishedDatesOf(book.readings),
+    finishedDatesWithKnownStart: finishedDatesWithKnownStartOf(book.readings),
     hasUndatedFinish: false,
   });
   return isInPileNow(status) ? "pile" : "other";

@@ -24,7 +24,7 @@ const CURRENT_MONTH = "2026-07";
  */
 type BookFacts = {
   purchases?: { purchasedAt: string; deletedAt?: string | null }[];
-  readings?: { status: "finished" | "reading" | "abandoned"; finishedAt?: string | null; deletedAt?: string | null }[];
+  readings?: { status: "finished" | "reading" | "abandoned"; startedAt?: string | null; finishedAt?: string | null; deletedAt?: string | null }[];
   /** La possession déclarée (#101) — sans elle, on est dans le monde d'avant. */
   ownerships?: { ownedSince?: string | null; disposedAt?: string | null; deletedAt?: string | null }[];
 };
@@ -42,6 +42,7 @@ function movementsFrom(books: BookFacts[]): PalMovements {
       })),
       readings: (book.readings ?? []).map((reading) => ({
         status: reading.status,
+        startedAt: reading.startedAt ?? null,
         finishedAt: reading.finishedAt ?? null,
         deletedAt: reading.deletedAt ?? null,
       })),

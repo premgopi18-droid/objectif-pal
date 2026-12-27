@@ -81,13 +81,21 @@ export type PileInput = {
      * Le JOUR de la déclaration « je possède » (#378), dans le fuseau de l'app —
      * remis à jour quand une possession close est rouverte. Ne sert qu'à
      * l'étagère sans date : une fin STRICTEMENT postérieure est une sortie de
-     * pile, une fin antérieure ou du jour même dit « déjà lu ». `null` = le jour
-     * est illisible : comportement d'avant #378, par prudence.
+     * pile, une fin antérieure dit « déjà lu » ; une fin du jour même aussi, sauf
+     * lecture au début connu (#389). `null` = le jour est illisible :
+     * comportement d'avant #378, par prudence.
      */
     declaredOn: IsoDate | null;
   } | null;
   /** Les dates de fin des lectures terminées DATÉES. */
   finishedDates: IsoDate[];
+  /**
+   * Parmi elles, celles des lectures au DÉBUT CONNU (#389) — une par lecture,
+   * répétitions comprises. Une lecture vécue (« je commence » remplit
+   * `started_at`) ; tous les gestes de rattrapage le laissent vide. Ne sert
+   * qu'à départager une fin du jour même de la déclaration.
+   */
+  finishedDatesWithKnownStart: IsoDate[];
   /** Au moins une lecture terminée sans date connue (« déjà lu », #101). */
   hasUndatedFinish: boolean;
 };
@@ -123,6 +131,7 @@ export function derivePileStatus({
   purchaseDates,
   ownership,
   finishedDates,
+  finishedDatesWithKnownStart,
   hasUndatedFinish,
 }: PileInput): PileStatus {
   const finished = [...finishedDates].sort();
@@ -188,13 +197,19 @@ export function derivePileStatus({
     }
     // Terminé (#378). « Je possède un livre que j'ai DÉJÀ lu » n'est pas une
     // entrée en pile (§3.3) : une fin sans date (« je l'avais lu autrefois »,
-    // même ajoutée après coup), une fin du jour même de la déclaration ou
-    // d'avant. Mais déclaré NON lu puis terminé STRICTEMENT après, il ÉTAIT
-    // dans la pile : entrée sans date (le stock, jamais un flux — scanner 80
-    // livres n'affiche aucun pic), sortie DATÉE (une lecture, comptée).
+    // même ajoutée après coup), une fin antérieure à la déclaration. Mais
+    // déclaré NON lu puis terminé après, il ÉTAIT dans la pile : entrée sans
+    // date (le stock, jamais un flux — scanner 80 livres n'affiche aucun pic),
+    // sortie DATÉE (une lecture, comptée).
     const declaredOn = ownership?.declaredOn ?? null;
-    if (declaredOn === null || hasUndatedFinish || finished.some((end) => end <= declaredOn)) return neverInPile();
-    // Toutes les fins sont postérieures : la première sort le livre. Même
+    if (declaredOn === null || hasUndatedFinish || finished.some((end) => end < declaredOn)) return neverInPile();
+    // Le jour MÊME (#389) : une lecture au début connu a été vécue — déclaré,
+    // commencé et fini dans la journée, c'est une sortie. Sans début, c'est un
+    // rattrapage (« Possédé, déjà lu » daté du jour) : déjà lu. Compté par
+    // lecture : un seul rattrapage du jour suffit à dire « déjà lu ».
+    const countOn = (dates: IsoDate[]) => dates.filter((end) => end === declaredOn).length;
+    if (countOn(finished) > countOn(finishedDatesWithKnownStart)) return neverInPile();
+    // Toutes les fins sont vécues après la déclaration : la première sort le livre. Même
     // arbitrage qu'en bas avec une cession : la plus tôt l'emporte, la lecture à
     // date égale (on lit un livre avant de s'en séparer).
     const finishExit = finished[0];
@@ -231,7 +246,7 @@ export function derivePileStatus({
  * garde ses champs propres (id d'achat, note de lecture…) à travers le filtre.
  */
 export type PurchaseFact = { purchasedAt: string; deletedAt: string | null };
-export type ReadingFact = { status: string; finishedAt: string | null; deletedAt: string | null };
+export type ReadingFact = { status: string; startedAt: string | null; finishedAt: string | null; deletedAt: string | null };
 export type OwnershipFact = {
   ownedSince: string | null;
   disposedAt: string | null;
@@ -243,6 +258,14 @@ export type OwnershipFact = {
    */
   declaredAt: OwnershipRow["declared_at"];
 };
+
+/** La ligne `readings` minimale que la règle de pile lit — la forme des embeds. */
+export type ReadingRow = Pick<Tables["readings"]["Row"], "status" | "started_at" | "finished_at" | "deleted_at">;
+
+/** L'adaptateur snake_case → fait d'une lecture, écrit UNE fois (#389), comme `ownershipFactOf`. */
+export function readingFactOf(row: ReadingRow): ReadingFact {
+  return { status: row.status, startedAt: row.started_at, finishedAt: row.finished_at, deletedAt: row.deleted_at };
+}
 
 /** La ligne `ownerships` minimale que la règle de pile lit — la forme des embeds. */
 export type OwnershipRow = Pick<Tables["ownerships"]["Row"], "owned_since" | "disposed_at" | "deleted_at" | "declared_at">;
@@ -293,6 +316,14 @@ export function finishedDatesOf<R extends ReadingFact>(readings: R[]): IsoDate[]
   return finishedReadingsOf(readings)
     .map((reading) => reading.finishedAt)
     .filter((finishedAt): finishedAt is IsoDate => finishedAt !== null);
+}
+
+/**
+ * Les fins datées des lectures au DÉBUT CONNU (#389) — les lectures vécues :
+ * « je commence » remplit `started_at`, aucun geste de rattrapage ne le fait.
+ */
+export function finishedDatesWithKnownStartOf<R extends ReadingFact>(readings: R[]): IsoDate[] {
+  return finishedDatesOf(finishedReadingsOf(readings).filter((reading) => reading.startedAt !== null));
 }
 
 /**
@@ -359,6 +390,7 @@ export function bookToMovement<
             declaredOn: appDateOfTimestamp(ownership.declaredAt) as IsoDate | null,
           },
     finishedDates,
+    finishedDatesWithKnownStart: finishedDatesWithKnownStartOf(book.readings),
     hasUndatedFinish: finishedReadings.length > finishedDates.length,
   });
   if (!status.entered) return null;
@@ -399,7 +431,7 @@ export type PalBookRecord = Pick<
   "id" | "title" | "series_name" | "issue_number" | "category" | "cover_url" | "created_at" | "deleted_at"
 > & {
   purchases: Pick<Tables["purchases"]["Row"], "id" | "purchased_at" | "deleted_at">[] | null;
-  readings: Pick<Tables["readings"]["Row"], "status" | "finished_at" | "deleted_at">[] | null;
+  readings: ReadingRow[] | null;
   ownerships?: (Pick<Tables["ownerships"]["Row"], "id"> & OwnershipRow)[] | null;
   /** La série du référentiel partagé (#291) — optionnel : les fixtures n'en ont pas. */
   series_id?: string | null;
@@ -455,11 +487,7 @@ export function derivePal(books: PalBookRecord[]): PalDerivation {
         purchasedAt: purchase.purchased_at,
         deletedAt: purchase.deleted_at,
       })),
-      readings: (book.readings ?? []).map((reading) => ({
-        status: reading.status,
-        finishedAt: reading.finished_at,
-        deletedAt: reading.deleted_at,
-      })),
+      readings: (book.readings ?? []).map(readingFactOf),
       ownerships: (book.ownerships ?? []).map((ownership) => ({
         id: ownership.id,
         ...ownershipFactOf(ownership),
@@ -499,13 +527,7 @@ export function derivePal(books: PalBookRecord[]): PalDerivation {
           ? { kind: "purchase", purchaseId: movement.entryVia.purchase.id }
           : { kind: "ownership", ownershipId: movement.entryVia.ownership.id },
       isInProgress:
-        inProgressReadingsOf(
-          (book.readings ?? []).map((reading) => ({
-            status: reading.status,
-            finishedAt: reading.finished_at,
-            deletedAt: reading.deleted_at,
-          })),
-        ).length > 0,
+        inProgressReadingsOf((book.readings ?? []).map(readingFactOf)).length > 0,
       authors: book.authors ?? null,
       publisher: book.publisher ?? null,
       isbn: book.isbn ?? null,

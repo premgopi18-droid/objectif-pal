@@ -12,7 +12,7 @@ import { getReadingInProgressError } from "@/lib/books/reading-guards";
 import { mergeBookFieldsOnRescan } from "@/lib/books/book-merge";
 import { manualEntryToCacheEntry } from "@/lib/books/manual-cache";
 import { isBookInPile } from "@/lib/books/pile-guard";
-import type { OwnershipRow } from "@/lib/pal/derive-pal";
+import type { OwnershipRow, ReadingRow } from "@/lib/pal/derive-pal";
 import {
   MAX_BULK_BOOKS,
   planBulkRead,
@@ -255,7 +255,7 @@ async function cacheManualEntry(input: BookInput, userId: string): Promise<void>
 type Tables = Database["public"]["Tables"];
 type PileFacts = {
   purchases: Pick<Tables["purchases"]["Row"], "purchased_at" | "deleted_at">[];
-  readings: Pick<Tables["readings"]["Row"], "status" | "finished_at" | "deleted_at">[];
+  readings: ReadingRow[];
   ownerships: (Pick<Tables["ownerships"]["Row"], "id"> & OwnershipRow)[];
 };
 
@@ -266,7 +266,7 @@ async function loadPileFacts(
 ): Promise<PileFacts | { error: string }> {
   const [purchases, readings, ownerships] = await Promise.all([
     supabase.from("purchases").select("purchased_at, deleted_at").eq("user_id", userId).eq("book_id", bookId),
-    supabase.from("readings").select("status, finished_at, deleted_at").eq("user_id", userId).eq("book_id", bookId),
+    supabase.from("readings").select("status, started_at, finished_at, deleted_at").eq("user_id", userId).eq("book_id", bookId),
     supabase
       .from("ownerships")
       .select("id, owned_since, disposed_at, deleted_at, declared_at")

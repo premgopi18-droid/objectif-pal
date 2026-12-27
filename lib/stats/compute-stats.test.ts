@@ -88,6 +88,7 @@ function toPalRecord(record: StatBookRecord, index: number): PalBookRecord {
     })),
     readings: record.readings.map((reading) => ({
       status: reading.status,
+      started_at: reading.startedAt,
       finished_at: reading.finishedAt,
       deleted_at: reading.deletedAt,
     })),
