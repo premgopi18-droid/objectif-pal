@@ -82,7 +82,7 @@ export type PileInput = {
      * remis à jour quand une possession close est rouverte. Ne sert qu'à
      * l'étagère sans date : une fin STRICTEMENT postérieure est une sortie de
      * pile, une fin antérieure dit « déjà lu » ; une fin du jour même aussi, sauf
-     * lecture commencée ce jour-là (#389). `null` = le jour est illisible :
+     * lecture commencée et finie ce jour-là (#389). `null` = le jour est illisible :
      * comportement d'avant #378, par prudence.
      */
     declaredOn: IsoDate | null;
@@ -139,15 +139,6 @@ export function derivePileStatus({
   const finished = [...finishedDates].sort();
   const hasAnyFinish = finished.length > 0 || hasUndatedFinish;
 
-  // DÉJÀ LU au moment d'une acquisition du jour `day` (§3.3) : une fin
-  // antérieure, ou une fin du jour même — à date égale, la fin l'emporte, SAUF
-  // lecture commencée et finie ce jour-là (#389) : acheté (ou déclaré), lu et
-  // fini dans la journée, le livre est bien passé par la pile. Compté par
-  // lecture : un seul rattrapage du jour suffit à dire « déjà lu ».
-  const countOn = (dates: IsoDate[], day: IsoDate) => dates.filter((end) => end === day).length;
-  const wasReadBy = (day: IsoDate) =>
-    finished.some((end) => end < day) || countOn(finished, day) > countOn(sameDayReadDates, day);
-
   // ACQUISITIONS : les achats actifs et la possession déclarée. Une déclaration
   // sans `ownedSince` est une acquisition à date INCONNUE (l'étagère d'avant).
   const datedAcquisitions = [...purchaseDates];
@@ -155,12 +146,30 @@ export function derivePileStatus({
   datedAcquisitions.sort();
   const hasUndatedAcquisition = ownership !== null && ownership.ownedSince === null;
 
+  // DÉJÀ LU au moment d'une acquisition du jour `day` (§3.3) : une fin
+  // antérieure, ou une fin du jour même — à date égale, la fin l'emporte, SAUF
+  // lecture commencée et finie ce jour-là (#389) : acquis, lu et fini dans la
+  // journée, le livre est bien passé par la pile. Compté par lecture : un seul
+  // rattrapage du jour suffit à dire « déjà lu ».
+  //
+  // Pour une acquisition DATÉE, l'exception ne vaut que si elle ouvre la
+  // possession. Si l'étagère sans date était déjà là ce jour-là (déclarée avant
+  // ou le jour même, ou à un jour illisible), la lecture du jour est celle du
+  // livre de l'étagère : un achat ce jour-là ne devient pas son entrée — le
+  // livre reste au stock (review #390).
+  const countOn = (dates: IsoDate[], day: IsoDate) => dates.filter((end) => end === day).length;
+  const wasReadBy = (day: IsoDate, livedReadsCount: boolean) =>
+    finished.some((end) => end < day) || countOn(finished, day) > (livedReadsCount ? countOn(sameDayReadDates, day) : 0);
+  const shelfOwnedBy = (day: IsoDate) =>
+    hasUndatedAcquisition && (ownership.declaredOn === null || ownership.declaredOn <= day);
+  const wasReadAtDatedAcquisition = (day: IsoDate) => wasReadBy(day, !shelfOwnedBy(day));
+
   // Rien qui fasse posséder le livre : une lecture d'emprunt n'entre pas en pile.
   if (datedAcquisitions.length === 0 && !hasUndatedAcquisition) return neverInPile();
 
   // ENTRÉE : la première acquisition qui n'était pas déjà lue (§3.3) — racheter
   // (ou déclarer) un livre déjà terminé ne fait pas grossir la pile.
-  const entryDate = datedAcquisitions.find((acquiredAt) => !wasReadBy(acquiredAt)) ?? null;
+  const entryDate = datedAcquisitions.find((acquiredAt) => !wasReadAtDatedAcquisition(acquiredAt)) ?? null;
 
   // LE RACHAT (#117) : une acquisition datée STRICTEMENT postérieure à la
   // cession ROUVRE la pile — la cession close un épisode de possession, elle ne
@@ -178,12 +187,15 @@ export function derivePileStatus({
   // On ne modélise qu'UN mouvement par livre : c'est l'épisode COURANT qui
   // l'emporte (entrée au rachat), et la paire historique entrée/sortie — qui
   // s'annulait dans le solde — n'alimente plus les flux passés. Cette branche
-  // est le filet pour les faits qui ne seraient pas passés par les portes.
+  // est le filet pour les faits qui ne seraient pas passés par les portes :
+  // depuis #389, une relecture vécue le jour du rachat la déclenche aussi, et
+  // l'épisode d'avant (entrée, cession) quitte alors les flux passés — le prix
+  // du modèle à un mouvement, quand la réouverture de `recordPurchase` a échoué.
   const disposedDate = ownership?.disposedAt ?? null;
   if (disposedDate !== null) {
     const reacquiredAt =
       datedAcquisitions.find(
-        (acquiredAt) => acquiredAt > disposedDate && !wasReadBy(acquiredAt),
+        (acquiredAt) => acquiredAt > disposedDate && !wasReadAtDatedAcquisition(acquiredAt),
       ) ?? null;
     if (reacquiredAt !== null) {
       const finishExit = finished.find((end) => end >= reacquiredAt) ?? null;
@@ -209,12 +221,13 @@ export function derivePileStatus({
     // Terminé (#378). « Je possède un livre que j'ai DÉJÀ lu » n'est pas une
     // entrée en pile (§3.3) : une fin sans date (« je l'avais lu autrefois »,
     // même ajoutée après coup), ou déjà lu au jour de la déclaration
-    // (`wasReadBy`, même règle que pour un achat). Mais déclaré NON lu puis
+    // (`wasReadBy`, la même règle du jour que pour un achat ; la fin sans date,
+    // elle, n'est décisive qu'ici). Mais déclaré NON lu puis
     // terminé ensuite, il ÉTAIT dans la pile : entrée sans date (le stock,
     // jamais un flux — scanner 80 livres n'affiche aucun pic), sortie DATÉE (une
     // lecture, comptée).
     const declaredOn = ownership?.declaredOn ?? null;
-    if (declaredOn === null || hasUndatedFinish || wasReadBy(declaredOn)) return neverInPile();
+    if (declaredOn === null || hasUndatedFinish || wasReadBy(declaredOn, true)) return neverInPile();
     // Aucune fin n'était acquise à la déclaration : la première sort le livre. Même
     // arbitrage qu'en bas avec une cession : la plus tôt l'emporte, la lecture à
     // date égale (on lit un livre avant de s'en séparer).

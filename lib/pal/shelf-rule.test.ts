@@ -186,6 +186,31 @@ describe("bookToMovement — le jour de déclaration vient de l'horodatage", () 
     ).toBeNull();
   });
 
+  it("un achat le jour où l'on finit un livre de l'étagère n'en devient pas l'entrée — il reste au stock (review #390)", () => {
+    const lived = { status: "finished", startedAt: "2026-06-10", finishedAt: "2026-06-10", deletedAt: null };
+    expect(
+      bookToMovement({ purchases: [{ purchasedAt: "2026-06-10", deletedAt: null }], readings: [lived], ownerships: [ownership("2026-03-01T12:00:00Z")] }),
+    ).toMatchObject({ entryDate: null, exitDate: "2026-06-10", exitVia: "finish", entryVia: { kind: "ownership" } });
+  });
+
+  it("un achat du jour avec une lecture vécue ET un rattrapage ce jour-là : déjà lu", () => {
+    const lived = { status: "finished", startedAt: "2026-06-01", finishedAt: "2026-06-01", deletedAt: null };
+    expect(
+      bookToMovement({ purchases: [{ purchasedAt: "2026-06-01", deletedAt: null }], readings: [lived, { ...lived, startedAt: null }] }),
+    ).toBeNull();
+  });
+
+  it("acquisition datée, lecture d'autrefois sans date et relecture vécue le jour même : entrée et sortie ce jour-là", () => {
+    // La fin sans date ne bloque pas une entrée datée (règle d'avant #378, inchangée) ; seule l'étagère sans date s'y arrête.
+    const lived = { status: "finished", startedAt: "2026-06-01", finishedAt: "2026-06-01", deletedAt: null };
+    expect(
+      bookToMovement({
+        purchases: [{ purchasedAt: "2026-06-01", deletedAt: null }],
+        readings: [lived, { status: "finished", startedAt: null, finishedAt: null, deletedAt: null }],
+      }),
+    ).toMatchObject({ entryDate: "2026-06-01", exitDate: "2026-06-01", exitVia: "finish" });
+  });
+
   it("un horodatage illisible retombe sur la prudence", () => {
     expect(bookToMovement({ purchases: [], readings: [read("2026-03-02")], ownerships: [ownership("")] })).toBeNull();
     expect(bookToMovement({ purchases: [], readings: [read("2026-03-02")], ownerships: [ownership("pas une date")] })).toBeNull();
@@ -201,7 +226,7 @@ describe("bookToMovement — le jour de déclaration vient de l'horodatage", () 
  * de #378 (aucune lecture du jour).
  */
 describe("l'appartenance du jour est inchangée sur toute la matrice", () => {
-  const purchaseOptions: IsoDate[][] = [[], ["2026-02-01"], ["2026-06-01"], ["2026-02-01", "2026-07-01"]];
+  const purchaseOptions: IsoDate[][] = [[], ["2026-02-01"], ["2026-03-01"], ["2026-06-01"], ["2026-02-01", "2026-07-01"]];
   const ownershipOptions: PileInput["ownership"][] = [
     null,
     shelf("2026-03-01"),
@@ -271,9 +296,12 @@ describe("l'appartenance du jour est inchangée sur toute la matrice", () => {
     expect(changed.some((input) => input.purchaseDates.includes("2026-06-01"))).toBe(true); // l'achat du jour
     for (const input of changed) {
       const now = derivePileStatus(input);
+      const before = derivePileStatus(shelfRule(input));
       expect(now.exitVia).toBe("finish");
       expect(input.sameDayReadDates).toContain(now.exitDate);
-      expect([null, now.exitDate]).toContain(now.entryDate);
+      // Entré au stock ⇒ reste au stock (review #390) ; sinon, l'entrée tombe le jour de la lecture vécue.
+      if (before.entered && before.entryDate === null) expect(now.entryDate).toBeNull();
+      else expect([null, now.exitDate]).toContain(now.entryDate);
     }
   });
 

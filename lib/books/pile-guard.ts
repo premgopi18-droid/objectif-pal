@@ -15,12 +15,11 @@ import { bookToMovement, ownershipFactOf, readingFactOf, type OwnershipRow, type
  */
 type Tables = Database["public"]["Tables"];
 type PurchaseRecord = Pick<Tables["purchases"]["Row"], "purchased_at" | "deleted_at">;
-type OwnershipRecord = OwnershipRow;
 
 export function isBookInPile(
   purchases: PurchaseRecord[],
   readings: ReadingRow[],
-  ownerships: OwnershipRecord[] = [],
+  ownerships: OwnershipRow[] = [],
 ): boolean {
   // Le réducteur partagé (#78/#94), via un adaptateur fin snake_case → camelCase
   // (comme derivePal) : le garde et la vue PAL passent par le MÊME filtrage
