@@ -11,7 +11,7 @@ import type { CatalogSeries } from "@/lib/catalog/types";
 import { localToday } from "@/lib/dates";
 import { LOOKUP_RATE_LIMIT_MESSAGE } from "@/lib/resolution/lookup-rate-limit";
 import type { ResolvedBook, ScanLookupResult } from "@/lib/resolution/types";
-import { manualValuesOf, stepAfterLookup, type BookFlowState, type ManualStep } from "./book-flow-state";
+import { manualValuesOf, stepAfterLookup, type BookFlowDoor, type BookFlowState, type ManualStep } from "./book-flow-state";
 
 export type { BookFlowState, ManualStep, SheetStep } from "./book-flow-state";
 
@@ -45,9 +45,10 @@ type LookupOptions = {
 
 /**
  * `onSaved` : appelé quand le serveur a CONFIRMÉ un geste (la loupe y relit
- * ses livres : l'édition ajoutée passe dans « Ta bibliothèque »).
+ * ses livres : l'édition ajoutée passe dans « Ta bibliothèque »). `door` : la
+ * porte du parcours — elle date l'origine d'une envie (#384).
  */
-export function useBookFlow({ onSaved }: { onSaved?: () => void } = {}) {
+export function useBookFlow({ onSaved, door = "scan" }: { onSaved?: () => void; door?: BookFlowDoor } = {}) {
   const [state, setState] = useState<BookFlowState>({ step: "idle" });
   const [toast, setToast] = useState<BookFlowToast | null>(null);
   const dismissToast = useCallback(() => setToast(null), []);
@@ -367,6 +368,7 @@ export function useBookFlow({ onSaved }: { onSaved?: () => void } = {}) {
   }
 
   return {
+    door,
     state,
     toast,
     dismissToast,

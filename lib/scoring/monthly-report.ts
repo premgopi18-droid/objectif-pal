@@ -24,6 +24,16 @@ import type {
 const monthOf = (date: IsoDate): Month => date.slice(0, 7);
 
 /**
+ * La règle 3 pour UN achat, telle qu'elle s'applique à son mois : le malus
+ * tient, sauf si le livre a une fin DATÉE ce mois-là ou avant. La comparaison
+ * lexicographique de `YYYY-MM` est chronologique. Exportée pour qu'un geste
+ * d'achat annonce le vrai coût (#384, « J'achète » d'une envie) sans recopier
+ * la règle ; une fin postérieure à la clôture du mois n'efface rien.
+ */
+export const isPurchasePenalized = (purchasedAt: IsoDate, finishedDates: readonly IsoDate[]): boolean =>
+  !finishedDates.some((finishedAt) => monthOf(finishedAt) <= monthOf(purchasedAt));
+
+/**
  * Le bilan d'un mois, dérivé des faits.
  *
  * Contrat d'appel : passer toutes les lectures TERMINÉES de l'utilisateur,
@@ -65,22 +75,20 @@ export function computeMonthlyReport(
   // terminé avant la clôture du mois. Une lecture terminée un mois PRÉCÉDENT
   // efface aussi (racheter un livre déjà lu n'ajoute rien à la pile à lire) ;
   // une lecture terminée un mois SUIVANT n'efface rien : le mois est clos.
-  const monthsFinishedByBook = new Map<string, Month[]>();
+  const finishedDatesByBook = new Map<string, IsoDate[]>();
   for (const reading of readings) {
     if (reading.status !== "finished" || reading.finishedAt === null) continue;
-    const months = monthsFinishedByBook.get(reading.bookId) ?? [];
-    months.push(monthOf(reading.finishedAt));
-    monthsFinishedByBook.set(reading.bookId, months);
+    const dates = finishedDatesByBook.get(reading.bookId) ?? [];
+    dates.push(reading.finishedAt);
+    finishedDatesByBook.set(reading.bookId, dates);
   }
 
   const unreadPurchases = purchases.filter((purchase) => {
     if (monthOf(purchase.purchasedAt) !== month) return false;
-    const finishedMonths = monthsFinishedByBook.get(purchase.bookId) ?? [];
-    // La comparaison lexicographique de `YYYY-MM` est chronologique.
     // Assumé (review #4) : l'annulation est PAR LIVRE, pas par achat — acheter
     // deux exemplaires du même livre le même mois et en lire un annule les deux
     // malus. Cas hors du geste réel de l'app ; à reconsidérer s'il se présente.
-    return !finishedMonths.some((finishedMonth) => finishedMonth <= month);
+    return isPurchasePenalized(purchase.purchasedAt, finishedDatesByBook.get(purchase.bookId) ?? []);
   });
 
   const unreadPurchaseCount = unreadPurchases.length;

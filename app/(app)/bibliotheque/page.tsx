@@ -4,11 +4,14 @@ import { PalView } from "@/components/pal/pal-view";
 import { TitleWithSearch } from "@/components/search/search-entry-link";
 import { SeriesView } from "@/components/series/series-view";
 import { SegmentNav } from "@/components/ui/segment-nav";
+import { WishlistView } from "@/components/wishlist/wishlist-view";
 import { deriveLibrary } from "@/lib/library/derive-library";
 import { derivePal } from "@/lib/pal/derive-pal";
 import { loadSeriesNextInPile, loadSeriesSegment } from "@/lib/series/queries";
 import { fetchAllRowsOrError } from "@/lib/supabase/pagination";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { WISHLIST_COPY } from "@/lib/wishlist/copy";
+import { deriveWishlist } from "@/lib/wishlist/derive-wishlist";
 
 /**
  * La Bibliothèque — trois volets portés par `?vue=` (design-specs §3) :
@@ -16,13 +19,15 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
  *   - `tous` : TOUS les livres possédés (issue #49), même sans lecture ni achat
  *     actif — l'angle mort des projections ;
  *   - `series` : le suivi de séries (§4.17, lot B) — lus · dans la pile · total,
- *     dérivé côté serveur depuis les livres reliés au référentiel partagé.
+ *     dérivé côté serveur depuis les livres reliés au référentiel partagé ;
+ *   - `envies` : la liste d'envies (#384, §4.22) — hors pile, hors barème.
  * On ne charge que les données du volet demandé — bascule = navigation d'URL.
  */
 const LIBRARY_VIEWS = [
   { value: "pile", label: "Pile (PAL)" },
   { value: "tous", label: "Tous" },
   { value: "series", label: "Séries" },
+  { value: "envies", label: WISHLIST_COPY.segment },
 ] as const;
 
 type LibraryViewKey = (typeof LIBRARY_VIEWS)[number]["value"];
@@ -37,7 +42,7 @@ export default async function BibliothequePage({
   // `serie` (lot B) : les Stats renvoient ici — la vue « series » ouvre la fiche.
   const { vue, livre, serie } = await searchParams;
   // Défaut « pile » : le volet le plus fréquent (§3). Toute valeur inconnue y retombe.
-  const view: LibraryViewKey = vue === "tous" ? "tous" : vue === "series" ? "series" : "pile";
+  const view: LibraryViewKey = LIBRARY_VIEWS.find((option) => option.value === vue)?.value ?? "pile";
   const supabase = await createServerSupabaseClient();
   // L'identité UNE fois pour les trois volets : `getClaims()` vérifie le JWT
   // localement (#125), zéro aller-retour. Elle sert le filtre `user_id` des
@@ -55,6 +60,36 @@ export default async function BibliothequePage({
       </SegmentNav>
     </div>
   );
+
+  if (view === "envies") {
+    // Les envies OUVERTES avec leur fiche vivante (embed plusieurs-à-un, une
+    // ligne par envie). Paginé et trié sur `id` (#377) ; l'ordre d'affichage
+    // vient de `deriveWishlist`. Aucune requête de plus sur la Pile ni « Tous ».
+    // Les lectures de la fiche (un emprunt lu, puis convoité) disent ce que
+    // coûterait l'achat : pile ou non, malus ou non (review #394, M2).
+    const { data, error } = await fetchAllRowsOrError((from, to) =>
+      supabase
+        .from("wishlist_items")
+        .select(
+          `id, origin, wished_at, closed_at, deleted_at,
+           books!inner (id, title, series_name, issue_number, category, cover_url, authors, publisher, deleted_at,
+             readings (status, started_at, finished_at, deleted_at))`,
+        )
+        .eq("user_id", userId)
+        .is("closed_at", null)
+        .is("deleted_at", null)
+        .is("books.deleted_at", null)
+        .order("id", { ascending: true })
+        .range(from, to),
+    );
+    if (error) return <PageLoadError title="Bibliothèque" message={WISHLIST_COPY.loadError} />;
+    return (
+      <section className="py-6">
+        <TitleWithSearch title="Bibliothèque" from="bibliotheque" />
+        {withSegments(<WishlistView entries={deriveWishlist(data)} />)}
+      </section>
+    );
+  }
 
   if (view === "series") {
     const data = await loadSeriesSegment(supabase, userId);

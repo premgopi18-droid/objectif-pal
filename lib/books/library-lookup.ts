@@ -24,8 +24,9 @@ type SessionSupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClien
 // Les embeds portent AUSSI les faits d'inventaire (#160) : « déjà dans ta
 // bibliothèque » se dérive de la règle partagée (isInInventory), plus jamais
 // de la simple existence de la fiche — les deux notions ont divergé en #152.
+// Et l'envie active (#384) : « ♡ sur ta liste » au scan, dans la même requête.
 const LIBRARY_BOOK_COLUMNS =
-  "title, series_name, issue_number, authors, publisher, page_count, published_date, category, cover_url, barcode_raw, barcode_type, isbn, metadata_source, metadata_source_id, readings (status, started_at, finished_at, deleted_at), purchases (purchased_at, deleted_at), ownerships (owned_since, disposed_at, deleted_at, declared_at)";
+  "title, series_name, issue_number, authors, publisher, page_count, published_date, category, cover_url, barcode_raw, barcode_type, isbn, metadata_source, metadata_source_id, readings (status, started_at, finished_at, deleted_at), purchases (purchased_at, deleted_at), ownerships (owned_since, disposed_at, deleted_at, declared_at), wishlist_items (closed_at, deleted_at)";
 
 /**
  * Cherche le code scanné dans la bibliothèque de l'utilisateur. Un livre
@@ -44,6 +45,8 @@ export type LibraryMatch = {
    * pré-remplissage, en silence : ce n'est pas « ta bibliothèque ».
    */
   isOwned: boolean;
+  /** Une envie active (#384) : la feuille l'annonce, « ♡ sur ta liste ». */
+  isWished: boolean;
 };
 
 export async function findBookInLibrary(
@@ -104,5 +107,6 @@ export async function findBookInLibrary(
       (reading) => reading.deleted_at === null && reading.status === "finished",
     ),
     isOwned: isInInventory(row),
+    isWished: (row.wishlist_items ?? []).some((wish) => wish.closed_at === null && wish.deleted_at === null),
   };
 }

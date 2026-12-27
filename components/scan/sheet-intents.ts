@@ -10,7 +10,11 @@ import type { ScanIntent } from "@/lib/books/scan-inbox";
  * silencieusement (test de cohérence sur `INTENT_LABELS`).
  */
 
-export type SheetIntent = ScanIntent | "start";
+/**
+ * `wish` (#384) : « ♡ Envie » — la feuille seulement. La rafale capte une
+ * étagère qu'on a déjà ; l'envie se note livre par livre, en librairie.
+ */
+export type SheetIntent = ScanIntent | "start" | "wish";
 
 /** Le malus affiché vient du barème — jamais recopié en dur (CLAUDE.md). */
 const PENALTY_POINTS = Math.abs(SCORING_SCALE.unreadPurchasePenalty);
@@ -35,7 +39,7 @@ export type SheetIntentConfig = {
 };
 
 /** L'ordre d'affichage : le quotidien d'abord, le rattrapage ensuite. `start` en tête = la pré-sélection. */
-export const SHEET_INTENT_ORDER: readonly SheetIntent[] = ["start", "purchase", "own", "own_read", "read"];
+export const SHEET_INTENT_ORDER: readonly SheetIntent[] = ["start", "purchase", "own", "own_read", "read", "wish"];
 
 /*
  * Libellés vs rafale (review #166) : les CLÉS sont identiques (verrouillé par
@@ -86,6 +90,14 @@ export const SHEET_INTENTS: Record<SheetIntent, SheetIntentConfig> = {
     dateLabel: "Terminé le",
     dateOptional: true,
     cta: "Enregistrer la lecture (emprunt)",
+  },
+  wish: {
+    label: "♡ Envie · je résiste",
+    hint: "Sur ta liste, sans l'acheter — hors pile, hors barème",
+    note: "0 point : ni pile, ni barème. Elle t'attend dans la Biblio, segment « Envies ».",
+    dateLabel: "Repéré le",
+    dateOptional: false,
+    cta: "Noter sur ma liste ♡",
   },
 };
 

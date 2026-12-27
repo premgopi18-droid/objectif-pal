@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { catalogBookToResolvedBook } from "@/lib/catalog/choose";
 import type { CatalogBook } from "@/lib/catalog/types";
 import type { ResolvedBook } from "@/lib/resolution/types";
-import { manualValuesOf, stepAfterLookup } from "./book-flow-state";
+import { manualValuesOf, stepAfterLookup, wishOriginOf } from "./book-flow-state";
 
 const resolved: ResolvedBook = {
   title: "Blacksad",
@@ -49,6 +49,13 @@ describe("stepAfterLookup — le scan, inchangé", () => {
   it("déjà à soi : la feuille sur le code STOCKÉ (scannedCode nul, review #40)", () => {
     const next = stepAfterLookup({ kind: "in-library", book: resolved, hasFinishedReading: true, isOwned: false }, "978220505017251299");
     expect(next.state).toMatchObject({ step: "sheet", scannedCode: null, isInLibrary: true, wasFinished: true, isOwned: false });
+  });
+
+  it("une envie ouverte se porte jusqu'à la feuille (#384) — absente, elle vaut faux", () => {
+    const wished = stepAfterLookup({ kind: "in-library", book: resolved, hasFinishedReading: false, isOwned: false, isWished: true }, "9782205050172");
+    expect(wished.state).toMatchObject({ step: "sheet", isInLibrary: true, isWished: true });
+    const plain = stepAfterLookup({ kind: "in-library", book: resolved, hasFinishedReading: false, isOwned: true }, "9782205050172");
+    expect(plain.state).toMatchObject({ step: "sheet", isWished: false });
   });
 
   it("introuvable : la saisie, avec la couverture trouvée malgré tout (#55)", () => {
@@ -122,5 +129,17 @@ describe("manualValuesOf", () => {
       pageCount: 400,
       publishedDate: "2015-10",
     });
+  });
+});
+
+describe("wishOriginOf — d'où vient l'envie (#384)", () => {
+  it("la saisie à la main l'emporte sur la porte", () => {
+    expect(wishOriginOf({ metadataSource: "manual" }, "scan")).toBe("manual");
+    expect(wishOriginOf({ metadataSource: "manual" }, "search")).toBe("manual");
+  });
+
+  it("sinon la porte : la loupe note une recherche par titre, le Scanner un scan", () => {
+    expect(wishOriginOf({ metadataSource: "bnf" }, "search")).toBe("title_search");
+    expect(wishOriginOf({ metadataSource: "bnf" }, "scan")).toBe("scan");
   });
 });

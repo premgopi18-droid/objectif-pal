@@ -4,7 +4,18 @@ import dynamic from "next/dynamic";
 import { ErrorAlert } from "@/components/error-alert";
 import { Button } from "@/components/ui/button";
 import { Toast } from "@/components/ui/toast";
-import { recordOwnedPastReading, recordOwnership, recordPastReading, recordPurchase, startReading } from "@/lib/books/actions";
+import {
+  recordOwnedPastReading,
+  recordOwnership,
+  recordPastReading,
+  recordPurchase,
+  startReading,
+  type BookInput,
+  type ScanActionResult,
+} from "@/lib/books/actions";
+import { recordWish } from "@/lib/books/wishlist-actions";
+import { WISHLIST_COPY } from "@/lib/wishlist/copy";
+import { wishOriginOf, type BookFlowDoor } from "./book-flow-state";
 import { GCD_UNNUMBERED_ISSUE_NUMBER } from "@/lib/resolution/types";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
 import { BookActionSheet } from "./book-action-sheet";
@@ -29,6 +40,18 @@ const PENALTY_POINTS = Math.abs(SCORING_SCALE.unreadPurchasePenalty);
 
 /** Le libellé d'un numéro dans les listes de choix — « [nn] » GCD = sans numéro (issue #58). */
 const issueNumberLabel = (number: string) => (number === GCD_UNNUMBERED_ISSUE_NUMBER ? "Sans numéro" : `#${number}`);
+
+/**
+ * « ♡ Envie » (#384) avec l'origine de sa porte. La fiche a pu exister (un
+ * emprunt lu, un livre cédé) : le toast ne dit pas « il était déjà dans ta
+ * bibliothèque » d'un livre qu'on note justement parce qu'il n'y est pas.
+ */
+const wishFrom =
+  (door: BookFlowDoor) =>
+  async (input: BookInput, wishedAt: string): Promise<ScanActionResult> => {
+    const result = await recordWish(input, wishedAt, wishOriginOf(input, door));
+    return result.ok ? { ...result, bookAlreadyExisted: false } : result;
+  };
 
 const CHOICE_CLASS =
   "w-full rounded-xl border border-line bg-card px-4 py-3 text-left transition active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan";
@@ -68,10 +91,16 @@ export function BookFlowSteps({ flow }: { flow: BookFlow }) {
               existence d'une fiche. Fiche connue hors inventaire et jamais lue
               (emprunt écarté, cédé sans lecture) → AUCUNE bannière : le
               pré-remplissage est un service silencieux, pas un statut. */}
-          {state.isInLibrary && (state.isOwned || state.wasFinished) && (
+          {/* Un emprunt lu, puis convoité (review #394, N4) : l'envie l'emporte sur « déjà lu » — on est en librairie. */}
+          {state.isInLibrary && (state.isOwned || (state.wasFinished && !state.isWished)) ? (
             <p className="rounded-card border border-amber/40 bg-amber/10 p-3 text-sm text-ink">
               {state.wasFinished ? "Tu l'as déjà lu — tu le relis ?" : "Déjà dans ta bibliothèque — tes infos sont pré-remplies."}
             </p>
+          ) : (
+            // L'envie (#384) : un livre hors inventaire, sur la liste — le scan en librairie.
+            state.isWished && (
+              <p className="rounded-card border border-magenta/40 bg-magenta/10 p-3 text-sm text-ink">{WISHLIST_COPY.onYourList}</p>
+            )
           )}
           <BookActionSheet
             book={state.book}
@@ -97,6 +126,7 @@ export function BookFlowSteps({ flow }: { flow: BookFlow }) {
               // aligné sur la rafale et le titre de section (#113, §4.13).
               performAction(recordOwnedPastReading, input, finishedAt, finishedAt === null ? "Marqué comme lu." : "Lecture enregistrée.")
             }
+            onWish={(input, wishedAt) => performAction(wishFrom(flow.door), input, wishedAt, WISHLIST_COPY.saved)}
             onCancel={() => flow.reset()}
           />
         </div>

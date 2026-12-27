@@ -201,6 +201,13 @@ describe("la possession déclarée dans la bibliothèque (#101)", () => {
     expect(entries).toEqual([]);
   });
 
+  it("une envie seule n'est ni dans la pile ni dans « Tous » (#384) — la fiche existe, aucun fait d'inventaire", () => {
+    // Noter une envie crée la fiche (findOrCreateBook) sans achat, possession ni lecture :
+    // la requête de la Biblio n'embarque pas wishlist_items, la fiche y est donc nue.
+    expect(deriveLibrary([bookRow({ ownerships: [], readings: [], purchases: [] })])).toEqual([]);
+    expect(isInInventory({ readings: [], purchases: [], ownerships: [] })).toBe(false);
+  });
+
   it("la règle de pile n'est pas réécrite ici : acquérir un déjà-lu n'entre pas en PAL (§3.3)", () => {
     // Le livre a été lu AVANT d'être acheté : le réducteur partagé refuse
     // l'entrée en pile, et la Biblio doit dire la même chose que la vue Pile.

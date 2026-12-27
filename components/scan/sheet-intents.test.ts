@@ -22,10 +22,11 @@ describe("SHEET_INTENT_ORDER — l'ordre d'affichage", () => {
 });
 
 describe("SHEET_INTENTS — la cohérence avec la rafale", () => {
-  it("réutilise les clés de la rafale (ScanIntent) + start : les deux surfaces ne peuvent plus diverger", () => {
+  it("réutilise les clés de la rafale (ScanIntent) + start + wish : les deux surfaces ne peuvent plus diverger", () => {
     const burstKeys = Object.keys(INTENT_LABELS).sort();
+    // `wish` (#384) est propre à la feuille : l'envie se note livre par livre, pas en rafale.
     const sheetKeys = Object.keys(SHEET_INTENTS)
-      .filter((key) => key !== "start")
+      .filter((key) => key !== "start" && key !== "wish")
       .sort();
     expect(sheetKeys).toEqual(burstKeys);
   });
@@ -36,6 +37,7 @@ describe("SHEET_INTENTS — la cohérence avec la rafale", () => {
     expect(SHEET_INTENTS.own.dateOptional).toBe(true);
     expect(SHEET_INTENTS.own_read.dateOptional).toBe(true);
     expect(SHEET_INTENTS.read.dateOptional).toBe(true);
+    expect(SHEET_INTENTS.wish.dateOptional).toBe(false); // le jour du repérage date « J'ai résisté » (#384)
   });
 
   it("le malus affiché vient du barème, jamais recopié en dur", () => {

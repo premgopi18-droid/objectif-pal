@@ -93,7 +93,40 @@ describe.runIf(shouldRun)("cloisonnement inter-utilisateurs (RLS)", () => {
     // Les tables sensibles au balayage : B n'y voit que SES lignes.
     // `monthly_reports` (les agrégats §4.14) est cloisonnée comme le reste :
     // un ami passe par la fonction dédiée, jamais par la table.
-    for (const table of ["readings", "purchases", "ownerships", "scan_inbox", "monthly_picks", "monthly_reports"] as const) {
+    // B ne RACCROCHE pas une envie au livre de A (#384) — le with check du livre refuse.
+    const { error: crossWish } = await b.client
+      .from("wishlist_items")
+      .insert({ user_id: b.userId, book_id: bookA.id, origin: "scan", wished_at: "2026-12-28" });
+    expect(crossWish).not.toBeNull();
+
+    // A note (ou retrouve) son envie-témoin ; B ne la lit ni ne la modifie.
+    const { data: openWish } = await a.client
+      .from("wishlist_items")
+      .select("id")
+      .eq("book_id", bookA.id)
+      .is("closed_at", null)
+      .is("deleted_at", null)
+      .maybeSingle();
+    const wishA =
+      openWish ??
+      (await a.client
+        .from("wishlist_items")
+        .insert({ user_id: a.userId, book_id: bookA.id, origin: "scan", wished_at: "2026-12-28" })
+        .select("id")
+        .single()).data;
+    if (!wishA) throw new Error("envie-témoin non créée");
+    const { data: wishDirect } = await b.client.from("wishlist_items").select("id").eq("id", wishA.id);
+    expect(wishDirect).toEqual([]);
+    const { data: wishUpdated } = await b.client
+      .from("wishlist_items")
+      .update({ closed_at: new Date().toISOString(), close_reason: "dropped" })
+      .eq("id", wishA.id)
+      .select("id");
+    expect(wishUpdated).toEqual([]);
+    const { data: wishIntact } = await a.client.from("wishlist_items").select("closed_at").eq("id", wishA.id).single();
+    expect(wishIntact?.closed_at).toBeNull();
+
+    for (const table of ["readings", "purchases", "ownerships", "wishlist_items", "scan_inbox", "monthly_picks", "monthly_reports"] as const) {
       const { data: rows, error } = await b.client.from(table).select("user_id").neq("user_id", b.userId);
       expect(error).toBeNull();
       expect(rows).toEqual([]);
@@ -557,6 +590,119 @@ describe.runIf(shouldRun)("le cache partagé des résolutions, fermé aux compte
       expect(inertError).toBeNull();
       expect(none).toEqual([]);
     }
+  }, INTEGRATION_TIMEOUT_MS);
+});
+
+/**
+ * Les envies en base (#384, review #394 M1 + M3) : le with check refuse de relier
+ * à une envie l'achat d'un AUTRE livre (la colonne non qualifiée le laissait
+ * passer), et merge_books clôt « owned » l'envie d'une fiche-envie fusionnée dans
+ * un livre possédé — le comportement dont dépend le rapprochement S1 (#393).
+ * Idempotent : les mêmes lignes (deux fiches, une envie, un achat, une
+ * possession) sont reprises d'une exécution à l'autre, rien ne s'accumule.
+ */
+describe.runIf(shouldRun)("les envies en base (#384)", () => {
+  const OWNED_TITLE = "Témoin d'envie (possédé)";
+  const WISH_TITLE = "Témoin d'envie (envie seule)";
+
+  it("le with check refuse l'achat d'un autre livre ; merge_books clôt « owned » l'envie fusionnée dans un possédé", async () => {
+    const a = await signIn(
+      process.env.ISOLATION_TEST_USER_A_EMAIL as string,
+      process.env.ISOLATION_TEST_USER_A_PASSWORD as string,
+    );
+
+    // Les deux fiches, sans code-barres (merge_books refuse deux codes différents), retrouvées par leur titre.
+    const bookByTitle = async (title: string): Promise<string> => {
+      const { data: found } = await a.client.from("books").select("id").eq("user_id", a.userId).eq("title", title).limit(1);
+      const existingId = found?.[0]?.id;
+      if (existingId) {
+        const { error } = await a.client.from("books").update({ deleted_at: null }).eq("id", existingId);
+        expect(error).toBeNull();
+        return existingId;
+      }
+      const { data: inserted, error } = await a.client
+        .from("books")
+        .insert({ user_id: a.userId, title, category: "roman" })
+        .select("id")
+        .single();
+      expect(error).toBeNull();
+      if (!inserted) throw new Error(`fiche « ${title} » non créée`);
+      return inserted.id;
+    };
+    const ownedId = await bookByTitle(OWNED_TITLE);
+    const wishBookId = await bookByTitle(WISH_TITLE);
+
+    // Le possédé : une possession active et un achat actif, repris s'ils existent.
+    const { data: ownership } = await a.client
+      .from("ownerships")
+      .select("id")
+      .eq("user_id", a.userId)
+      .eq("book_id", ownedId)
+      .is("deleted_at", null)
+      .limit(1)
+      .maybeSingle();
+    if (ownership) {
+      await a.client.from("ownerships").update({ disposed_at: null }).eq("id", ownership.id);
+    } else {
+      const { error } = await a.client.from("ownerships").insert({ user_id: a.userId, book_id: ownedId, owned_since: null });
+      expect(error).toBeNull();
+    }
+    const { data: existingPurchase } = await a.client
+      .from("purchases")
+      .select("id")
+      .eq("user_id", a.userId)
+      .eq("book_id", ownedId)
+      .is("deleted_at", null)
+      .limit(1)
+      .maybeSingle();
+    const purchaseId =
+      existingPurchase?.id ??
+      (await a.client.from("purchases").insert({ user_id: a.userId, book_id: ownedId, purchased_at: "2026-12-01" }).select("id").single())
+        .data?.id;
+    if (!purchaseId) throw new Error("achat-témoin non créé");
+
+    // L'envie : LA même ligne d'une fois sur l'autre, remise ouverte sur la fiche-envie.
+    const { data: previousWish } = await a.client
+      .from("wishlist_items")
+      .select("id")
+      .eq("user_id", a.userId)
+      .in("book_id", [ownedId, wishBookId])
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    const wishFields = { book_id: wishBookId, wished_at: "2026-12-01", closed_at: null, close_reason: null, purchase_id: null, deleted_at: null };
+    let wishId = previousWish?.id ?? null;
+    if (wishId) {
+      const { error } = await a.client.from("wishlist_items").update(wishFields).eq("id", wishId);
+      expect(error).toBeNull();
+    } else {
+      const { data: inserted, error } = await a.client
+        .from("wishlist_items")
+        .insert({ user_id: a.userId, origin: "manual", ...wishFields })
+        .select("id")
+        .single();
+      expect(error).toBeNull();
+      wishId = inserted?.id ?? null;
+    }
+    if (!wishId) throw new Error("envie-témoin non créée");
+
+    // M1 : relier à l'envie de la fiche-envie l'achat du livre POSSÉDÉ — refusé.
+    const { error: crossPurchase } = await a.client
+      .from("wishlist_items")
+      .update({ closed_at: new Date().toISOString(), close_reason: "purchased", purchase_id: purchaseId })
+      .eq("id", wishId);
+    expect(crossPurchase).not.toBeNull();
+
+    // La fusion : l'envie passe au possédé et s'y clôt « owned ».
+    const { error: mergeError } = await a.client.rpc("merge_books", { keep_book_id: ownedId, merge_book_id: wishBookId });
+    expect(mergeError).toBeNull();
+    const { data: merged } = await a.client
+      .from("wishlist_items")
+      .select("book_id, closed_at, close_reason, deleted_at")
+      .eq("id", wishId)
+      .single();
+    expect(merged).toMatchObject({ book_id: ownedId, close_reason: "owned", deleted_at: null });
+    expect(merged?.closed_at).not.toBeNull();
   }, INTEGRATION_TIMEOUT_MS);
 });
 

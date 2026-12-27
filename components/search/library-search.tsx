@@ -125,7 +125,7 @@ const SearchResults = memo(function SearchResults({ results }: { results: readon
 export function LibrarySearch({ entries }: { entries: SearchEntry[] }) {
   const router = useRouter();
   // Un geste confirmé : la page relit ses livres — l'édition ajoutée passe dans « Ta bibliothèque ».
-  const flow = useBookFlow({ onSaved: router.refresh });
+  const flow = useBookFlow({ onSaved: router.refresh, door: "search" });
   const isIdle = flow.state.step === "idle";
   // Le parcours s'ouvre en haut de page, même choisi au fond d'une longue liste.
   useEffect(() => {
