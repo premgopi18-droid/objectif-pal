@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { carriedFromLabel, carriedToastMessage } from "@/lib/goals/copy";
-import { findLatestObjectiveBefore, listActiveTargets } from "@/lib/goals/previous-objective";
+import { applyObjectiveUpdate, findLatestObjectiveBefore, listActiveTargets } from "@/lib/goals/previous-objective";
 
 const SEPTEMBER = { issue: 50, manga: 8, bd: 3, comics: 5, omnibus: 1 };
 const NOVEMBER = { issue: 40, manga: 6 };
@@ -41,6 +41,21 @@ describe("findLatestObjectiveBefore", () => {
 
   it("ne propose rien quand aucun objectif n'a jamais été posé", () => {
     expect(findLatestObjectiveBefore({}, "2026-12")).toBeNull();
+  });
+});
+
+describe("applyObjectiveUpdate", () => {
+  it("pose l'objectif repris sans toucher aux autres mois ni muter l'état reçu", () => {
+    const current = { "2026-11": NOVEMBER };
+    const next = applyObjectiveUpdate(current, { month: "2026-12", objective: NOVEMBER });
+    expect(next).toEqual({ "2026-11": NOVEMBER, "2026-12": NOVEMBER });
+    expect(current).toEqual({ "2026-11": NOVEMBER });
+  });
+
+  it("retire l'objectif à l'annulation", () => {
+    const current = { "2026-11": NOVEMBER, "2026-12": NOVEMBER };
+    expect(applyObjectiveUpdate(current, { month: "2026-12", objective: null })).toEqual({ "2026-11": NOVEMBER });
+    expect(current).toHaveProperty("2026-12");
   });
 });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, useTransition } from "react";
+import { useCallback, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Toast } from "@/components/ui/toast";
 import { ErrorAlert } from "@/components/error-alert";
@@ -63,6 +63,9 @@ export function ObjectiveSection({
   const [undoToast, setUndoToast] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const dismissUndoToast = useCallback(() => setUndoToast(null), []);
+  // Le bouton « Reprendre » disparaît au tap : le focus se pose sur le titre
+  // plutôt que de retomber sur <body> (review #364, a11y).
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   // Rien à montrer sur un mois passé sans objectif : on n'invite pas à
   // réécrire l'histoire.
@@ -102,6 +105,7 @@ export function ObjectiveSection({
 
   function carryOver(carried: CarriedObjective) {
     setError(null);
+    headingRef.current?.focus();
     startTransition(async () => {
       onOptimisticObjective(carried.objective);
       const result = await saveMonthlyObjective(month, carried.objective);
@@ -126,9 +130,23 @@ export function ObjectiveSection({
   return (
     <section className="rounded-card border border-line bg-card p-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-xs font-extrabold uppercase tracking-[0.1em] text-ink3">Objectif du mois</h2>
+        <h2
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-xs font-extrabold uppercase tracking-[0.1em] text-ink3 focus:outline-none"
+        >
+          Objectif du mois
+        </h2>
         {isCurrentMonth && !isEditing && !carryCandidate && (
-          <button type="button" onClick={() => openEditor(objective)} className="text-sm font-bold text-cyan">
+          <button
+            type="button"
+            onClick={() => openEditor(objective)}
+            // Pas d'éditeur tant qu'une écriture est en vol (review #364) : sinon le
+            // toast « Annuler » d'une reprise arriverait APRÈS l'ouverture et
+            // effacerait l'objectif saisi entre-temps.
+            disabled={isPending}
+            className="text-sm font-bold text-cyan disabled:opacity-50"
+          >
             {progress ? "Modifier" : "Définir"}
           </button>
         )}
@@ -157,7 +175,15 @@ export function ObjectiveSection({
             <Button variant="grad" onClick={save} disabled={isPending} className="flex-1">
               {isPending ? "Enregistrement…" : "Enregistrer"}
             </Button>
-            <Button variant="ghost" onClick={() => setIsEditing(false)} disabled={isPending} className="flex-1">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setError(null); // l'erreur de saisie ne survit pas à l'éditeur (review #364)
+                setIsEditing(false);
+              }}
+              disabled={isPending}
+              className="flex-1"
+            >
               Annuler
             </Button>
           </div>
@@ -233,7 +259,8 @@ export function ObjectiveSection({
       )}
 
       <Toast
-        message={undoToast}
+        // Ceinture et bretelles : jamais de « Annuler » par-dessus l'éditeur.
+        message={isEditing ? null : undoToast}
         onDismiss={dismissUndoToast}
         duration={CARRY_UNDO_TOAST_DURATION_MS}
         action={{ label: OBJECTIVE_CARRY_COPY.undo, onClick: undoCarryOver }}

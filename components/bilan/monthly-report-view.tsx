@@ -12,12 +12,12 @@ import { Toast } from "@/components/ui/toast";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { ALL_PICK_KINDS, type PickKind } from "@/lib/books/pick-kinds";
 import { addMonths, formatMonthFrench, localCurrentMonth } from "@/lib/dates";
-import { findLatestObjectiveBefore } from "@/lib/goals/previous-objective";
+import { applyObjectiveUpdate, findLatestObjectiveBefore } from "@/lib/goals/previous-objective";
 import { computeMonthlyReport } from "@/lib/scoring/monthly-report";
 import { formatPoints, reportToText, type PickLine } from "@/lib/scoring/report-text";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
 import type { BilanReadingFact } from "@/lib/scoring/closed-months";
-import type { BookCategory, Month, MonthlyObjective, PurchaseFact } from "@/lib/scoring/types";
+import type { BookCategory, MonthlyObjective, PurchaseFact } from "@/lib/scoring/types";
 
 /**
  * La vue du bilan — le décompte par catégorie, les achats non lus, l'objectif
@@ -57,19 +57,6 @@ type MonthlyReportViewProps = {
   displayName: string;
   avatarUrl: string | null;
 };
-
-/** Une mise à jour optimiste : l'objectif d'un mois posé, ou retiré (`null`). */
-type ObjectiveUpdate = { month: Month; objective: MonthlyObjective | null };
-
-function applyObjectiveUpdate(
-  current: Record<string, MonthlyObjective>,
-  { month, objective }: ObjectiveUpdate,
-): Record<string, MonthlyObjective> {
-  const next = { ...current };
-  if (objective) next[month] = objective;
-  else delete next[month];
-  return next;
-}
 
 /** « × 3 pts », « × 0,5 pt », « × −1 pt » — le barème par unité, virgule française. */
 function formatUnitPoints(value: number): string {

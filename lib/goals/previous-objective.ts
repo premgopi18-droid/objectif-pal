@@ -31,6 +31,20 @@ export function findLatestObjectiveBefore(
   return latest;
 }
 
+/** Une mise à jour optimiste : l'objectif d'un mois posé, ou retiré (`null`). */
+export type ObjectiveUpdate = { month: Month; objective: MonthlyObjective | null };
+
+/** Le réducteur de `useOptimistic` côté Bilan — ne mute jamais l'état reçu. */
+export function applyObjectiveUpdate(
+  current: Readonly<Record<Month, MonthlyObjective>>,
+  { month, objective }: ObjectiveUpdate,
+): Record<Month, MonthlyObjective> {
+  const next = { ...current };
+  if (objective) next[month] = objective;
+  else delete next[month];
+  return next;
+}
+
 /** Les cibles visées (> 0), dans l'ordre du barème — pour les pastilles. */
 export function listActiveTargets(objective: MonthlyObjective): { category: BookCategory; target: number }[] {
   return ALL_CATEGORIES.flatMap((category) => {
