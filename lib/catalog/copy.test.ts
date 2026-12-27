@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   catalogBookMeta,
+  catalogResultCountLabel,
   catalogSeriesMeta,
   googleAddedLabel,
   manualEntryLabel,
@@ -9,8 +10,9 @@ import {
 
 describe("les textes du catalogue (#383)", () => {
   it("le compte des éditions déjà à soi s'accorde", () => {
-    expect(ownedEditionsLabel(1)).toBe("1 édition est déjà à toi : plus haut, dans ta bibliothèque.");
-    expect(ownedEditionsLabel(3)).toBe("3 éditions sont déjà à toi : plus haut, dans ta bibliothèque.");
+    expect(ownedEditionsLabel(1)).toBe("1 édition est déjà dans ta bibliothèque : on ne la répète pas ici.");
+    expect(ownedEditionsLabel(3)).toBe("3 éditions sont déjà dans ta bibliothèque : on ne les répète pas ici.");
+    expect(catalogResultCountLabel(2)).toBe("2 résultats dans les catalogues");
   });
 
   it("Google Books dit ce qu'il a ajouté, ou rien", () => {

@@ -28,6 +28,7 @@ export const CATALOG_SCREEN_COPY = {
   scannerEntry: "🔎 Pas de code-barres ? Cherche-le",
   section: "Catalogue",
   tooShort: "Encore une lettre ou deux : les catalogues partent dès 3 lettres.",
+  tooLong: "C'est long pour un titre : raccourcis, les catalogues cherchent jusqu'à 100 caractères.",
   codeQuery: "Un code-barres : il passe par la cascade du scan, pas par la recherche par titre.",
   codeLookup: "Chercher ce code",
   googleIdle: "Google Books · au tap",
@@ -51,9 +52,20 @@ export const sourceDownLabel = (label: string): string => `✕ ${label} ne répo
 export const manualEntryLabel = (query: string): string =>
   query.trim() ? `${CATALOG_SCREEN_COPY.manualEntry} (pré-rempli avec « ${query.trim()} »)` : CATALOG_SCREEN_COPY.manualEntry;
 
-/** « 2 éditions sont déjà à toi : plus haut, dans ta bibliothèque. » */
+/**
+ * « 2 éditions sont déjà dans ta bibliothèque. » — l'inventaire seulement (un
+ * emprunt ou un livre cédé n'est pas « à toi », §4.13), et sans promettre
+ * « plus haut » : la recherche locale ne fouille pas les mêmes champs.
+ */
 export const ownedEditionsLabel = (count: number): string =>
-  `${pluralize(count, "édition est déjà à toi", "éditions sont déjà à toi")} : plus haut, dans ta bibliothèque.`;
+  `${pluralize(
+    count,
+    "édition est déjà dans ta bibliothèque : on ne la répète pas ici",
+    "éditions sont déjà dans ta bibliothèque : on ne les répète pas ici",
+  )}.`;
+
+/** « 7 résultats dans les catalogues » — l'annonce polie des lecteurs d'écran. */
+export const catalogResultCountLabel = (count: number): string => `${pluralize(count, "résultat")} dans les catalogues`;
 
 /** « Google Books a ajouté 3 éditions. » */
 export const googleAddedLabel = (count: number): string =>

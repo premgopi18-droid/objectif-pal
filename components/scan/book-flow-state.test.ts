@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { catalogBookToResolvedBook } from "@/lib/catalog/choose";
 import type { CatalogBook } from "@/lib/catalog/types";
 import type { ResolvedBook } from "@/lib/resolution/types";
 import { manualValuesOf, stepAfterLookup } from "./book-flow-state";
@@ -21,7 +22,7 @@ const resolved: ResolvedBook = {
   isbn: "9782205050172",
 };
 
-const catalogBook: CatalogBook = {
+const catalogResult: CatalogBook = {
   barcode: "9782811215729",
   title: "Seul sur Mars",
   seriesName: null,
@@ -33,6 +34,9 @@ const catalogBook: CatalogBook = {
   coverUrl: null,
   source: "open_library",
 };
+
+/** Le repli tel que la loupe le passe : le résultat du catalogue, en livre de feuille. */
+const catalogBook = catalogBookToResolvedBook(catalogResult);
 
 describe("stepAfterLookup — le scan, inchangé", () => {
   it("résolu : la feuille, l'image en seconde phase si différée", () => {
@@ -71,7 +75,7 @@ describe("stepAfterLookup — un résultat du catalogue (#383)", () => {
   });
 
   it("introuvable pour la cascade : la feuille s'ouvre sur ce que le catalogue savait", () => {
-    const next = stepAfterLookup({ kind: "not-found", coverUrl: null }, catalogBook.barcode, catalogBook);
+    const next = stepAfterLookup({ kind: "not-found", coverUrl: null }, catalogResult.barcode, catalogBook);
     expect(next).toMatchObject({
       state: { step: "sheet", scannedCode: "9782811215729", coverPending: false, book: { title: "Seul sur Mars", source: "open_library" } },
       awaitsCover: false,
@@ -79,19 +83,28 @@ describe("stepAfterLookup — un résultat du catalogue (#383)", () => {
   });
 
   it("sans couverture au catalogue : celle de la cascade la comble, en seconde phase si différée", () => {
-    expect(stepAfterLookup({ kind: "not-found", coverUrl: "https://x/c.jpg" }, catalogBook.barcode, catalogBook).state).toMatchObject({
+    expect(stepAfterLookup({ kind: "not-found", coverUrl: "https://x/c.jpg" }, catalogResult.barcode, catalogBook).state).toMatchObject({
       book: { coverUrl: "https://x/c.jpg" },
       coverPending: false,
     });
-    expect(stepAfterLookup({ kind: "not-found", coverUrl: null, coverPending: true }, catalogBook.barcode, catalogBook)).toMatchObject({
+    expect(stepAfterLookup({ kind: "not-found", coverUrl: null, coverPending: true }, catalogResult.barcode, catalogBook)).toMatchObject({
       state: { coverPending: true, book: { coverUrl: null } },
       awaitsCover: true,
     });
   });
 
+  it("un numéro GCD sans code-barres relu par son ISBN : la feuille garde l'ISBN comme code (review #392, I1)", () => {
+    const gcdIssue: ResolvedBook = { ...resolved, source: "gcd", barcode: null };
+    expect(stepAfterLookup({ kind: "not-found", coverUrl: null }, "9782205050172", gcdIssue).state).toMatchObject({
+      step: "sheet",
+      scannedCode: "9782205050172",
+      book: { source: "gcd", title: "Blacksad" },
+    });
+  });
+
   it("la couverture du catalogue n'est jamais remplacée par celle de la cascade", () => {
     const withCover = { ...catalogBook, coverUrl: "https://covers.openlibrary.org/b/id/1-L.jpg" };
-    expect(stepAfterLookup({ kind: "not-found", coverUrl: "https://x/c.jpg", coverPending: true }, withCover.barcode, withCover)).toMatchObject({
+    expect(stepAfterLookup({ kind: "not-found", coverUrl: "https://x/c.jpg", coverPending: true }, catalogResult.barcode, withCover)).toMatchObject({
       state: { book: { coverUrl: "https://covers.openlibrary.org/b/id/1-L.jpg" }, coverPending: false },
       awaitsCover: false,
     });

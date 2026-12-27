@@ -53,7 +53,7 @@ export function BookFlowSteps({ flow }: { flow: BookFlow }) {
           )}
           <div className="mt-6 flex justify-center">
             {/* La porte de sortie : on n'attend pas la cascade. */}
-            <Button type="button" variant="ghost" onClick={() => flow.openManual(state.manualFallback)}>
+            <Button type="button" variant="ghost" onClick={() => flow.skipToManual(state.manualFallback)}>
               Saisie manuelle
             </Button>
           </div>
@@ -108,7 +108,11 @@ export function BookFlowSteps({ flow }: { flow: BookFlow }) {
           <ul className="flex flex-col gap-2">
             {state.issues.map((issue) => (
               <li key={issue.gcdId}>
-                <button type="button" onClick={() => flow.resolvePickedIssue(issue.gcdId, state.scannedCode)} className={CHOICE_CLASS}>
+                <button
+                  type="button"
+                  onClick={() => flow.resolvePickedIssue(issue.gcdId, state.scannedCode, { seriesName: state.seriesName })}
+                  className={CHOICE_CLASS}
+                >
                   <span className="font-semibold text-ink">{issueNumberLabel(issue.number)}</span>
                   {issue.title && <span className="ml-2 text-sm text-ink2">{issue.title}</span>}
                 </button>
@@ -140,7 +144,7 @@ export function BookFlowSteps({ flow }: { flow: BookFlow }) {
                     <button
                       key={issue.gcdId}
                       type="button"
-                      onClick={() => flow.resolvePickedIssue(issue.gcdId, state.scannedCode)}
+                      onClick={() => flow.resolvePickedIssue(issue.gcdId, state.scannedCode, { seriesName: candidate.seriesName })}
                       className="rounded-full border border-line bg-card px-3.5 py-1.5 text-sm text-ink transition active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
                     >
                       {issueNumberLabel(issue.number)}

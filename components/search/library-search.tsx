@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { BookRow } from "@/components/ui/book-row";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { formatBookSubtitle } from "@/lib/books/format";
-import { ownCatalogCodes } from "@/lib/catalog/choose";
+import { catalogBookToResolvedBook, ownCatalogCodes } from "@/lib/catalog/choose";
 import type { CatalogBook, CatalogSeries } from "@/lib/catalog/types";
 import {
   LIBRARY_SEARCH_COPY,
@@ -131,10 +131,15 @@ export function LibrarySearch({ entries }: { entries: SearchEntry[] }) {
   useEffect(() => {
     if (!isIdle) window.scrollTo({ top: 0 });
   }, [isIdle]);
-  const ownCodes = useMemo(() => ownCatalogCodes(entries), [entries]);
+  // L'inventaire seulement (review #392, M6) : un emprunt ou un livre cédé n'est pas « à toi » —
+  // son édition reste au catalogue, prête à être achetée ou rachetée (#117).
+  const ownCodes = useMemo(() => ownCatalogCodes(entries.filter((entry) => entry.isInInventory)), [entries]);
   // Des gestes STABLES : la liste du catalogue est sous `memo`, elle ne doit pas se re-rendre à chaque lettre.
   const { lookup, openGcdSeries, openManual } = flow;
-  const openCatalogBook = useCallback((book: CatalogBook) => void lookup(book.barcode, { fallback: book }), [lookup]);
+  const openCatalogBook = useCallback(
+    (book: CatalogBook) => void lookup(book.barcode, { fallback: catalogBookToResolvedBook(book) }),
+    [lookup],
+  );
   const openCatalogSeries = useCallback((series: CatalogSeries) => void openGcdSeries(series), [openGcdSeries]);
   const lookupCode = useCallback((code: string) => void lookup(code), [lookup]);
   const openManualEntry = useCallback(
@@ -215,16 +220,15 @@ export function LibrarySearch({ entries }: { entries: SearchEntry[] }) {
         </button>
       )}
 
-      {!isEmptyQuery && (
-        <CatalogSearch
-          query={deferredSearchText}
-          ownCodes={ownCodes}
-          onOpenBook={openCatalogBook}
-          onOpenSeries={openCatalogSeries}
-          onLookupCode={lookupCode}
-          onManualEntry={openManualEntry}
-        />
-      )}
+      {/* Toujours monté : ses réponses survivent à un champ vidé puis retapé (review #392, M1). */}
+      <CatalogSearch
+        query={deferredSearchText}
+        ownCodes={ownCodes}
+        onOpenBook={openCatalogBook}
+        onOpenSeries={openCatalogSeries}
+        onLookupCode={lookupCode}
+        onManualEntry={openManualEntry}
+      />
     </div>
     <div className={isIdle ? "" : "mt-4"}>
       <BookFlowSteps flow={flow} />

@@ -1,3 +1,4 @@
+import { mergeCatalogBooks } from "@/lib/catalog/merge";
 import type { CatalogBook, CatalogBookSource } from "@/lib/catalog/types";
 import { EAN13_LENGTH, isBooklandCode, normalizeIsbn, RAW_BARCODE_PATTERN } from "@/lib/resolution/barcode-router";
 import { guessCategoryFromPublisher } from "@/lib/resolution/guess-category";
@@ -95,4 +96,19 @@ export function catalogBookToResolvedBook(book: CatalogBook): ResolvedBook {
     barcode: book.barcode,
     isbn: isIsbn ? book.barcode.slice(0, EAN13_LENGTH) : null,
   };
+}
+
+/**
+ * Les éditions affichées dans un ordre STABLE (review #392, N5) : celles de la
+ * frappe gardent leur place quand Google Books répond, les siennes s'ajoutent
+ * dessous. La fusion sert à dédoublonner et à combler (une couverture Google
+ * pour une notice BnF), pas à reclasser sous le doigt.
+ */
+export function appendCatalogBooks(keystroke: readonly CatalogBook[], google: readonly CatalogBook[], query: string): { books: CatalogBook[]; added: number } {
+  if (google.length === 0) return { books: [...keystroke], added: 0 };
+  const merged = mergeCatalogBooks([keystroke, google], query, keystroke.length + google.length);
+  const byBarcode = new Map(merged.map((book) => [book.barcode, book]));
+  const shown = new Set(keystroke.map((book) => book.barcode));
+  const added = merged.filter((book) => !shown.has(book.barcode));
+  return { books: [...keystroke.map((book) => byBarcode.get(book.barcode) ?? book), ...added], added: added.length };
 }

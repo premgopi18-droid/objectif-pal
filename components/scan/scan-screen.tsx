@@ -48,7 +48,17 @@ export function ScanScreen({ pendingInboxCount = 0 }: { pendingInboxCount?: Prom
   }, []);
 
   if (isBurst) {
-    return <BurstMode pendingInboxCount={pendingInboxCount} onExit={() => setIsBurst(false)} />;
+    // La sortie repart d'une porte propre, comme avant l'extraction (review #392, N2) : ni
+    // l'avis d'avant la rafale, ni une feuille rouverte par un geste refusé pendant.
+    return (
+      <BurstMode
+        pendingInboxCount={pendingInboxCount}
+        onExit={() => {
+          setIsBurst(false);
+          flow.reset();
+        }}
+      />
+    );
   }
 
   // La section du scanner est TOUJOURS montée (item 7), cachée hors du repos :
@@ -104,7 +114,7 @@ export function ScanScreen({ pendingInboxCount = 0 }: { pendingInboxCount?: Prom
         <button
           type="button"
           onClick={() => flow.openManual({ scannedCode: null })}
-          className="-mt-2 py-2 text-sm text-ink3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
+          className="-mt-2 min-h-11 py-2 text-sm text-ink3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
         >
           Saisie manuelle
         </button>

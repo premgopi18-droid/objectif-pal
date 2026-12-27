@@ -2,11 +2,12 @@
 
 import { useCallback, useRef, useState } from "react";
 import type { CoverSheetBook } from "@/components/covers/cover-chooser-sheet";
+import type { ManualEntryInitialValues } from "@/components/scan/manual-entry-form";
 import type { BookInput, ScanActionResult } from "@/lib/books/actions";
 import { adoptResolvedCover, adoptResolvedPublishedDate } from "@/lib/books/cover-adopt-actions";
 import { FUTURE_DATE_MESSAGE, NETWORK_ERROR_MESSAGE } from "@/lib/books/errors";
 import { CATALOG_COPY } from "@/lib/catalog/copy";
-import type { CatalogBook, CatalogSeries } from "@/lib/catalog/types";
+import type { CatalogSeries } from "@/lib/catalog/types";
 import { localToday } from "@/lib/dates";
 import { LOOKUP_RATE_LIMIT_MESSAGE } from "@/lib/resolution/lookup-rate-limit";
 import type { ResolvedBook, ScanLookupResult } from "@/lib/resolution/types";
@@ -34,11 +35,12 @@ const LOOKUP_FAILED_NOTICE = "La recherche a échoué — réessaie ou saisis à
 
 type LookupOptions = {
   /**
-   * Le résultat du catalogue d'où vient le code (#383) : si la cascade du scan
-   * ne le connaît pas, la feuille s'ouvre sur ce que le catalogue en savait —
-   * pas sur une saisie vide d'un livre qu'on vient de trouver.
+   * Ce qu'on savait déjà du livre d'où vient le code (#383 : un résultat du
+   * catalogue, un numéro GCD relu par son ISBN) : si la cascade du scan ne le
+   * connaît pas, la feuille s'ouvre sur ce savoir — pas sur une saisie vide
+   * d'un livre qu'on vient de trouver.
    */
-  fallback?: CatalogBook;
+  fallback?: ResolvedBook;
 };
 
 /**
@@ -72,11 +74,13 @@ export function useBookFlow({ onSaved }: { onSaved?: () => void } = {}) {
   /** La date affinée par la seconde phase (#357) — même rôle que `deferredCoverRef`, pour un enregistrement en vol. */
   const deferredDateRef = useRef<{ code: string; publishedDate: string } | null>(null);
 
-  /** Retour à la porte — en périmant toute requête en vol (sa réponse ne volera pas l'écran). */
-  const reset = useCallback((notice?: string) => {
-    lookupIdRef.current += 1;
-    setState(notice ? { step: "idle", notice } : { step: "idle" });
-  }, []);
+  /**
+   * Retour à la porte. La requête courante n'est PAS périmée (review #392,
+   * M4) : son image différée doit encore pouvoir rejoindre un livre enregistré
+   * pendant qu'elle voyageait — elle ne touche l'écran que sur une étape qui
+   * l'attend (feuille en attente d'image, saisie de CE code).
+   */
+  const reset = useCallback(() => setState({ step: "idle" }), []);
 
   /**
    * La SECONDE phase du scan (#332, item 3) : l'identité est affichée, l'image
@@ -215,9 +219,14 @@ export function useBookFlow({ onSaved }: { onSaved?: () => void } = {}) {
     }
   }, []);
 
-  const resolvePickedIssue = useCallback(async (gcdId: number, scannedCode: string | null) => {
+  /**
+   * Le numéro choisi dans « quel numéro ? ». `initialValues` : ce que la liste
+   * savait (la série), pour la saisie si la résolution échoue ou si
+   * l'utilisateur la préfère pendant l'attente (review #392, M3).
+   */
+  const resolvePickedIssue = useCallback(async (gcdId: number, scannedCode: string | null, initialValues?: ManualEntryInitialValues) => {
     const requestId = ++lookupIdRef.current;
-    const manualFallback: ManualStep = { step: "manual", scannedCode };
+    const manualFallback: ManualStep = { step: "manual", scannedCode, initialValues };
     setState({ step: "loading", code: scannedCode, manualFallback });
     try {
       const response = await fetch(`/api/lookup/gcd/${gcdId}`);
@@ -235,6 +244,15 @@ export function useBookFlow({ onSaved }: { onSaved?: () => void } = {}) {
       const result = (await response.json()) as ScanLookupResult;
       if (requestId !== lookupIdRef.current) return;
       if (result.kind === "resolved") {
+        // Un numéro SANS code-barres mais avec ISBN (la BD franco-belge chez
+        // GCD) : la feuille n'aurait aucun code pour dédoublonner — chaque
+        // choix créerait un livre, et « déjà dans ta bibliothèque » ne serait
+        // jamais vu (review #392, I1). Il repasse par la cascade du scan, par
+        // son ISBN, comme s'il était scanné ; ce que GCD en sait reste le repli.
+        if (result.book.barcode === null && result.book.isbn !== null) {
+          void lookup(result.book.isbn, { fallback: result.book });
+          return;
+        }
         // Le code scanné était un préfixe (la série entière) : ce n'est PAS le
         // code-barres de CE livre — on garde celui que GCD connaît pour l'issue.
         setState({ step: "sheet", book: result.book, scannedCode: null });
@@ -245,12 +263,19 @@ export function useBookFlow({ onSaved }: { onSaved?: () => void } = {}) {
       if (requestId !== lookupIdRef.current) return;
       setState(manualFallback);
     }
-  }, []);
+  }, [lookup]);
 
-  /** Ouvre la saisie manuelle — depuis la porte, une liste de choix, ou pendant l'attente (la requête en vol est périmée). */
-  const openManual = useCallback((manual: Omit<ManualStep, "step">) => {
+  /** Ouvre la saisie manuelle — depuis la porte ou une liste de choix. */
+  const openManual = useCallback((manual: Omit<ManualStep, "step">) => setState({ step: "manual", ...manual }), []);
+
+  /**
+   * La porte de sortie pendant « Résolution en cours… » : on n'attend pas la
+   * cascade. Seul geste qui PÉRIME la requête en vol — sa réponse écraserait
+   * la saisie commencée (course).
+   */
+  const skipToManual = useCallback((manual: ManualStep) => {
     lookupIdRef.current += 1;
-    setState({ step: "manual", ...manual });
+    setState(manual);
   }, []);
 
   /** Un BookInput saisi à la main, présenté comme un livre résolu pour réutiliser la feuille d'actions. */
@@ -349,6 +374,7 @@ export function useBookFlow({ onSaved }: { onSaved?: () => void } = {}) {
     setCoverSheetBook,
     reset,
     lookup,
+    skipToManual,
     openGcdSeries,
     resolvePickedIssue,
     openManual,

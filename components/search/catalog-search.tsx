@@ -4,11 +4,12 @@ import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 
 import { Button } from "@/components/ui/button";
 import { BookRow } from "@/components/ui/book-row";
 import { formatBookSubtitle } from "@/lib/books/format";
-import { catalogCodeQuery, partitionOwnedCatalogBooks } from "@/lib/catalog/choose";
+import { appendCatalogBooks, catalogCodeQuery, partitionOwnedCatalogBooks } from "@/lib/catalog/choose";
 import {
   CATALOG_SCREEN_COPY,
   CATALOG_SOURCE_LABELS,
   catalogBookMeta,
+  catalogResultCountLabel,
   catalogSeriesMeta,
   chooseCatalogBookLabel,
   chooseCatalogSeriesLabel,
@@ -19,8 +20,7 @@ import {
   sourceAnsweredLabel,
   sourceDownLabel,
 } from "@/lib/catalog/copy";
-import { mergeCatalogBooks } from "@/lib/catalog/merge";
-import { normalizeCatalogQuery } from "@/lib/catalog/query";
+import { CATALOG_QUERY_LENGTH, normalizeCatalogQuery } from "@/lib/catalog/query";
 import type { CatalogBook, CatalogSearchResponse, CatalogSeries, CatalogSourceName } from "@/lib/catalog/types";
 import { LOOKUP_RATE_LIMIT_MESSAGE } from "@/lib/resolution/lookup-rate-limit";
 import { LIBRARY_SEARCH_COPY, seriesRowLabel } from "@/lib/search/copy";
@@ -191,13 +191,23 @@ const CatalogResults = memo(function CatalogResults({
   );
 });
 
+/** Garde une réponse par requête, la plus récente d'abord, sans dépasser la borne. */
+function remember<T>(entries: readonly { query: string; outcome: T }[], query: string, outcome: T) {
+  return [{ query, outcome }, ...entries.filter((entry) => entry.query !== query)].slice(0, CATALOG_RESPONSES_KEPT);
+}
+
 export function CatalogSearch({ query, ownCodes, onOpenBook, onOpenSeries, onLookupCode, onManualEntry }: CatalogSearchProps) {
+  const trimmedQuery = query.trim();
   const code = catalogCodeQuery(query);
   const normalized = code === null ? normalizeCatalogQuery(query) : null;
 
+  // Les réponses vivent ici, le composant reste monté même champ vidé (review #392, M1) :
+  // effacer puis retaper une requête ne repaie pas un tick de quota.
   const [outcomes, setOutcomes] = useState<readonly { query: string; outcome: CatalogOutcome }[]>([]);
-  const [google, setGoogle] = useState<{ query: string; outcome: GoogleOutcome } | null>(null);
+  // Google aussi, par requête (review #392, M2) : un refus du plafond du jour tient pour CETTE requête.
+  const [googleOutcomes, setGoogleOutcomes] = useState<readonly { query: string; outcome: GoogleOutcome }[]>([]);
   const outcome = normalized === null ? undefined : outcomes.find((entry) => entry.query === normalized)?.outcome;
+  const googleOutcome = (normalized === null ? undefined : googleOutcomes.find((entry) => entry.query === normalized)?.outcome) ?? null;
   const hasOutcome = outcome !== undefined;
 
   useEffect(() => {
@@ -205,10 +215,7 @@ export function CatalogSearch({ query, ownCodes, onOpenBook, onOpenSeries, onLoo
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       void fetchCatalog(normalized, controller.signal).then((fetched) => {
-        if (fetched === null) return;
-        setOutcomes((previous) =>
-          [{ query: normalized, outcome: fetched }, ...previous.filter((entry) => entry.query !== normalized)].slice(0, CATALOG_RESPONSES_KEPT),
-        );
+        if (fetched !== null) setOutcomes((previous) => remember(previous, normalized, fetched));
       });
     }, CATALOG_SEARCH_DEBOUNCE_MILLISECONDS);
     return () => {
@@ -225,30 +232,27 @@ export function CatalogSearch({ query, ownCodes, onOpenBook, onOpenSeries, onLoo
   const searchGoogle = useCallback(() => {
     if (normalized === null) return;
     const requested = normalized;
-    setGoogle({ query: requested, outcome: { kind: "loading" } });
-    void fetchGoogle(requested).then((fetched) =>
-      // Une réponse d'une autre requête (l'utilisateur a retapé) ne s'affiche pas.
-      setGoogle((previous) => (previous?.query === requested ? { query: requested, outcome: fetched } : previous)),
-    );
+    setGoogleOutcomes((previous) => remember(previous, requested, { kind: "loading" }));
+    void fetchGoogle(requested).then((fetched) => setGoogleOutcomes((previous) => remember(previous, requested, fetched)));
   }, [normalized]);
 
-  const googleOutcome = google !== null && google.query === normalized ? google.outcome : null;
   const response = outcome?.kind === "ok" ? outcome.response : null;
-  const { books, ownedCount } = useMemo(() => {
-    if (response === null) return { books: [], ownedCount: 0 };
+  const { books, ownedCount, googleAdded } = useMemo(() => {
+    if (response === null) return { books: [], ownedCount: 0, googleAdded: 0 };
     const googleBooks = googleOutcome?.kind === "ok" ? googleOutcome.books : [];
-    // Fusion SANS borne : les éditions demandées à Google au tap s'ajoutent, elles ne chassent rien.
-    const merged = mergeCatalogBooks([response.books, googleBooks], response.query, response.books.length + googleBooks.length);
-    const { fresh, ownedCount: owned } = partitionOwnedCatalogBooks(merged, ownCodes);
-    return { books: fresh, ownedCount: owned };
+    const combined = appendCatalogBooks(response.books, googleBooks, response.query);
+    const { fresh, ownedCount: owned } = partitionOwnedCatalogBooks(combined.books, ownCodes);
+    return { books: fresh, ownedCount: owned, googleAdded: combined.added };
   }, [response, googleOutcome, ownCodes]);
-  const googleAdded = useMemo(() => {
-    if (response === null || googleOutcome?.kind !== "ok") return 0;
-    const known = new Set(response.books.map((book) => book.barcode));
-    return books.filter((book) => book.source === "google_books" && !known.has(book.barcode)).length;
-  }, [books, response, googleOutcome]);
 
-  const trimmedQuery = query.trim();
+  // Champ vide : monté (ses réponses restent), muet — l'aide de la loupe suffit.
+  if (trimmedQuery === "") return null;
+
+  const hasDownSource = response !== null && KEYSTROKE_SOURCES.some((source) => response.sources[source] === "unavailable");
+  const canRetry = outcome?.kind === "rate-limited" || outcome?.kind === "failed" || hasDownSource;
+  // Google en rade (5xx, réseau) : le bouton revient — un refus de quota, lui, tient (M5).
+  const offersGoogle = googleOutcome === null || (googleOutcome.kind === "ok" && !googleOutcome.isAvailable);
+  const resultCount = response === null ? 0 : response.series.length + books.length;
 
   return (
     <section aria-labelledby="catalog-section-title" className="mt-4 flex flex-col gap-3">
@@ -264,7 +268,9 @@ export function CatalogSearch({ query, ownCodes, onOpenBook, onOpenSeries, onLoo
           </Button>
         </div>
       ) : normalized === null ? (
-        <p className="text-sm text-ink2">{CATALOG_SCREEN_COPY.tooShort}</p>
+        <p className="text-sm text-ink2">
+          {[...trimmedQuery].length > CATALOG_QUERY_LENGTH.maximum ? CATALOG_SCREEN_COPY.tooLong : CATALOG_SCREEN_COPY.tooShort}
+        </p>
       ) : (
         <>
           <div className="flex flex-wrap gap-1.5">
@@ -289,9 +295,15 @@ export function CatalogSearch({ query, ownCodes, onOpenBook, onOpenSeries, onLoo
             />
           </div>
 
-          {/* L'annonce polie : l'état, pas la liste (comme « Ta bibliothèque »). */}
+          {/* L'annonce polie : le compte, pas la liste (comme « Ta bibliothèque », M7). */}
           <p aria-live="polite" className="sr-only">
-            {outcome === undefined ? CATALOG_SCREEN_COPY.loadingLabel : response !== null && books.length === 0 ? noCatalogResultMessage(trimmedQuery) : ""}
+            {outcome === undefined
+              ? CATALOG_SCREEN_COPY.loadingLabel
+              : response === null
+                ? ""
+                : resultCount === 0
+                  ? noCatalogResultMessage(trimmedQuery)
+                  : catalogResultCountLabel(resultCount)}
           </p>
 
           {outcome?.kind === "rate-limited" && (
@@ -304,7 +316,7 @@ export function CatalogSearch({ query, ownCodes, onOpenBook, onOpenSeries, onLoo
               {outcome.message}
             </div>
           )}
-          {(outcome?.kind === "rate-limited" || outcome?.kind === "failed") && (
+          {canRetry && (
             <Button type="button" variant="ghost" onClick={retry}>
               {CATALOG_SCREEN_COPY.retry}
             </Button>
@@ -312,15 +324,15 @@ export function CatalogSearch({ query, ownCodes, onOpenBook, onOpenSeries, onLoo
 
           {response !== null && (
             <>
-              {(response.series.length > 0 || books.length > 0) && (
+              {resultCount > 0 && (
                 <CatalogResults series={response.series} books={books} onOpenBook={onOpenBook} onOpenSeries={onOpenSeries} />
               )}
               {ownedCount > 0 && <p className="text-xs text-ink3">{ownedEditionsLabel(ownedCount)}</p>}
-              {response.series.length === 0 && books.length === 0 && ownedCount === 0 && googleOutcome?.kind !== "loading" && (
+              {resultCount === 0 && ownedCount === 0 && googleOutcome?.kind !== "loading" && (
                 <p className="text-sm text-ink2">{noCatalogResultMessage(trimmedQuery)}</p>
               )}
 
-              {googleOutcome === null && (
+              {offersGoogle && (
                 <div className="flex flex-col gap-1.5">
                   <Button type="button" variant="ghost" block onClick={searchGoogle}>
                     {CATALOG_SCREEN_COPY.googleButton}
@@ -343,7 +355,7 @@ export function CatalogSearch({ query, ownCodes, onOpenBook, onOpenSeries, onLoo
           <button
             type="button"
             onClick={() => onManualEntry(trimmedQuery)}
-            className="text-left text-sm font-semibold text-cyan underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
+            className="min-h-11 text-left text-sm font-semibold text-cyan underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
           >
             {manualEntryLabel(trimmedQuery)}
           </button>

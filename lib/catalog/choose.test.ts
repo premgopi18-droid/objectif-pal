@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catalogBookToResolvedBook, catalogCodeQuery, ownCatalogCodes, partitionOwnedCatalogBooks } from "@/lib/catalog/choose";
+import { appendCatalogBooks, catalogBookToResolvedBook, catalogCodeQuery, ownCatalogCodes, partitionOwnedCatalogBooks } from "@/lib/catalog/choose";
 import type { CatalogBook } from "@/lib/catalog/types";
 
 const book = (overrides: Partial<CatalogBook> = {}): CatalogBook => ({
@@ -82,5 +82,22 @@ describe("catalogBookToResolvedBook", () => {
       suggestedCategory: "issue",
       source: "manual",
     });
+  });
+});
+
+describe("appendCatalogBooks (review #392, N5)", () => {
+  it("garde l'ordre de la frappe, comble ses trous, ajoute les nouvelles éditions dessous", () => {
+    const bnf = book({ barcode: "9782811215729", source: "bnf", coverUrl: null, title: "Seul sur Mars" });
+    const other = book({ barcode: "9782070612888", source: "open_library", title: "Mars" });
+    const googleSame = book({ barcode: "9782811215729", source: "google_books", coverUrl: "https://books.google.com/c.jpg" });
+    const googleNew = book({ barcode: "9782266282017", source: "google_books", title: "Seul sur Mars (poche)" });
+    const { books, added } = appendCatalogBooks([bnf, other], [googleSame, googleNew], "seul sur mars");
+    expect(books.map((entry) => entry.barcode)).toEqual(["9782811215729", "9782070612888", "9782266282017"]);
+    expect(books[0]).toMatchObject({ source: "bnf", coverUrl: "https://books.google.com/c.jpg" });
+    expect(added).toBe(1);
+  });
+
+  it("sans Google, rien ne bouge", () => {
+    expect(appendCatalogBooks([book()], [], "mars")).toEqual({ books: [book()], added: 0 });
   });
 });

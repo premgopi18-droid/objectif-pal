@@ -1613,15 +1613,21 @@ tombe, et `search_barcode_cache` n'est servie qu'au serveur, après session et q
   Sous trois lettres ou chiffres, rien ne part. **Un code tapé** (ISBN avec ou sans tirets, ISBN-10, ou code brut
   de 8 à 18 chiffres, `catalogCodeQuery`) ne se cherche pas par titre : « Chercher ce code » l'envoie à la cascade.
 - **Une pastille par source** (GCD, BnF, OpenLibrary, puis Google Books « au tap ») : en cours, ✓, ou « ne répond
-  pas » — jamais « rien trouvé » pour une panne. « Connu dans l'app » n'a pas de pastille : il est fondu.
-- **Une édition déjà à soi** (même code, ISBN-10 et tirets compris : `ownCatalogCodes`) n'est **pas répétée** :
-  une ligne dit combien sont « plus haut, dans ta bibliothèque ».
+  pas » — jamais « rien trouvé » pour une panne, et « Réessayer » relance la requête. « Connu dans l'app » n'a pas
+  de pastille : il est fondu.
+- **Une édition déjà dans l'inventaire** (même code, ISBN-10 et tirets compris : `ownCatalogCodes`) n'est **pas
+  répétée** : une ligne les compte. Un emprunt ou un livre cédé n'est pas « à toi » (§4.13) : son édition reste
+  au catalogue, prête à être achetée ou rachetée (#117).
 - **« 🔭 Chercher plus loin · Google Books »** n'est offert qu'après une réponse à la frappe ; ses éditions
-  s'ajoutent à la fusion sans en chasser aucune. Le plafond du jour atteint, le message du serveur s'affiche (en
-  ambre) et le bouton ne revient pas pour cette requête.
+  s'ajoutent **sous** celles de la frappe, qui gardent leur place (la fusion comble, elle ne reclasse pas sous le
+  doigt). Le plafond du jour ou le quota atteint, le message du serveur s'affiche (en ambre) et le bouton ne revient
+  pas pour cette requête ; une panne de Google, elle, le rend.
 - **Le quota du compte atteint** : le message du scan, « ta bibliothèque, elle, répond toujours », et « Réessayer ».
 - **« Pas trouvé ? Saisis-le à la main (pré-rempli avec « … ») »** ferme la section : le titre tapé devient le
   brouillon.
+- **Une série GCD** ouvre « quel numéro ? » ; un numéro **sans code-barres mais avec ISBN** (la BD franco-belge chez
+  GCD) repasse par la cascade du scan **par son ISBN** : sans code, la feuille ne pourrait ni dédoublonner ni voir
+  « déjà dans ta bibliothèque » (review #392). Ce que GCD en savait reste le repli.
 - **Le parcours est celui du scan**, extrait de l'écran de scan en un hook partagé (`useBookFlow` +
   `BookFlowSteps`, décision pure `stepAfterLookup`) : attente avec sa porte « Saisie manuelle », feuille d'actions,
   « quel numéro ? », saisie, toast et « Changer la couverture ». Pendant le parcours, la recherche est **cachée,

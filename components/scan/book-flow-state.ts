@@ -1,6 +1,4 @@
 import type { ManualEntryInitialValues } from "@/components/scan/manual-entry-form";
-import { catalogBookToResolvedBook } from "@/lib/catalog/choose";
-import type { CatalogBook } from "@/lib/catalog/types";
 import type { IssueCandidate, ResolvedBook, ScanLookupResult, SeriesCandidate } from "@/lib/resolution/types";
 
 /**
@@ -51,9 +49,9 @@ export type BookFlowState =
 // couverture » (#275) ; « Annuler » un achat vit à la Pile (« Je ne l'ai pas
 // acheté »), où il était déjà.
 
-/** Le brouillon de la saisie manuelle tiré d'un résultat du catalogue. */
-export const manualValuesOf = (book: CatalogBook): ManualEntryInitialValues => ({
-  title: book.title,
+/** Le brouillon de la saisie manuelle tiré de ce qu'on sait déjà d'un livre (un résultat du catalogue, un numéro GCD). */
+export const manualValuesOf = (book: ResolvedBook): ManualEntryInitialValues => ({
+  title: book.title ?? undefined,
   seriesName: book.seriesName,
   issueNumber: book.issueNumber,
   authors: book.authors,
@@ -64,14 +62,15 @@ export const manualValuesOf = (book: CatalogBook): ManualEntryInitialValues => (
 
 /**
  * L'étape qui suit la réponse de `/api/lookup/[code]`, et si l'image arrive en
- * seconde phase (`?defer=cover`, #332 item 3). `fallback` : le résultat du
- * catalogue d'où vient le code (#383) — introuvable pour la cascade, il ouvre
- * la feuille sur ce que le catalogue en savait, jamais une saisie vide.
+ * seconde phase (`?defer=cover`, #332 item 3). `fallback` : ce qu'on savait
+ * déjà du livre d'où vient le code (un résultat du catalogue, un numéro GCD
+ * relu par son ISBN — #383) : introuvable pour la cascade, il ouvre la feuille
+ * sur ce savoir, jamais une saisie vide.
  */
 export function stepAfterLookup(
   result: ScanLookupResult,
   code: string,
-  fallback?: CatalogBook,
+  fallback?: ResolvedBook,
 ): { state: BookFlowState; awaitsCover: boolean } {
   switch (result.kind) {
     case "resolved":
@@ -108,7 +107,7 @@ export function stepAfterLookup(
         const coverUrl = fallback.coverUrl ?? foundCoverUrl;
         const coverPending = coverUrl === null && result.kind === "not-found" && result.coverPending === true;
         return {
-          state: { step: "sheet", book: { ...catalogBookToResolvedBook(fallback), coverUrl }, scannedCode: fallback.barcode, coverPending },
+          state: { step: "sheet", book: { ...fallback, coverUrl }, scannedCode: fallback.barcode ?? code, coverPending },
           awaitsCover: coverPending,
         };
       }
