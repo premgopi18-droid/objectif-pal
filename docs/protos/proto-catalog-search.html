@@ -384,6 +384,8 @@
 </head>
 <body>
 
+<div data-superseded style="max-width:980px;margin:0 auto 24px;padding:11px 15px;border-radius:14px;border:1px solid color-mix(in srgb, #2bd7f0 45%, transparent);background:color-mix(in srgb, #2bd7f0 8%, transparent);color:#f4effc;font:600 .88rem/1.5 system-ui,sans-serif">🔁 <b>Supersédé par <a href="proto-search-wishlist.html" style="color:#2bd7f0">proto-search-wishlist.html</a> pour la recherche par titre et auteur (loupe, catalogue, Google Books au tap, fiche résultat). Ce fichier reste l'historique de ses décisions et de son étude des sources.</b> <span style="color:#b3a5d6;font-weight:400">Proto de référence unifié de la feature recherche + envies (27/12/2026, specs §12). En cas de désaccord, il fait foi.</span></div>
+
 <div class="intro">
   <h1>🔎 Chercher un livre par titre ou auteur — l'ajouter sans code-barres</h1>
   <p>Aujourd'hui, un livre sans code-barres sous la main (entendu au podcast, vu chez un ami, la liseuse,
@@ -517,16 +519,20 @@
 
 <footer>
   <h2>Décisions proposées</h2>
-  <div style="margin-bottom:14px;border:1px solid color-mix(in srgb, var(--amber) 40%, transparent);background:color-mix(in srgb, var(--amber) 7%, transparent);border-radius:14px;padding:10px 14px">
+  <div style="margin-bottom:10px;border:1px solid color-mix(in srgb, var(--green) 40%, transparent);background:color-mix(in srgb, var(--green) 7%, transparent);border-radius:14px;padding:10px 14px">
     <span style="color:var(--green);font-weight:700">✅ Tranché par Prem le 27/12/2026 — Google Books au tap seulement.</span>
     La règle d'ici (décision 4) vaut partout, porte du scan de <code>proto-resist-price.html</code> comprise : jamais à
-    la frappe, au tap « Chercher plus loin », sous-plafond de 100/jour.
-    <br><span class="warn">⚖️ Reste à arbitrer (review #374) —</span>
-    <b>« Ta bibliothèque »</b> : ici un <code>ilike</code> serveur sur titre + série ; <code>proto-search-scan-context.html</code>
-    filtre en mémoire un index multi-champs (titre, série, auteur, éditeur, codes) — « blacksad canales » ne
-    trouverait donc pas son propre étage ici. Option A : cet étage réutilise l'index et le prédicat de la loupe.
-    Option B : un <code>ilike</code> serveur élargi à l'auteur et à l'éditeur (sur <code>books</code>, pas sur
-    <code>journal_entries</code>, qui ne voit que les lectures).
+    la frappe, au tap « Chercher plus loin ». Deux compteurs distincts : un <b>sous-plafond global</b> de 100 appels par
+    jour pour toute l'app, pris sur les 900 de <code>google_books_daily</code>, et le quota <b>par compte</b>
+    <code>catalog_search</code> (<code>consume_action_quota</code>), qui borne chaque personne.
+  </div>
+  <div style="margin-bottom:14px;border:1px solid color-mix(in srgb, var(--green) 40%, transparent);background:color-mix(in srgb, var(--green) 7%, transparent);border-radius:14px;padding:10px 14px">
+    <span style="color:var(--green);font-weight:700">✅ Tranché par Prem le 27/12/2026 — « Ta bibliothèque » = l'index en mémoire de la loupe.</span>
+    Cet étage n'est plus un <code>ilike</code> serveur : il réutilise l'index <b>en mémoire</b> de la loupe de
+    <code>proto-search-scan-context.html</code>, multi-champs (titre, série, auteur, éditeur, codes-barres/ISBN), avec le
+    <b>même prédicat partagé</b> partout où l'on cherche dans ses propres livres. Pas de requête serveur, pas de
+    full-text SQL. « blacksad canales » trouve donc son livre ici aussi. Une envie y apparaît avec le badge
+    « ♡ Envie », sans compter dans une série (I7, même jour). Proto de référence : <code>proto-search-wishlist.html</code>.
   </div>
   <ol>
     <li><b>Un seul champ libre</b> (titre, auteur, série, tome : « frieren 4 »), pas de formulaire titre/auteur
@@ -544,7 +550,9 @@
       OpenLibrary). Le local répond à la frappe (anti-rebond ~150 ms, 2 caractères). Les catalogues partent
       après une pause de 600 ms et 3 caractères. Chaque source affiche son état (en cours, ✓ n, ne répond pas).</li>
     <li><b>Google Books jamais à la frappe</b> : seulement au tap « Chercher plus loin », un appel par
-      recherche. Son quota de 900 appels par jour est partagé par tous les comptes et sert d'abord au scan.</li>
+      recherche. Son quota de 900 appels par jour est partagé par tous les comptes et sert d'abord au scan : la
+      recherche n'y puise que dans un <b>sous-plafond global de 100 par jour</b> (toute l'app). Ce plafond est distinct
+      du quota <b>par compte</b> <code>catalog_search</code>, qui borne les recherches externes de chaque personne.</li>
     <li><b>On liste des œuvres, jamais des éditions.</b> Une œuvre = titre de série (ou titre) + auteur·ice
       principal·e + catégorie. Deux homonymes (le roman de Damasio, la BD d'Henninot) restent deux cartes.
       La feuille de l'œuvre range VF/VO, puis tomes (grille + « aller au tome »), intégrales et coffrets,
@@ -587,7 +595,9 @@
       <code>search_text</code> (unaccent, titre + série) dans la vue <code>journal_entries</code> — mais cette vue part de
       <code>readings</code> : elle ne voit que les livres <b>qui ont une lecture</b> (en cours, terminée, abandonnée), pas la pile
       ni les possédés jamais ouverts. Inutilisable telle quelle pour « Ta bibliothèque ».</td>
-      <td>Un <code>ilike</code> borné sur titre + série. Pas d'appel externe, pas de quota.</td></tr>
+      <td><b>Tranché le 27/12/2026</b> : l'index en mémoire de la loupe (<code>proto-search-scan-context.html</code>), multi-champs,
+      avec le prédicat partagé — <code>matchesSearch</code> ne couvre aujourd'hui que titre + série, il est à élargir (auteur,
+      éditeur, codes). Pas de requête serveur, pas de quota.</td></tr>
     <tr><td><b>Séries partagées</b></td>
       <td><code>searchSeries</code> (<code>lib/series/actions.ts</code>) : recherche <b>par préfixe</b> sur
       <code>series.name_normalized</code> (index btree), 8 résultats, sans quota.</td>
@@ -622,19 +632,22 @@
       (<code>search.json</code> puis <code>/works/…/editions.json</code>), mais <b>écarte les éditions sans
       couverture</b>. Mesuré en §5.2 : 0 sur 6 en BD française.</td>
       <td>Une variante qui garde toutes les éditions avec ISBN. Utile surtout pour la VO et les romans.
-      <span class="warn">À valider avec §13</span> : on y a écarté « Open Library comme troisième source » d'<i>identification</i>.
-      Ici c'est un étage de recherche, et l'identification repasse par la cascade ISBN.</td></tr>
+      Le §13 a écarté « Open Library comme troisième source » d'<i>identification</i> au scan ; ici c'est un étage de
+      <i>recherche par titre</i>, et l'identification repasse par la cascade ISBN (lecture reportée au §13 et au §5.2, review #376).</td></tr>
     <tr><td><b>Google Books</b></td>
       <td>Clé obligatoire, quota global <code>google_books_daily</code> = <b>900/jour</b> pour tous les comptes
       (<code>consume_global_quota</code>), consommé à chaque appel HTTP. Épuisé =
       <code>ProviderUnavailableError</code>.</td>
-      <td>Un appel <code>q=intitle:…+inauthor:…</code> au tap seulement. Proposition : un compteur séparé
-      plafonné à 100/jour pris <i>sur</i> les 900, pour que la recherche n'affame jamais le scan. Usage réel à mesurer.</td></tr>
+      <td>Un appel <code>q=intitle:…+inauthor:…</code> au tap seulement. <b>Tranché le 27/12/2026</b> : un sous-plafond
+      <b>global</b> (toute l'app) de 100/jour pris <i>sur</i> les 900, pour que la recherche n'affame jamais le scan.
+      Nouveau kind de <code>consume_global_quota</code> à créer (la fonction lève une exception sur un kind inconnu) :
+      l'appel consomme le sous-plafond PUIS <code>google_books_daily</code>.</td></tr>
     <tr><td><b>Quota perso</b></td>
       <td><code>consume_action_quota(kind)</code> : <code>lookup</code> 60/min, <code>cover_candidates</code>
       10/min, etc. Message <code>LOOKUP_RATE_LIMIT_MESSAGE</code>.</td>
-      <td>Nouveau kind <code>catalog_search</code> (≈ 20/min, une recherche externe = une action), en
-      élargissant la contrainte <code>lookup_rate_limits_kind_check</code>. Le local ne consomme rien.</td></tr>
+      <td>Nouveau kind <code>catalog_search</code> <b>par compte</b> (≈ 20/min, une recherche externe = une action), en
+      élargissant la contrainte <code>lookup_rate_limits_kind_check</code>. Le local ne consomme rien. Distinct du
+      sous-plafond global Google ci-dessus : l'un borne une personne, l'autre toute l'app.</td></tr>
     <tr><td><b>Choisir une édition</b></td>
       <td><code>resolveScannedCode</code> via <code>/api/lookup/[barcode]</code> (quota <code>lookup</code>,
       cache, couverture différée, garde #40). <code>resolveGcdIssue</code> via <code>/api/lookup/gcd/[gcdId]</code>.</td>
@@ -1100,9 +1113,9 @@ function createPhone(root, preset) {
     // Le pied — toujours là
     const gbDone = st.arrived.has("gb");
     let gbBtn = "";
-    if (st.failed.gb === "quota") gbBtn = `<button class="btn ghost block" disabled>Chercher plus loin · Google Books</button><p class="why amber">Quota Google Books du jour atteint : il est partagé par tous, il revient demain.</p>`;
+    if (st.failed.gb === "quota") gbBtn = `<button class="btn ghost block" disabled>Chercher plus loin · Google Books</button><p class="why amber">Les 100 recherches Google Books du jour sont prises — ce plafond est commun à toute l'app. Il revient demain.</p>`;
     else if (st.loading.has("gb")) gbBtn = `<button class="btn ghost block" disabled><span class="spin"></span> Google Books cherche…</button>`;
-    else if (!gbDone && p.length >= 3 && !st.failed.user) gbBtn = `<button class="btn ghost block" data-gb>Chercher plus loin · Google Books</button><p class="why">Un appel, seulement quand tu le demandes : son quota sert d'abord au scan.</p>`;
+    else if (!gbDone && p.length >= 3 && !st.failed.user) gbBtn = `<button class="btn ghost block" data-gb>Chercher plus loin · Google Books</button><p class="why">Un appel, seulement quand tu le demandes : 100 par jour pour toute l'app, le reste sert au scan.</p>`;
     html += `<div class="foot">${gbBtn}
       <button class="btn ${nothing ? "grad" : "ghost"} block" data-manual-from-query>✍️ ${nothing ? "Le saisir à la main" : "Pas trouvé ? Saisie manuelle"}</button></div>`;
     box.innerHTML = html;

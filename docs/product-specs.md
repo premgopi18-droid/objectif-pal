@@ -1384,7 +1384,10 @@ implémentation, un cas d'erreur et un test.
 > **côté serveur** comme le reste. Clé créée et vérifiée le 13/07/2026.
 
 **Open Library a été écartée** (cf. §13) : testée sur de la BD française, elle trouve **0 sur 6**. Elle n'apporte
-rien que la BnF ne fasse mieux.
+rien que la BnF ne fasse mieux. *(Précisé le 27/12/2026, review #376 : l'écart vise l'**identification au scan**,
+par code-barres. Il ne couvre ni les couvertures et « autres éditions » par titre, branchées depuis le 19/07/2026
+(§5.4), ni la **recherche par titre** du backlog (§12), où OpenLibrary est une source parmi d'autres et où
+l'identification repasse ensuite par la cascade ISBN.)*
 
 **Le principe reste le même que pour la VO : une source identifie, une autre habille.**
 GCD et la BnF **identifient** ; Metron, Google Books et — en dernier recours — **la photo** fournissent la
@@ -2153,30 +2156,60 @@ sans réécrire l'app**. Le lock-in ne vient jamais de l'outil, il vient de ses 
   pour les scans à compléter, et la **correction de catégorie inline** dans la liste de session. Le neuvième
   et dernier cas de la rafale — le **livre sans code-barres photographié dans la boucle** (#108) — a suivi le
   même jour. Les 9 cas de la rafale sont analysés dans l'issue #101.
+- **Recherche + envies — proto de référence unifié : `docs/protos/proto-search-wishlist.html`** (27/12/2026). Il
+  déroule tout le parcours avec les arbitrages ci-dessous intégrés : la loupe et son index en mémoire, le catalogue
+  (BnF, OpenLibrary, GCD à la frappe ; Google Books au tap), la fiche résultat et ses cinq gestes, la liste d'envies
+  et ses origines, le compteur « J'ai résisté », « ♡ sur ta liste » au scan, les envies dans une fiche série et
+  « Je le veux » sur une sortie. Les maquettes d'origine (ci-dessous) restent comme historique, avec un bandeau.
 - **Wishlist et favoris** : scanner en librairie un bouquin qu'on ne prend pas (wishlist), marquer ses coups de
   cœur (favoris). **L'architecture les accueille déjà** — ce sera un bouton de plus sur la feuille du scan et une
   table par action. Et la wishlist nourrit la santé de la PAL : *ce que je convoite* vs *ce que j'achète* vs *ce
   que je lis*, c'est le récit complet de l'émission. Maquettes : `docs/protos/proto-resist-price.html` (« J'ai
   résisté »), `proto-releases-push.html` (« Je le veux » sur une sortie), `proto-onboarding-import-offline.html`
-  (import Goodreads). **Arbitré par Prem le 27/12/2026** (review #374) :
-  - **Une envie est une fiche livre.** `wishlist_items.book_id` pointe sur une fiche `books` créée par
-    `findOrCreateBook`, jamais une envie sans fiche. « Je le veux » sur un tome à paraître crée une fiche série +
-    numéro sans ISBN (`books.isbn` est nullable), `origin = release`. Un tome non paru ne s'achète pas : l'envie
-    n'entre dans « J'ai résisté » qu'à partir de sa date de sortie.
+  (import Goodreads) — supersédées par `proto-search-wishlist.html`. **Arbitré par Prem le 27/12/2026** (review #374) :
+  - **Une envie est une fiche livre.** `wishlist_items.book_id` (NOT NULL) pointe sur une fiche `books` créée par
+    `findOrCreateBook`, jamais une envie sans fiche. `origin` ∈ `scan | title_search | manual | release | import`.
+    « Je le veux » sur un tome à paraître crée une fiche série + numéro sans ISBN (`books.isbn` est nullable),
+    `origin = release`. Un tome non paru ne s'achète pas : l'envie est sur la **liste** dès le tap, mais n'entre
+    dans le **compteur** « J'ai résisté » qu'à partir de sa date de sortie.
   - **Une envie importée prend la date de l'import**, pas la « Date Added » de Goodreads, avec `origin = import`.
-    Les envies importées sont exclues du compteur « J'ai résisté » : ni « J'ai résisté à 85 livres » le mois de
-    l'import, ni résistance rétroactive dans un mois clos.
-  - **Reste à trancher :** une envie étant une fiche sans achat, possession ni lecture, elle fuirait dans la
-    recherche globale et dans le seuil de la carte de série au scan (`proto-search-scan-context.html`, I7) :
-    l'exclure, ou l'afficher comme « ♡ Envie » sans la compter.
-- **Recherche par titre et auteur** (`docs/protos/proto-catalog-search.html`) : trouver un livre entendu dans un
-  podcast, sans code-barres. **Arbitré par Prem le 27/12/2026** (review #374) : **Google Books au tap seulement.**
-  BnF, OpenLibrary et GCD local répondent à la frappe ; Google Books n'est jamais interrogé à la frappe, seulement
-  au tap « Chercher plus loin », sous un sous-plafond de 100/jour pris sur les 900 du scan (`kind` `catalog_search`).
-  La règle vaut aussi pour la porte du scan (`proto-resist-price.html`). OpenLibrary y sert de source de
-  recherche : l'écart du §13 visait l'identification au scan, et elle est branchée depuis le 19/07/2026 pour les
-  couvertures puis les « autres éditions » par titre (§5.4). **Reste à trancher :** le moteur de
-  l'étage « ta bibliothèque » (`ilike` serveur ou l'index en mémoire de la loupe, `proto-search-scan-context.html`).
+    Les envies importées sont exclues du **compteur** « J'ai résisté » (elles restent sur la liste) : ni « J'ai
+    résisté à 85 livres » le mois de l'import, ni résistance rétroactive dans un mois clos.
+  - **Tranché par Prem le 27/12/2026 — une envie s'affiche, ni comptée ni manquante** (I7). Dans la recherche
+    globale, une envie s'affiche « ♡ Envie ». Au scan d'un livre déjà en envie : « ♡ sur ta liste ». Une envie ne
+    compte **jamais** dans le seuil d'une série (2 livres, §4.17) et ne déclenche **jamais** « il te manque le
+    T.2 ». Vérifié dans le code : le seuil de `deriveSeriesProgress` ne compte que lus + pile (une envie y serait
+    en état `"other"`), mais `isVisible` est aussi vrai dès qu'un fait partagé ou un plancher existe — une série
+    dont on n'a qu'une envie apparaîtrait alors. Il faudra l'en exclure explicitement, et donner à la grille un
+    état « ♡ Envie ».
+  - **Point ouvert — le doublon au scan** (review #376, S1). `findOrCreateBook` (`lib/books/actions.ts`) ne
+    déduplique que par `barcode_raw` ; la recherche « déjà dans ta biblio » du scan (`lib/books/library-lookup.ts`)
+    regarde `barcode_raw` ou `isbn`. Une envie **avec** ISBN (recherche par titre, sortie annoncée avec ISBN) est
+    donc retrouvée au scan ; une envie **sans** code (saisie, sortie sans ISBN) ne l'est pas, et le scan crée une
+    seconde fiche. À prévoir : un rapprochement série + numéro (ou titre + auteur) au scan, qui **propose** la
+    fusion par `merge_books` (§4.12), jamais en silence. Non tranché.
+  - **Point ouvert — le mois de rattachement d'une envie de sortie** dans le compteur « J'ai résisté » (review
+    #376, S2) : le compteur ne la compte qu'à partir de sa date de sortie, mais dans quel mois exactement (celui de
+    la sortie, ou chaque mois où elle reste non achetée) — à préciser.
+  - **Point ouvert — le calendrier** (review #376, I3) : « Je le veux » attend la table `wishlist_items` ; d'ici
+    là, les sorties n'auraient que « 🔔 Me prévenir ». Ordre de livraison à confirmer.
+- **Recherche par titre et auteur** (`docs/protos/proto-catalog-search.html`, supersédée par
+  `proto-search-wishlist.html`) : trouver un livre entendu dans un podcast, sans code-barres. **Arbitré par Prem le
+  27/12/2026** (review #374) : **Google Books au tap seulement.** BnF, OpenLibrary et GCD local répondent à la
+  frappe ; Google Books n'est jamais interrogé à la frappe, seulement au tap « Chercher plus loin ». **Deux compteurs
+  distincts** (review #376, I1) : un **sous-plafond global** de 100 appels par jour pour toute l'app, pris sur les
+  900 de `google_books_daily` (nouveau kind de `consume_global_quota`, à créer), et un quota **par compte**
+  `catalog_search` (nouveau kind de `consume_action_quota`, à créer) qui borne les recherches externes de chaque
+  personne. La règle vaut aussi pour la porte du scan (`proto-resist-price.html`). OpenLibrary y sert de source de
+  recherche : l'écart du §13 visait l'identification au scan (lecture reportée au §13 et au §5.2), et elle est
+  branchée depuis le 19/07/2026 pour les couvertures puis les « autres éditions » par titre (§5.4).
+  - **Tranché par Prem le 27/12/2026 — « ta bibliothèque » dans la recherche = l'index EN MÉMOIRE de la loupe**
+    (`proto-search-scan-context.html`) : multi-champs (titre, série, auteur, éditeur, codes-barres/ISBN), et le
+    **même prédicat partagé** partout où l'on cherche dans ses propres livres. Pas de requête serveur, pas de
+    full-text SQL. Vérifié dans le code : le prédicat partagé existe (`matchesSearch`, `lib/search/entry-search.ts`,
+    utilisé par la Biblio, la PAL et les séries) mais ne regarde que titre + série — il est à élargir. Le Journal,
+    paginé, filtre côté SQL (`journal_entries.search_text`, titre + série) : il reste hors de cette règle tant qu'il
+    n'a pas d'index en mémoire.
 - **Mode multi** (P2) : la comparaison mensuelle est **spécifiée en §4.14** (amis, 15/08/2026) ; reste ici
   le « meilleur paliste du mois » (+5), qui touche au barème et exige un cercle de référence officiel.
 - **Notifications** : rappel de fin de mois, objectif presque atteint — et les demandes d'ami (§4.14) s'y
@@ -2193,7 +2226,10 @@ sans réécrire l'app**. Le lock-in ne vient jamais de l'outil, il vient de ses 
 **Open Library comme troisième source.** Google Books couvre déjà la VF (BD, manga, roman). Ajouter un
 fournisseur, c'est une implémentation, un cas d'erreur et un test de plus **pour un gain marginal**. **Écartée** —
 à rebrancher (en une heure, l'interface de providers est là pour ça) **si et seulement si** Google Books s'avère
-trouer sur la BD franco-belge. On ne construit pas contre un problème hypothétique.
+trouer sur la BD franco-belge. On ne construit pas contre un problème hypothétique. **Portée** (précisée le
+27/12/2026, review #376) : cet écart visait l'**identification au scan** (la cascade de §5.2). La recherche par
+titre (§12, `proto-search-wishlist.html`) interroge OpenLibrary à la frappe, et les couvertures et « autres
+éditions » l'utilisent déjà (§5.4) : ce n'est pas une remise en cause de cet écart.
 
 **La « hype » déclarée au scan** *(pour rendre les surprises calculables — cf. §4.4)*. L'idée : noter de 1 à 3 ce
 qu'on attend d'un bouquin au moment du scan ; à la fin, `note − attente` donnerait automatiquement la bonne

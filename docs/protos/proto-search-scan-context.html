@@ -355,7 +355,8 @@
   footer.decisions ol, footer.decisions ul { padding-left: 22px; display: flex; flex-direction: column; gap: 7px; }
   footer.decisions b { color: var(--ink); }
   footer.decisions code { font-size: .8rem; color: var(--cyan); background: color-mix(in srgb, var(--cyan) 8%, transparent); padding: 1px 5px; border-radius: 5px; }
-  footer.decisions .warnbox { border: 1px solid color-mix(in srgb, var(--amber) 40%, transparent); background: color-mix(in srgb, var(--amber) 7%, transparent); border-radius: 14px; padding: 12px 16px; margin-top: 12px; }
+  footer.decisions .warnbox { border: 1px solid color-mix(in srgb, var(--amber) 40%, transparent); background: color-mix(in srgb, var(--amber) 7%, transparent); border-radius: 14px; padding: 12px 16px; margin-top: 12px; }
+  footer.decisions .okbox { border: 1px solid color-mix(in srgb, var(--green) 40%, transparent); background: color-mix(in srgb, var(--green) 7%, transparent); border-radius: 14px; padding: 12px 16px; margin-top: 12px; }
   footer.decisions table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: .82rem; }
   footer.decisions th, footer.decisions td { text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid var(--line); }
   footer.decisions th { color: var(--ink3); font-weight: 700; font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; }
@@ -363,6 +364,8 @@
 </style>
 </head>
 <body>
+
+<div data-superseded style="max-width:980px;margin:0 auto 24px;padding:11px 15px;border-radius:14px;border:1px solid color-mix(in srgb, #2bd7f0 45%, transparent);background:color-mix(in srgb, #2bd7f0 8%, transparent);color:#f4effc;font:600 .88rem/1.5 system-ui,sans-serif">🔁 <b>Supersédé par <a href="proto-search-wishlist.html" style="color:#2bd7f0">proto-search-wishlist.html</a> pour la recherche globale (la loupe, son index en mémoire, les envies « ♡ Envie »). La carte de contexte de série au scan (partie 2) reste ici la référence.</b> <span style="color:#b3a5d6;font-weight:400">Proto de référence unifié de la feature recherche + envies (27/12/2026, specs §12). En cas de désaccord, il fait foi.</span></div>
 
 <div class="intro">
   <h1>Protos — la recherche globale &amp; « tu l'as déjà » enrichi au scan</h1>
@@ -498,20 +501,18 @@
 <!-- ═══════════════════════════ DÉCISIONS ═══════════════════════════ -->
 <footer class="decisions">
   <h2>Décisions proposées</h2>
-  <div class="warnbox"><b>⚖️ À arbitrer (review #374) — I6 · « ta bibliothèque », deux moteurs.</b>
-    <code>proto-catalog-search.html</code> fait chercher son premier étage « Ta bibliothèque » par un <code>ilike</code>
-    serveur sur titre + série ; ici la loupe filtre en mémoire un index multi-champs (titre, série, auteur, éditeur,
-    codes, décisions 4 et 10). « blacksad canales » trouve son livre ici, pas là-bas. <b>Option A</b> : l'étage de
-    catalog-search réutilise l'index et le prédicat d'ici. <b>Option B</b> : un <code>ilike</code> serveur élargi à l'auteur et
-    à l'éditeur, partagé par les deux. Et catalog-search renvoie au « rien trouvé » d'ici (décision 9) pour sa porte
-    « Le chercher dans les catalogues → » : elle n'y est pas encore — à ajouter si les deux protos avancent.</div>
-  <div class="warnbox"><b>⚖️ À arbitrer (review #374) — I7 · les envies fuiraient ici.</b>
-    Dans <code>proto-resist-price.html</code>, une envie est une fiche <code>books</code> sans achat, possession ni lecture.
-    La décision 3 (« TOUS les livres non supprimés ») la mettrait dans la recherche globale, et la décision 16 (« au moins
-    un livre dans la série ») la compterait : la carte de scan dirait « il te manque le T.2 » d'une série seulement
-    convoitée. <b>Option A</b> : exclure de l'index et du seuil les fiches dont le seul fait est une envie (comme resist-price
-    le propose pour le segment Séries). <b>Option B</b> : un groupe « ♡ Envies » dans la recherche et un cas « ♡ sur ta liste »
-    dans la carte de scan, sans compter l'envie pour le seuil. <b>Depuis l'arbitrage du 27/12/2026 (une envie est une fiche livre), cette fuite est certaine</b> : A ou B reste Ã  choisir avant d'en tirer un ticket.</div>
+  <div class="okbox"><b>✅ Tranché par Prem le 27/12/2026 — I6 · « ta bibliothèque » = l'index en mémoire de la loupe.</b>
+    L'étage « Ta bibliothèque » de <code>proto-catalog-search.html</code> réutilise l'index d'ici : <b>en mémoire</b>,
+    multi-champs (titre, série, auteur, éditeur, codes-barres/ISBN, décisions 4 et 10), et <b>le même prédicat partagé</b>
+    partout où l'on cherche dans ses propres livres. Pas de requête serveur, pas de full-text SQL.
+    « blacksad canales » trouve son livre partout. Le prédicat d'aujourd'hui (<code>matchesSearch</code>,
+    <code>lib/search/entry-search.ts</code>) ne regarde que titre + série : il est à élargir.
+    Proto de référence : <code>proto-search-wishlist.html</code>.</div>
+  <div class="okbox"><b>✅ Tranché par Prem le 27/12/2026 — I7 · une envie s'affiche, sans compter ni manquer.</b>
+    Une envie est une fiche <code>books</code> sans achat, possession ni lecture (arbitrage I4). Dans la recherche globale,
+    elle s'affiche avec le badge <b>« ♡ Envie »</b>. Au scan d'un livre déjà en envie : <b>« ♡ sur ta liste »</b>. Elle ne
+    compte <b>jamais</b> dans le seuil d'une série (2 livres, §4.17, décision 16 ci-dessous) et ne déclenche
+    <b>jamais</b> « il te manque le T.2 ». Proto de référence : <code>proto-search-wishlist.html</code>.</div>
   <h3>Recherche globale</h3>
   <ol>
     <li><b>Entrée : une loupe dans l'en-tête de la Biblio ET du Journal</b>, à droite du titre, qui ouvre une recherche
@@ -522,7 +523,8 @@
       liste affichée, avec le contrat de parité SQL de #222 sur le Journal. On ne leur ajoute pas l'auteur — c'est le travail
       de la loupe, et ça éviterait une migration de <code>search_text</code> pour rien.</li>
     <li><b>Périmètre : TOUS les livres de la personne</b> (<code>books</code> non supprimés), pas seulement l'inventaire
-      — c'est la valeur : les emprunts lus et les cédés n'ont pas de place en Biblio, la recherche s'en souvient.</li>
+      — c'est la valeur : les emprunts lus et les cédés n'ont pas de place en Biblio, la recherche s'en souvient.
+      <b>Les envies aussi</b>, avec le badge « ♡ Envie » (tranché par Prem le 27/12/2026, I7).</li>
     <li><b>Champs cherchés</b> : titre, série, auteur(s), éditeur, avec la normalisation commune
       (<code>normalizeForSearch</code> : casse, accents, œ/æ). <b>Une aiguille de 10 à 13 chiffres</b> (tirets et espaces
       ignorés) est un code : elle cherche dans <code>isbn</code> et <code>barcode_raw</code>, pas dans le texte.</li>
@@ -560,7 +562,9 @@
       suivant » de la fiche série (§4.17-8, le suivant à lire) ne change pas : les deux coexistent, la frise montre les deux.</li>
     <li><b>La carte n'apparaît que si la personne a au moins un livre dans la série trouvée.</b> Livre isolé, série inconnue,
       premier tome d'une série qu'on n'a pas : rien ne change. Le seuil d'apparition du segment (§4.17-6, 2 livres) ne
-      s'applique pas ici : 1 tome lu suffit pour dire « il te manque le T.2 ».</li>
+      s'applique pas ici : 1 tome lu suffit pour dire « il te manque le T.2 ». <b>Une envie n'est pas un livre de la série</b> :
+      elle ne fait jamais apparaître la carte et ne déclenche jamais « il te manque » ; un tome en envie s'y affiche
+      « ♡ sur ta liste » (tranché par Prem le 27/12/2026, I7).</li>
     <li><b>Série ≈ approximative</b> (un tome lu sans numéro) : la carte garde les compteurs et <b>se tait</b> sur la frise,
       les sauts et le suivant, avec la porte « Numéroter » vers la fiche série. Même principe que §4.17 : rien plutôt que faux.</li>
     <li><b>Déjà lu (emprunt ou pas) + achat</b> : le libellé et le toast disent la vérité — « J'achète · 0 pt (déjà lu) »,
