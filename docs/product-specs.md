@@ -1254,13 +1254,16 @@ fiche, trois gestes) ; **C** (#293) les retombées (Stats, roulette).
 > garde la porte ouverte pendant qu'on continue à construire en français.
 
 **Le terrain, mesuré le 17/09/2026.** Le français vit dans ~90 fichiers JSX (~800-1 000 chaînes), ~124 chaînes
-dans `lib/` (13 Server Actions, texte copiable du bilan, copy des séries), ~62 `raise exception 'UX: …'` en SQL,
-1 module de dates (`lib/dates.ts`, sans `Intl`), 5 sites `"fr-FR"`, 23 `localeCompare` (dont 7 avec `"fr"`
-explicite, le reste sans locale). **Ce qui est déjà neutre** : les enums SQL, le jsonb de `monthly_reports`,
-l'export CSV (colonnes anglaises), la recherche du journal (`unaccent` + `lower`, aucun dictionnaire `french`),
-le callback d'auth (des codes, pas des phrases), et les composants `components/ui/`. **Ce qui est le plus
-coûteux** : les cartes de partage (§4.15) — les libellés du tableau sont **cuits dans les 10 fonds WebP**, le
-moteur ne dessine que le pseudo, le mois, le score et l'initiale ; polices auto-hébergées **latin seulement**.
+dans `lib/` (13 Server Actions, texte copiable du bilan, copy des séries), **15 phrases** `raise exception 'UX: …'`
+distinctes en SQL, dans 6 fonctions (~62 occurrences dans les migrations, à cause des `create or replace`
+successifs), 1 module de dates (`lib/dates.ts`, sans `Intl`), 5 sites `"fr-FR"`, 23 `localeCompare` (dont 7
+avec `"fr"` explicite, le reste sans locale). **Ce qui est déjà neutre** : les enums SQL, le jsonb de
+`monthly_reports`, l'export CSV (colonnes anglaises), la recherche du journal (`unaccent` + `lower`, aucun
+dictionnaire `french`), le callback d'auth (des codes, pas des phrases). Les composants `components/ui/` le sont
+**presque** : 3 restes (`stars.tsx` en `"fr-FR"`, les aria-labels de `book-row.tsx` et `sort-select.tsx`).
+**Ce qui est le plus coûteux** : les cartes de partage (§4.15) — les libellés du tableau sont **cuits dans les
+11 fonds WebP**, le moteur ne dessine que des **valeurs** (pseudo, mois, score, initiale, cellules d'objectif,
+compteurs et points) ; polices auto-hébergées **latin seulement**.
 
 **Décisions (toutes tranchées).**
 
@@ -1268,9 +1271,10 @@ moteur ne dessine que le pseudo, le mois, le score et l'initiale ; polices auto-
    auth, sans robots ni sitemap — le routage i18n de Next n'apporte rien et coûterait proxy, matcher, chemins
    publics, nav et tests. Colonne `profiles.locale` (à créer au moment du chantier) + cookie pour le premier
    rendu serveur.
-2. **Les URL et clés de query en français sont gelées** : `/bibliotheque`, `/bilan`, `/finition`, `/profil/…`,
-   `etat=`, `serie=`, `mois=`, tri `ajout` / `activite` sont des **identifiants opaques**, comme des slugs. On ne
-   les traduira jamais.
+2. **Les URL et clés de query en français sont gelées** : notamment `/bibliotheque`, `/bilan`, `/journal`,
+   `/finition`, `/profil/…`, `vue=` (`pile`, `tous`, `series`, `stats`), `etat=`, `serie=`, `mois=`, `livre=`,
+   `categorie=`, et les valeurs de `tri` (`ajout`, `activite`, `titre`, `parution`…). Ce sont des **identifiants
+   opaques**, comme des slugs. On ne les traduira jamais.
 3. **Réglage explicite** dans `/profil/reglages`, avec la langue du navigateur comme valeur par défaut au premier
    login. Un lecteur francophone sur un téléphone en anglais doit pouvoir rester en français.
 4. **Bibliothèque : `next-intl`, en mode sans routage.** Messages ICU (pluriels, genre), `getTranslations` dans
@@ -1281,26 +1285,37 @@ moteur ne dessine que le pseudo, le mois, le score et l'initiale ; polices auto-
 6. **Les refus SQL lèvent une clé, pas une phrase.** Le préfixe `UX: ` reste, suivi d'une **clé stable**
    (`UX: series_name_invalid`) ; `userFacingSqlError` (`lib/supabase/user-facing-sql-error.ts`, point d'entrée
    unique) la traduit via un catalogue TypeScript. Une valeur inconnue du catalogue s'affiche telle quelle :
-   les ~62 phrases existantes continuent de marcher et migrent au fil de l'eau. Obligatoire pour toute
-   **nouvelle** RPC.
+   les 15 phrases existantes continuent de marcher et migrent au fil de l'eau. Obligatoire pour toute
+   **nouvelle** RPC **à partir du lot 0** : aujourd'hui `userFacingSqlError` n'a pas de catalogue (il coupe le
+   préfixe et rend le texte tel quel), une clé s'afficherait donc brute à l'écran. D'ici là, on lève encore une
+   phrase.
 
 **Le lot d'hygiène (lot 0, à faire maintenant).** Un module `lib/locale.ts` qui porte la locale de l'app et
 centralise **collation** (`compareText`), **casse** (`toUpperCase` / `toLowerCase` localisés), **nombres** et
 **pluriel** (`Intl.PluralRules`) ; `lang` du layout, de la page d'erreur globale et du manifest lus depuis la
-même constante ; `lib/dates.ts` renommé sans « French » dans les noms et alimenté par `Intl.DateTimeFormat`
-(comportement identique, les tests font foi). Il corrige au passage une **incohérence réelle** : les stats
-trient titres, séries et éditeurs **sans locale** alors que le segment Séries trie **avec `"fr"`** — le même
-parc ne s'ordonne pas pareil selon l'écran.
+même constante ; les fonctions de `lib/dates.ts` renommées sans « French » (`formatDateFrench`,
+`formatMonthFrench`…) et alimentées par `Intl.DateTimeFormat` (comportement identique, les tests font foi) ; le
+**catalogue des clés SQL** de `userFacingSqlError` (décision 6). Il lève au passage une **incohérence latente** :
+certains tris des stats (`lib/stats/compute-stats.ts`) n'ont pas de locale alors que « Mes séries »
+(`lib/series/derive-series.ts`) trie avec `"fr"`. Aucun écart visible aujourd'hui (la collation `fr` est celle
+par défaut, et ces tris ne départagent que des égalités), mais l'ordre dépendrait de la locale de l'appareil
+(`sv`, `fr-CA`…).
 
-**Règles de code, dès maintenant** (reportées dans CLAUDE.md) : aucune logique linguistique dans le code
-(pas de `n > 1 ? "s" : ""`, pas de `pt`/`pts` à la main, pas de virgule décimale posée en dur) — on passe par
-`lib/locale.ts` (créé par le lot 0 #329, pas encore livré au 27/12/2026) ; les libellés d'un domaine dans son fichier de copy (modèle : `lib/series/copy.ts`,
-`lib/books/categories.ts`, `lib/books/pick-kinds.ts`) ; pour les nouveaux thèmes de cartes, **le moteur dessine
-les libellés**, rien de nouveau ne se cuit dans un fond.
+**Règles de code** (reportées dans CLAUDE.md) : aucune logique linguistique **nouvelle** dans le code (pas de
+`n > 1 ? "s" : ""`, pas de `pt`/`pts` à la main, pas de virgule décimale posée en dur, pas de `"fr"` en dur) — on
+passe par `lib/locale.ts`. **Tant que le lot 0 #329 n'est pas livré** (c'est le cas au 27/12/2026), on ne crée
+pas de nouveau patron : on réutilise l'existant au même endroit, pour que le lot 0 n'ait qu'un site de plus à
+remplacer. Les points et la virgule passent par `formatPoints` / `formatPointsLabel`
+(`lib/scoring/report-text.ts`), le pluriel reste dans le fichier de copy du domaine, et un tri de noms fait
+comme le reste de l'app (`localeCompare(…, "fr")`). Les libellés d'un domaine vivent dans son fichier de copy
+(`lib/series/copy.ts`, `lib/books/categories.ts`, `lib/books/pick-kinds.ts`). Ce sont des modèles de
+*placement*, pas de pluriel : `lib/series/copy.ts` fait encore ses pluriels à la main, ce que le lot 0 corrigera.
 
 **Ce qui n'est PAS décidé** (et n'a pas à l'être aujourd'hui) : la deuxième langue elle-même, la date du
-chantier, et le sort des cartes (refaire 10 fonds par langue, ou refondre les thèmes pour que le moteur dessine
-tout).
+chantier, et le sort des cartes : refaire les 11 fonds par langue, ou refondre les thèmes pour que le moteur
+dessine les libellés. La seconde option est l'orientation du 17/09, mais elle contredit la règle en vigueur
+en §4.15 (« l'app ne dessine que les données… un thème de plus = une image de plus ») : d'ici une décision, un
+nouveau thème suit la §4.15.
 
 ## 5. Le scan — architecture
 

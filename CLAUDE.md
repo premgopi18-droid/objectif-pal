@@ -174,12 +174,16 @@ une colonne renommée casse le build, pas la prod. **Après chaque migration app
 - **Commentaires** : en français, c'est très bien.
 - **Pas de valeur magique** : le barème vit dans une constante unique, jamais recopié en dur.
 - Mobile-first, a11y, composants réutilisables.
-- **Prêt pour l'i18n (specs §4.18)** : aucune logique linguistique dans le code — pas de `n > 1 ? "s" : ""`,
-  pas de `pt`/`pts` ni de virgule décimale à la main, pas de `localeCompare`/`toLocale*` avec `"fr"` posé
-  en dur : tout passe par `lib/locale.ts` (**pas encore créé** : c'est le lot 0 #329 ; d'ici là,
-  `lib/dates.ts` et le fichier de copy du domaine). Les libellés d'un domaine vivent dans son fichier de copy
-  (`lib/series/copy.ts`, `lib/books/categories.ts`). Les refus SQL lèvent une **clé** (`UX: series_name_invalid`),
-  jamais une phrase. Les URL et clés de query en français sont **gelées** (identifiants opaques).
+- **Prêt pour l'i18n (specs §4.18)** : aucune logique linguistique **nouvelle** dans le code — pas de
+  `n > 1 ? "s" : ""`, pas de `pt`/`pts` ni de virgule décimale à la main, pas de `localeCompare`/`toLocale*`
+  avec `"fr"` posé en dur : tout passera par `lib/locale.ts`. ⚠️ **Il n'existe pas encore** (lot 0 #329). D'ici
+  là, on ne crée pas de nouveau patron, on réutilise l'existant au même endroit : `formatPoints` /
+  `formatPointsLabel` (`lib/scoring/report-text.ts`) pour les points et la virgule, le pluriel dans le fichier de
+  copy du domaine, `localeCompare(…, "fr")` comme le reste de l'app pour trier des noms. Les libellés d'un
+  domaine vivent dans son fichier de copy (`lib/series/copy.ts`, `lib/books/categories.ts`,
+  `lib/goals/copy.ts`). Les refus SQL lèveront une **clé** (`UX: series_name_invalid`) **à partir du lot 0**
+  (le catalogue de `userFacingSqlError` n'existe pas encore : une clé s'afficherait brute) ; on ne migre pas les
+  phrases existantes en passant. Les URL et clés de query en français sont **gelées** (identifiants opaques).
 
 ## Git
 
