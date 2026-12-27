@@ -1,6 +1,14 @@
 import { isInInventory } from "@/lib/library/derive-library";
 import { compareText } from "@/lib/locale";
-import { bookToMovement, finishedReadingsOf, inProgressReadingsOf, ownershipFactOf, type OwnershipRow } from "@/lib/pal/derive-pal";
+import {
+  bookToMovement,
+  finishedReadingsOf,
+  inProgressReadingsOf,
+  ownershipFactOf,
+  readingFactOf,
+  type OwnershipRow,
+  type ReadingRow,
+} from "@/lib/pal/derive-pal";
 import { parseVolumeNumber } from "@/lib/resolution/volume-number";
 import { parseSearchQuery, type OwnBookSearchFields } from "@/lib/search/entry-search";
 import { MIN_BOOKS_TO_SHOW_SERIES, seriesVolumeState, type SeriesVolumeState } from "@/lib/series/derive-series";
@@ -34,7 +42,7 @@ export type SearchBookRow = Pick<
 > & {
   /** La série du référentiel partagé, embarquée (plusieurs-à-un : jamais plafonnée). */
   series: Pick<Tables["series"]["Row"], "name"> | null;
-  readings: Pick<Tables["readings"]["Row"], "status" | "finished_at" | "deleted_at">[] | null;
+  readings: ReadingRow[] | null;
   purchases: Pick<Tables["purchases"]["Row"], "purchased_at" | "deleted_at">[] | null;
   ownerships: OwnershipRow[] | null;
 };
@@ -83,7 +91,7 @@ export type SearchEntry = OwnBookSearchFields & {
 export function deriveOwnBookState(row: Pick<SearchBookRow, "readings" | "purchases" | "ownerships">): OwnBookState | null {
   const readings = (row.readings ?? [])
     .filter((reading) => reading.deleted_at === null)
-    .map((reading) => ({ status: reading.status, finishedAt: reading.finished_at, deletedAt: reading.deleted_at }));
+    .map(readingFactOf);
   const purchases = (row.purchases ?? []).filter((purchase) => purchase.deleted_at === null);
   const ownerships = (row.ownerships ?? []).filter((ownership) => ownership.deleted_at === null);
   const isFinished = finishedReadingsOf(readings).length > 0;
@@ -129,7 +137,7 @@ export function deriveSearchEntries(rows: readonly SearchBookRow[]): SearchEntry
       coverUrl: row.cover_url,
       state,
       seriesVolumeState: seriesVolumeState({
-        readings: readings.map((reading) => ({ status: reading.status, finishedAt: reading.finished_at, deletedAt: reading.deleted_at })),
+        readings: readings.map(readingFactOf),
         purchases: (row.purchases ?? [])
           .filter((purchase) => purchase.deleted_at === null)
           .map((purchase) => ({ purchasedAt: purchase.purchased_at, deletedAt: purchase.deleted_at })),

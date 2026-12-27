@@ -138,6 +138,8 @@ Solo au lancement, modèle de données multi-utilisateur dès le départ.
 > **Et la règle de l'étagère (#378, specs §4.13)** : un livre déclaré « je possède » sans date puis lu STRICTEMENT
 > après sa déclaration (`ownerships.declared_at`) est une sortie de pile datée — entrée au stock, jamais un flux ;
 > appartenance du jour inchangée (matrice de 192 cas), barème intact, `shelfRead` retiré de la rétrospective.
+> Et le jour même (#389) : acquis (déclaré, acheté), commencé et fini dans la journée (`started_at` = `finished_at`)
+> = passé par la pile, sortie datée ; toute autre fin du jour = « déjà lu ». Adaptateur unique `readingFactOf`.
 
 ## Stack
 

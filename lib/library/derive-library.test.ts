@@ -241,7 +241,7 @@ describe("« Récents » = dernière activité (#146)", () => {
 });
 
 describe("isInInventory (#160) — LA règle partagée Biblio/scan", () => {
-  const reading = { status: "finished" as const, finished_at: "2026-06-15", deleted_at: null };
+  const reading = { status: "finished" as const, started_at: null, finished_at: "2026-06-15", deleted_at: null };
   it("le mensonge du scan, mort : fiche connue + lecture SANS possession = hors inventaire", () => {
     expect(isInInventory({ readings: [reading], purchases: [], ownerships: [] })).toBe(false);
   });

@@ -54,7 +54,7 @@ const volume = (number: string | null, state: State, seriesId = "s1"): SeriesBoo
   purchases: [],
   readings:
     state === "read" || state === "borrowed-read"
-      ? [{ status: "finished", finishedAt: "2026-08-01", deletedAt: null }]
+      ? [{ status: "finished", startedAt: null, finishedAt: "2026-08-01", deletedAt: null }]
       : [],
   ownerships:
     state === "borrowed-read"

@@ -32,7 +32,7 @@ export default async function RecherchePage({ searchParams }: { searchParams: Pr
       .select(
         `id, title, series_name, series_id, issue_number, category, cover_url, authors, publisher, isbn, barcode_raw,
          series (name),
-         readings (status, finished_at, deleted_at),
+         readings (status, started_at, finished_at, deleted_at),
          purchases (purchased_at, deleted_at),
          ownerships (owned_since, disposed_at, deleted_at, declared_at)`,
       )

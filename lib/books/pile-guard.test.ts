@@ -13,7 +13,7 @@ function bought(purchasedAt: string, deletedAt: string | null = null) {
 }
 
 function finished(finishedAt: string, deletedAt: string | null = null) {
-  return { status: "finished" as const, finished_at: finishedAt, deleted_at: deletedAt };
+  return { status: "finished" as const, started_at: null, finished_at: finishedAt, deleted_at: deletedAt };
 }
 
 describe("isBookInPile", () => {
@@ -42,7 +42,7 @@ describe("isBookInPile", () => {
   });
 
   it("une lecture en cours (pas terminée) ne sort pas le livre : toujours dans la pile", () => {
-    const reading = { status: "reading" as const, finished_at: null, deleted_at: null };
+    const reading = { status: "reading" as const, started_at: null, finished_at: null, deleted_at: null };
     expect(isBookInPile([bought("2026-07-03")], [reading])).toBe(true);
   });
 });
@@ -60,7 +60,7 @@ describe("isBookInPile avec la possession déclarée (#101)", () => {
   });
 
   it("possédé et déjà lu SANS date : hors pile — pas de sortie datable, mais bien une sortie", () => {
-    const readUndated = { status: "finished" as const, finished_at: null, deleted_at: null };
+    const readUndated = { status: "finished" as const, started_at: null, finished_at: null, deleted_at: null };
     expect(isBookInPile([], [readUndated], [owns()])).toBe(false);
   });
 

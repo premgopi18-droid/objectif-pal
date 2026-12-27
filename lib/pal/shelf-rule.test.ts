@@ -10,6 +10,9 @@ import { bookToMovement, derivePal, derivePileStatus, isInPileNow, type PalBookR
  * SANS date, pas encore lu, puis terminé STRICTEMENT après le jour de sa
  * déclaration, ÉTAIT dans la pile — entrée sans date (le stock), sortie datée
  * (une lecture). Déjà lu au moment de la déclaration, il n'y a jamais été.
+ * Le jour MÊME (#389) : une lecture commencée et finie ce jour-là (vécue) est
+ * une sortie, toute autre fin du jour (un rattrapage) dit « déjà lu » — pour
+ * une déclaration comme pour un achat daté.
  *
  * Le jour de déclaration se lit dans le fuseau FIXE de l'app (Europe/Paris,
  * review #386) : le test ne dépend pas du fuseau de la machine qui le lance
@@ -23,7 +26,14 @@ const shelf = (declaredOn: IsoDate | null, disposedAt: IsoDate | null = null): P
 });
 
 const status = (input: Partial<PileInput>) =>
-  derivePileStatus({ purchaseDates: [], ownership: null, finishedDates: [], hasUndatedFinish: false, ...input });
+  derivePileStatus({
+    purchaseDates: [],
+    ownership: null,
+    finishedDates: [],
+    sameDayReadDates: [],
+    hasUndatedFinish: false,
+    ...input,
+  });
 
 describe("derivePileStatus — l'étagère lue après sa déclaration (#378)", () => {
   it("terminé le lendemain de la déclaration : entré sans date, sorti par une lecture datée", () => {
@@ -36,9 +46,49 @@ describe("derivePileStatus — l'étagère lue après sa déclaration (#378)", (
     });
   });
 
-  it("terminé le jour même, ou avant : « déjà lu », jamais en pile (à date égale, la fin l'emporte)", () => {
+  it("terminé avant, ou le jour même sans être commencé ce jour-là (un rattrapage) : « déjà lu », jamais en pile", () => {
     expect(status({ ownership: shelf("2026-03-01"), finishedDates: ["2026-03-01"] }).entered).toBe(false);
     expect(status({ ownership: shelf("2026-03-01"), finishedDates: ["2025-12-24"] }).entered).toBe(false);
+    // Une lecture vécue AVANT la déclaration reste un « déjà lu ».
+    expect(
+      status({ ownership: shelf("2026-03-01"), finishedDates: ["2025-12-24"], sameDayReadDates: ["2025-12-24"] }).entered,
+    ).toBe(false);
+  });
+
+  it("acheté, commencé et fini le même jour (#389) : entré et sorti ce jour-là ; sans début du jour, déjà lu", () => {
+    expect(status({ purchaseDates: ["2026-06-01"], finishedDates: ["2026-06-01"], sameDayReadDates: ["2026-06-01"] })).toEqual({
+      entered: true,
+      entryDate: "2026-06-01",
+      exited: true,
+      exitDate: "2026-06-01",
+      exitVia: "finish",
+    });
+    expect(status({ purchaseDates: ["2026-06-01"], finishedDates: ["2026-06-01"] }).entered).toBe(false);
+    // Le rachat (#117) suit la même règle : racheté après la cession, lu dans la journée.
+    expect(
+      status({
+        purchaseDates: ["2026-01-05", "2026-06-01"],
+        ownership: { ownedSince: "2026-01-05", disposedAt: "2026-03-01", declaredOn: "2026-01-05" },
+        finishedDates: ["2026-06-01"],
+        sameDayReadDates: ["2026-06-01"],
+      }),
+    ).toMatchObject({ entryDate: "2026-06-01", exitDate: "2026-06-01", exitVia: "finish" });
+  });
+
+  it("déclaré, commencé et fini le même jour (#389) : entré sans date, sorti par une lecture du jour", () => {
+    expect(
+      status({ ownership: shelf("2026-03-01"), finishedDates: ["2026-03-01"], sameDayReadDates: ["2026-03-01"] }),
+    ).toEqual({ entered: true, entryDate: null, exited: true, exitDate: "2026-03-01", exitVia: "finish" });
+  });
+
+  it("le jour même, un seul rattrapage suffit à dire « déjà lu » — compté par lecture", () => {
+    expect(
+      status({
+        ownership: shelf("2026-03-01"),
+        finishedDates: ["2026-03-01", "2026-03-01"],
+        sameDayReadDates: ["2026-03-01"],
+      }).entered,
+    ).toBe(false);
   });
 
   it("une fin sans date (« je l'avais lu autrefois », même ajoutée après coup) ne vaut jamais sortie", () => {
@@ -82,7 +132,7 @@ describe("derivePileStatus — l'étagère lue après sa déclaration (#378)", (
 
 describe("bookToMovement — le jour de déclaration vient de l'horodatage", () => {
   const ownership = (declaredAt: string) => ({ ownedSince: null, disposedAt: null, deletedAt: null, declaredAt });
-  const read = (finishedAt: string) => ({ status: "finished", finishedAt, deletedAt: null });
+  const read = (finishedAt: string) => ({ status: "finished", startedAt: null, finishedAt, deletedAt: null });
 
   it("l'horodatage est ramené au jour, comparé aux fins", () => {
     expect(bookToMovement({ purchases: [], readings: [read("2026-03-02")], ownerships: [ownership("2026-03-01T12:00:00Z")] })).toMatchObject({
@@ -104,6 +154,63 @@ describe("bookToMovement — le jour de déclaration vient de l'horodatage", () 
     expect(bookToMovement({ purchases: [], readings: [read("2026-03-02")], ownerships: [ownership("2026-03-01T23:30:00Z")] })).toBeNull();
   });
 
+  it("une lecture au début connu, finie le jour de la déclaration, sort le livre (#389)", () => {
+    const lived = { status: "finished", startedAt: "2026-03-01", finishedAt: "2026-03-01", deletedAt: null };
+    expect(bookToMovement({ purchases: [], readings: [lived], ownerships: [ownership("2026-03-01T08:00:00Z")] })).toMatchObject({
+      entryDate: null,
+      exitDate: "2026-03-01",
+      exitVia: "finish",
+    });
+    // Commencée AVANT la déclaration, finie le jour même : l'ordre fin / déclaration est inconnu
+    // (« Terminé » à midi, « je possède » le soir) — la prudence dit « déjà lu » (review #390).
+    expect(
+      bookToMovement({ purchases: [], readings: [{ ...lived, startedAt: "2026-02-20" }], ownerships: [ownership("2026-03-01T08:00:00Z")] }),
+    ).toBeNull();
+    // Une lecture vécue ET un rattrapage le même jour, au niveau des lignes : « déjà lu ».
+    expect(
+      bookToMovement({ purchases: [], readings: [lived, { ...lived, startedAt: null }], ownerships: [ownership("2026-03-01T08:00:00Z")] }),
+    ).toBeNull();
+  });
+
+  it("un achat lu dans la journée, au niveau des lignes (#389)", () => {
+    const lived = { status: "finished", startedAt: "2026-06-01", finishedAt: "2026-06-01", deletedAt: null };
+    expect(bookToMovement({ purchases: [{ purchasedAt: "2026-06-01", deletedAt: null }], readings: [lived] })).toMatchObject({
+      entryDate: "2026-06-01",
+      exitDate: "2026-06-01",
+      exitVia: "finish",
+      entryVia: { kind: "purchase" },
+    });
+    // Emprunt commencé avant, fini et acheté le même jour : déjà lu, pas de passage par la pile.
+    expect(
+      bookToMovement({ purchases: [{ purchasedAt: "2026-06-01", deletedAt: null }], readings: [{ ...lived, startedAt: "2026-05-20" }] }),
+    ).toBeNull();
+  });
+
+  it("un achat le jour où l'on finit un livre de l'étagère n'en devient pas l'entrée — il reste au stock (review #390)", () => {
+    const lived = { status: "finished", startedAt: "2026-06-10", finishedAt: "2026-06-10", deletedAt: null };
+    expect(
+      bookToMovement({ purchases: [{ purchasedAt: "2026-06-10", deletedAt: null }], readings: [lived], ownerships: [ownership("2026-03-01T12:00:00Z")] }),
+    ).toMatchObject({ entryDate: null, exitDate: "2026-06-10", exitVia: "finish", entryVia: { kind: "ownership" } });
+  });
+
+  it("un achat du jour avec une lecture vécue ET un rattrapage ce jour-là : déjà lu", () => {
+    const lived = { status: "finished", startedAt: "2026-06-01", finishedAt: "2026-06-01", deletedAt: null };
+    expect(
+      bookToMovement({ purchases: [{ purchasedAt: "2026-06-01", deletedAt: null }], readings: [lived, { ...lived, startedAt: null }] }),
+    ).toBeNull();
+  });
+
+  it("acquisition datée, lecture d'autrefois sans date et relecture vécue le jour même : entrée et sortie ce jour-là", () => {
+    // La fin sans date ne bloque pas une entrée datée (règle d'avant #378, inchangée) ; seule l'étagère sans date s'y arrête.
+    const lived = { status: "finished", startedAt: "2026-06-01", finishedAt: "2026-06-01", deletedAt: null };
+    expect(
+      bookToMovement({
+        purchases: [{ purchasedAt: "2026-06-01", deletedAt: null }],
+        readings: [lived, { status: "finished", startedAt: null, finishedAt: null, deletedAt: null }],
+      }),
+    ).toMatchObject({ entryDate: "2026-06-01", exitDate: "2026-06-01", exitVia: "finish" });
+  });
+
   it("un horodatage illisible retombe sur la prudence", () => {
     expect(bookToMovement({ purchases: [], readings: [read("2026-03-02")], ownerships: [ownership("")] })).toBeNull();
     expect(bookToMovement({ purchases: [], readings: [read("2026-03-02")], ownerships: [ownership("pas une date")] })).toBeNull();
@@ -111,14 +218,15 @@ describe("bookToMovement — le jour de déclaration vient de l'horodatage", () 
 });
 
 /**
- * L'invariant de non-régression (#378) : l'appartenance du JOUR ne change pour
- * aucun livre. Une matrice croisée — achats, possession (datée ou non,
- * déclarée avant ou après, cédée), fins (aucune, datées avant/le jour/après,
- * sans date) — comparée à la règle d'avant, que `declaredOn: null` reproduit
- * à l'identique (c'est le garde de prudence, testé plus haut).
+ * L'invariant de non-régression (#378, #389) : l'appartenance du JOUR ne change
+ * pour aucun livre. Une matrice croisée — achats, possession (datée ou non,
+ * déclarée avant ou après, cédée), fins (aucune, datées avant / le jour d'une
+ * acquisition / après, vécues dans la journée ou non, sans date) — comparée à
+ * la règle d'avant #378 (`declaredOn: null`, aucune lecture du jour) et à celle
+ * de #378 (aucune lecture du jour).
  */
 describe("l'appartenance du jour est inchangée sur toute la matrice", () => {
-  const purchaseOptions: IsoDate[][] = [[], ["2026-02-01"], ["2026-06-01"], ["2026-02-01", "2026-07-01"]];
+  const purchaseOptions: IsoDate[][] = [[], ["2026-02-01"], ["2026-03-01"], ["2026-06-01"], ["2026-02-01", "2026-07-01"]];
   const ownershipOptions: PileInput["ownership"][] = [
     null,
     shelf("2026-03-01"),
@@ -127,62 +235,101 @@ describe("l'appartenance du jour est inchangée sur toute la matrice", () => {
     { ownedSince: "2026-01-10", disposedAt: null, declaredOn: "2026-03-01" },
     { ownedSince: "2026-01-10", disposedAt: "2026-04-15", declaredOn: "2026-03-01" },
   ];
-  const finishOptions: { finishedDates: IsoDate[]; hasUndatedFinish: boolean }[] = [
-    { finishedDates: [], hasUndatedFinish: false },
-    { finishedDates: ["2026-02-15"], hasUndatedFinish: false },
-    { finishedDates: ["2026-03-01"], hasUndatedFinish: false },
-    { finishedDates: ["2026-03-02"], hasUndatedFinish: false },
-    { finishedDates: ["2026-05-01"], hasUndatedFinish: false },
-    { finishedDates: ["2026-05-01", "2026-09-01"], hasUndatedFinish: false },
-    { finishedDates: [], hasUndatedFinish: true },
-    { finishedDates: ["2026-05-01"], hasUndatedFinish: true },
+  const finish = (finishedDates: IsoDate[], hasUndatedFinish = false, sameDayReadDates: IsoDate[] = []) => ({
+    finishedDates,
+    sameDayReadDates,
+    hasUndatedFinish,
+  });
+  const finishOptions = [
+    finish([]),
+    finish(["2026-02-15"]),
+    finish(["2026-02-15"], false, ["2026-02-15"]),
+    finish(["2026-03-01"]),
+    finish(["2026-03-01"], false, ["2026-03-01"]), // vécue le jour de la déclaration (#389)
+    finish(["2026-03-01", "2026-03-01"], false, ["2026-03-01"]), // un rattrapage ET une lecture vécue, le même jour
+    finish(["2026-03-02"]),
+    finish(["2026-03-02"], false, ["2026-03-02"]),
+    finish(["2026-05-01"]),
+    finish(["2026-05-01", "2026-09-01"]),
+    finish(["2026-06-01"]), // le jour d'un achat, rattrapage
+    finish(["2026-06-01"], false, ["2026-06-01"]), // le jour d'un achat, vécue (#389)
+    finish(["2026-01-10"], false, ["2026-01-10"]), // le jour d'une acquisition datée déclarée
+    finish(["2026-02-01", "2026-07-01"], false, ["2026-07-01"]), // relecture vécue au jour du rachat
+    finish([], true),
+    finish(["2026-05-01"], true),
+    finish(["2026-03-01"], true, ["2026-03-01"]),
+    finish(["2026-06-01"], true, ["2026-06-01"]),
   ];
 
   const cases = purchaseOptions.flatMap((purchaseDates) =>
     ownershipOptions.flatMap((ownership) => finishOptions.map((finish) => ({ purchaseDates, ownership, ...finish }))),
   );
+  const beforeShelfRule = (input: PileInput): PileInput => ({
+    ...input,
+    ownership: input.ownership && { ...input.ownership, declaredOn: null },
+    sameDayReadDates: [],
+  });
+  const shelfRule = (input: PileInput): PileInput => ({ ...input, sameDayReadDates: [] });
 
-  it(`${cases.length} cas : dans la pile aujourd'hui avant ⇔ après`, () => {
+  it(`${cases.length} cas : dans la pile aujourd'hui — avant #378 ⇔ #378 ⇔ maintenant`, () => {
     const drift = cases.filter((input) => {
-      const before = derivePileStatus({ ...input, ownership: input.ownership && { ...input.ownership, declaredOn: null } });
-      return isInPileNow(before) !== isInPileNow(derivePileStatus(input));
+      const now = isInPileNow(derivePileStatus(input));
+      return isInPileNow(derivePileStatus(beforeShelfRule(input))) !== now || isInPileNow(derivePileStatus(shelfRule(input))) !== now;
     });
     expect(drift).toEqual([]);
   });
 
-  it("seul l'historique bouge : les cas qui changent sont exactement l'étagère lue après sa déclaration", () => {
-    const changed = cases.filter((input) => {
-      const before = derivePileStatus({ ...input, ownership: input.ownership && { ...input.ownership, declaredOn: null } });
-      return JSON.stringify(before) !== JSON.stringify(derivePileStatus(input));
-    });
-    expect(changed.length).toBeGreaterThan(0);
+  it("sans lecture vécue dans la journée, rien ne bouge par rapport à #378", () => {
+    const drift = cases.filter(
+      (input) =>
+        input.sameDayReadDates.length === 0 &&
+        JSON.stringify(derivePileStatus(input)) !== JSON.stringify(derivePileStatus(shelfRule(input))),
+    );
+    expect(drift).toEqual([]);
+  });
+
+  it("ce qui bouge (#389) : une sortie par lecture, datée d'un jour de lecture vécue, l'entrée ce jour-là ou au stock", () => {
+    const changed = cases.filter(
+      (input) => JSON.stringify(derivePileStatus(input)) !== JSON.stringify(derivePileStatus(shelfRule(input))),
+    );
+    expect(changed.some((input) => input.ownership?.ownedSince === null)).toBe(true); // l'étagère
+    expect(changed.some((input) => input.purchaseDates.includes("2026-06-01"))).toBe(true); // l'achat du jour
     for (const input of changed) {
-      expect(input.ownership?.ownedSince).toBeNull();
-      expect(input.hasUndatedFinish).toBe(false);
-      expect(input.finishedDates.every((end) => end > "2026-03-01")).toBe(true);
+      const now = derivePileStatus(input);
+      const before = derivePileStatus(shelfRule(input));
+      expect(now.exitVia).toBe("finish");
+      expect(input.sameDayReadDates).toContain(now.exitDate);
+      // Entré au stock ⇒ reste au stock (review #390) ; sinon, l'entrée tombe le jour de la lecture vécue.
+      if (before.entered && before.entryDate === null) expect(now.entryDate).toBeNull();
+      else expect([null, now.exitDate]).toContain(now.entryDate);
     }
   });
 
   it("le garde du doublon (« déjà possédé ») suit la même appartenance — aucune décision serveur ne change", () => {
-    const toRows = (input: (typeof cases)[number], declaredAt: string) => ({
-      purchases: input.purchaseDates.map((purchasedAt) => ({ purchased_at: purchasedAt, deleted_at: null })),
-      readings: [
-        ...input.finishedDates.map((finishedAt) => ({ status: "finished" as const, finished_at: finishedAt, deleted_at: null })),
-        ...(input.hasUndatedFinish ? [{ status: "finished" as const, finished_at: null, deleted_at: null }] : []),
-      ],
-      ownerships:
-        input.ownership === null
-          ? []
-          : [{ owned_since: input.ownership.ownedSince, disposed_at: input.ownership.disposedAt, deleted_at: null, declared_at: declaredAt }],
-    });
+    const toRows = (input: (typeof cases)[number], declaredAt: string, withSameDayReads: boolean) => {
+      // Une ligne par fin : les lectures vécues dans la journée commencent le jour de leur fin, les autres sans début.
+      const remaining = withSameDayReads ? [...input.sameDayReadDates] : [];
+      return {
+        purchases: input.purchaseDates.map((purchasedAt) => ({ purchased_at: purchasedAt, deleted_at: null })),
+        readings: [
+          ...input.finishedDates.map((finishedAt) => {
+            const index = remaining.indexOf(finishedAt);
+            if (index >= 0) remaining.splice(index, 1);
+            return { status: "finished" as const, started_at: index >= 0 ? finishedAt : null, finished_at: finishedAt, deleted_at: null };
+          }),
+          ...(input.hasUndatedFinish ? [{ status: "finished" as const, started_at: null, finished_at: null, deleted_at: null }] : []),
+        ],
+        ownerships:
+          input.ownership === null
+            ? []
+            : [{ owned_since: input.ownership.ownedSince, disposed_at: input.ownership.disposedAt, deleted_at: null, declared_at: declaredAt }],
+      };
+    };
     const drift = cases.filter((input) => {
-      const withDay = toRows(input, "2026-03-01T12:00:00Z");
-      // Une déclaration postérieure à toute fin reproduit la règle d'avant (« déjà lu »).
-      const unknownDay = toRows(input, "2099-01-01T12:00:00Z");
-      return (
-        isBookInPile(withDay.purchases, withDay.readings, withDay.ownerships) !==
-        isBookInPile(unknownDay.purchases, unknownDay.readings, unknownDay.ownerships)
-      );
+      const now = toRows(input, "2026-03-01T12:00:00Z", true);
+      // Une déclaration postérieure à toute fin, sans lecture du jour, reproduit la règle d'avant (« déjà lu »).
+      const before = toRows(input, "2099-01-01T12:00:00Z", false);
+      return isBookInPile(now.purchases, now.readings, now.ownerships) !== isBookInPile(before.purchases, before.readings, before.ownerships);
     });
     expect(drift).toEqual([]);
   });
@@ -199,7 +346,7 @@ describe("derivePal — la sortie entre dans les flux, l'entrée reste au stock"
     cover_url: null,
     deleted_at: null,
     purchases: [],
-    readings: [{ status: "finished", finished_at: finishedAt, deleted_at: null }],
+    readings: [{ status: "finished", started_at: null, finished_at: finishedAt, deleted_at: null }],
     ownerships: [{ id: "o-1", owned_since: null, disposed_at: null, deleted_at: null, declared_at: "2026-03-01T12:00:00Z" }],
   });
 
@@ -214,6 +361,19 @@ describe("derivePal — la sortie entre dans les flux, l'entrée reste au stock"
   it("déjà lu à la déclaration : ni stock ni flux, comme avant", () => {
     const pal = derivePal([shelfBook("2026-03-01"), shelfBook(null)]);
     expect(pal).toMatchObject({ entries: [], undatedEntryCount: 0, exitDates: [], undatedExitCount: 0 });
+  });
+
+  it("acheté, commencé et fini le même jour (#389) : une entrée et une sortie ce jour-là, solde intact", () => {
+    const boughtAndRead = (startedAt: string | null): PalBookRecord => ({
+      ...shelfBook("2026-06-01"),
+      id: `bought-${startedAt}`,
+      purchases: [{ id: "p-1", purchased_at: "2026-06-01", deleted_at: null }],
+      readings: [{ status: "finished", started_at: startedAt, finished_at: "2026-06-01", deleted_at: null }],
+      ownerships: [],
+    });
+    expect(derivePal([boughtAndRead("2026-06-01")])).toMatchObject({ entries: [], entryDates: ["2026-06-01"], exitDates: ["2026-06-01"] });
+    // Sans début du jour (rattrapage, ou emprunt commencé avant) : déjà lu à l'achat, ni entrée ni sortie.
+    expect(derivePal([boughtAndRead(null), boughtAndRead("2026-05-20")])).toMatchObject({ entryDates: [], exitDates: [] });
   });
 });
 

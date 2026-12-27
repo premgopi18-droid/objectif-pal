@@ -35,7 +35,7 @@ describe("planOwnedPastReading", () => {
   it("déjà lu et toujours possédé (hors pile, déclaration ouverte) : on garde — sa date d'acquisition n'est pas effacée", () => {
     const facts = {
       purchases: [],
-      readings: [{ status: "finished" as const, finished_at: "2026-05-01", deleted_at: null }],
+      readings: [{ status: "finished" as const, started_at: null, finished_at: "2026-05-01", deleted_at: null }],
       ownerships: [{ id: "o1", owned_since: "2024-12-25", disposed_at: null, deleted_at: null, declared_at: "2024-01-01T12:00:00Z" }],
     };
     // L'ancien enchaînement (recordOwnership puis recordPastReading) remettait
