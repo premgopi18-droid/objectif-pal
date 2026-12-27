@@ -91,6 +91,9 @@ export function createGoogleBooksProvider(
   consumeQuota: () => Promise<boolean> = () => consumeGlobalQuota("google_books_daily"),
 ) {
   return {
+    /** Une clé est configurée — sans elle, le provider est muet. */
+    isEnabled: (): boolean => Boolean(apiKey),
+
     /** Fiche par ISBN. `null` = introuvable OU pas de clé configurée. */
     async resolveIsbn(isbn: string): Promise<GoogleBooksRecord | null> {
       if (!apiKey) return null;
@@ -132,7 +135,7 @@ export function createGoogleBooksProvider(
 
     /**
      * La recherche catalogue « Chercher plus loin » (#383) — au TAP seulement,
-     * jamais à la frappe (décision de Prem, specs §4.20) : chaque appel coûte
+     * jamais à la frappe (décision de Prem, specs §4.21) : chaque appel coûte
      * une unité des 900 quotidiens PARTAGÉS avec le scan. La route a déjà
      * consommé le sous-plafond de la recherche ; ici, le quota de la clé, comme
      * `resolveIsbn`. `[]` sans clé configurée.

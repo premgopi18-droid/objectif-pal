@@ -107,6 +107,7 @@ describe("normalizeIsbn (l'ISBN tel qu'une source l'écrit, #383)", () => {
     expect(normalizeIsbn("9782352947944")).toBeNull();
     expect(normalizeIsbn("2811215728")).toBeNull();
     expect(normalizeIsbn("3760156480012")).toBeNull();
+    expect(normalizeIsbn("9790060115615")).toBeNull(); // un ISMN : une partition, pas un livre
     expect(normalizeIsbn("97823529479")).toBeNull();
     expect(normalizeIsbn("")).toBeNull();
     expect(normalizeIsbn(null)).toBeNull();

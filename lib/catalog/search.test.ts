@@ -19,6 +19,7 @@ const series: CatalogSeries = { seriesId: 7, name: "Seul sur Mars", publisher: n
 
 const searchDeps = (overrides: Partial<CatalogSearchDeps> = {}): CatalogSearchDeps => ({
   allowAccount: vi.fn(async () => true),
+  allowExternal: vi.fn(async () => true),
   searchKnown: vi.fn(async () => [book("1", "known")]),
   searchGcdSeries: vi.fn(async () => [series]),
   searchBnf: vi.fn(async () => [book("2", "bnf")]),
@@ -69,28 +70,40 @@ describe("searchCatalog — à la frappe (#383)", () => {
     expect(lines.some((line) => line.includes("SECRET"))).toBe(false);
   });
 
-  it("quota du compte refusé : aucune source EXTERNE n'est interrogée", async () => {
+  it("quota du compte refusé : RIEN ne travaille, pas même la base (review #391, I1)", async () => {
     const deps = searchDeps({ allowAccount: async () => false });
     expect(await searchCatalog("seul sur mars", deps)).toEqual({ kind: "rate-limited" });
-    expect(deps.searchBnf).not.toHaveBeenCalled();
-    expect(deps.searchOpenLibrary).not.toHaveBeenCalled();
+    for (const source of [deps.searchKnown, deps.searchGcdSeries, deps.searchBnf, deps.searchOpenLibrary, deps.allowExternal]) {
+      expect(source).not.toHaveBeenCalled();
+    }
   });
 
-  it("ce qui est chez nous part EN MÊME TEMPS que le quota, pas après (un étage de moins)", async () => {
+  it("le quota du compte passe AVANT toute source : rien ne part tant qu'il n'a pas répondu", async () => {
     let releaseQuota: (allowed: boolean) => void = () => {};
     const deps = searchDeps({ allowAccount: () => new Promise((resolve) => (releaseQuota = resolve)) });
     const pending = searchCatalog("seul sur mars", deps);
-    expect(deps.searchKnown).toHaveBeenCalledOnce();
-    expect(deps.searchGcdSeries).toHaveBeenCalledOnce();
-    expect(deps.searchBnf).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(deps.searchKnown).not.toHaveBeenCalled();
+    expect(deps.searchGcdSeries).not.toHaveBeenCalled();
     releaseQuota(true);
     expect((await pending).kind).toBe("ok");
+    expect(deps.searchKnown).toHaveBeenCalledOnce();
     expect(deps.searchBnf).toHaveBeenCalledOnce();
+  });
+
+  it("plafond global de politesse atteint : la BnF et OpenLibrary ne sont pas appelées, ce qui est chez nous répond", async () => {
+    const deps = searchDeps({ allowExternal: async () => false });
+    const outcome = await searchCatalog("seul sur mars", deps);
+    expect(deps.searchBnf).not.toHaveBeenCalled();
+    expect(deps.searchOpenLibrary).not.toHaveBeenCalled();
+    expect(outcome.kind === "ok" && outcome.response.sources).toEqual({ known: "ok", gcd: "ok", bnf: "unavailable", open_library: "unavailable" });
+    expect(outcome.kind === "ok" && outcome.response.books.map((entry) => entry.barcode)).toEqual(["1"]);
   });
 });
 
 describe("searchCatalogGoogle — au tap (#383)", () => {
   const googleDeps = (overrides: Partial<CatalogGoogleDeps> = {}): CatalogGoogleDeps => ({
+    isConfigured: () => true,
     allowAccount: vi.fn(async () => true),
     allowSearchBudget: vi.fn(async () => true),
     searchGoogle: vi.fn(async () => [book("9", "google_books")]),
@@ -125,6 +138,17 @@ describe("searchCatalogGoogle — au tap (#383)", () => {
   it("sous-plafond atteint : épuisé, Google n'est pas appelé (et le quota de la clé reste au scan)", async () => {
     const deps = googleDeps({ allowSearchBudget: async () => false });
     expect(await searchCatalogGoogle("seul sur mars", deps)).toEqual({ kind: "exhausted" });
+    expect(deps.searchGoogle).not.toHaveBeenCalled();
+  });
+
+  it("sans clé configurée : aucun quota consommé, la source est `unavailable` (review #391, M1)", async () => {
+    const deps = googleDeps({ isConfigured: () => false });
+    expect(await searchCatalogGoogle("seul sur mars", deps)).toEqual({
+      kind: "ok",
+      response: { query: "seul sur mars", books: [], series: [], sources: { google_books: "unavailable" } },
+    });
+    expect(deps.allowAccount).not.toHaveBeenCalled();
+    expect(deps.allowSearchBudget).not.toHaveBeenCalled();
     expect(deps.searchGoogle).not.toHaveBeenCalled();
   });
 

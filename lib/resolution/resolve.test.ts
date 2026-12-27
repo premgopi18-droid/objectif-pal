@@ -55,7 +55,7 @@ function fakeDeps(overrides: {
       ...overrides.gcd,
     },
     bnf: { resolveIsbn: vi.fn(async () => null), searchSeriesFloors: vi.fn(async () => new Map()), searchBooksByTitle: vi.fn(async () => []), ...overrides.bnf },
-    googleBooks: { resolveIsbn: vi.fn(async () => null), searchBooks: vi.fn(async () => []), ...overrides.googleBooks },
+    googleBooks: { isEnabled: () => true, resolveIsbn: vi.fn(async () => null), searchBooks: vi.fn(async () => []), ...overrides.googleBooks },
     openLibrary: {
       findCoverByIsbn: vi.fn(async () => null),
       searchEditionCovers: vi.fn(async () => []),

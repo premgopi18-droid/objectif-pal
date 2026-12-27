@@ -139,7 +139,7 @@ describe("OpenLibrary — la date de l'édition par ISBN (#361)", () => {
 });
 
 describe("la recherche catalogue (#383)", () => {
-  it("réponse RÉELLE (28/12/2026) : l'édition française de « The Martian », avec SA couverture ; les œuvres sans ISBN tombent", () => {
+  it("réponse RÉELLE (27/12/2026) : l'édition française de « The Martian », avec SA couverture ; les œuvres sans ISBN tombent", () => {
     const payload = JSON.parse(readFileSync(new URL("./fixtures/open-library/search-seul-sur-mars.json", import.meta.url), "utf8"));
     expect(parseOpenLibraryBookSearch(payload)).toEqual([
       {

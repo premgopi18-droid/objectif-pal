@@ -13,15 +13,23 @@ describe("normalizeCatalogQuery (#383)", () => {
 
   it("hors bornes, rien ne part : sous 3 ou au-delà de 100 caractères, après nettoyage", () => {
     expect(normalizeCatalogQuery("ab")).toBeNull();
-    expect(normalizeCatalogQuery("  a b  ")).toBe("a b");
+    expect(normalizeCatalogQuery("  a b c  ")).toBe("a b c");
     expect(normalizeCatalogQuery(" \u0000ab\u0000 ")).toBeNull();
     expect(normalizeCatalogQuery("x".repeat(CATALOG_QUERY_LENGTH.maximum))).toHaveLength(100);
     expect(normalizeCatalogQuery("x".repeat(CATALOG_QUERY_LENGTH.maximum + 1))).toBeNull();
   });
 
   it("les bornes comptent des caractères, pas des unités UTF-16 (emoji)", () => {
-    expect(normalizeCatalogQuery("📚📚📚")).toBe("📚📚📚");
-    expect(normalizeCatalogQuery("📚".repeat(CATALOG_QUERY_LENGTH.maximum))).not.toBeNull();
+    expect(normalizeCatalogQuery("📚 one piece 📚")).toBe("📚 one piece 📚");
+    expect(normalizeCatalogQuery("📚".repeat(CATALOG_QUERY_LENGTH.maximum - 3) + "abc")).not.toBeNull();
+  });
+
+  it("sans trois lettres ou chiffres, rien ne part : ponctuation et emoji ne cherchent rien (review #391)", () => {
+    expect(normalizeCatalogQuery("...")).toBeNull();
+    expect(normalizeCatalogQuery("📚📚📚")).toBeNull();
+    expect(normalizeCatalogQuery("a.b")).toBeNull();
+    expect(normalizeCatalogQuery("a.b.c")).toBe("a.b.c");
+    expect(normalizeCatalogQuery("ワンピース")).toBe("ワンピース");
   });
 
   it("autre chose qu'une chaîne : rien", () => {

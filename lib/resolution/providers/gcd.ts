@@ -64,11 +64,12 @@ const toIssue = (row: IssueRow): GcdIssue => ({
 const ISSUE_COLUMNS = "gcd_id, barcode, series_id, number, page_count, isbn, title, on_sale_date, key_date";
 
 /**
- * La fenêtre des fascicules d'une série (#383) : mesuré le 28/12/2026 sur le
- * dump, 2 487 lignes au plus (variantes comprises), 4 séries au-delà de 1 000 —
- * trois pages au pire. Au-delà, la liste serait tronquée : le plafond se relève.
+ * La fenêtre des fascicules d'une série (#383) : mesuré le 27/12/2026 sur le
+ * dump, 2 487 lignes au plus (variantes comprises), 4 séries au-delà de 1 000.
+ * Le double de marge (le direct horaire #308 en ajoute) : cinq pages au pire.
+ * Atteinte, la fenêtre est LOGGÉE — une liste tronquée ne doit pas passer en silence.
  */
-export const GCD_SERIES_ISSUES_MAX_ROWS = 3000;
+export const GCD_SERIES_ISSUES_MAX_ROWS = 5000;
 
 export type GcdProvider = ReturnType<typeof createGcdProvider>;
 
@@ -105,8 +106,8 @@ export function createGcdProvider(client = createAdminClient()) {
     /**
      * Tous les fascicules d'une série (#383) : la recherche catalogue rend une
      * série GCD, « quel numéro ? » suit — comme après un préfixe. Paginé (une
-     * série dépasse le plafond PostgREST), trié sur la clé, index
-     * `(series_id, number)`.
+     * série dépasse le plafond PostgREST), trié sur une clé UNIQUE : `gcd_id`
+     * se répète (une ligne par code-barres), `id` départage (review #391, M2).
      */
     async findIssuesBySeries(seriesId: number): Promise<GcdIssue[]> {
       const rows = await fetchAllRows(
@@ -116,12 +117,16 @@ export function createGcdProvider(client = createAdminClient()) {
             .select(ISSUE_COLUMNS)
             .eq("series_id", seriesId)
             .order("gcd_id")
+            .order("id")
             .range(from, to);
           if (error) throw new Error(`GCD findIssuesBySeries : ${error.message}`);
           return data;
         },
         { maxRows: GCD_SERIES_ISSUES_MAX_ROWS },
       );
+      if (rows.length >= GCD_SERIES_ISSUES_MAX_ROWS) {
+        console.error(`[gcd] série ${seriesId} : fenêtre de ${GCD_SERIES_ISSUES_MAX_ROWS} fascicules atteinte, liste tronquée`);
+      }
       return rows.map(toIssue);
     },
 

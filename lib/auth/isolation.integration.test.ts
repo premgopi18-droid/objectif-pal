@@ -551,6 +551,12 @@ describe.runIf(shouldRun)("le cache partagé des résolutions, fermé aux compte
     const { data: series, error: seriesError } = await a.client.rpc("search_gcd_series", { p_query: "batman" }).limit(10);
     expect(seriesError).toBeNull();
     expect(series?.length).toBeGreaterThan(0);
+    // Les jokers LIKE tapés sont des caractères, pas des jokers ; la ponctuation seule ne cherche rien.
+    for (const inert of ["%%%", "___", "...", "\\\\"]) {
+      const { data: none, error: inertError } = await a.client.rpc("search_gcd_series", { p_query: inert }).limit(10);
+      expect(inertError).toBeNull();
+      expect(none).toEqual([]);
+    }
   }, INTEGRATION_TIMEOUT_MS);
 });
 

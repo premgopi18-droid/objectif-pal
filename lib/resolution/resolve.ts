@@ -64,6 +64,9 @@ import {
  */
 export const RESOLUTION_BUDGET_MILLISECONDS = 7_000;
 
+/** Le nom affiché d'une série que GCD ne nomme pas (« quel numéro ? », « quelle série ? »). */
+const UNKNOWN_SERIES_LABEL = "Série inconnue";
+
 const isBudgetExhausted = (startedAtMs: number) => Date.now() - startedAtMs >= RESOLUTION_BUDGET_MILLISECONDS;
 
 /**
@@ -639,7 +642,7 @@ async function resolveUpc(
       return {
         kind: "pick-issue",
         seriesId: seriesIds[0],
-        seriesName: series?.name ?? "Série inconnue",
+        seriesName: series?.name ?? UNKNOWN_SERIES_LABEL,
         publisher: series?.publisher ?? null,
         issues: sortIssueCandidates(prefixMatches),
       };
@@ -652,7 +655,7 @@ async function resolveUpc(
         const series = seriesById.get(seriesId);
         return {
           seriesId,
-          seriesName: series?.name ?? "Série inconnue",
+          seriesName: series?.name ?? UNKNOWN_SERIES_LABEL,
           publisher: series?.publisher ?? null,
           issues: sortIssueCandidates(prefixMatches.filter((issue) => issue.seriesId === seriesId)),
         };
@@ -900,7 +903,7 @@ export async function resolveGcdSeries(seriesId: number, deps: ResolutionDeps = 
   return {
     kind: "pick-issue",
     seriesId,
-    seriesName: series.name ?? "Série inconnue",
+    seriesName: series.name ?? UNKNOWN_SERIES_LABEL,
     publisher: series.publisher,
     issues: sortIssueCandidates(issues),
   };

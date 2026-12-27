@@ -1,5 +1,5 @@
 -- La recherche de séries GCD (#383), réécrite après mesure en prod le
--- 28/12/2026 : la version de 20261228120000 recalculait la clé normalisée
+-- 27/12/2026 : la version de 20261228120000 recalculait la clé normalisée
 -- (unaccent) plusieurs fois par ligne candidate — au filtre, puis à chaque
 -- critère du tri. Sur les noms très partagés, c'était l'essentiel du temps
 -- (« batman » : 2 416 séries trouvées par l'index en 3,5 ms, 179 ms au total).

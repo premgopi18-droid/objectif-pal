@@ -83,6 +83,9 @@ export function classifyScannedCode(input: string): ScannedCode {
   };
 }
 
+/** Le préfixe EAN des ISMN (partitions musicales) : 979-0, jamais un ISBN. */
+const ISMN_PREFIX = "9790";
+
 /** La clé d'un EAN-13 : pondération 1-3-1-3…, complément à 10. */
 const ean13CheckDigit = (first12: string): string => {
   let sum = 0;
@@ -113,12 +116,13 @@ export function isbn13ToIsbn10(ean13: string): string | null {
  * « 043942089x ») → son EAN-13, ou `null` si ce n'est pas un ISBN valide.
  * La recherche catalogue (#383) en dépend : un résultat sans ISBN fiable ne
  * se tape pas (il n'aurait rien à rendre à la cascade du scan). La CLÉ est
- * vérifiée — les notices anciennes en portent de fausses.
+ * vérifiée — les notices anciennes en portent de fausses. Les `9790…` sont des
+ * ISMN (partitions musicales), pas des livres : écartés (review #391).
  */
 export function normalizeIsbn(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const compact = raw.replace(/[\s-]/g, "").toUpperCase();
-  if (/^97[89]\d{10}$/.test(compact)) {
+  if (/^97[89]\d{10}$/.test(compact) && !compact.startsWith(ISMN_PREFIX)) {
     return ean13CheckDigit(compact.slice(0, 12)) === compact[12] ? compact : null;
   }
   if (/^\d{9}[\dX]$/.test(compact)) {

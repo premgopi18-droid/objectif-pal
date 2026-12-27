@@ -264,7 +264,7 @@ describe("la date dans parseBnfResponse — le repli 214/210 $d (review #358)", 
 });
 
 describe("la recherche catalogue par titre (#383)", () => {
-  // Réponse RÉELLE capturée le 28/12/2026 : `bib.title all "seul sur mars" and
+  // Réponse RÉELLE capturée le 27/12/2026 : `bib.title all "seul sur mars" and
   // bib.doctype any "a"`, 18 notices dont 12 imprimés anciens sans ISBN.
   const searchFixture = readFileSync(new URL("./fixtures/bnf/search-seul-sur-mars.xml", import.meta.url), "utf8");
 

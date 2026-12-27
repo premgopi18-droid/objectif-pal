@@ -1,8 +1,8 @@
 /**
- * La recherche catalogue (#383, epic #381, specs §4.20) : trouver un livre
+ * La recherche catalogue (#383, epic #381, specs §4.21) : trouver un livre
  * SANS code-barres — par titre ou auteur — et l'ajouter par les mêmes gestes
  * que le scan. Une recherche, plusieurs portes (décision de Prem du
- * 28/12/2026) : la loupe et le Scanner partagent ce moteur.
+ * 27/12/2026) : la loupe et le Scanner partagent ce moteur.
  *
  * Client-safe : ces types voyagent jusqu'à l'écran.
  */
@@ -10,7 +10,7 @@
 /**
  * D'où vient un livre trouvé. `known` = déjà résolu une fois dans l'app (le
  * cache partagé des résolutions de sources) : fondu dans « Catalogue » avec
- * les autres, pas une section à part (décision de Prem du 28/12/2026).
+ * les autres, pas une section à part (décision de Prem du 27/12/2026).
  */
 export const CATALOG_BOOK_SOURCES = ["known", "bnf", "open_library", "google_books"] as const;
 export type CatalogBookSource = (typeof CATALOG_BOOK_SOURCES)[number];

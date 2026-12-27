@@ -6,7 +6,7 @@ import { getClaimsSession } from "@/lib/supabase/server";
 
 /**
  * GET /api/catalog/search?q=… — la recherche catalogue À LA FRAPPE (#383,
- * specs §4.20) : le cache partagé, les séries GCD, la BnF et OpenLibrary en
+ * specs §4.21) : le cache partagé, les séries GCD, la BnF et OpenLibrary en
  * parallèle. Jamais Google Books ici (au tap seulement : /api/catalog/google).
  *
  * Session obligatoire avant tout travail (les sources sont des services

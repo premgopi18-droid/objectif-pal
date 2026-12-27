@@ -1,4 +1,4 @@
--- La recherche catalogue (#383, epic #381, specs §4.20) : trouver un livre
+-- La recherche catalogue (#383, epic #381, specs §4.21) : trouver un livre
 -- sans code-barres. Cette migration pose la partie BASE :
 --   1. la clé de recherche normalisée (minuscules, sans accents) ;
 --   2. l'index trigramme sur les noms de séries GCD + la RPC de recherche ;
@@ -38,7 +38,7 @@ as $$
 $$;
 
 -- 2. GCD : 124 950 séries, aucun index sur le nom — un parcours complet par
---    frappe (mesuré le 28/12/2026 : 33 à 288 ms limité à 10, 962 ms sans
+--    frappe (mesuré le 27/12/2026 : 33 à 288 ms limité à 10, 962 ms sans
 --    limite). L'index trigramme sert le LIKE '%…%' sur la clé. Le chargement
 --    mensuel (scripts/gcd-load.mjs) le recrée sur le staging (LIKE … INCLUDING
 --    ALL) et lui rend ce nom canonique à la bascule.
@@ -106,7 +106,7 @@ revoke all on function public.search_gcd_series(text) from public, anon;
 grant execute on function public.search_gcd_series(text) to authenticated;
 
 -- 3. « Connu dans l'app » (fondu dans « Catalogue », décision de Prem du
---    28/12/2026) : le cache partagé des résolutions de sources (BnF, Google
+--    27/12/2026) : le cache partagé des résolutions de sources (BnF, Google
 --    Books, Metron, GCD enrichi) — 1 532 lignes, un parcours est négligeable.
 --    Les SAISIES MANUELLES sont exclues : partagées pour qu'un rescan du même
 --    code en profite (#55), elles ne doivent pas devenir découvrables par

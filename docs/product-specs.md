@@ -1534,7 +1534,7 @@ filtrée `user_id`. Tout le reste se passe sur l'appareil, sans aucune requête 
 
 Proto de référence : `docs/protos/proto-search-wishlist.html`. Le livre entendu dans un podcast, le vieux poche
 sans code-barres, le manga dont on connaît le titre : on le cherche par titre ou auteur, et on l'ajoute par les
-**mêmes gestes que le scan**. **Tranché par Prem le 28/12/2026** :
+**mêmes gestes que le scan**. **Tranché par Prem le 27/12/2026** :
 - **Une recherche, plusieurs portes.** La loupe (`/recherche`) et le Scanner (« Pas de code-barres ?
   Cherche-le ») ouvrent le même moteur. Aucune porte n'a sa propre logique.
 - **« Connu dans l'app » est fondu dans « Catalogue »**, pas une section à part : un livre déjà résolu par
@@ -1542,16 +1542,23 @@ sans code-barres, le manga dont on connaît le titre : on le cherche par titre o
 
 **Livré en deux PR.** La première pose le moteur et ses routes, la seconde l'écran et les portes.
 
-**Les sources, à la frappe** (`searchCatalog`, `lib/catalog/search.ts`) — en parallèle, chacune sous délai :
+**Les sources, à la frappe** (`searchCatalog`, `lib/catalog/search.ts`) — en parallèle, chacune sous délai,
+**après** le quota du compte : rien ne travaille pour un compte refusé, pas même la base (review #391). La BnF et
+OpenLibrary passent en plus sous un plafond **global** de politesse, `catalog_search_minute` (120 par minute pour
+toute l'app : le quota par compte borne chacun, pas la somme). Atteint, elles sont `unavailable` et ce qui est chez
+nous répond seul.
 - **Le cache partagé des résolutions** (`barcode_cache`, RPC `search_barcode_cache`) : tous les mots requis,
   dans le titre, la série ou les auteurs. **Les saisies manuelles en sont exclues** : partagées pour le rescan
   (#55), elles ne deviennent jamais découvrables par titre — un membre a pu y taper n'importe quoi.
-- **Les séries GCD**, en base (RPC `search_gcd_series`, index trigramme sur le nom normalisé) : exact, puis
-  préfixe, puis ressemblance, la série principale avant ses dérivés. Une série sans fascicule n'apparaît pas.
+- **Les séries GCD**, en base (RPC `search_gcd_series`) : exact, puis préfixe, puis ressemblance, la série
+  principale avant ses dérivés (le nombre de fascicules **de GCD**, `gcd_series.issue_count`, pas les lignes de
+  `gcd_issues`, qui comptent chaque variante). Une série sans fascicule n'apparaît pas. **Le coût est borné**,
+  quel que soit le mot : les préfixes viennent d'un index B-tree ordonné (collation `"C"`) qui s'arrête à 50, les
+  « contient » de l'index trigramme, 200 au plus, et seules ces candidates sont classées (§8).
   Son tap ouvre « quel numéro ? », la **même** réponse `pick-issue` que le scan d'un préfixe
   (`/api/catalog/gcd-series/[id]`), puis le numéro passe par `/api/lookup/gcd/[gcdId]`.
 - **La BnF**, par **titre** seulement (`bib.title all "…" and bib.doctype any "a"`, 20 notices). Mesuré le
-  28/12/2026 : 1,2 à 2,6 s ; **aucun ordre de pertinence** (l'ordre de catalogage) ; la recherche par auteur ne
+  27/12/2026 : 1,2 à 2,6 s ; **aucun ordre de pertinence** (l'ordre de catalogage) ; la recherche par auteur ne
   rend rien d'utile. Les notices sans ISBN valide tombent (12 sur 18 pour « seul sur mars », des imprimés du
   XVIIIᵉ siècle).
 - **OpenLibrary**, en texte libre (titre **ou** auteur), avec la langue de l'app : elle choisit elle-même
@@ -1585,9 +1592,10 @@ provenance de la recherche : `metadata_source = open_library` (valeur ajoutée �
 L'écran dit honnêtement ce qui manque. Le log ne porte que le message de l'erreur, jamais sa cause (une URL à
 clé).
 
-**La requête** (`normalizeCatalogQuery`) : NFC, contrôles retirés, espaces réduits, de 3 à 100 caractères. L'écran
-applique les mêmes bornes avant d'appeler. Les RPC SQL les redisent de leur côté et échappent `%`, `_` et `\`
-elles-mêmes : elles ne font confiance à personne. Le terme CQL de la BnF perd `"`, `\`, `*`, `?` et `^`.
+**La requête** (`normalizeCatalogQuery`) : NFC, contrôles retirés, espaces réduits, de 3 à 100 caractères, dont
+**trois lettres ou chiffres** au moins (« ... » ou « 📚📚📚 » ne cherchent rien). L'écran applique les mêmes bornes
+avant d'appeler. Les RPC SQL les redisent de leur côté (200 caractères **après** normalisation : unaccent dilate
+« œ » en « oe ») et échappent `%`, `_` et `\` elles-mêmes : elles ne font confiance à personne. Le terme CQL de la BnF perd `"`, `\`, `*`, `?` et `^`.
 
 **Le cache partagé est fermé aux comptes** (même migration). Sa policy de lecture d'origine (`using (true)`)
 laissait tout authentifié lire les saisies manuelles et leur `created_by` par PostgREST, et l'exclusion du
@@ -1653,7 +1661,7 @@ implémentation, un cas d'erreur et un test.
 rien que la BnF ne fasse mieux. *(Précisé le 27/12/2026, review #376 : l'écart vise l'**identification au scan**,
 par code-barres. Il ne couvre ni les couvertures et « autres éditions » par titre, branchées depuis le 19/07/2026
 (§5.4), ni la **recherche par titre** du backlog (§12), où OpenLibrary est une source parmi d'autres et où
-l'identification repasse ensuite par la cascade ISBN.)* Branchée le 28/12/2026 (§4.21) : un résultat
+l'identification repasse ensuite par la cascade ISBN.)* Branchée le 27/12/2026 (§4.21) : un résultat
 OpenLibrary que la cascade ne connaît pas entre avec `metadata_source = open_library`.
 
 **Le principe reste le même que pour la VO : une source identifie, une autre habille.**
@@ -2129,7 +2137,7 @@ RLS activée **partout**, `user_id` sur **chaque** table utilisateur.
 | `cover_url` | Couverture distante (Metron / Google Books) **ou** chemin Supabase Storage si photo |
 | `cover_chosen_at` | **Nul = automatique, daté = choisie** par l'utilisateur (#275) : aucun automatisme ne la remplace tant qu'elle s'affiche (§5.4) |
 | `published_date` | Date de parution de l'**édition** (#357), **ISO partiel** `AAAA` / `AAAA-MM` / `AAAA-MM-JJ` (CHECK) ou NULL — §5.6. Le rescan et la fusion (`merge_books`) comblent, n'écrasent pas |
-| `metadata_source` | `gcd` / `bnf` / `google_books` / `metron` / `manual` |
+| `metadata_source` | `gcd` / `bnf` / `google_books` / `metron` / `open_library` (un résultat de la recherche catalogue que la cascade ne connaît pas, §4.21) / `manual` |
 | `metadata_source_id` | L'identifiant chez la source (dont le **`gcd_id`**) — permet de re-résoudre plus tard |
 
 **Contrainte d'unicité : `(user_id, barcode_raw)`.** Un rescan réutilise le livre existant, il n'en crée jamais
@@ -2326,7 +2334,7 @@ n'est jamais bloqué devant un « livre introuvable ».
 **La recherche catalogue (§4.21) attend sa source la plus lente**, et c'est toujours une source externe : la BnF
 (1,2 à 2,6 s) et OpenLibrary (1,1 à 2,5 s), sous un délai de 4,5 s chacune. Ce qui est chez nous part en même
 temps que le quota, et ne pèse rien à côté. Les séries GCD (124 950) n'avaient aucun index sur le nom : un parcours
-complet par frappe, 33 à 288 ms limité à 10 et 962 ms sans limite (mesuré le 28/12/2026). L'index trigramme
+complet par frappe, 33 à 288 ms limité à 10 et 962 ms sans limite (mesuré le 27/12/2026). L'index trigramme
 `gcd_series_search_key_trgm_idx` sur la clé normalisée trouve les 2 416 « batman » en 3,5 ms. Le reste du temps
 était le recalcul d'`unaccent` à chaque critère du tri : la clé est donc calculée **une** fois par ligne trouvée
 (migration 20261228120200). Mesuré en prod : batman 179 → 57 ms, spider-man 122 → 36 ms, asterix 76 → 5 ms,

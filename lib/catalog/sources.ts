@@ -38,6 +38,7 @@ export function createCatalogSearchDeps(session: SessionSupabaseClient): Catalog
   const openLibrary = createOpenLibraryProvider();
   return {
     allowAccount: () => isActionAllowed(session, "catalog_search"),
+    allowExternal: () => consumeGlobalQuota("catalog_search_minute"),
     async searchKnown(query) {
       const { data, error } = await createAdminClient().rpc("search_barcode_cache", { p_query: query }).limit(CATALOG_RPC_ROW_LIMIT);
       if (error) throw new Error(`search_barcode_cache : ${error.message}`);
@@ -56,6 +57,7 @@ export function createCatalogSearchDeps(session: SessionSupabaseClient): Catalog
 export function createCatalogGoogleDeps(session: SessionSupabaseClient): CatalogGoogleDeps {
   const googleBooks = createGoogleBooksProvider();
   return {
+    isConfigured: () => googleBooks.isEnabled(),
     allowAccount: () => isActionAllowed(session, "catalog_search"),
     allowSearchBudget: () => consumeGlobalQuota("google_books_search_daily"),
     searchGoogle: async (query) => (await googleBooks.searchBooks(query)).map(catalogBookFromGoogle),
