@@ -79,6 +79,7 @@ function toPalRecord(record: StatBookRecord, index: number): PalBookRecord {
     issue_number: null,
     category: record.category as PalBookRecord["category"],
     cover_url: null,
+    created_at: "2026-01-01T00:00:00Z",
     deleted_at: record.deletedAt,
     purchases: record.purchases.map((purchase, purchaseIndex) => ({
       id: `purchase-${index}-${purchaseIndex}`,

@@ -461,6 +461,9 @@ lot, les échecs sont rapportés livre par livre.
   « date inconnue », elle est refusée (pas de fin inconnue sur une lecture active, décision du 20/07/2026).
   Sur un livre de l'**étagère** (possédé sans date), la date décide (#378) :
   - une date commune postérieure à sa déclaration en fait une **sortie lue**, comptée dans son mois ;
+  - une date commune du jour de la déclaration ou d'avant dit « déjà lu à la déclaration » : il n'a jamais été
+    dans la pile. Les points restent au bilan du mois choisi (le barème ne lit pas la pile), sans sortie de
+    pile comptée ;
   - « date inconnue » vaut correction (« je l'avais lu autrefois ») : il n'a jamais été dans la pile, et il quitte
     aussi le stock de départ.
 - **« Je ne le possède plus »** : clôt la possession du lot, datée du jour (sortie par cession — du stock,
@@ -710,11 +713,13 @@ préserve l'invariant : *le dernier point vaut toujours la taille réelle de la 
   - **Le jour de déclaration** est `ownerships.declared_at` (migration du 27/12/2026, rattrapée sur `created_at`).
     Les trois portes qui **rouvrent** une possession close le remettent à maintenant, car l'épisode courant
     l'emporte, comme pour le rachat : « je l'avais donné, je le reprends », le rachat #117 et « possédé, déjà
-    lu ». La fusion de doublons garde la plus ancienne.
-  - Le réducteur ramène l'horodatage au **jour local de l'environnement** : l'appareil pour les Stats et la
-    rétrospective, UTC pour les pages serveur. Ça ne change jamais l'appartenance du jour, puisqu'un livre
-    concerné est lu, donc hors pile dans les deux cas. Seule la date d'une sortie passée peut se décaler, et
-    seulement pour une déclaration faite vers minuit.
+    lu ». Redire « je possède » sur une possession **ouverte** (un rescan d'étagère en rafale) ne touche pas
+    la déclaration, sinon le rescan effacerait les sorties de pile (plan pur
+    `lib/books/redeclare-ownership-plan.ts`). La fusion de doublons garde la plus ancienne.
+  - Le réducteur ramène l'horodatage au **jour dans le fuseau fixe de l'app** (`APP_TIME_ZONE`, Europe/Paris,
+    `lib/dates.ts`), et non au fuseau de l'environnement. Le serveur (UTC, tuile de la Pile) et l'appareil
+    (Stats, rétrospective) dérivent donc la même pile à la même date, même pour une déclaration faite vers
+    minuit.
   - **L'appartenance du jour ne change pour aucun livre**, ce qui est prouvé sur une matrice de 192 cas croisés
     (`lib/pal/shelf-rule.test.ts`), garde du doublon compris. Le barème ne lit pas la règle de pile (un test le
     fige) : aucun bilan ni agrégat du cercle ne bouge.

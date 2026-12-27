@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { getSessionOrError, type createServerSupabaseClient } from "@/lib/supabase/server";
 import { planOwnedPastReading } from "@/lib/books/owned-past-reading-plan";
+import { planOwnershipRedeclaration } from "@/lib/books/redeclare-ownership-plan";
 import { isValidIsoDate } from "@/lib/dates";
 import { normalizePartialDate } from "@/lib/books/published-date";
 import { GENERIC_ERROR_MESSAGE } from "@/lib/books/errors";
@@ -447,17 +448,17 @@ export async function recordOwnership(input: BookInput, ownedSince: string | nul
   // seconde — c'est le cas « je l'avais donné, je le rachète ».
   const existing = facts.ownerships.find((ownership) => ownership.deleted_at === null);
   if (existing) {
-    const { error } = await supabase
-      .from("ownerships")
-      // « Je l'avais donné, je le reprends » : un nouvel épisode, déclaré aujourd'hui (#378).
-      .update({ owned_since: ownedSince, disposed_at: null, declared_at: new Date().toISOString() })
-      .eq("id", existing.id)
-      .eq("user_id", user.id);
-    if (error) {
-      console.error("[books] recordOwnership:", error.message);
-      return { ok: false, error: GENERIC_ERROR_MESSAGE };
+    // Close : un nouvel épisode déclaré maintenant ; ouverte : la déclaration
+    // d'origine reste, sinon un rescan effacerait les sorties de pile (#378).
+    const plan = planOwnershipRedeclaration(existing, ownedSince, new Date().toISOString());
+    if (plan.kind === "update") {
+      const { error } = await supabase.from("ownerships").update(plan.values).eq("id", existing.id).eq("user_id", user.id);
+      if (error) {
+        console.error("[books] recordOwnership:", error.message);
+        return { ok: false, error: GENERIC_ERROR_MESSAGE };
+      }
+      revalidateLibrarySurfaces();
     }
-    revalidateLibrarySurfaces();
     return {
       ok: true,
       bookId: book.bookId,

@@ -22,7 +22,7 @@ function book(options: {
   ownedSince?: string | null | undefined;
   disposedAt?: string | null;
   /** Le jour de la déclaration (#378) — par défaut bien avant 2026, l'étagère d'avant. */
-  declaredAt?: string | null;
+  declaredAt?: string;
   readings?: { finishedAt: string | null; rating?: number | null; status?: "finished" | "reading" | "abandoned" }[];
   deletedAt?: string | null;
 }): YearReviewBookRecord {
@@ -54,7 +54,7 @@ function book(options: {
               ownedSince: options.ownedSince,
               disposedAt: options.disposedAt ?? null,
               deletedAt: null,
-              declaredAt: options.declaredAt === undefined ? "2025-01-01T12:00:00Z" : options.declaredAt,
+              declaredAt: options.declaredAt ?? "2025-01-01T12:00:00Z",
             },
           ],
   };

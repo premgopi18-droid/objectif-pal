@@ -23,7 +23,7 @@ import {
   type PurchaseFact,
   type ReadingFact,
 } from "@/lib/pal/derive-pal";
-import { localDateOfTimestamp } from "@/lib/dates";
+import { appDateOfTimestamp } from "@/lib/dates";
 import { parseVolumeNumber } from "@/lib/resolution/volume-number";
 
 /** Priorité des sources (§4.17-4) : humain > AniList > GCD. */
@@ -164,7 +164,7 @@ export const seriesVolumeState = (book: Pick<SeriesBookFact, "purchases" | "read
     purchaseDates: activePurchasesOf(book.purchases).map((purchase) => purchase.purchasedAt),
     // Sans lecture finie (cf. ci-dessus), le jour de déclaration ne décide de rien (#378) : on le passe pour la forme.
     ownership: ownership
-      ? { ownedSince: ownership.ownedSince, disposedAt: ownership.disposedAt, declaredOn: localDateOfTimestamp(ownership.declaredAt) }
+      ? { ownedSince: ownership.ownedSince, disposedAt: ownership.disposedAt, declaredOn: appDateOfTimestamp(ownership.declaredAt) }
       : null,
     finishedDates: finishedDatesOf(book.readings),
     hasUndatedFinish: false,

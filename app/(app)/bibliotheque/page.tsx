@@ -164,7 +164,7 @@ export default async function BibliothequePage({
     return <PageLoadError title="Bibliothèque" message="Impossible de charger la pile — réessaie." />;
   }
 
-  const { entries, entryDates, exitDates, undatedEntryCount, undatedExitCount } = derivePal(data);
+  const { entries, entryDates, exitDates, disposalExitDates, undatedEntryCount, undatedExitCount } = derivePal(data);
 
   return (
     <section className="py-6">
@@ -176,6 +176,7 @@ export default async function BibliothequePage({
           exitDates={exitDates}
           undatedEntryCount={undatedEntryCount}
           undatedExitCount={undatedExitCount}
+          disposalExitDates={disposalExitDates}
           seriesNextBookIds={seriesNextBookIds}
         />,
       )}

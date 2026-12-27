@@ -18,7 +18,7 @@ describe("planOwnedPastReading", () => {
   });
 
   it("acheté et pas lu : dans la pile aussi — on garde", () => {
-    const facts = { ...none, purchases: [{ purchased_at: "2026-09-01", deleted_at: null, declared_at: "2024-01-01T12:00:00Z" }] };
+    const facts = { ...none, purchases: [{ purchased_at: "2026-09-01", deleted_at: null }] };
     expect(planOwnedPastReading(facts)).toEqual({ kind: "keep" });
   });
 

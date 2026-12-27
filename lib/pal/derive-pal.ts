@@ -1,5 +1,5 @@
 import type { Database } from "@/lib/supabase/database.types";
-import { localDateOfTimestamp } from "@/lib/dates";
+import { appDateOfTimestamp } from "@/lib/dates";
 import type { BookCategory, IsoDate } from "@/lib/scoring/types";
 
 /**
@@ -78,11 +78,11 @@ export type PileInput = {
     ownedSince: IsoDate | null;
     disposedAt: IsoDate | null;
     /**
-     * Le JOUR de la déclaration « je possède » (#378) — local à l'appelant,
+     * Le JOUR de la déclaration « je possède » (#378), dans le fuseau de l'app —
      * remis à jour quand une possession close est rouverte. Ne sert qu'à
      * l'étagère sans date : une fin STRICTEMENT postérieure est une sortie de
      * pile, une fin antérieure ou du jour même dit « déjà lu ». `null` = le jour
-     * est inconnu : comportement d'avant #378, par prudence.
+     * est illisible : comportement d'avant #378, par prudence.
      */
     declaredOn: IsoDate | null;
   } | null;
@@ -237,13 +237,11 @@ export type OwnershipFact = {
   disposedAt: string | null;
   deletedAt: string | null;
   /**
-   * L'horodatage de la déclaration (#378). Le réducteur le ramène au JOUR local
-   * de l'environnement qui dérive : l'appareil pour les Stats et la
-   * rétrospective (le jour vécu), UTC pour les pages serveur. Ça ne change
-   * jamais l'appartenance du jour — un livre concerné est lu, donc hors pile
-   * dans les deux cas —, seulement le jour d'une sortie passée.
+   * L'horodatage de la déclaration (#378), jamais nul en base. Le réducteur le
+   * ramène au JOUR dans le fuseau fixe de l'app (`APP_TIME_ZONE`) : serveur et
+   * appareil dérivent la même pile, à la même date.
    */
-  declaredAt: string | null;
+  declaredAt: OwnershipRow["declared_at"];
 };
 
 /** La ligne `ownerships` minimale que la règle de pile lit — la forme des embeds. */
@@ -358,7 +356,7 @@ export function bookToMovement<
         : {
             ownedSince: ownership.ownedSince as IsoDate | null,
             disposedAt: ownership.disposedAt as IsoDate | null,
-            declaredOn: localDateOfTimestamp(ownership.declaredAt) as IsoDate | null,
+            declaredOn: appDateOfTimestamp(ownership.declaredAt) as IsoDate | null,
           },
     finishedDates,
     hasUndatedFinish: finishedReadings.length > finishedDates.length,

@@ -63,7 +63,7 @@ export type StatBookRecord = {
     disposedAt: OwnershipRow["disposed_at"];
     deletedAt: OwnershipRow["deleted_at"];
     /** L'horodatage de la déclaration (#378) — ramené au jour de l'APPAREIL par la règle de pile. */
-    declaredAt: string | null;
+    declaredAt: string;
   }[];
 };
 

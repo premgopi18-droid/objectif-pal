@@ -11,9 +11,9 @@ import { bookToMovement, derivePal, derivePileStatus, isInPileNow, type PalBookR
  * déclaration, ÉTAIT dans la pile — entrée sans date (le stock), sortie datée
  * (une lecture). Déjà lu au moment de la déclaration, il n'y a jamais été.
  *
- * Les horodatages de déclaration sont posés à MIDI UTC : leur jour local est le
- * même partout entre UTC−11 et UTC+11 — le test ne dépend pas du fuseau de la
- * machine qui le lance (Paris en local, UTC en CI).
+ * Le jour de déclaration se lit dans le fuseau FIXE de l'app (Europe/Paris,
+ * review #386) : le test ne dépend pas du fuseau de la machine qui le lance
+ * (Paris en local, UTC en CI) — c'est même ce qu'il prouve près de minuit.
  */
 
 const shelf = (declaredOn: IsoDate | null, disposedAt: IsoDate | null = null): PileInput["ownership"] => ({
@@ -81,7 +81,7 @@ describe("derivePileStatus — l'étagère lue après sa déclaration (#378)", (
 });
 
 describe("bookToMovement — le jour de déclaration vient de l'horodatage", () => {
-  const ownership = (declaredAt: string | null) => ({ ownedSince: null, disposedAt: null, deletedAt: null, declaredAt });
+  const ownership = (declaredAt: string) => ({ ownedSince: null, disposedAt: null, deletedAt: null, declaredAt });
   const read = (finishedAt: string) => ({ status: "finished", finishedAt, deletedAt: null });
 
   it("l'horodatage est ramené au jour, comparé aux fins", () => {
@@ -94,8 +94,18 @@ describe("bookToMovement — le jour de déclaration vient de l'horodatage", () 
     expect(bookToMovement({ purchases: [], readings: [read("2026-03-01")], ownerships: [ownership("2026-03-01T12:00:00Z")] })).toBeNull();
   });
 
-  it("un horodatage absent ou illisible retombe sur la prudence", () => {
-    expect(bookToMovement({ purchases: [], readings: [read("2026-03-02")], ownerships: [ownership(null)] })).toBeNull();
+  it("près de minuit, le jour est celui de Paris — partout, serveur UTC compris", () => {
+    // 22 h 30 UTC le 1ᵉʳ mars = 23 h 30 à Paris : déclaré le 1ᵉʳ, lu le 2 → une sortie.
+    expect(bookToMovement({ purchases: [], readings: [read("2026-03-02")], ownerships: [ownership("2026-03-01T22:30:00Z")] })).toMatchObject({
+      exitDate: "2026-03-02",
+      exitVia: "finish",
+    });
+    // 23 h 30 UTC le 1ᵉʳ mars = 00 h 30 le 2 à Paris : déclaré le 2, lu le 2 → « déjà lu ».
+    expect(bookToMovement({ purchases: [], readings: [read("2026-03-02")], ownerships: [ownership("2026-03-01T23:30:00Z")] })).toBeNull();
+  });
+
+  it("un horodatage illisible retombe sur la prudence", () => {
+    expect(bookToMovement({ purchases: [], readings: [read("2026-03-02")], ownerships: [ownership("")] })).toBeNull();
     expect(bookToMovement({ purchases: [], readings: [read("2026-03-02")], ownerships: [ownership("pas une date")] })).toBeNull();
   });
 });
