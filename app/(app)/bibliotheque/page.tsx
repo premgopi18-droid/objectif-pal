@@ -89,7 +89,7 @@ export default async function BibliothequePage({
            series (name),
            readings (status, started_at, finished_at, deleted_at),
            purchases (purchased_at, deleted_at),
-           ownerships (owned_since, disposed_at, deleted_at)`,
+           ownerships (owned_since, disposed_at, deleted_at, declared_at)`,
         )
         .eq("user_id", userId)
         .is("deleted_at", null)
@@ -143,7 +143,7 @@ export default async function BibliothequePage({
          series (name),
          purchases (id, purchased_at, deleted_at),
          readings (status, started_at, finished_at, deleted_at),
-         ownerships (id, owned_since, disposed_at, deleted_at)`,
+         ownerships (id, owned_since, disposed_at, deleted_at, declared_at)`,
       )
       .eq("user_id", userId)
       .is("deleted_at", null)
@@ -164,7 +164,7 @@ export default async function BibliothequePage({
     return <PageLoadError title="Bibliothèque" message="Impossible de charger la pile — réessaie." />;
   }
 
-  const { entries, entryDates, exitDates, undatedEntryCount, undatedExitCount } = derivePal(data);
+  const { entries, entryDates, exitDates, disposalExitDates, undatedEntryCount, undatedExitCount } = derivePal(data);
 
   return (
     <section className="py-6">
@@ -176,6 +176,7 @@ export default async function BibliothequePage({
           exitDates={exitDates}
           undatedEntryCount={undatedEntryCount}
           undatedExitCount={undatedExitCount}
+          disposalExitDates={disposalExitDates}
           seriesNextBookIds={seriesNextBookIds}
         />,
       )}

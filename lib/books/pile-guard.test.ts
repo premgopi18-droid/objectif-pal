@@ -52,6 +52,7 @@ describe("isBookInPile avec la possession déclarée (#101)", () => {
     owned_since: overrides.ownedSince ?? null,
     disposed_at: overrides.disposedAt ?? null,
     deleted_at: null,
+    declared_at: "2024-01-01T12:00:00Z", // l'étagère déclarée il y a longtemps (#378)
   });
 
   it("possédé sans achat et pas lu : dans la pile — « je l'achète » serait un doublon", () => {

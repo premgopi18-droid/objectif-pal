@@ -1,6 +1,7 @@
 import { notFound, unstable_rethrow } from "next/navigation";
 import { PageLoadError } from "@/components/page-load-error";
 import { YearReviewStory } from "@/components/year-review/year-review-story";
+import { ownershipFactOf } from "@/lib/pal/derive-pal";
 import { fetchReadingEventFacts } from "@/lib/stats/reading-events";
 import { fetchAllRows } from "@/lib/supabase/pagination";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -62,7 +63,7 @@ export default async function YearReviewPage({
             `id, title, category, publisher, series_name, page_count, cover_url, deleted_at,
              purchases (purchased_at, deleted_at),
              readings (id, status, started_at, finished_at, rating, deleted_at),
-             ownerships (owned_since, disposed_at, deleted_at)`,
+             ownerships (owned_since, disposed_at, deleted_at, declared_at)`,
           )
           .eq("user_id", userId)
           .is("deleted_at", null)
@@ -124,11 +125,7 @@ export default async function YearReviewPage({
       rating: reading.rating,
       deletedAt: reading.deleted_at,
     })),
-    ownerships: (row.ownerships ?? []).map((ownership) => ({
-      ownedSince: ownership.owned_since,
-      disposedAt: ownership.disposed_at,
-      deletedAt: ownership.deleted_at,
-    })),
+    ownerships: (row.ownerships ?? []).map(ownershipFactOf),
   }));
 
   // En base un mois est un `date` au 1ᵉʳ — le moteur parle en `YYYY-MM`.

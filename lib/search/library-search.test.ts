@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ownershipFactOf } from "@/lib/pal/derive-pal";
 import { deriveSeries } from "@/lib/series/derive-series";
 import {
   deriveOwnBookState,
@@ -35,14 +36,14 @@ function row(overrides: Partial<SearchBookRow> = {}): SearchBookRow {
   };
 }
 
-const shelf = { owned_since: null, disposed_at: null, deleted_at: null };
+const shelf = { owned_since: null, disposed_at: null, deleted_at: null, declared_at: "2024-01-01T12:00:00Z" };
 const finished = (finishedAt: string | null) => ({ status: "finished" as const, finished_at: finishedAt, deleted_at: null });
 const bought = (purchasedAt: string) => ({ purchased_at: purchasedAt, deleted_at: null });
 
 describe("deriveOwnBookState — les règles partagées, jamais recalculées à part", () => {
   it("un livre de l'étagère déjà lu n'est PAS « dans la pile » (critère de #382)", () => {
     expect(deriveOwnBookState(row({ ownerships: [shelf], readings: [finished(null)] }))).toBe("read");
-    // Même lu à une date connue (la règle de l'étagère, #378 en attente) : la pile ne le compte pas.
+    // Lu à une date connue après sa déclaration : sorti de la pile (#378), donc « Lu » aujourd'hui.
     expect(deriveOwnBookState(row({ ownerships: [shelf], readings: [finished("2026-12-01")] }))).toBe("read");
   });
 
@@ -63,7 +64,7 @@ describe("deriveOwnBookState — les règles partagées, jamais recalculées à 
     expect(deriveOwnBookState(row({ readings: [finished("2026-10-01")] }))).toBe("borrowed-read");
     expect(deriveOwnBookState(row({ readings: [abandoned] }))).toBe("borrowed");
     expect(
-      deriveOwnBookState(row({ ownerships: [{ owned_since: null, disposed_at: "2026-12-01", deleted_at: null }] })),
+      deriveOwnBookState(row({ ownerships: [{ owned_since: null, disposed_at: "2026-12-01", deleted_at: null, declared_at: "2024-01-01T12:00:00Z" }] })),
     ).toBe("disposed");
   });
 
@@ -174,7 +175,7 @@ describe("le résumé d'une série dans la loupe = sa fiche (review #385, B1)", 
   const inSeries = (overrides: Partial<SearchBookRow>) =>
     row({ series_id: "s-b", series: { name: "Blacksad" }, series_name: "Blacksad", ...overrides });
   const reading = { status: "reading" as const, finished_at: null, deleted_at: null };
-  const disposed = { owned_since: null, disposed_at: "2026-12-01", deleted_at: null };
+  const disposed = { owned_since: null, disposed_at: "2026-12-01", deleted_at: null, declared_at: "2024-01-01T12:00:00Z" };
 
   // Le scénario de la review : 3 lus possédés, un emprunt en cours, une relecture, un lu puis donné.
   const rows = [
@@ -222,7 +223,7 @@ describe("le résumé d'une série dans la loupe = sa fiche (review #385, B1)", 
         publisher: null,
         purchases: (book.purchases ?? []).map((purchase) => ({ purchasedAt: purchase.purchased_at, deletedAt: purchase.deleted_at })),
         readings: (book.readings ?? []).map((reading) => ({ status: reading.status, finishedAt: reading.finished_at, deletedAt: reading.deleted_at })),
-        ownerships: (book.ownerships ?? []).map((ownership) => ({ ownedSince: ownership.owned_since, disposedAt: ownership.disposed_at, deletedAt: ownership.deleted_at })),
+        ownerships: (book.ownerships ?? []).map(ownershipFactOf),
       })),
       new Map(),
     );

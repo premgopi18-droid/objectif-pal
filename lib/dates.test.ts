@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addMonths,
+  appDateOfTimestamp,
   daysBetween,
   formatDateFrench,
   formatMonthFrench,
@@ -115,6 +116,25 @@ describe("localToday et localCurrentMonth — la date LOCALE de l'appareil", () 
     vi.setSystemTime(new Date(2026, 11, 31, 23, 0));
     expect(localToday()).toBe("2026-12-31");
     expect(localCurrentMonth()).toBe("2026-12");
+  });
+});
+
+describe("appDateOfTimestamp — le jour dans le fuseau FIXE de l'app (Europe/Paris)", () => {
+  it("bascule au jour de Paris, été comme hiver, quel que soit le fuseau de la machine", () => {
+    expect(appDateOfTimestamp("2026-06-30T22:30:00Z")).toBe("2026-07-01"); // UTC+2 l'été
+    expect(appDateOfTimestamp("2026-06-30T21:30:00Z")).toBe("2026-06-30");
+    expect(appDateOfTimestamp("2026-12-31T23:30:00Z")).toBe("2027-01-01"); // UTC+1 l'hiver
+    expect(appDateOfTimestamp("2026-12-31T22:30:00Z")).toBe("2026-12-31");
+  });
+
+  it("lit les formes Postgres (décalage explicite, microsecondes)", () => {
+    expect(appDateOfTimestamp("2026-03-05T09:30:00.123456+00:00")).toBe("2026-03-05");
+  });
+
+  it("absent ou illisible : null, jamais une date inventée", () => {
+    expect(appDateOfTimestamp(null)).toBeNull();
+    expect(appDateOfTimestamp("")).toBeNull();
+    expect(appDateOfTimestamp("pas une date")).toBeNull();
   });
 });
 

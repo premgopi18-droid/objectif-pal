@@ -51,7 +51,7 @@ const EXPORT_TABLES: Record<
   // La possession déclarée (#101) : sans elle, l'export ne dirait pas quels
   // livres sont à moi — or « tout » veut dire tout (§4.10).
   ownerships: {
-    columns: "id, book_id, owned_since, disposed_at, created_at, deleted_at",
+    columns: "id, book_id, owned_since, disposed_at, declared_at, created_at, deleted_at",
     orderBy: "created_at",
   },
   // La boîte de finition (#101 lot C) : des scans captés avec leur intention,

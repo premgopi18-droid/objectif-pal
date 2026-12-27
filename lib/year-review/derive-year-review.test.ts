@@ -21,6 +21,8 @@ function book(options: {
   purchasedAt?: string[];
   ownedSince?: string | null | undefined;
   disposedAt?: string | null;
+  /** Le jour de la déclaration (#378) — par défaut bien avant 2026, l'étagère d'avant. */
+  declaredAt?: string;
   readings?: { finishedAt: string | null; rating?: number | null; status?: "finished" | "reading" | "abandoned" }[];
   deletedAt?: string | null;
 }): YearReviewBookRecord {
@@ -47,7 +49,14 @@ function book(options: {
     ownerships:
       options.ownedSince === undefined
         ? []
-        : [{ ownedSince: options.ownedSince, disposedAt: options.disposedAt ?? null, deletedAt: null }],
+        : [
+            {
+              ownedSince: options.ownedSince,
+              disposedAt: options.disposedAt ?? null,
+              deletedAt: null,
+              declaredAt: options.declaredAt ?? "2025-01-01T12:00:00Z",
+            },
+          ],
   };
 }
 
@@ -201,9 +210,10 @@ describe("deriveYearReview — le voyage de la pile", () => {
     const books = [
       ...fullYearBooks(),
       book({ ownedSince: null }), // étagère d'avant, jamais lue : base +1, toujours là
-      // Possédé sans date ET lu : un « possédé, déjà lu » n'est jamais entré dans la pile (§3.3,
-      // règle partagée de `derivePileStatus`) — ni au départ, ni en sortie.
+      // L'étagère déclarée en 2025, lue en avril (#378) : elle attendait dans la pile — départ +1, sortie lue.
       book({ ownedSince: null, readings: [{ finishedAt: "2026-04-01" }] }),
+      // Déclarée « possédé, déjà lu » le jour de sa lecture : jamais dans la pile (§3.3) — ni départ, ni sortie.
+      book({ ownedSince: null, declaredAt: "2026-04-01T12:00:00Z", readings: [{ finishedAt: "2026-04-01" }] }),
       book({ purchasedAt: ["2025-11-01"] }), // avant l'année : départ +1
       book({ purchasedAt: ["2026-02-01"] }), // entrée de l'année
       book({ purchasedAt: ["2026-03-01"], readings: [{ finishedAt: "2026-03-15" }] }), // entrée + sortie lue
@@ -211,10 +221,8 @@ describe("deriveYearReview — le voyage de la pile", () => {
       book({ purchasedAt: ["2027-01-05"] }), // après l'année : ignoré
     ];
     const review = ready(deriveYearReview("2026", "2027-02", facts(books)));
-    expect(review.pile).toMatchObject({ start: 2, entries: 3, exitsRead: 1, disposals: 1 });
-    expect(review.pile.end).toBe(2 + 3 - 1 - 1);
-    // Le « possédé sans date, lu en avril » est DIT, pas glissé dans la pile.
-    expect(review.pile.shelfRead).toBe(1);
+    expect(review.pile).toMatchObject({ start: 3, entries: 3, exitsRead: 2, disposals: 1 });
+    expect(review.pile.end).toBe(3 + 3 - 2 - 1);
   });
 
   it("une sortie SANS date d'un livre entré dans l'année : ni retirée du départ, ni dans les sorties (review #375)", () => {

@@ -54,6 +54,7 @@ function owns(overrides: { ownedSince?: string | null; disposedAt?: string | nul
     ownedSince: overrides.ownedSince ?? null,
     disposedAt: overrides.disposedAt ?? null,
     deletedAt: null,
+    declaredAt: "2024-01-01T12:00:00Z", // l'étagère déclarée il y a longtemps (#378)
   };
 }
 
@@ -78,6 +79,7 @@ function toPalRecord(record: StatBookRecord, index: number): PalBookRecord {
     issue_number: null,
     category: record.category as PalBookRecord["category"],
     cover_url: null,
+    created_at: "2026-01-01T00:00:00Z",
     deleted_at: record.deletedAt,
     purchases: record.purchases.map((purchase, purchaseIndex) => ({
       id: `purchase-${index}-${purchaseIndex}`,
@@ -94,6 +96,7 @@ function toPalRecord(record: StatBookRecord, index: number): PalBookRecord {
       owned_since: ownership.ownedSince,
       disposed_at: ownership.disposedAt,
       deleted_at: ownership.deletedAt,
+      declared_at: ownership.declaredAt,
     })),
   };
 }
@@ -378,6 +381,19 @@ describe("la PAL avec des mouvements sans date (#101)", () => {
     );
     expect(result.pal.currentSize).toBe(1);
     expect(result.pal.cumulativeByMonth.at(-1)?.size).toBe(result.pal.currentSize);
+  });
+
+  it("l'étagère lue après sa déclaration sort de la pile dans son mois : la courbe descend, la tuile compte (#378)", () => {
+    // Trois livres de l'étagère ; l'un est lu en juillet. Avant #378, la pile
+    // passait de 3 à 2 sans aucune sortie : un stock qui fond sans explication.
+    const result = computeStats(
+      [book({ ownerships: [owns()] }), book({ ownerships: [owns()] }), book({ ownerships: [owns()], readings: [finished("2026-07-05")] })],
+      CURRENT_MONTH,
+    );
+    expect(result.pal.currentSize).toBe(2);
+    expect(result.pal.monthEntries).toBe(0); // l'entrée reste au stock : aucun pic
+    expect(result.pal.monthExits).toBe(1);
+    expect(result.pal.cumulativeByMonth).toEqual([{ month: "2026-07", size: 2 }]);
   });
 
   it("un livre possédé (déclaré) et lu n'est PAS un emprunt", () => {

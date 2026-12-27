@@ -73,6 +73,39 @@ export function localMonthOfTimestamp(timestamp: string): string | null {
 }
 
 /**
+ * Le fuseau FIXE de l'app, pour les horodatages qu'une règle partagée ramène à
+ * un jour (#378, review #386). Le serveur tourne en UTC et l'appareil dans son
+ * fuseau : si chacun prenait le sien, la tuile de la Pile (serveur) et les
+ * Stats (appareil) pourraient dater différemment une même sortie. Un fuseau
+ * unique rend la règle identique partout — l'émission vit à Paris.
+ */
+export const APP_TIME_ZONE = "Europe/Paris";
+
+// Créé UNE fois. `en-US` + `latn` : on n'extrait que des chiffres occidentaux
+// (formatToParts), aucun texte affiché — ce n'est pas une affaire de langue.
+const appDayFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: APP_TIME_ZONE,
+  numberingSystem: "latn",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/**
+ * Le JOUR, dans le fuseau de l'app (`APP_TIME_ZONE`), d'un horodatage ISO,
+ * `YYYY-MM-DD` — `2026-06-30T22:30:00Z` est le 1ᵉʳ juillet, sur le serveur
+ * comme sur l'appareil. `null` si l'horodatage est absent ou illisible.
+ */
+export function appDateOfTimestamp(timestamp: string | null): string | null {
+  if (timestamp === null) return null;
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return null;
+  const parts = appDayFormat.formatToParts(date);
+  const part = (type: "year" | "month" | "day") => parts.find((candidate) => candidate.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+/**
  * Le nombre de JOURS entre deux dates calendaires `YYYY-MM-DD` (`to − from`,
  * signé). On reconstruit les deux dates en UTC — même fuseau des deux côtés,
  * donc aucun décalage possible — et on divise par la durée d'un jour : pas

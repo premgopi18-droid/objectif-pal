@@ -9,6 +9,7 @@ import {
   type SeriesFact,
   type SeriesProgress,
 } from "@/lib/series/derive-series";
+import { ownershipFactOf, type OwnershipRow } from "@/lib/pal/derive-pal";
 import { fetchSeriesFloors } from "@/lib/series/known-max";
 import { fetchAllRowsOrError } from "@/lib/supabase/pagination";
 import type { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -46,14 +47,14 @@ export type SeriesBookRow = {
   publisher: string | null;
   purchases: { purchased_at: string; deleted_at: string | null }[] | null;
   readings: { status: SeriesBookFact["readings"][number]["status"]; finished_at: string | null; deleted_at: string | null }[] | null;
-  ownerships: { owned_since: string | null; disposed_at: string | null; deleted_at: string | null }[] | null;
+  ownerships: OwnershipRow[] | null;
 };
 
 /** La sélection `books` qui produit une `SeriesBookRow` — à inclure dans les pages qui veulent partager leur lecture. */
 export const SERIES_BOOK_SELECT = `id, title, series_id, category, issue_number, cover_url, publisher,
        purchases (purchased_at, deleted_at),
        readings (status, finished_at, deleted_at),
-       ownerships (owned_since, disposed_at, deleted_at)`;
+       ownerships (owned_since, disposed_at, deleted_at, declared_at)`;
 
 /**
  * Les livres reliés de l'utilisateur. Paginé (#377) : PostgREST tronque SANS
@@ -107,11 +108,7 @@ const toSeriesBookFacts = (rows: SeriesBookRow[]): SeriesBookFact[] =>
               .map((reading) => ({ status: reading.status, finishedAt: reading.finished_at, deletedAt: reading.deleted_at })),
             ownerships: (row.ownerships ?? [])
               .filter((ownership) => ownership.deleted_at === null)
-              .map((ownership) => ({
-                ownedSince: ownership.owned_since,
-                disposedAt: ownership.disposed_at,
-                deletedAt: ownership.deleted_at,
-              })),
+              .map(ownershipFactOf),
           },
         ],
   );

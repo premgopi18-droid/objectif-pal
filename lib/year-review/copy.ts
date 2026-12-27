@@ -105,8 +105,6 @@ export const YEAR_REVIEW_COPY = {
       `Et ${pluralize(count, "lecture d'emprunt", "lectures d'emprunt")} : des points, mais jamais une sortie de pile.`,
     undatedExits: (count: number) =>
       `${pluralize(count, "livre entré cette année est sorti", "livres entrés cette année sont sortis")} sans date : partis avant fin décembre, mais on ne sait pas quand — ils ne sont pas dans les sorties.`,
-    shelfRead: (count: number) =>
-      `${pluralize(count, "livre de ton étagère d'avant, lu", "livres de ton étagère d'avant, lus")} cette année : déclarés sans date, l'app ne sait pas s'ils attendaient dans ta pile — ils n'y comptent pas.`,
   },
 
   score: {

@@ -613,6 +613,7 @@ export type Database = {
         Row: {
           book_id: string
           created_at: string
+          declared_at: string
           deleted_at: string | null
           disposed_at: string | null
           id: string
@@ -623,6 +624,7 @@ export type Database = {
         Insert: {
           book_id: string
           created_at?: string
+          declared_at?: string
           deleted_at?: string | null
           disposed_at?: string | null
           id?: string
@@ -632,6 +634,7 @@ export type Database = {
         Update: {
           book_id?: string
           created_at?: string
+          declared_at?: string
           deleted_at?: string | null
           disposed_at?: string | null
           id?: string

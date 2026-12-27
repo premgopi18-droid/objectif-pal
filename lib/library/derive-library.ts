@@ -1,4 +1,4 @@
-import { bookToMovement } from "@/lib/pal/derive-pal";
+import { bookToMovement, ownershipFactOf, type OwnershipRow } from "@/lib/pal/derive-pal";
 import { buildSearchIndex, OWN_BOOK_SEARCH_FIELDS, searchIndex } from "@/lib/search/entry-search";
 import { sortEntriesBy, type EntrySortOption } from "@/lib/sort/entry-sort";
 import type { BookCategory } from "@/lib/scoring/types";
@@ -44,7 +44,7 @@ export type LibraryBookRow = Pick<
   // partagé (il raisonne sur des dates, pas sur des comptages).
   readings: Pick<Tables["readings"]["Row"], "status" | "started_at" | "finished_at" | "deleted_at">[] | null;
   purchases: Pick<Tables["purchases"]["Row"], "purchased_at" | "deleted_at">[] | null;
-  ownerships?: Pick<Tables["ownerships"]["Row"], "owned_since" | "disposed_at" | "deleted_at">[] | null;
+  ownerships?: OwnershipRow[] | null;
 };
 
 /**
@@ -105,7 +105,7 @@ export type LibraryEntry = {
 export type InventoryFacts = {
   readings: Pick<Tables["readings"]["Row"], "status" | "finished_at" | "deleted_at">[] | null;
   purchases: Pick<Tables["purchases"]["Row"], "purchased_at" | "deleted_at">[] | null;
-  ownerships?: Pick<Tables["ownerships"]["Row"], "owned_since" | "disposed_at" | "deleted_at">[] | null;
+  ownerships?: OwnershipRow[] | null;
 };
 
 /**
@@ -127,7 +127,7 @@ export function isInInventory(facts: InventoryFacts): boolean {
   const movement = bookToMovement({
     purchases: purchases.map((purchase) => ({ purchasedAt: purchase.purchased_at, deletedAt: purchase.deleted_at })),
     readings: readings.map((reading) => ({ status: reading.status, finishedAt: reading.finished_at, deletedAt: reading.deleted_at })),
-    ownerships: ownerships.map((ownership) => ({ ownedSince: ownership.owned_since, disposedAt: ownership.disposed_at, deletedAt: ownership.deleted_at })),
+    ownerships: ownerships.map(ownershipFactOf),
   });
   return movement !== null && !movement.exited;
 }

@@ -80,10 +80,12 @@ type PalViewProps = {
   /** Les dates de SORTIE de pile connues (une par livre possédé : sa première fin). */
   exitDates: string[];
   /** Les livres entrés/sortis à une date inconnue (#101) — du stock, jamais du flux. */
-  undatedEntryCount?: number;
-  undatedExitCount?: number;
+  // Requis (review #386) : un oubli de l'appelant gonflait la tuile « Dans la
+  // pile » en silence — derivePal les fournit toujours, on les exige.
+  undatedEntryCount: number;
+  undatedExitCount: number;
   /** Les sorties par cession (#142) — stock seul, jamais le flux du mois. */
-  disposalExitDates?: IsoDate[];
+  disposalExitDates: IsoDate[];
   /** Les tomes suivants déjà dans la pile (§4.16, lot C) — le mode « on continue une série » de la roulette. */
   seriesNextBookIds?: string[];
 };

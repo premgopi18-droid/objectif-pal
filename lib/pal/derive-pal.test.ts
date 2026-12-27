@@ -52,6 +52,7 @@ function owns(
     owned_since: overrides.ownedSince ?? null,
     disposed_at: overrides.disposedAt ?? null,
     deleted_at: overrides.deletedAt ?? null,
+    declared_at: "2024-01-01T12:00:00Z", // l'étagère déclarée il y a longtemps (#378)
   };
 }
 
@@ -244,14 +245,21 @@ describe("« je possède » — la possession sans achat (#101)", () => {
     expect(result.undatedExitCount).toBe(0);
   });
 
-  it("possédé sans date, mais lu à une date connue : jamais entré (§3.3)", () => {
-    // On ne sait pas placer l'acquisition, et le livre est lu : le faire
-    // entrer créerait une sortie datée sans entrée datée — une courbe qui
-    // descend sans être montée.
+  it("possédé sans date, lu APRÈS sa déclaration : il attendait dans la pile — entrée au stock, sortie lue datée (#378)", () => {
+    // Avant #378 : « jamais entré », et la lecture de l'étagère ne comptait
+    // nulle part. L'entrée reste sans date — le stock, jamais un flux — et la
+    // sortie est une lecture, comptée dans son mois.
     const result = derivePal([book({ ownerships: [owns()], readings: [finished("2025-02-10")] })]);
     expect(result.entries).toEqual([]);
     expect(result.entryDates).toEqual([]);
-    expect(result.exitDates).toEqual([]);
+    expect(result.undatedEntryCount).toBe(1);
+    expect(result.exitDates).toEqual(["2025-02-10"]);
+  });
+
+  it("possédé sans date, déjà lu au jour de sa déclaration : jamais entré (§3.3)", () => {
+    const declaredSameDay = { ...owns(), declared_at: "2025-02-10T12:00:00Z" };
+    const result = derivePal([book({ ownerships: [declaredSameDay], readings: [finished("2025-02-10")] })]);
+    expect(result).toMatchObject({ entries: [], entryDates: [], exitDates: [], undatedEntryCount: 0 });
   });
 
   it("acheté puis « déjà lu » sans date : entrée datée, sortie NON datée", () => {

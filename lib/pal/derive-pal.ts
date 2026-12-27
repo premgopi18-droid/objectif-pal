@@ -1,4 +1,5 @@
 import type { Database } from "@/lib/supabase/database.types";
+import { appDateOfTimestamp } from "@/lib/dates";
 import type { BookCategory, IsoDate } from "@/lib/scoring/types";
 
 /**
@@ -73,7 +74,18 @@ export type PileInput = {
    * elle existe, elle fait autorité sur la possession (elle seule sait dire
    * « je ne le possède plus » d'un livre pourtant acheté).
    */
-  ownership: { ownedSince: IsoDate | null; disposedAt: IsoDate | null } | null;
+  ownership: {
+    ownedSince: IsoDate | null;
+    disposedAt: IsoDate | null;
+    /**
+     * Le JOUR de la déclaration « je possède » (#378), dans le fuseau de l'app —
+     * remis à jour quand une possession close est rouverte. Ne sert qu'à
+     * l'étagère sans date : une fin STRICTEMENT postérieure est une sortie de
+     * pile, une fin antérieure ou du jour même dit « déjà lu ». `null` = le jour
+     * est illisible : comportement d'avant #378, par prudence.
+     */
+    declaredOn: IsoDate | null;
+  } | null;
   /** Les dates de fin des lectures terminées DATÉES. */
   finishedDates: IsoDate[];
   /** Au moins une lecture terminée sans date connue (« déjà lu », #101). */
@@ -165,15 +177,29 @@ export function derivePileStatus({
   }
 
   if (entryDate === null) {
-    // Aucune acquisition datable ne fait entrer le livre. Une acquisition SANS
-    // date ne le fait entrer que si le livre n'a JAMAIS été terminé : sinon on
-    // ne saurait ni la placer, ni dire qu'elle a précédé la lecture — et « je
-    // possède un livre que j'ai déjà lu » n'est pas une entrée en pile (§3.3).
-    if (!hasUndatedAcquisition || hasAnyFinish) return neverInPile();
-    // Entré, date inconnue. Sa seule sortie possible est une fin de possession
-    // (il n'a aucune lecture terminée, cf. la garde ci-dessus).
+    // Aucune acquisition datable ne fait entrer le livre. Reste l'acquisition
+    // SANS date — l'étagère d'avant, déclarée « je possède ».
+    if (!hasUndatedAcquisition) return neverInPile();
     const disposedAt = ownership?.disposedAt ?? null;
-    return { entered: true, entryDate: null, exited: disposedAt !== null, exitDate: disposedAt, exitVia: disposedAt !== null ? "disposal" : null };
+    if (!hasAnyFinish) {
+      // Jamais terminé : entré, date inconnue. Sa seule sortie possible est une
+      // fin de possession.
+      return { entered: true, entryDate: null, exited: disposedAt !== null, exitDate: disposedAt, exitVia: disposedAt !== null ? "disposal" : null };
+    }
+    // Terminé (#378). « Je possède un livre que j'ai DÉJÀ lu » n'est pas une
+    // entrée en pile (§3.3) : une fin sans date (« je l'avais lu autrefois »,
+    // même ajoutée après coup), une fin du jour même de la déclaration ou
+    // d'avant. Mais déclaré NON lu puis terminé STRICTEMENT après, il ÉTAIT
+    // dans la pile : entrée sans date (le stock, jamais un flux — scanner 80
+    // livres n'affiche aucun pic), sortie DATÉE (une lecture, comptée).
+    const declaredOn = ownership?.declaredOn ?? null;
+    if (declaredOn === null || hasUndatedFinish || finished.some((end) => end <= declaredOn)) return neverInPile();
+    // Toutes les fins sont postérieures : la première sort le livre. Même
+    // arbitrage qu'en bas avec une cession : la plus tôt l'emporte, la lecture à
+    // date égale (on lit un livre avant de s'en séparer).
+    const finishExit = finished[0];
+    const exitDate = disposedAt !== null && disposedAt < finishExit ? disposedAt : finishExit;
+    return { entered: true, entryDate: null, exited: true, exitDate, exitVia: exitDate === finishExit ? "finish" : "disposal" };
   }
 
   // SORTIE : le premier événement qui vide le livre de la pile — une fin de
@@ -206,7 +232,30 @@ export function derivePileStatus({
  */
 export type PurchaseFact = { purchasedAt: string; deletedAt: string | null };
 export type ReadingFact = { status: string; finishedAt: string | null; deletedAt: string | null };
-export type OwnershipFact = { ownedSince: string | null; disposedAt: string | null; deletedAt: string | null };
+export type OwnershipFact = {
+  ownedSince: string | null;
+  disposedAt: string | null;
+  deletedAt: string | null;
+  /**
+   * L'horodatage de la déclaration (#378), jamais nul en base. Le réducteur le
+   * ramène au JOUR dans le fuseau fixe de l'app (`APP_TIME_ZONE`) : serveur et
+   * appareil dérivent la même pile, à la même date.
+   */
+  declaredAt: OwnershipRow["declared_at"];
+};
+
+/** La ligne `ownerships` minimale que la règle de pile lit — la forme des embeds. */
+export type OwnershipRow = Pick<Tables["ownerships"]["Row"], "owned_since" | "disposed_at" | "deleted_at" | "declared_at">;
+
+/** L'adaptateur snake_case → fait, écrit UNE fois : chaque surface le passe à la règle de pile. */
+export function ownershipFactOf(row: OwnershipRow): OwnershipFact {
+  return {
+    ownedSince: row.owned_since,
+    disposedAt: row.disposed_at,
+    deletedAt: row.deleted_at,
+    declaredAt: row.declared_at,
+  };
+}
 
 /**
  * Les achats ACTIFS (non annulés par « je ne l'ai pas acheté »), triés du plus
@@ -307,6 +356,7 @@ export function bookToMovement<
         : {
             ownedSince: ownership.ownedSince as IsoDate | null,
             disposedAt: ownership.disposedAt as IsoDate | null,
+            declaredOn: appDateOfTimestamp(ownership.declaredAt) as IsoDate | null,
           },
     finishedDates,
     hasUndatedFinish: finishedReadings.length > finishedDates.length,
@@ -350,7 +400,7 @@ export type PalBookRecord = Pick<
 > & {
   purchases: Pick<Tables["purchases"]["Row"], "id" | "purchased_at" | "deleted_at">[] | null;
   readings: Pick<Tables["readings"]["Row"], "status" | "finished_at" | "deleted_at">[] | null;
-  ownerships?: Pick<Tables["ownerships"]["Row"], "id" | "owned_since" | "disposed_at" | "deleted_at">[] | null;
+  ownerships?: (Pick<Tables["ownerships"]["Row"], "id"> & OwnershipRow)[] | null;
   /** La série du référentiel partagé (#291) — optionnel : les fixtures n'en ont pas. */
   series_id?: string | null;
   /** La date de parution (#357) — optionnelle pour la même raison. */
@@ -412,9 +462,7 @@ export function derivePal(books: PalBookRecord[]): PalDerivation {
       })),
       ownerships: (book.ownerships ?? []).map((ownership) => ({
         id: ownership.id,
-        ownedSince: ownership.owned_since,
-        disposedAt: ownership.disposed_at,
-        deletedAt: ownership.deleted_at,
+        ...ownershipFactOf(ownership),
       })),
     });
     if (movement === null) continue; // jamais entré : emprunt ou acquisition d'un déjà-lu

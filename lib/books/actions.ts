@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { getSessionOrError, type createServerSupabaseClient } from "@/lib/supabase/server";
 import { planOwnedPastReading } from "@/lib/books/owned-past-reading-plan";
+import { planOwnershipRedeclaration } from "@/lib/books/redeclare-ownership-plan";
 import { isValidIsoDate } from "@/lib/dates";
 import { normalizePartialDate } from "@/lib/books/published-date";
 import { GENERIC_ERROR_MESSAGE } from "@/lib/books/errors";
@@ -11,6 +12,7 @@ import { getReadingInProgressError } from "@/lib/books/reading-guards";
 import { mergeBookFieldsOnRescan } from "@/lib/books/book-merge";
 import { manualEntryToCacheEntry } from "@/lib/books/manual-cache";
 import { isBookInPile } from "@/lib/books/pile-guard";
+import type { OwnershipRow } from "@/lib/pal/derive-pal";
 import {
   MAX_BULK_BOOKS,
   planBulkRead,
@@ -254,7 +256,7 @@ type Tables = Database["public"]["Tables"];
 type PileFacts = {
   purchases: Pick<Tables["purchases"]["Row"], "purchased_at" | "deleted_at">[];
   readings: Pick<Tables["readings"]["Row"], "status" | "finished_at" | "deleted_at">[];
-  ownerships: Pick<Tables["ownerships"]["Row"], "id" | "owned_since" | "disposed_at" | "deleted_at">[];
+  ownerships: (Pick<Tables["ownerships"]["Row"], "id"> & OwnershipRow)[];
 };
 
 async function loadPileFacts(
@@ -267,7 +269,7 @@ async function loadPileFacts(
     supabase.from("readings").select("status, finished_at, deleted_at").eq("user_id", userId).eq("book_id", bookId),
     supabase
       .from("ownerships")
-      .select("id, owned_since, disposed_at, deleted_at")
+      .select("id, owned_since, disposed_at, deleted_at, declared_at")
       .eq("user_id", userId)
       .eq("book_id", bookId),
   ]);
@@ -388,7 +390,8 @@ export async function recordPurchase(input: BookInput, purchasedAt: string): Pro
   if (closedOwnership) {
     const { error: reopenError } = await supabase
       .from("ownerships")
-      .update({ disposed_at: null })
+      // Un nouvel épisode de possession : le jour de sa déclaration repart d'aujourd'hui (#378).
+      .update({ disposed_at: null, declared_at: new Date().toISOString() })
       .eq("id", closedOwnership.id)
       .eq("user_id", user.id);
     if (reopenError) console.error("[books] recordPurchase (réouverture):", reopenError.message);
@@ -445,16 +448,17 @@ export async function recordOwnership(input: BookInput, ownedSince: string | nul
   // seconde — c'est le cas « je l'avais donné, je le rachète ».
   const existing = facts.ownerships.find((ownership) => ownership.deleted_at === null);
   if (existing) {
-    const { error } = await supabase
-      .from("ownerships")
-      .update({ owned_since: ownedSince, disposed_at: null })
-      .eq("id", existing.id)
-      .eq("user_id", user.id);
-    if (error) {
-      console.error("[books] recordOwnership:", error.message);
-      return { ok: false, error: GENERIC_ERROR_MESSAGE };
+    // Close : un nouvel épisode déclaré maintenant ; ouverte : la déclaration
+    // d'origine reste, sinon un rescan effacerait les sorties de pile (#378).
+    const plan = planOwnershipRedeclaration(existing, ownedSince, new Date().toISOString());
+    if (plan.kind === "update") {
+      const { error } = await supabase.from("ownerships").update(plan.values).eq("id", existing.id).eq("user_id", user.id);
+      if (error) {
+        console.error("[books] recordOwnership:", error.message);
+        return { ok: false, error: GENERIC_ERROR_MESSAGE };
+      }
+      revalidateLibrarySurfaces();
     }
-    revalidateLibrarySurfaces();
     return {
       ok: true,
       bookId: book.bookId,
@@ -706,7 +710,8 @@ export async function recordOwnedPastReading(
   if (plan.kind === "revive") {
     const { error } = await supabase
       .from("ownerships")
-      .update({ owned_since: null, disposed_at: null })
+      // Redéclaré « possédé, déjà lu » : la déclaration est d'aujourd'hui, la lecture d'avant (#378).
+      .update({ owned_since: null, disposed_at: null, declared_at: new Date().toISOString() })
       .eq("id", plan.ownershipId)
       .eq("user_id", user.id);
     if (error) {
