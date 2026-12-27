@@ -874,6 +874,9 @@ bonus, pas de podium officiel, **un ordre d'affichage** dérivé des agrégats d
   cumul est celle du dernier mois clos** (#366, 27/12/2026) : en janvier, c'est l'année qui vient de
   finir — le mois de l'émission qui en fait le bilan ne montre pas une année nouvelle vide — et le cumul
   bascule le 1ᵉʳ février, quand janvier se clôt. Même règle pour la carte de paliste (`cumulativeYearOf`).
+  Conséquence connue (review #367) : décembre s'auto-révèle le 1ᵉʳ février (§ reveal), au moment même de
+  la bascule — le décembre d'un ami qui ne révèle pas à la main reste 🔒 tout janvier, et son cumul de
+  l'année écoulée s'affiche sur onze mois. La vue complète de l'année revient à la rétrospective annuelle.
 - **L'ami sans ligne un mois donné s'affiche « — », hors classement** : pas de ligne = pas de bilan à
   raconter. Le zéro reste réservé à un mois **joué** (une ligne existe : achats sans lecture, objectif
   raté…) — on ne confond pas « n'a rien fait » et « pas de bilan ».
@@ -893,9 +896,11 @@ Le Profil d'aujourd'hui est une page de réglages. Il se refond en **espace pers
   zéro donnée nouvelle, zéro recalcul du moteur, et **uniquement les mois clos** (la carte ne spoile pas
   le reveal : une distinction du mois courant n'y compte pas encore). Décisions du lot C (15/08/2026) :
   à **égalité** de meilleur mois, le plus **récent** l'emporte (la forme du moment bat le souvenir) ;
-  une année sans mois clos affiche un total à **zéro**, assumé (janvier). La carte est aussi un aperçu
-  honnête : *c'est ce que tes amis voient de toi* — le **même composant** rend la mienne et celle d'une
-  fiche ami, la garantie est structurelle.
+  l'année du cumul est celle du dernier mois clos (#366) — en janvier, l'année écoulée ; un total à
+  **zéro** ne reste possible que pour un compte sans aucun mois clos dans cette année. La carte est aussi
+  un aperçu honnête de *ce que tes amis voient de toi* — le **même composant** rend la mienne et celle
+  d'une fiche ami, la garantie est structurelle — **à un mois près** : mon dernier mois clos y compte dès
+  sa clôture, chez mes amis seulement à son reveal (#243). La vue exacte, c'est le spectateur (#252).
 - **Le cercle** — demandes en attente en tête, liste d'amis, entrée vers les bilans comparés et les
   deux classements.
 - **Le moi privé, replié** — exports, installation PWA, session, zone dangereuse descendent en

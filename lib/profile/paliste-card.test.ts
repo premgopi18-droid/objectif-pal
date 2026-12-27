@@ -53,6 +53,14 @@ describe("derivePalisteCard", () => {
     expect(card.readingCount).toBe(4);
   });
 
+  it("janvier, décembre encore verrouillé au cercle : la carte vue par un ami compte onze mois (#366)", () => {
+    // Les lignes servies au cercle n'ont pas le mois non révélé (#243) : décembre est absent.
+    const served = [stored("2025-10", 6, 1), stored("2025-11", 7, 2)];
+    const card = derivePalisteCard(served, [], "2026-01");
+    expect(card.year).toBe("2025");
+    expect(card.yearTotal).toBe(13);
+  });
+
   it("février : janvier est clos, la carte bascule sur l'année nouvelle (#366)", () => {
     const card = derivePalisteCard([stored("2025-12", 4, 1), stored("2026-01", 3, 1)], [], "2026-02");
     expect(card.year).toBe("2026");

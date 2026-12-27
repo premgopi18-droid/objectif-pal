@@ -68,9 +68,16 @@ describe("yearTotal", () => {
     expect(yearTotal(months, "2025")).toBe(10);
   });
 
-  it("aucun mois clos dans l'année → null (hors rang) — le cas janvier", () => {
+  it("aucun mois clos dans l'année → null (hors rang)", () => {
     expect(yearTotal([{ month: "2025-12", total: 10 }], "2026")).toBeNull();
     expect(yearTotal([], "2026")).toBeNull();
+  });
+
+  it("janvier, cumul de l'année écoulée (#366) : un décembre verrouillé (absent des lignes) sort du cumul", () => {
+    // Ami qui a joué octobre et novembre, décembre 🔒 : classé sur ses mois visibles.
+    expect(yearTotal([{ month: "2025-10", total: 4 }, { month: "2025-11", total: 6 }], "2025")).toBe(10);
+    // Ami dont le SEUL mois de l'année est le décembre verrouillé : hors rang, pas zéro.
+    expect(yearTotal([], "2025")).toBeNull();
   });
 });
 

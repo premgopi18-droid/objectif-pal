@@ -10,7 +10,8 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 /**
  * Le Profil — l'ESPACE PERSONNEL (§4.14, lot C) : le moi public (photo,
- * pseudo, carte de paliste — exactement ce que le cercle voit), le cercle,
+ * pseudo, carte de paliste — ce que le cercle voit, à mon dernier mois clos
+ * près tant qu'il n'est pas révélé : la vue exacte est le spectateur #252), le cercle,
  * la personnalisation, et une entrée vers les réglages (`/profil/reglages` —
  * exports, application, session, zone dangereuse y sont descendus).
  *
@@ -61,7 +62,8 @@ export default async function ProfilPage() {
 
       {/* Le moi public : la photo (#224) si posée — sinon l'initiale sur
           dégradé, encre `--bg0` (audit #66, AA) — et la carte de paliste,
-          l'aperçu honnête : c'est EXACTEMENT ce que le cercle voit. */}
+          le même composant que chez le cercle — à un mois près : mon dernier
+          mois clos y compte dès sa clôture, chez eux à son reveal (#243, #366). */}
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-4">
           {avatarUrl !== null ? (
