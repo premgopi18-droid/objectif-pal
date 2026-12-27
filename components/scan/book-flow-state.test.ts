@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { catalogBookToResolvedBook } from "@/lib/catalog/choose";
 import type { CatalogBook } from "@/lib/catalog/types";
 import type { ResolvedBook } from "@/lib/resolution/types";
-import { manualValuesOf, stepAfterLookup, wishOriginOf } from "./book-flow-state";
+import { bookInputOf, defaultTitleOf, manualValuesOf, stepAfterLookup, stepAfterWishAttach, wishOriginOf } from "./book-flow-state";
 
 const resolved: ResolvedBook = {
   title: "Blacksad",
@@ -141,5 +141,73 @@ describe("wishOriginOf — d'où vient l'envie (#384)", () => {
   it("sinon la porte : la loupe note une recherche par titre, le Scanner un scan", () => {
     expect(wishOriginOf({ metadataSource: "bnf" }, "search")).toBe("title_search");
     expect(wishOriginOf({ metadataSource: "bnf" }, "scan")).toBe("scan");
+  });
+});
+
+describe("l'envie sans code rapprochée au scan (#393)", () => {
+  const wishMatch = { wishId: "wish-1", bookId: "book-wish", title: "Blacksad 1", seriesName: "Blacksad", issueNumber: "1" };
+
+  it("un résultat avec une envie candidate ouvre la feuille AVEC la proposition", () => {
+    const next = stepAfterLookup({ kind: "resolved", book: resolved, wishMatch }, "9782205050172");
+    expect(next.state).toMatchObject({ step: "sheet", wishMatch, scannedCode: "9782205050172" });
+  });
+
+  it("sans candidate, aucune proposition", () => {
+    const next = stepAfterLookup({ kind: "resolved", book: resolved }, "9782205050172");
+    expect(next.state).not.toHaveProperty("wishMatch");
+  });
+
+  it("« oui » confirmé : la feuille se rouvre sur le livre de l'envie, comme trouvé en bibliothèque", () => {
+    const wishBook: ResolvedBook = { ...resolved, title: "Blacksad 1", source: "manual" };
+    const previous = { step: "sheet" as const, book: resolved, scannedCode: "9782205050172", wishMatch: { ...wishMatch, attaching: true } };
+    const next = stepAfterWishAttach(previous, { book: wishBook, hasFinishedReading: false, isOwned: false, isWished: true }, "9782205050172");
+    expect(next).toEqual({
+      step: "sheet",
+      book: wishBook,
+      scannedCode: null,
+      isInLibrary: true,
+      wasFinished: false,
+      isOwned: false,
+      isWished: true,
+      coverPending: false,
+    });
+  });
+
+  it("l'image encore en route reste attendue si le livre de l'envie n'en a pas", () => {
+    const previous = { step: "sheet" as const, book: resolved, scannedCode: "9782205050172", coverPending: true, wishMatch };
+    const match = { book: { ...resolved, coverUrl: null }, hasFinishedReading: false, isOwned: false, isWished: true };
+    expect(stepAfterWishAttach(previous, match, "9782205050172").coverPending).toBe(true);
+    const withCover = { ...match, book: { ...resolved, coverUrl: "https://example.test/photo.webp" } };
+    expect(stepAfterWishAttach(previous, withCover, "9782205050172").coverPending).toBe(false);
+  });
+
+  it("sans image à lui, le livre de l'envie prend celle du scan, arrivée pendant l'attache (review #396, N3)", () => {
+    const scanCover = "https://example.test/scan.webp";
+    const previous = { step: "sheet" as const, book: { ...resolved, coverUrl: scanCover }, scannedCode: "9782205050172", wishMatch };
+    const match = { book: { ...resolved, coverUrl: null }, hasFinishedReading: false, isOwned: false, isWished: true };
+    const next = stepAfterWishAttach(previous, match, "9782205050172");
+    expect(next.book.coverUrl).toBe(scanCover);
+    expect(next.coverPending).toBe(false);
+    // Une image à lui (choisie, photographiée) n'est jamais remplacée.
+    const own = { ...match, book: { ...resolved, coverUrl: "https://example.test/own.webp" } };
+    expect(stepAfterWishAttach(previous, own, "9782205050172").book.coverUrl).toBe("https://example.test/own.webp");
+  });
+});
+
+describe("le livre de la feuille en saisie", () => {
+  it("le titre proposé : celui du livre, sinon la série et son numéro, jamais « #[nn] »", () => {
+    expect(defaultTitleOf(resolved)).toBe("Blacksad");
+    expect(defaultTitleOf({ ...resolved, title: null, issueNumber: "3" })).toBe("Blacksad #3");
+    expect(defaultTitleOf({ ...resolved, title: null, issueNumber: "[nn]" })).toBe("Blacksad");
+    expect(defaultTitleOf({ ...resolved, title: null, seriesName: null })).toBe("");
+  });
+
+  it("le code scanné passe avant le code connu du livre", () => {
+    expect(bookInputOf(resolved, "978220505017251299", { title: "T", category: "bd" }).barcodeRaw).toBe("978220505017251299");
+    expect(bookInputOf(resolved, null, { title: "T", category: "manga" })).toMatchObject({
+      barcodeRaw: "9782205050172",
+      title: "T",
+      category: "manga",
+    });
   });
 });

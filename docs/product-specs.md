@@ -1666,7 +1666,8 @@ arbitrages d'origine sont au §12.
   - si celui-ci est possédé (une possession ouverte, ou un achat sans cession), son envie se clôt `owned`.
 
   Le SQL ne reprend pas le filet #117 du rachat après cession : c'est un cas rare, sans perte, et l'envie se
-  retire d'un tap. C'est ce qui permettra au rapprochement S1 (#393) de fermer l'envie en fusionnant.
+  retire d'un tap. Le rapprochement au scan (#393, plus bas) n'en a finalement pas besoin : il donne le code à la
+  fiche de l'envie AVANT le geste, il n'y a jamais deux fiches à fusionner.
 - **Retirer une fiche** de la Biblio (`softDeleteBook`) retire aussi ses envies.
 
 **Les gestes** (PR A) :
@@ -1723,7 +1724,7 @@ arbitrages d'origine sont au §12.
     repliées du segment (`isWishOnly`, tranché par Prem le 27/12/2026) ;
   - le décompte de la carte dit « N en envie », à part des « pas possédés ». La grille a une légende « ♡ en
     envie », et chaque case annonce son numéro, son état et sa fiche aux lecteurs d'écran ;
-  - deux fiches au même numéro (une envie sans code, puis le livre scanné, avant #393) : la grille montre la plus
+  - deux fiches au même numéro (une envie sans code, puis le livre scanné quand on a répondu « non » à #393) : la grille montre la plus
     avancée, dans l'ordre lu > pile > envie > rien (`volumeByNumberOf`) ;
   - la catégorie et l'éditeur de la série suivent les tomes lus ou dans la pile, jamais une envie à la catégorie
     devinée (repli sur tous les tomes s'il n'y en a pas) ;
@@ -1762,14 +1763,57 @@ arbitrages d'origine sont au §12.
 - **Pas dans l'agrégat du cercle en v1** (§4.14, tranché par Prem le 27/12/2026) : ni trigger de
   `fact_version`, ni rematérialisation. La carte de partage en image (§4.15) ne la porte pas non plus.
 
+**Le rapprochement au scan** (lot 3 bis, #393, review #376 S1). Une envie notée **sans code** (saisie à la main,
+résultat du catalogue sans ISBN) n'est pas retrouvée par la bibliothèque au scan, qui cherche par `barcode_raw` ou
+`isbn`. Sans rapprochement, l'achat en librairie créait une seconde fiche, l'envie restait ouverte à côté, et le
+livre comptait comme « résisté » le mois de son achat (review #395, N5).
+- **Qui est candidate** : une envie ouverte dont le livre, vivant, n'a **ni** `barcode_raw` **ni** `isbn`
+  (`loadCodelessWishes`, paginé, de la plus ancienne à la plus récente). Une envie qui a un code, le scan la
+  trouve déjà.
+- **Quand** : sur un scan **résolu** de la feuille unitaire seulement (pas un livre déjà à soi, ni un introuvable,
+  ni la rafale). La requête part avec la cascade dans `/api/lookup/[code]` et ne coûte aucune attente de plus. La
+  réponse porte `wishMatch`. Le choix « quel numéro ? » (`/api/lookup/gcd/[id]`) propose aussi, quand le numéro
+  a un code-barres à donner (review #396, N2).
+- **La décision est pure** (`lib/wishlist/match-wish.ts`, testée).
+  - **D'abord un veto** (review #396, I1) : deux tomes lisibles qui diffèrent, ou deux séries connues qui diffèrent,
+    ne sont jamais le même livre, quelle que soit la clé. La BnF donne souvent un titre égal au nom de la série
+    (« Fables », tome 7) : sans veto, l'envie du tome 3 serait proposée au scan du tome 7.
+  - **Puis deux clés.** Chacune exige ses deux moitiés **des deux côtés** : un champ absent ne matche jamais.
+    - **la série et le tome** : même nom normalisé (`normalizeSeriesName`) et même tome canonique
+      (`parseVolumeNumber` : « T07 » = « Tome 7 » = « 7 ») ;
+    - **le titre et les auteurs** : les mots du titre, ponctuation et apostrophes ignorées, en entier ou avant le
+      sous-titre (« Joyland : roman » = « Joyland »). Et les auteurs de l'envie doivent tous figurer parmi ceux du
+      scan (« Camus, Albert » = « Albert Camus » ; un coauteur de plus ne gêne pas).
+  - Plusieurs candidates : la plus ancienne.
+- **La feuille propose, jamais en silence** : « ♡ C'est l'envie que tu avais notée ? « titre » », avec la série et
+  le tome de l'envie dessous, puis « Oui, c'est elle » et « Non ».
+  - **« Oui »** (`attachScanToWish`) : la fiche de l'envie **reçoit le code** par la règle de `merge_books`. Elle
+    garde son titre et sa catégorie, le scan ne fait que combler ses trous, et une couverture choisie n'est jamais
+    remplacée. L'écriture est gardée « sans code » à la lecture et dans son filtre.
+    - Un code porté par une fiche **vivante** est refusé (une course : le scan l'aurait trouvée).
+    - Un code porté par une fiche **supprimée** est cédé, comme le livre fusionné dans `merge_books` (review #396,
+      M3). Sinon le geste suivant ressusciterait cette fiche, et l'envie resterait ouverte à côté.
+    - Le lien au référentiel de séries (partagé) ne s'écrit qu'après ces gardes.
+
+    La feuille se rouvre ensuite sur **ce** livre, relu par son id, comme trouvé en bibliothèque. La date de
+    parution de l'envie n'est plus affinée par la seconde phase du scan, et son image propre n'est jamais
+    remplacée. Sans image à elle, elle prend celle du scan. Le geste choisi le retrouve alors par son code et clôt l'envie (`purchased` ou `owned`), comme
+    pour toute envie. Pendant l'écriture, la feuille attend : un geste lancé avant créerait la seconde fiche.
+  - **« Non »**, ou un geste choisi sans répondre : le livre scanné devient sa propre fiche, comme avant, et l'envie
+    reste ouverte.
+  - **Un refus du serveur** (envie close entre-temps, code pris) fait tomber la proposition. Le message dit que le
+    livre sera noté à part.
+- **La rafale** ignore la proposition : elle ne pose aucune question (§4.13).
+
 **Différé** :
-- **S1 → lot 3 bis (#393)** : le scan d'un livre noté en envie sans code crée une seconde fiche. Le
-  rapprochement proposera la fusion, jamais en silence. D'ici là, la résistance est aussi gonflée : l'envie est
-  sur la fiche A, l'achat sur la fiche B, et le livre compte comme « résisté » le même mois (review #395, N5).
-- **Point ouvert : une envie datée dans un mois clos** (review #395, N4). « Repéré le » accepte toute date passée :
-  une envie notée aujourd'hui avec une date d'octobre ajoute une résistance au bilan d'octobre, déjà clos. Le §12
-  l'interdit pour l'import. À trancher pour la saisie : borner la date au mois courant, ou l'accepter comme on
-  accepte une lecture rétroactive.
+- **Une envie ne se date pas dans un mois clos** (review #395 N4, tranché par Prem le 27/12/2026). « Repéré le »
+  est borné au **mois courant** : du 1ᵉʳ à aujourd'hui.
+  - La feuille borne la sélection (`dateFromCurrentMonth`, `dateFloorOf`) et bloque le CTA d'une date tapée à la
+    main, en disant pourquoi.
+  - `recordWish` refuse côté serveur ce qui précède le **plus ancien mois courant sur Terre** (UTC−12,
+    `earliestCurrentMonth`). Le serveur ne connaît pas le fuseau de l'appareil : borner au mois de Paris
+    refuserait, le 31 au soir, l'envie d'un utilisateur au Québec ou en Martinique (review #396, M1).
+  - « J'ai résisté » ne réécrit donc jamais un mois clos, comme l'import (§12).
 - « Je le veux » sur une sortie (`origin = release`, S2 encore ouvert) attend le calendrier.
 - L'import Goodreads attend son lot.
 
@@ -2688,7 +2732,8 @@ sans réécrire l'app**. Le lock-in ne vient jamais de l'outil, il vient de ses 
     regarde `barcode_raw` ou `isbn`. Une envie **avec** ISBN (recherche par titre, sortie annoncée avec ISBN) est
     donc retrouvée au scan ; une envie **sans** code (saisie, sortie sans ISBN) ne l'est pas, et le scan crée une
     seconde fiche. À prévoir : un rapprochement série + numéro (ou titre + auteur) au scan, qui **propose** la
-    fusion par `merge_books` (§4.12), jamais en silence. **Découpé en lot 3 bis le 27/12/2026 (#393)**, voir §4.22.
+    fusion par `merge_books` (§4.12), jamais en silence. **Découpé en lot 3 bis le 27/12/2026 (#393), livré** :
+    voir §4.22, « Le rapprochement au scan ».
   - **Point ouvert — le mois de rattachement d'une envie de sortie** dans le compteur « J'ai résisté » (review
     #376, S2) : le compteur ne la compte qu'à partir de sa date de sortie, mais dans quel mois exactement (celui de
     la sortie, ou chaque mois où elle reste non achetée) — à préciser.

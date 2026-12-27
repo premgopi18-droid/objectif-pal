@@ -1,7 +1,11 @@
 import type { ManualEntryInitialValues } from "@/components/scan/manual-entry-form";
 import type { BookInput } from "@/lib/books/actions";
+import { displayableIssueNumber } from "@/lib/books/format";
+import type { LibraryMatch } from "@/lib/books/library-lookup";
 import type { IssueCandidate, ResolvedBook, ScanLookupResult, SeriesCandidate } from "@/lib/resolution/types";
+import type { BookCategory } from "@/lib/scoring/types";
 import type { SheetWishOrigin } from "@/lib/wishlist/copy";
+import type { WishMatch } from "@/lib/wishlist/match-wish";
 
 /**
  * Les étapes du parcours d'un livre (`useBookFlow`) et la décision qui suit
@@ -35,6 +39,12 @@ export type SheetStep = {
   // coverPending (#332 item 3) : l'identité est là, l'image arrive — la feuille
   // s'affiche avec le placeholder, la vignette se pose quand la seconde phase répond.
   coverPending?: boolean;
+  /**
+   * Une envie SANS code qui ressemble au livre (#393) : la feuille demande
+   * « c'est elle ? ». `attaching` : la réponse « oui » est en vol — les gestes
+   * attendent, sinon ils créeraient la seconde fiche qu'on évite.
+   */
+  wishMatch?: WishMatch & { attaching?: boolean };
 };
 
 export type BookFlowState =
@@ -79,7 +89,13 @@ export function stepAfterLookup(
   switch (result.kind) {
     case "resolved":
       return {
-        state: { step: "sheet", book: result.book, scannedCode: code, coverPending: result.coverPending === true },
+        state: {
+          step: "sheet",
+          book: result.book,
+          scannedCode: code,
+          coverPending: result.coverPending === true,
+          ...(result.wishMatch ? { wishMatch: result.wishMatch } : {}),
+        },
         awaitsCover: result.coverPending === true,
       };
     case "in-library":
@@ -129,6 +145,60 @@ export function stepAfterLookup(
     }
   }
 }
+
+/**
+ * « Oui, c'est elle » confirmé par le serveur (#393) : la feuille se rouvre sur
+ * le livre de l'envie, exactement comme si le scan l'avait trouvé dans la
+ * bibliothèque — ses faits, son titre, son code. Sans image à lui, il prend
+ * celle du scan, arrivée entre-temps ou pas (review #396, N3) : le geste la
+ * lui posera (le serveur ne comble qu'un trou) ; encore en route, elle reste
+ * attendue.
+ */
+export function stepAfterWishAttach(previous: SheetStep, match: LibraryMatch, code: string): SheetStep {
+  const { state } = stepAfterLookup({ kind: "in-library", ...match }, code);
+  if (state.step !== "sheet") return previous; // in-library rend toujours une feuille
+  const coverUrl = match.book.coverUrl ?? previous.book.coverUrl;
+  return { ...state, book: { ...state.book, coverUrl }, coverPending: previous.coverPending === true && coverUrl === null };
+}
+
+/**
+ * Le titre proposé par la feuille : celui du livre, sinon la série et son
+ * numéro. Sans numéro affichable (dont le « [nn] » GCD, issue #58) : la série
+ * seule — jamais de « #[nn] » ni de « #? » qui partirait en base dans le titre.
+ */
+export function defaultTitleOf(book: ResolvedBook): string {
+  if (book.title) return book.title;
+  if (!book.seriesName) return "";
+  const issueNumber = displayableIssueNumber(book.issueNumber);
+  return issueNumber ? `${book.seriesName} #${issueNumber}` : book.seriesName;
+}
+
+/**
+ * Le livre de la feuille en `BookInput`, avec le titre et la catégorie que
+ * l'utilisateur a pu corriger. `scannedCode` d'abord : le code-barres connu
+ * du livre n'est que le repli (cf. `stepAfterLookup`, in-library).
+ */
+export const bookInputOf = (
+  book: ResolvedBook,
+  scannedCode: string | null,
+  { title, category }: { title: string; category: BookCategory },
+): BookInput => ({
+  title,
+  seriesName: book.seriesName,
+  issueNumber: book.issueNumber,
+  authors: book.authors,
+  publisher: book.publisher,
+  pageCount: book.pageCount,
+  publishedDate: book.publishedDate,
+  coverUrl: book.coverUrl,
+  category,
+  barcodeRaw: scannedCode ?? book.barcode,
+  barcodeType: book.barcodeType,
+  isbn: book.isbn,
+  metadataSource: book.source,
+  metadataSourceId: book.sourceId,
+  seriesRef: book.seriesRef,
+});
 
 /** La porte d'où le parcours est parti : le viseur, ou la recherche (#383). */
 export type BookFlowDoor = "scan" | "search";

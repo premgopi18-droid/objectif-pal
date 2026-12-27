@@ -143,7 +143,10 @@ Solo au lancement, modèle de données multi-utilisateur dès le départ.
 > dans la feuille, le segment « Envies » de la Biblio. Acheter ou posséder clôt l'envie, et défaire l'acquisition la
 > rend. Dans les séries et la loupe, l'envie s'affiche sans compter ni manquer (une série d'envies seules est
 > invisible). « J'ai résisté » au Bilan est hors barème : repéré dans le mois et pas acheté ce mois-là.
-> Reste #393 (rapprocher au scan une envie sans code).
+> **Le lot 3 bis (#393) rapproche au scan une envie SANS code** : sur un scan résolu, une décision pure
+> (série + tome, ou titre + auteurs) propose « ♡ C'est l'envie que tu avais notée ? » — « oui » donne le code à la
+> fiche de l'envie (règle de `merge_books`), le geste la retrouve et clôt l'envie ; jamais de fusion silencieuse.
+> Et « Repéré le » est borné au mois courant.
 > **Et la règle de l'étagère (#378, specs §4.13)** : un livre déclaré « je possède » sans date puis lu STRICTEMENT
 > après sa déclaration (`ownerships.declared_at`) est une sortie de pile datée — entrée au stock, jamais un flux ;
 > appartenance du jour inchangée (matrice de 192 cas), barème intact, `shelfRead` retiré de la rétrospective.

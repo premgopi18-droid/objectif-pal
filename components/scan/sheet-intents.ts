@@ -34,6 +34,11 @@ export type SheetIntentConfig = {
   dateLabel: string;
   /** Vrai pour l'étagère d'avant l'app (§4.13) : on n'invente pas une date inconnue. */
   dateOptional: boolean;
+  /**
+   * Vrai pour l'envie (#384, tranché par Prem le 27/12/2026) : sa date ne remonte
+   * pas avant le 1ᵉʳ du mois courant — « J'ai résisté » ne réécrit pas un mois clos.
+   */
+  dateFromCurrentMonth: boolean;
   /** Le libellé du bouton de validation — il répète l'intention, toujours. */
   cta: string;
 };
@@ -57,6 +62,7 @@ export const SHEET_INTENTS: Record<SheetIntent, SheetIntentConfig> = {
     note: "Ne fait que ça : créer la lecture. Déjà dans ta PAL ou ta Biblio ? Rien d'autre ne bouge.",
     dateLabel: "Commencé le",
     dateOptional: false,
+    dateFromCurrentMonth: false,
     cta: "Commencer la lecture",
   },
   purchase: {
@@ -65,6 +71,7 @@ export const SHEET_INTENTS: Record<SheetIntent, SheetIntentConfig> = {
     note: `−${PENALTY_POINTS} point immédiat, effacé si tu le termines dans le mois.`,
     dateLabel: "Acheté le",
     dateOptional: false,
+    dateFromCurrentMonth: false,
     cta: `Enregistrer l'achat · −${PENALTY_POINTS} pt`,
   },
   own: {
@@ -73,6 +80,7 @@ export const SHEET_INTENTS: Record<SheetIntent, SheetIntentConfig> = {
     note: "Aucun effet sur le score — avec une date, l'entrée alimente la courbe de PAL.",
     dateLabel: "À moi depuis",
     dateOptional: true,
+    dateFromCurrentMonth: false,
     cta: "Ajouter à ma bibliothèque",
   },
   own_read: {
@@ -81,6 +89,7 @@ export const SHEET_INTENTS: Record<SheetIntent, SheetIntentConfig> = {
     note: "Date connue : les points tombent dans le bilan de ce mois-là. Sans date : aucun point.",
     dateLabel: "Terminé le",
     dateOptional: true,
+    dateFromCurrentMonth: false,
     cta: "Marquer comme lu",
   },
   read: {
@@ -89,6 +98,7 @@ export const SHEET_INTENTS: Record<SheetIntent, SheetIntentConfig> = {
     note: "Aucune possession — le livre n'entre jamais dans la pile.",
     dateLabel: "Terminé le",
     dateOptional: true,
+    dateFromCurrentMonth: false,
     cta: "Enregistrer la lecture (emprunt)",
   },
   wish: {
@@ -97,6 +107,7 @@ export const SHEET_INTENTS: Record<SheetIntent, SheetIntentConfig> = {
     note: "0 point : ni pile, ni barème. Elle t'attend dans la Biblio, segment « Envies ».",
     dateLabel: "Repéré le",
     dateOptional: false,
+    dateFromCurrentMonth: true,
     cta: "Noter sur ma liste ♡",
   },
 };
@@ -113,6 +124,10 @@ export const SHEET_INTENTS: Record<SheetIntent, SheetIntentConfig> = {
  * un tap : décocher la case rend le champ date.
  */
 export const defaultDateUnknown = (intent: SheetIntent): boolean => SHEET_INTENTS[intent].dateOptional;
+
+/** La date la plus ancienne qu'accepte l'intention, ou `null` sans plancher — `today` au format ISO. */
+export const dateFloorOf = (intent: SheetIntent, today: string): string | null =>
+  SHEET_INTENTS[intent].dateFromCurrentMonth ? `${today.slice(0, 7)}-01` : null;
 
 /**
  * La date réellement soumise : nulle SEULEMENT quand le geste autorise le

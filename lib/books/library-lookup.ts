@@ -1,6 +1,7 @@
 import { classifyScannedCode } from "@/lib/resolution/barcode-router";
-import { isWishOpen } from "@/lib/wishlist/open-wish";
-import { isInInventory } from "@/lib/library/derive-library";
+import { isWishOpen, type WishEmbedRow } from "@/lib/wishlist/open-wish";
+import { isInInventory, type InventoryFacts } from "@/lib/library/derive-library";
+import type { Database } from "@/lib/supabase/database.types";
 import type { ResolvedBook } from "@/lib/resolution/types";
 import type { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -82,7 +83,59 @@ export async function findBookInLibrary(
   // Deux exemplaires possibles (raw + isbn) : le match exact sur le code brut
   // l'emporte — c'est LE livre scanné, pas son jumeau sans supplément.
   const row = data.find((candidate) => candidate.barcode_raw === digits) ?? data[0];
+  return toLibraryMatch(row, code.type === "upc" ? "upc" : "isbn");
+}
 
+/**
+ * Le même livre, relu par son ID (#393) : après « oui, c'est elle », la fiche
+ * de l'envie vient de recevoir le code TEL QUE SCANNÉ — relire par le code
+ * passerait par la normalisation du scan (le zéro de tête d'un UPC-A retiré)
+ * et pourrait la manquer (review #396, M2).
+ */
+export async function findLibraryBookById(
+  supabase: SessionSupabaseClient,
+  userId: string,
+  bookId: string,
+): Promise<LibraryMatch | null> {
+  const { data: row, error } = await supabase
+    .from("books")
+    .select(LIBRARY_BOOK_COLUMNS)
+    .eq("id", bookId)
+    .eq("user_id", userId)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (error) {
+    console.error("[library-lookup] findLibraryBookById:", error.message);
+    return null;
+  }
+  return row ? toLibraryMatch(row, "isbn") : null;
+}
+
+/** Une ligne de `LIBRARY_BOOK_COLUMNS` — ses colonnes et ses embeds (les faits d'inventaire, les envies). */
+type LibraryBookRow = Pick<
+  Database["public"]["Tables"]["books"]["Row"],
+  | "title"
+  | "series_name"
+  | "issue_number"
+  | "authors"
+  | "publisher"
+  | "page_count"
+  | "published_date"
+  | "category"
+  | "cover_url"
+  | "barcode_raw"
+  | "barcode_type"
+  | "isbn"
+  | "metadata_source"
+  | "metadata_source_id"
+> &
+  InventoryFacts & {
+    readings: Pick<Database["public"]["Tables"]["readings"]["Row"], "status" | "deleted_at">[] | null;
+    wishlist_items: WishEmbedRow[] | null;
+  };
+
+/** `fallbackBarcodeType` : le type à supposer quand la fiche ne le dit pas (saisie ancienne). */
+function toLibraryMatch(row: LibraryBookRow, fallbackBarcodeType: "isbn" | "upc"): LibraryMatch {
   return {
     book: {
       title: row.title,
@@ -100,7 +153,7 @@ export async function findBookInLibrary(
       suggestedCategory: row.category,
       source: row.metadata_source,
       sourceId: row.metadata_source_id,
-      barcodeType: row.barcode_type ?? (code.type === "upc" ? "upc" : "isbn"),
+      barcodeType: row.barcode_type ?? fallbackBarcodeType,
       barcode: row.barcode_raw,
       isbn: row.isbn,
     },

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { INTENT_LABELS } from "@/lib/books/scan-inbox";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
-import { ctaLabel, defaultDateUnknown, submittedDate, SHEET_INTENT_ORDER, SHEET_INTENTS } from "./sheet-intents";
+import { ctaLabel, dateFloorOf, defaultDateUnknown, submittedDate, SHEET_INTENT_ORDER, SHEET_INTENTS } from "./sheet-intents";
 
 /**
  * La feuille d'actions du scan simple (#165) : cinq intentions égales, un
@@ -38,6 +38,13 @@ describe("SHEET_INTENTS — la cohérence avec la rafale", () => {
     expect(SHEET_INTENTS.own_read.dateOptional).toBe(true);
     expect(SHEET_INTENTS.read.dateOptional).toBe(true);
     expect(SHEET_INTENTS.wish.dateOptional).toBe(false); // le jour du repérage date « J'ai résisté » (#384)
+  });
+
+  it("seule l'envie a un plancher : le 1ᵉʳ du mois courant (#384 — pas de résistance dans un mois clos)", () => {
+    expect(dateFloorOf("wish", "2026-12-27")).toBe("2026-12-01");
+    for (const intent of SHEET_INTENT_ORDER.filter((candidate) => candidate !== "wish")) {
+      expect(dateFloorOf(intent, "2026-12-27")).toBeNull();
+    }
   });
 
   it("le malus affiché vient du barème, jamais recopié en dur", () => {

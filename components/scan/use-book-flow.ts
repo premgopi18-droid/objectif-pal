@@ -6,12 +6,23 @@ import type { ManualEntryInitialValues } from "@/components/scan/manual-entry-fo
 import type { BookInput, ScanActionResult } from "@/lib/books/actions";
 import { adoptResolvedCover, adoptResolvedPublishedDate } from "@/lib/books/cover-adopt-actions";
 import { FUTURE_DATE_MESSAGE, NETWORK_ERROR_MESSAGE } from "@/lib/books/errors";
+import { attachScanToWish } from "@/lib/books/wishlist-actions";
 import { CATALOG_COPY } from "@/lib/catalog/copy";
 import type { CatalogSeries } from "@/lib/catalog/types";
 import { localToday } from "@/lib/dates";
 import { LOOKUP_RATE_LIMIT_MESSAGE } from "@/lib/resolution/lookup-rate-limit";
 import type { ResolvedBook, ScanLookupResult } from "@/lib/resolution/types";
-import { manualValuesOf, stepAfterLookup, type BookFlowDoor, type BookFlowState, type ManualStep } from "./book-flow-state";
+import {
+  bookInputOf,
+  defaultTitleOf,
+  manualValuesOf,
+  stepAfterLookup,
+  stepAfterWishAttach,
+  type BookFlowDoor,
+  type BookFlowState,
+  type ManualStep,
+  type SheetStep,
+} from "./book-flow-state";
 
 export type { BookFlowState, ManualStep, SheetStep } from "./book-flow-state";
 
@@ -74,6 +85,12 @@ export function useBookFlow({ onSaved, door = "scan" }: { onSaved?: () => void; 
   const deferredCoverRef = useRef<{ code: string; coverUrl: string } | null>(null);
   /** La date affinée par la seconde phase (#357) — même rôle que `deferredCoverRef`, pour un enregistrement en vol. */
   const deferredDateRef = useRef<{ code: string; publishedDate: string } | null>(null);
+  /**
+   * Le code dont la date de parution ne s'affine plus (review #396, N4) : la
+   * fiche d'une envie rapprochée (#393) a SA date, et le scan ne fait que
+   * combler — la seconde phase ne doit pas l'écraser, même en compare-and-swap.
+   */
+  const dateLockedCodeRef = useRef<string | null>(null);
 
   /**
    * Retour à la porte. La requête courante n'est PAS périmée (review #392,
@@ -109,7 +126,7 @@ export function useBookFlow({ onSaved, door = "scan" }: { onSaved?: () => void; 
     // sur CE code, et ADOPTÉE par le livre déjà enregistré depuis ce code
     // (review #358 — comme la couverture), en compare-and-swap sur la date
     // qu'il a reçue à l'enregistrement.
-    if (publishedDate !== null) {
+    if (publishedDate !== null && dateLockedCodeRef.current !== code) {
       const refinedDate = publishedDate;
       deferredDateRef.current = { code, publishedDate: refinedDate };
       const savedBook = savedBooksRef.current.get(code);
@@ -153,6 +170,7 @@ export function useBookFlow({ onSaved, door = "scan" }: { onSaved?: () => void; 
       const requestId = ++lookupIdRef.current;
       deferredCoverRef.current = null;
       deferredDateRef.current = null;
+      dateLockedCodeRef.current = null;
       setState({
         step: "loading",
         code,
@@ -256,7 +274,8 @@ export function useBookFlow({ onSaved, door = "scan" }: { onSaved?: () => void; 
         }
         // Le code scanné était un préfixe (la série entière) : ce n'est PAS le
         // code-barres de CE livre — on garde celui que GCD connaît pour l'issue.
-        setState({ step: "sheet", book: result.book, scannedCode: null });
+        // L'envie sans code qui lui ressemble est proposée comme au scan (#393).
+        setState({ step: "sheet", book: result.book, scannedCode: null, ...(result.wishMatch ? { wishMatch: result.wishMatch } : {}) });
         return;
       }
       setState(manualFallback);
@@ -283,6 +302,52 @@ export function useBookFlow({ onSaved, door = "scan" }: { onSaved?: () => void; 
   const submitManual = useCallback((input: BookInput) => {
     setState({ step: "sheet", book: manualInputToBook(input), scannedCode: input.barcodeRaw });
   }, []);
+
+  /** « Non » (#393) : la proposition s'efface, le livre scanné sera une fiche à part — comme avant. */
+  const dismissWishMatch = useCallback(() => {
+    setState((previous) => (previous.step === "sheet" && previous.wishMatch ? { ...previous, wishMatch: undefined } : previous));
+  }, []);
+
+  /**
+   * « Oui, c'est elle » (#393) : le livre de l'envie reçoit le code, PUIS la
+   * feuille se rouvre sur lui — le geste choisi ensuite le trouve par ce code
+   * et clôt l'envie. Pas d'optimisme ici : un geste lancé avant la réponse
+   * créerait la seconde fiche qu'on évite, la feuille attend donc (`attaching`).
+   * Refus du serveur : la proposition tombe, l'erreur dit que le livre sera noté
+   * à part. Une réponse qui arrive sur une autre feuille est ignorée.
+   */
+  const acceptWishMatch = useCallback(async () => {
+    if (state.step !== "sheet" || !state.wishMatch || state.wishMatch.attaching) return;
+    const sheet = state;
+    const proposal = state.wishMatch;
+    const code = sheet.scannedCode ?? sheet.book.barcode;
+    if (code === null) return;
+    const isSameProposal = (previous: BookFlowState): previous is SheetStep =>
+      previous.step === "sheet" && previous.scannedCode === sheet.scannedCode && previous.wishMatch?.wishId === proposal.wishId;
+    setState((previous) =>
+      isSameProposal(previous) ? { ...previous, error: undefined, wishMatch: { ...proposal, attaching: true } } : previous,
+    );
+    // Le titre et la catégorie de l'envie font foi (la règle de merge_books) :
+    // ceux de l'input ne servent qu'à la validation.
+    const input = bookInputOf(sheet.book, sheet.scannedCode, {
+      title: defaultTitleOf(sheet.book) || proposal.title,
+      category: sheet.book.suggestedCategory,
+    });
+    let result: Awaited<ReturnType<typeof attachScanToWish>>;
+    try {
+      result = await attachScanToWish(proposal.wishId, input);
+    } catch {
+      result = { ok: false, error: NETWORK_ERROR_MESSAGE };
+    }
+    if (result.ok && result.match.book.publishedDate !== null) {
+      dateLockedCodeRef.current = code;
+      deferredDateRef.current = null;
+    }
+    setState((previous) => {
+      if (!isSameProposal(previous)) return previous;
+      return result.ok ? stepAfterWishAttach(previous, result.match, code) : { ...previous, wishMatch: undefined, error: result.error };
+    });
+  }, [state]);
 
   // `D` couvre les deux familles de gestes : ceux qui EXIGENT une date (lecture,
   // achat) et ceux de #101 où elle est facultative (« je possède », « déjà lu »
@@ -382,6 +447,8 @@ export function useBookFlow({ onSaved, door = "scan" }: { onSaved?: () => void; 
     openManual,
     submitManual,
     performAction,
+    acceptWishMatch,
+    dismissWishMatch,
   };
 }
 

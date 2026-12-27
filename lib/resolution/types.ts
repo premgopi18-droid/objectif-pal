@@ -1,4 +1,5 @@
 import type { BookCategory } from "@/lib/scoring/types";
+import type { WishMatch } from "@/lib/wishlist/match-wish";
 
 /**
  * Les formes que peut prendre la résolution d'un scan — specs §5.3 :
@@ -124,7 +125,16 @@ export type ScanLookupResult =
    * client affiche la feuille tout de suite et demande l'image ensuite
    * (`GET /api/lookup/[barcode]/cover`).
    */
-  | { kind: "resolved"; book: ResolvedBook; coverPending?: boolean }
+  | {
+      kind: "resolved";
+      book: ResolvedBook;
+      coverPending?: boolean;
+      /**
+       * Une envie SANS code qui ressemble au livre scanné (#393) : la feuille
+       * demande « c'est elle ? ». Une proposition, jamais une fusion.
+       */
+      wishMatch?: WishMatch;
+    }
   /**
    * Déjà dans la bibliothèque de l'utilisateur (issue #10) : zéro appel
    * externe. `hasFinishedReading` permet de poser « tu le relis ? » AVANT de

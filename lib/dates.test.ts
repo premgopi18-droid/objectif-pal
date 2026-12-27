@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addMonths,
+  earliestCurrentMonth,
   appDateOfTimestamp,
   daysBetween,
   formatDateFrench,
@@ -116,6 +117,16 @@ describe("localToday et localCurrentMonth — la date LOCALE de l'appareil", () 
     vi.setSystemTime(new Date(2026, 11, 31, 23, 0));
     expect(localToday()).toBe("2026-12-31");
     expect(localCurrentMonth()).toBe("2026-12");
+  });
+});
+
+describe("earliestCurrentMonth — le plancher serveur d'une date venue de l'appareil", () => {
+  it("tant qu'un fuseau habité est encore dans le mois d'avant, ce mois-là reste permis", () => {
+    // Le 1ᵉʳ janvier à 3 h à Paris : le Québec est encore le 31 décembre au soir.
+    expect(earliestCurrentMonth(new Date("2027-01-01T02:00:00Z"))).toBe("2026-12");
+    // Midi UTC : même UTC−12 est passé au 1ᵉʳ.
+    expect(earliestCurrentMonth(new Date("2027-01-01T12:00:00Z"))).toBe("2027-01");
+    expect(earliestCurrentMonth(new Date("2027-01-15T00:00:00Z"))).toBe("2027-01");
   });
 });
 

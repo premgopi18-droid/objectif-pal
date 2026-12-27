@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { BookInput, ScanActionResult } from "@/lib/books/actions";
 import {
+  adoptScannedCode,
   findOrCreateBook,
   loadPileFacts,
   purchaseBook,
@@ -13,7 +14,9 @@ import {
 } from "@/lib/books/book-writes";
 import { GENERIC_ERROR_MESSAGE } from "@/lib/books/errors";
 import type { JournalActionResult } from "@/lib/books/journal-actions";
+import { findLibraryBookById, type LibraryMatch } from "@/lib/books/library-lookup";
 import { isInInventory } from "@/lib/library/derive-library";
+import { earliestCurrentMonth } from "@/lib/dates";
 import { getSessionOrError } from "@/lib/supabase/server";
 import { SHEET_WISH_ORIGINS, WISHLIST_COPY, type SheetWishOrigin } from "@/lib/wishlist/copy";
 
@@ -34,6 +37,10 @@ export async function recordWish(input: BookInput, wishedAt: string, origin: She
   if (invalid) return { ok: false, error: invalid };
   const date = validateDate(wishedAt);
   if (!date) return { ok: false, error: "Date invalide." };
+  // Pas de repérage dans un mois clos (#384, tranché par Prem le 27/12/2026) : la
+  // feuille borne au 1ᵉʳ du mois LOCAL ; le serveur, qui ne connaît pas le fuseau de
+  // l'appareil, refuse ce qui précède le plus ancien mois courant sur Terre (review #396, M1).
+  if (date < `${earliestCurrentMonth()}-01`) return { ok: false, error: WISHLIST_COPY.wishedAtOutOfMonth };
   // L'origine vient du client : seules celles des portes livrées entrent ici. Limite
   // assumée (review #394, N2) : la RLS laisse un compte écrire ses propres envies par
   // PostgREST, `origin` compris — sans enjeu tant que « J'ai résisté » reste hors de
@@ -159,4 +166,53 @@ export async function purchaseWish(wishId: string, purchasedAt: string): Promise
   const purchase = await purchaseBook(supabase, user.id, wish.book_id, date);
   if ("error" in purchase) return { ok: false, error: purchase.error };
   return { ok: true, bookId: wish.book_id, bookAlreadyExisted: true, purchaseId: purchase.purchaseId };
+}
+
+/**
+ * « Oui, c'est elle » (#393) : le livre d'une envie SANS code reçoit le code
+ * scanné (`adoptScannedCode`, la règle de `merge_books`). L'envie reste
+ * OUVERTE — le geste choisi ensuite dans la feuille (acheter, posséder…)
+ * trouve désormais ce livre par son code et la clôt, comme pour toute envie.
+ *
+ * Rend le livre tel que le scan le retrouverait, relu par son ID (le code
+ * stocké est le code scanné, que la normalisation du scan ne retrouve pas
+ * toujours — review #396, M2) : la feuille se rouvre sur LUI, avec ses faits.
+ */
+export async function attachScanToWish(
+  wishId: string,
+  input: BookInput,
+): Promise<{ ok: true; match: LibraryMatch } | { ok: false; error: string }> {
+  const session = await getSessionOrError();
+  if (!session) return { ok: false, error: "Authentification requise." };
+  const { supabase, user } = session;
+
+  const validationError = validateBook(input);
+  if (validationError) return { ok: false, error: validationError };
+  const { barcodeRaw } = input;
+  if (barcodeRaw === null) return { ok: false, error: WISHLIST_COPY.matchUnavailable };
+
+  const { data: wish, error } = await supabase
+    .from("wishlist_items")
+    .select("book_id")
+    .eq("id", wishId)
+    .eq("user_id", user.id)
+    .is("closed_at", null)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (error) {
+    console.error("[wishlist] attachScanToWish:", error.message);
+    return { ok: false, error: GENERIC_ERROR_MESSAGE };
+  }
+  if (!wish) return { ok: false, error: WISHLIST_COPY.matchUnavailable };
+
+  const adopted = await adoptScannedCode(supabase, user.id, wish.book_id, { ...input, barcodeRaw });
+  if (!adopted.ok) {
+    if (adopted.reason === "code-taken") return { ok: false, error: WISHLIST_COPY.matchCodeTaken };
+    if (adopted.reason === "not-codeless") return { ok: false, error: WISHLIST_COPY.matchUnavailable };
+    return { ok: false, error: GENERIC_ERROR_MESSAGE };
+  }
+
+  revalidatePath("/bibliotheque");
+  const match = await findLibraryBookById(supabase, user.id, wish.book_id);
+  return match ? { ok: true, match } : { ok: false, error: GENERIC_ERROR_MESSAGE };
 }
