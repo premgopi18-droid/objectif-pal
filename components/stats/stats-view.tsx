@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { PalCurve } from "@/components/stats/pal-curve";
 import { Card } from "@/components/ui/card";
 import { StatTile } from "@/components/ui/stat-tile";
+import { YearReviewYears } from "@/components/year-review/year-review-entry";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { formatMonthFrench, localCurrentMonth, localToday } from "@/lib/dates";
 import type { BookCategory } from "@/lib/scoring/types";
@@ -18,6 +19,9 @@ import { fillMonthGaps } from "@/lib/stats/fill-month-gaps";
 import type { ReadingEventFact } from "@/lib/stats/reading-events";
 import { SeriesSummarySection } from "@/components/stats/series-summary";
 import type { SeriesSummary } from "@/lib/series/derive-series";
+import { finishedDatesOf } from "@/lib/pal/derive-pal";
+import { listReviewYears } from "@/lib/year-review/availability";
+import { YEAR_REVIEW_COPY } from "@/lib/year-review/copy";
 
 /**
  * La vue Stats — les quatre sections dans l'ordre de lecture antenne (specs
@@ -149,6 +153,15 @@ export function StatsView({ records, readingEvents, seriesSummary = null }: Stat
     [records, currentMonth, today, readingEvents],
   );
   const curvePoints = useMemo(() => fillMonthGaps(report.pal.cumulativeByMonth), [report]);
+  // « Mes années » (#370, §4.19) : une puce par année close avec des lectures datées.
+  const reviewYears = useMemo(
+    () =>
+      listReviewYears(
+        records.flatMap((record) => (record.deletedAt === null ? finishedDatesOf(record.readings) : [])),
+        currentMonth,
+      ),
+    [records, currentMonth],
+  );
 
   const { pal, volume, breakdown, ratings, rythme, series, tastes, monthly } = report;
 
@@ -190,6 +203,12 @@ export function StatsView({ records, readingEvents, seriesSummary = null }: Stat
 
   return (
     <div className="mt-3 flex flex-col gap-6">
+      {reviewYears.length > 0 && (
+        <section>
+          <SectionLabel>{YEAR_REVIEW_COPY.entry.yearsTitle}</SectionLabel>
+          <YearReviewYears years={reviewYears} />
+        </section>
+      )}
       <section>
         <SectionLabel>Santé de la PAL</SectionLabel>
         <div className="grid grid-cols-2 gap-3">

@@ -1318,7 +1318,9 @@ passe par `lib/locale.ts`. **Tant que le lot 0 #329 n'est pas livré** (c'est le
 pas de nouveau patron : on réutilise l'existant au même endroit, pour que le lot 0 n'ait qu'un site de plus à
 remplacer. Les points et la virgule passent par `formatPoints` / `formatPointsLabel`
 (`lib/scoring/report-text.ts`), le pluriel reste dans le fichier de copy du domaine, et un tri de noms fait
-comme le reste de l'app (`localeCompare(…, "fr")`). Les libellés d'un domaine vivent dans son fichier de copy
+comme le reste de l'app (`localeCompare(…, "fr")`). **`lib/locale.ts` existe depuis #370 (27/12/2026)** avec la collation (`compareText`, `compareNames`), les nombres
+(`formatNumber`) et le pluriel (`pluralize`, `pluralNoun`) : tout code NOUVEAU s'en sert ; le reste du lot 0 (casse,
+`lang`, dates par `Intl`, catalogue SQL, migration des appels existants) reste à faire. Les libellés d'un domaine vivent dans son fichier de copy
 (`lib/series/copy.ts`, `lib/books/categories.ts`, `lib/books/pick-kinds.ts`). Ce sont des modèles de
 *placement*, pas de pluriel : `lib/series/copy.ts` fait encore ses pluriels à la main, ce que le lot 0 corrigera.
 
@@ -1327,6 +1329,58 @@ chantier, et le sort des cartes : refaire les 11 fonds par langue, ou refondre l
 dessine les libellés. La seconde option est l'orientation du 17/09, mais elle contredit la règle en vigueur
 en §4.15 (« l'app ne dessine que les données… un thème de plus = une image de plus ») : d'ici une décision, un
 nouveau thème suit la §4.15.
+
+### 4.19 La rétrospective de l'année (epic #369, lot A #370, décisions du 27/12/2026)
+
+> Maquette : `docs/protos/proto-year-review.html`. Lots : **A #370** (moteur + story + entrées, livré),
+> B #371 (carte et texte d'antenne de l'année), C #372 (palmarès du cercle), D #373 (« œuvre de l'année »).
+
+**Ce que c'est.** Une story plein écran qui raconte une année **close** : volume, catégorie reine, mois record,
+voyage de la pile, score, mieux notés, distinctions, série, abandons, éditeur, récap. Rien n'est stocké :
+`deriveYearReview` (`lib/year-review/derive-year-review.ts`, pure, testée) recalcule à la volée depuis les faits,
+donc une édition rétroactive corrige la rétrospective toute seule. Elle ne réécrit aucune règle : la pile vient de
+`bookToMovement`, le score de `computeMonthlyReport` mois par mois, l'activité de `listClosedActivityMonths`,
+abandons et reprises de `summarizeReadingEvents` — le module ne fait que filtrer par année.
+
+**Décisions.**
+
+1. **Entrée.** Rien avant le 1ᵉʳ janvier : le score de l'année est une somme de mois clos. Du 15 au 31 décembre,
+   une ligne calme en tête du volet Bilan annonce la date ; tout janvier, une **bannière** ; dès le 1ᵉʳ janvier
+   et pour toujours, **« Mes années »** en tête du volet Stats (une puce par année close avec au moins une lecture
+   datée). Rien ne s'annonce pour une année sans lecture datée. Les règles vivent dans
+   `lib/year-review/availability.ts` (pur, la date du jour en argument — fuseau de l'appareil).
+2. **Route** `/bilan/annee/2026` (URL française gelée, §4.18). Un segment qui n'est pas une année → 404 ; une
+   année future ou sans lecture n'est **pas** une erreur : une carte calme donne rendez-vous. La story est un
+   **calque fixe** au-dessus de la barre d'onglets (pas de groupe de routes dédié).
+3. **Story au tap, jamais d'avance automatique** — le rythme appartient à l'antenne. Tiers gauche = retour, le
+   reste = suivant, flèches du clavier, Échap et ✕ ramènent au Bilan, boutons « Écran précédent / suivant »
+   visibles au focus pour le clavier et les lecteurs d'écran. Les animations (barres qui poussent, entrée des
+   écrans) sont coupées par le bloc `prefers-reduced-motion` global.
+4. **Seules les lectures datées ont une année** (§4.13). Les « déjà lu » sans date sont comptés à part et nommés
+   (« Hors de l'année »), jamais glissés dans un mois. Une relecture compte deux fois, comme les Stats.
+5. **Arrivée dans l'année** (`profiles.created_at`) : « depuis ton arrivée en juillet » ; les lectures rétrodatées
+   d'avant l'arrivée comptent (leurs points sont dans les bilans de ces mois) et sont **hachurées** sur le graphe.
+6. **Pas de « PAL au 1ᵉʳ janvier »** : l'app ne la connaît pas. Le voyage part d'un **« au départ »** = l'étagère
+   d'avant (sans date) + les mouvements datés d'avant l'année, et arrive à la taille fin décembre ; une entrée
+   datée après l'année est ignorée. Entrées, sorties lues et cessions sont séparées (#142), le solde qui fond est
+   vert. Les lectures d'emprunt sont rappelées : des points, jamais une sortie de pile (§4.5).
+7. **Score de l'année = la somme des douze bilans mensuels**, zéro règle nouvelle (test d'égalité). **Meilleur
+   mois** : en lectures, à égalité le plus ancien (règle des Stats) ; au score, parmi les mois d'activité, à
+   égalité le plus récent (règle de la carte de paliste).
+8. **Seuils** (`YEAR_REVIEW_THRESHOLDS`) : story complète si **≥ 3 mois** d'activité datée **et ≥ 10 lectures**
+   datées ; sinon, dès une lecture datée, **« Tes débuts »** en 5 écrans (couverture, volume, pile, score, récap) ;
+   à zéro, la carte « rendez-vous ». Par écran : série si une série gagne **≥ 2 tomes** (livres distincts, seuil
+   §4.17), éditeur si **≥ 3 lectures**, mieux notés dès une lecture notée, abandons dès un abandon. Un écran sans
+   données ne s'empile pas.
+9. **Les mieux notés** : toutes les lectures à la meilleure note, sans départage (3 couvertures puis « +N »). Les
+   notes n'apparaissent que dans **ma** story. **Distinctions** = le récapitulatif des choix mensuels (§4.4).
+10. **La série** se compte sur `series_name`, comme les Stats — pas sur `loadSeriesProgress` (§4.17) : la story
+    dit « +N tomes lus en 2026 · M en tout », sans total déclaré. À rebrancher sur le référentiel si on veut la
+    grille des tomes de la maquette.
+11. **Pas de notification push** pour annoncer la rétrospective : l'app n'a pas d'infrastructure push ; la
+    bannière de janvier suffit.
+
+**Dette connue.** Une reprise est datée à `now()` : saisie après coup, elle tombe dans le mois de saisie (§4.5).
 
 ## 5. Le scan — architecture
 

@@ -1,0 +1,49 @@
+/**
+ * LA source unique de tout ce qui dépend de la langue (specs §4.18, lot 0 de
+ * l'i18n #329) : collation, nombres, pluriel. Aucun autre module ne pose `"fr"`
+ * en dur ni n'accorde un pluriel à la main — il passe par ici. La locale de
+ * l'app reste `fr` : ce module garde la porte ouverte, il ne traduit rien.
+ *
+ * Créé par la rétrospective (#370), qui en avait besoin pour ses libellés ;
+ * la migration des appels existants reste le travail de #329.
+ *
+ * Module neutre : ni `server-only`, ni Supabase — il sert aussi les composants
+ * client. Les instances `Intl` sont créées UNE fois (un `Collator` par appel
+ * coûterait cher dans un `sort`).
+ */
+
+/** La locale de l'app, tag BCP 47. */
+export const APP_LOCALE = "fr";
+
+/** La langue déclarée au document (`<html lang>`, manifeste). */
+export const APP_LANG = "fr";
+
+const textCollator = new Intl.Collator(APP_LOCALE);
+const nameCollator = new Intl.Collator(APP_LOCALE, { sensitivity: "base" });
+const numberFormat = new Intl.NumberFormat(APP_LOCALE);
+const pluralRules = new Intl.PluralRules(APP_LOCALE);
+
+/** Compare deux textes (titres, séries, éditeurs) selon la collation de l'app. */
+export const compareText = (left: string, right: string): number => textCollator.compare(left, right);
+
+/** Compare deux noms en ignorant casse et accents (pseudos) — « élodie » = « Elodie ». */
+export const compareNames = (left: string, right: string): number => nameCollator.compare(left, right);
+
+/** `12345` → `12 345`, `7.5` → `7,5` — séparateurs de la locale. */
+export const formatNumber = (value: number): string => numberFormat.format(value);
+
+/**
+ * Le nom seul, accordé au nombre — quand le nombre s'affiche à part (un grand
+ * chiffre, puis « lectures » dessous). Même règle que `pluralize`.
+ */
+export const pluralNoun = (count: number, singular: string, plural = `${singular}s`): string =>
+  pluralRules.select(count) === "one" ? singular : plural;
+
+/**
+ * Le nombre et son nom accordé : « 1 lecture », « 3 lectures ». La règle vient
+ * de la locale (en `fr`, 0 et 1,5 sont au singulier). Le pluriel irrégulier se
+ * passe en troisième argument : `pluralize(2, "tome lu", "tomes lus")`.
+ */
+export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
+  return `${formatNumber(count)} ${pluralNoun(count, singular, plural)}`;
+}

@@ -4,6 +4,7 @@ import {
   daysBetween,
   formatDateFrench,
   formatMonthFrench,
+  formatMonthNameFrench,
   isValidIsoDate,
   localCurrentMonth,
   localToday,
@@ -167,5 +168,13 @@ describe("monthsBetween — les mois calendaires couverts, bornes comprises", ()
   it("un intervalle inversé rend un compte nul ou négatif", () => {
     expect(monthsBetween("2026-07", "2026-06")).toBe(0);
     expect(monthsBetween("2026-07", "2026-05")).toBe(-1);
+  });
+});
+
+describe("formatMonthNameFrench", () => {
+  it("le mois seul, sans l'année", () => {
+    expect(formatMonthNameFrench("2026-01")).toBe("janvier");
+    expect(formatMonthNameFrench("2026-08")).toBe("août");
+    expect(formatMonthNameFrench("2026-12")).toBe("décembre");
   });
 });

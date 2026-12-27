@@ -62,7 +62,13 @@ export type StoredMonthlyReport = {
  * un objectif : le moteur peut y produire autre chose que du vide.
  */
 export function listClosedActivityMonths(
-  facts: { readings: BilanReadingFact[]; purchases: PurchaseFact[]; objectivesByMonth: Record<string, MonthlyObjective> },
+  // Types au plus juste (#370) : seuls statut, fin et date d'achat comptent — la
+  // rétrospective de l'année réutilise la même règle d'activité sans la recopier.
+  facts: {
+    readings: Pick<ReadingFact, "status" | "finishedAt">[];
+    purchases: Pick<PurchaseFact, "purchasedAt">[];
+    objectivesByMonth: Record<string, MonthlyObjective>;
+  },
   currentMonth: Month,
 ): Month[] {
   const months = new Set<Month>();
