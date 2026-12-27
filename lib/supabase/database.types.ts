@@ -1122,6 +1122,81 @@ export type Database = {
           },
         ]
       }
+      wishlist_items: {
+        Row: {
+          book_id: string
+          close_reason:
+            | Database["public"]["Enums"]["wishlist_close_reason"]
+            | null
+          closed_at: string | null
+          created_at: string
+          deleted_at: string | null
+          id: string
+          origin: Database["public"]["Enums"]["wishlist_origin"]
+          purchase_id: string | null
+          user_id: string
+          wished_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          book_id: string
+          close_reason?:
+            | Database["public"]["Enums"]["wishlist_close_reason"]
+            | null
+          closed_at?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          origin: Database["public"]["Enums"]["wishlist_origin"]
+          purchase_id?: string | null
+          user_id: string
+          wished_at: string
+        }
+        Update: {
+          book_id?: string
+          close_reason?:
+            | Database["public"]["Enums"]["wishlist_close_reason"]
+            | null
+          closed_at?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          origin?: Database["public"]["Enums"]["wishlist_origin"]
+          purchase_id?: string | null
+          user_id?: string
+          wished_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wishlist_items_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wishlist_items_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "journal_entries"
+            referencedColumns: ["book_id"]
+          },
+          {
+            foreignKeyName: "wishlist_items_purchase_id_fkey"
+            columns: ["purchase_id"]
+            isOneToOne: false
+            referencedRelation: "purchases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wishlist_items_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       journal_entries: {
@@ -1317,6 +1392,8 @@ export type Database = {
       reading_status: "reading" | "finished" | "abandoned"
       scan_inbox_status: "pending" | "completed"
       scan_intent: "own" | "own_read" | "read" | "purchase"
+      wishlist_close_reason: "purchased" | "owned" | "dropped"
+      wishlist_origin: "scan" | "title_search" | "manual" | "release" | "import"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1458,6 +1535,8 @@ export const Constants = {
       reading_status: ["reading", "finished", "abandoned"],
       scan_inbox_status: ["pending", "completed"],
       scan_intent: ["own", "own_read", "read", "purchase"],
+      wishlist_close_reason: ["purchased", "owned", "dropped"],
+      wishlist_origin: ["scan", "title_search", "manual", "release", "import"],
     },
   },
 } as const

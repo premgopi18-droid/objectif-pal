@@ -93,7 +93,40 @@ describe.runIf(shouldRun)("cloisonnement inter-utilisateurs (RLS)", () => {
     // Les tables sensibles au balayage : B n'y voit que SES lignes.
     // `monthly_reports` (les agrégats §4.14) est cloisonnée comme le reste :
     // un ami passe par la fonction dédiée, jamais par la table.
-    for (const table of ["readings", "purchases", "ownerships", "scan_inbox", "monthly_picks", "monthly_reports"] as const) {
+    // B ne RACCROCHE pas une envie au livre de A (#384) — le with check du livre refuse.
+    const { error: crossWish } = await b.client
+      .from("wishlist_items")
+      .insert({ user_id: b.userId, book_id: bookA.id, origin: "scan", wished_at: "2026-12-28" });
+    expect(crossWish).not.toBeNull();
+
+    // A note (ou retrouve) son envie-témoin ; B ne la lit ni ne la modifie.
+    const { data: openWish } = await a.client
+      .from("wishlist_items")
+      .select("id")
+      .eq("book_id", bookA.id)
+      .is("closed_at", null)
+      .is("deleted_at", null)
+      .maybeSingle();
+    const wishA =
+      openWish ??
+      (await a.client
+        .from("wishlist_items")
+        .insert({ user_id: a.userId, book_id: bookA.id, origin: "scan", wished_at: "2026-12-28" })
+        .select("id")
+        .single()).data;
+    if (!wishA) throw new Error("envie-témoin non créée");
+    const { data: wishDirect } = await b.client.from("wishlist_items").select("id").eq("id", wishA.id);
+    expect(wishDirect).toEqual([]);
+    const { data: wishUpdated } = await b.client
+      .from("wishlist_items")
+      .update({ closed_at: new Date().toISOString(), close_reason: "dropped" })
+      .eq("id", wishA.id)
+      .select("id");
+    expect(wishUpdated).toEqual([]);
+    const { data: wishIntact } = await a.client.from("wishlist_items").select("closed_at").eq("id", wishA.id).single();
+    expect(wishIntact?.closed_at).toBeNull();
+
+    for (const table of ["readings", "purchases", "ownerships", "wishlist_items", "scan_inbox", "monthly_picks", "monthly_reports"] as const) {
       const { data: rows, error } = await b.client.from(table).select("user_id").neq("user_id", b.userId);
       expect(error).toBeNull();
       expect(rows).toEqual([]);

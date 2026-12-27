@@ -1,5 +1,7 @@
 import type { ManualEntryInitialValues } from "@/components/scan/manual-entry-form";
+import type { BookInput } from "@/lib/books/actions";
 import type { IssueCandidate, ResolvedBook, ScanLookupResult, SeriesCandidate } from "@/lib/resolution/types";
+import type { SheetWishOrigin } from "@/lib/wishlist/copy";
 
 /**
  * Les étapes du parcours d'un livre (`useBookFlow`) et la décision qui suit
@@ -28,6 +30,8 @@ export type SheetStep = {
   isInLibrary?: boolean;
   wasFinished?: boolean;
   isOwned?: boolean;
+  /** Une envie active (#384) : « ♡ sur ta liste ». */
+  isWished?: boolean;
   // coverPending (#332 item 3) : l'identité est là, l'image arrive — la feuille
   // s'affiche avec le placeholder, la vignette se pose quand la seconde phase répond.
   coverPending?: boolean;
@@ -91,6 +95,7 @@ export function stepAfterLookup(
           isInLibrary: true,
           wasFinished: result.hasFinishedReading,
           isOwned: result.isOwned,
+          isWished: result.isWished === true,
         },
         awaitsCover: false,
       };
@@ -124,3 +129,13 @@ export function stepAfterLookup(
     }
   }
 }
+
+/** La porte d'où le parcours est parti : le viseur, ou la recherche (#383). */
+export type BookFlowDoor = "scan" | "search";
+
+/**
+ * L'origine d'une envie notée par la feuille (#384) : une saisie à la main
+ * reste une saisie, d'où qu'on l'ouvre ; sinon, la porte dit tout.
+ */
+export const wishOriginOf = (input: Pick<BookInput, "metadataSource">, door: BookFlowDoor): SheetWishOrigin =>
+  input.metadataSource === "manual" ? "manual" : door === "search" ? "title_search" : "scan";

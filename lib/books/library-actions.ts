@@ -55,6 +55,16 @@ export async function softDeleteBook(bookId: string): Promise<JournalActionResul
     .is("deleted_at", null);
   if (ownershipError) console.error("[library] softDeleteBook (possession):", ownershipError.message);
 
+  // Son envie aussi (#384) : un livre retiré ne reste pas sur la liste, et ne
+  // reviendrait pas en douce à sa résurrection par un rescan.
+  const { error: wishError } = await session.supabase
+    .from("wishlist_items")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("book_id", bookId)
+    .eq("user_id", session.user.id)
+    .is("deleted_at", null);
+  if (wishError) console.error("[library] softDeleteBook (envie):", wishError.message);
+
   // Le livre disparaît de PARTOUT : toutes les surfaces qui le montrent. Depuis
   // la refonte #64, la Pile est un volet de /bibliotheque et les Stats un volet
   // de /bilan — revalider ces deux routes couvre leurs deux volets.

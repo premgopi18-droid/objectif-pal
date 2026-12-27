@@ -14,10 +14,10 @@ import type { BookCategory } from "@/lib/scoring/types";
 
 /**
  * La feuille d'actions — specs §4.1, refonte #165 : le scan a résolu un livre,
- * l'app DEMANDE l'intention via un sélecteur à cinq cartes radio (« Je
- * commence » pré-sélectionné) et UN bouton de validation qui répète toujours
+ * l'app DEMANDE l'intention via un sélecteur à cartes radio (« Je commence »
+ * pré-sélectionné ; « ♡ Envie » en dernier depuis #384) et UN bouton de validation qui répète toujours
  * l'intention choisie. La fiche se vérifie d'abord (titre, catégorie, date —
- * au-dessus des choix), le geste se décide ensuite. Les cinq gestes sont des
+ * au-dessus des choix), le geste se décide ensuite. Les gestes sont des
  * égaux : plus de cases à effet de bord, plus de bouton au sens variable.
  */
 
@@ -51,6 +51,8 @@ type BookActionSheetProps = {
   onPastReading: (input: BookInput, finishedAt: string | null) => void;
   /** « Possédé, déjà lu » (#113, §4.13) : les deux faits — aligné sur la rafale. */
   onOwnedPastReading: (input: BookInput, finishedAt: string | null) => void;
+  /** « ♡ Envie » (#384) : sur la liste, sans achat — hors pile, hors barème. */
+  onWish: (input: BookInput, wishedAt: string) => void;
   onCancel: () => void;
   isSubmitting: boolean;
 };
@@ -64,6 +66,7 @@ export function BookActionSheet({
   onOwn,
   onPastReading,
   onOwnedPastReading,
+  onWish,
   onCancel,
   isSubmitting,
 }: BookActionSheetProps) {
@@ -133,6 +136,9 @@ export function BookActionSheet({
         break;
       case "read":
         onPastReading(input, submittedDate(intent, date, dateUnknown));
+        break;
+      case "wish":
+        onWish(input, date);
         break;
       default:
         intent satisfies never;

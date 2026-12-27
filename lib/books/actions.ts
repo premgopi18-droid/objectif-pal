@@ -1,18 +1,22 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { after } from "next/server";
-import { getSessionOrError, type createServerSupabaseClient } from "@/lib/supabase/server";
+import { getSessionOrError } from "@/lib/supabase/server";
+import {
+  findOrCreateBook,
+  loadPileFacts,
+  scheduleManualEntryCache,
+  validateBook,
+  validateDate,
+  purchaseBook,
+  type SessionSupabaseClient,
+} from "@/lib/books/book-writes";
 import { planOwnedPastReading } from "@/lib/books/owned-past-reading-plan";
 import { planOwnershipRedeclaration } from "@/lib/books/redeclare-ownership-plan";
 import { isValidIsoDate } from "@/lib/dates";
-import { normalizePartialDate } from "@/lib/books/published-date";
 import { GENERIC_ERROR_MESSAGE } from "@/lib/books/errors";
 import { getReadingInProgressError } from "@/lib/books/reading-guards";
-import { mergeBookFieldsOnRescan } from "@/lib/books/book-merge";
-import { manualEntryToCacheEntry } from "@/lib/books/manual-cache";
 import { isBookInPile } from "@/lib/books/pile-guard";
-import type { OwnershipRow, ReadingRow } from "@/lib/pal/derive-pal";
 import {
   MAX_BULK_BOOKS,
   planBulkRead,
@@ -20,13 +24,10 @@ import {
   type BulkFailure,
 } from "@/lib/books/bulk-read-plan";
 import { isInInventory } from "@/lib/library/derive-library";
-import { RAW_BARCODE_PATTERN } from "@/lib/resolution/barcode-router";
-import { createCacheProvider } from "@/lib/resolution/providers/cache";
+import { closeActiveWish } from "@/lib/wishlist/close-wish";
 import type { MetadataSource, SeriesExternalRef } from "@/lib/resolution/types";
-import { findOrCreateSeriesId } from "@/lib/series/link";
 import type { JournalActionResult } from "@/lib/books/journal-actions";
 import type { BookCategory } from "@/lib/scoring/types";
-import type { Database } from "@/lib/supabase/database.types";
 
 /**
  * Les gestes du scan — specs §4.1 : le scan RÉSOUT un livre, ce qu'on en fait
@@ -83,8 +84,6 @@ export type ScanActionResult =
     }
   | { ok: false; error: string };
 
-const BARCODE_PREFIX_LENGTH = 12;
-
 /**
  * Le refus de `recordOwnership` quand le livre est déjà là. Constante parce
  * qu'un appelant a besoin de le DISTINGUER d'un vrai échec (cf.
@@ -92,198 +91,6 @@ const BARCODE_PREFIX_LENGTH = 12;
  * premier ajustement de formulation.
  */
 const ALREADY_OWNED_MESSAGE = "Ce livre est déjà dans ta bibliothèque.";
-
-/**
- * La date vient TOUJOURS du client (la date locale de l'appareil, modifiable) :
- * le serveur tourne en UTC, son « aujourd'hui » peut être hier ou demain à
- * Paris — exactement le bug de bilan que les specs §7 interdisent.
- */
-function validateDate(date: string): string | null {
-  return isValidIsoDate(date) ? date : null;
-}
-
-/**
- * Borne des champs texte (#179) : les colonnes sont des `text` sans limite, et
- * une saisie manuelle peut finir dans le cache PARTAGÉ — 1 000 caractères
- * couvrent large (le plus long titre réel fait ~200) et ferment la porte au
- * remplissage. Une seule constante pour tous les champs, URL comprise.
- */
-const MAX_TEXT_FIELD_LENGTH = 1000;
-
-function validateBook(input: BookInput): string | null {
-  if (!input.title?.trim()) return "Le titre est obligatoire.";
-  // Le code brut est un segment de chemin du pool partagé et un paramètre de
-  // requête chez Metron (audit #274) : seule la forme du scan entre en base.
-  if (input.barcodeRaw !== null && !RAW_BARCODE_PATTERN.test(input.barcodeRaw)) {
-    return "Le code-barres est invalide.";
-  }
-  if (input.pageCount !== null && (!Number.isInteger(input.pageCount) || input.pageCount <= 0)) {
-    return "Le nombre de pages est invalide.";
-  }
-  const textFields = [input.title, input.seriesName, input.issueNumber, input.authors, input.publisher, input.coverUrl];
-  if (textFields.some((value) => value !== null && value.length > MAX_TEXT_FIELD_LENGTH)) {
-    return "Un des champs dépasse la longueur permise.";
-  }
-  return null;
-}
-
-/**
- * Un livre par code-barres et par utilisateur (specs §4.2) : le rescan
- * réutilise l'existant, et un livre supprimé en douceur est ressuscité
- * plutôt que dupliqué (la contrainte d'unicité couvre aussi les supprimés).
- *
- * Règle du rescan : l'utilisateur vient de VOIR (et éventuellement corriger)
- * la feuille — son titre et sa catégorie font foi, ils sont TOUJOURS
- * appliqués (la catégorie détermine les points au barème, et il n'existe
- * aucune autre UI pour la corriger). Les autres métadonnées ne font que
- * COMBLER les trous : une valeur non-null en base n'est jamais écrasée.
- */
-async function findOrCreateBook(
-  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
-  userId: string,
-  input: BookInput,
-): Promise<{ bookId: string; alreadyExisted: boolean } | { error: string }> {
-  // Le lien au référentiel de séries (#291) sert au rescan (comblement) comme
-  // à la création. Jamais bloquant — et EN PARALLÈLE de la recherche du livre
-  // (fluidité #332, item 5) : les deux sont indépendants, un étage au lieu de deux.
-  const [seriesId, lookup] = await Promise.all([
-    findOrCreateSeriesId(supabase, input),
-    input.barcodeRaw
-      ? supabase
-          .from("books")
-          .select("id, deleted_at, series_name, series_id, issue_number, authors, publisher, page_count, isbn, cover_url, published_date")
-          .eq("user_id", userId)
-          .eq("barcode_raw", input.barcodeRaw)
-          .maybeSingle()
-      : Promise.resolve(null),
-  ]);
-
-  if (lookup) {
-    const { data: existing, error } = lookup;
-    if (error) {
-      console.error("[books] findOrCreateBook:", error.message);
-      return { error: GENERIC_ERROR_MESSAGE };
-    }
-
-    if (existing) {
-      // La décision de fusion vit dans une fonction pure, testée (book-merge.ts).
-      // metadata_source et metadata_source_id restent ceux de la création : la
-      // paire doit désigner le même référentiel, et la source (NOT NULL) n'est
-      // jamais « comblable » — on ne touche donc pas à l'id non plus.
-      const { error: updateError } = await supabase
-        .from("books")
-        .update(mergeBookFieldsOnRescan(existing, input, seriesId))
-        .eq("id", existing.id);
-      if (updateError) {
-        console.error("[books] findOrCreateBook:", updateError.message);
-        return { error: GENERIC_ERROR_MESSAGE };
-      }
-      return { bookId: existing.id, alreadyExisted: true };
-    }
-  }
-
-  const { data: created, error: insertError } = await supabase
-    .from("books")
-    .insert({
-      user_id: userId,
-      title: input.title.trim(),
-      series_name: input.seriesName,
-      series_id: seriesId,
-      issue_number: input.issueNumber,
-      authors: input.authors,
-      publisher: input.publisher,
-      page_count: input.pageCount,
-      published_date: normalizePartialDate(input.publishedDate),
-      category: input.category,
-      barcode_raw: input.barcodeRaw,
-      barcode_type: input.barcodeType,
-      barcode_prefix: input.barcodeRaw ? input.barcodeRaw.slice(0, BARCODE_PREFIX_LENGTH) : null,
-      isbn: input.isbn,
-      cover_url: input.coverUrl,
-      metadata_source: input.metadataSource,
-      metadata_source_id: input.metadataSourceId,
-    })
-    .select("id")
-    .single();
-  if (insertError) {
-    console.error("[books] findOrCreateBook:", insertError.message);
-    return { error: GENERIC_ERROR_MESSAGE };
-  }
-
-  return { bookId: created.id, alreadyExisted: false };
-}
-
-/**
- * Une saisie manuelle rattachée à un code-barres part dans `barcode_cache`
- * (issue #55) — APRÈS la création du livre, jamais bloquant : le geste de
- * l'utilisateur ne doit pas échouer parce que le cache partagé a toussé.
- * Une entrée d'une VRAIE source (BnF, Google Books…) n'est jamais écrasée :
- * elle peut exister si la cascade a abouti pendant que l'utilisateur sautait
- * vers la saisie manuelle — la source référencée reste meilleure que la main.
- */
-/**
- * Le cache partagé d'une saisie manuelle est alimenté APRÈS la réponse
- * (fluidité #332, item 5) : son `get` puis `set` étaient deux allers-retours
- * en série sur le chemin critique de CHAQUE geste de scan — pour un service
- * rendu aux scans suivants, pas à celui-ci. `after()` (next/server) l'exécute
- * une fois la réponse envoyée ; le client service-role du cache ne dépend
- * d'aucun cookie.
- */
-function scheduleManualEntryCache(input: BookInput, userId: string): void {
-  after(() => cacheManualEntry(input, userId));
-}
-
-async function cacheManualEntry(input: BookInput, userId: string): Promise<void> {
-  const entry = manualEntryToCacheEntry(input, userId);
-  if (!entry) return;
-  try {
-    const cache = createCacheProvider();
-    const existing = await cache.get(entry.barcode);
-    if (existing && existing.source !== "manual") return;
-    await cache.set(entry);
-  } catch (error) {
-    console.error("[books] cacheManualEntry:", error instanceof Error ? error.message : String(error));
-  }
-}
-
-/**
- * Les faits dont le garde de pile a besoin — achats, lectures ET possession
- * déclarée (#101), chargés en un aller-retour. Écrit une seule fois : les
- * gestes qui doivent décider « ce livre est-il déjà dans la pile ? » passent
- * tous par ici, pour poser exactement la même question que la vue PAL.
- */
-type Tables = Database["public"]["Tables"];
-type PileFacts = {
-  purchases: Pick<Tables["purchases"]["Row"], "purchased_at" | "deleted_at">[];
-  readings: ReadingRow[];
-  ownerships: (Pick<Tables["ownerships"]["Row"], "id"> & OwnershipRow)[];
-};
-
-async function loadPileFacts(
-  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
-  userId: string,
-  bookId: string,
-): Promise<PileFacts | { error: string }> {
-  const [purchases, readings, ownerships] = await Promise.all([
-    supabase.from("purchases").select("purchased_at, deleted_at").eq("user_id", userId).eq("book_id", bookId),
-    supabase.from("readings").select("status, started_at, finished_at, deleted_at").eq("user_id", userId).eq("book_id", bookId),
-    supabase
-      .from("ownerships")
-      .select("id, owned_since, disposed_at, deleted_at, declared_at")
-      .eq("user_id", userId)
-      .eq("book_id", bookId),
-  ]);
-  const failure = purchases.error ?? readings.error ?? ownerships.error;
-  if (failure) {
-    console.error("[books] loadPileFacts:", failure.message);
-    return { error: GENERIC_ERROR_MESSAGE };
-  }
-  return {
-    purchases: purchases.data ?? [],
-    readings: readings.data ?? [],
-    ownerships: ownerships.data ?? [],
-  };
-}
 
 /** « Je commence » — crée une lecture ; 0 point pour l'instant (specs §4.1). */
 export async function startReading(input: BookInput, startedAt: string): Promise<ScanActionResult> {
@@ -351,57 +158,11 @@ export async function recordPurchase(input: BookInput, purchasedAt: string): Pro
   if ("error" in book) return { ok: false, error: book.error };
   scheduleManualEntryCache(input, user.id);
 
-  // Garde du doublon (specs §4.6, §3.3) : un livre DÉJÀ dans la pile ne se
-  // rachète pas — ce serait un −2 silencieux. Racheter un déjà-lu reste permis
-  // (il n'entre pas dans la pile). On charge les achats + fins du livre et on
-  // délègue la décision au prédicat pur, cohérent avec la vue PAL.
-  const pileFacts = await loadPileFacts(supabase, user.id, book.bookId);
-  if ("error" in pileFacts) return { ok: false, error: pileFacts.error };
-  if (isBookInPile(pileFacts.purchases, pileFacts.readings, pileFacts.ownerships)) {
-    return { ok: false, error: "Ce livre est déjà dans ta PAL." };
-  }
+  const purchase = await purchaseBook(supabase, user.id, book.bookId, date);
+  if ("error" in purchase) return { ok: false, error: purchase.error };
 
-  const { data: inserted, error: purchaseError } = await supabase
-    .from("purchases")
-    .insert({
-      user_id: user.id,
-      book_id: book.bookId,
-      purchased_at: date,
-    })
-    .select("id")
-    .single();
-  if (purchaseError) {
-    console.error("[books] recordPurchase:", purchaseError.message);
-    return { ok: false, error: GENERIC_ERROR_MESSAGE };
-  }
-
-  // Racheter ROUVRE une possession close (#117) — même principe que
-  // `recordOwnership` (« je l'avais donné, je le rachète ») : sans ça, la
-  // cession primait dans la dérivation et le livre racheté manquait à la pile.
-  // APRÈS l'achat, volontairement : réouvrir sans achat inscrit remettrait le
-  // livre en pile sur une écriture à moitié faite. Échec absorbé (log seul) :
-  // le filet de `derivePileStatus` couvre le rachat des jours SUIVANTS (depuis
-  // #162 il exige une acquisition strictement postérieure à la cession) — un
-  // rachat le jour même dont cette réouverture échouerait reste hors pile
-  // jusqu'au prochain geste d'acquisition, qui rejoue la réouverture.
-  const closedOwnership = pileFacts.ownerships.find(
-    (ownership) => ownership.deleted_at === null && ownership.disposed_at !== null,
-  );
-  if (closedOwnership) {
-    const { error: reopenError } = await supabase
-      .from("ownerships")
-      // Un nouvel épisode de possession : le jour de sa déclaration repart d'aujourd'hui (#378).
-      .update({ disposed_at: null, declared_at: new Date().toISOString() })
-      .eq("id", closedOwnership.id)
-      .eq("user_id", user.id);
-    if (reopenError) console.error("[books] recordPurchase (réouverture):", reopenError.message);
-  }
-
-  revalidatePath("/journal");
-  revalidatePath("/bilan");
-  revalidatePath("/bibliotheque"); // l'achat fait entrer le livre dans la pile (volet Pile)
   // L'id remonte pour permettre l'annulation immédiate juste après le scan.
-  return { ok: true, bookId: book.bookId, bookAlreadyExisted: book.alreadyExisted, purchaseId: inserted.id };
+  return { ok: true, bookId: book.bookId, bookAlreadyExisted: book.alreadyExisted, purchaseId: purchase.purchaseId };
 }
 
 /** Les vues que la possession et les lectures passées font bouger. */
@@ -459,6 +220,8 @@ export async function recordOwnership(input: BookInput, ownedSince: string | nul
       }
       revalidateLibrarySurfaces();
     }
+    // Possédé : l'envie du livre se clôt (#384 — le cadeau reçu).
+    await closeActiveWish(supabase, user.id, book.bookId, { reason: "owned" });
     return {
       ok: true,
       bookId: book.bookId,
@@ -476,6 +239,7 @@ export async function recordOwnership(input: BookInput, ownedSince: string | nul
     console.error("[books] recordOwnership:", error.message);
     return { ok: false, error: GENERIC_ERROR_MESSAGE };
   }
+  await closeActiveWish(supabase, user.id, book.bookId, { reason: "owned" });
 
   revalidateLibrarySurfaces();
   return { ok: true, bookId: book.bookId, bookAlreadyExisted: book.alreadyExisted, ownershipId: inserted.id };
@@ -511,7 +275,7 @@ export async function endOwnership(bookId: string, disposedAt: string): Promise<
  * `userId` en confiance.
  */
 async function endOwnershipCore(
-  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
+  supabase: SessionSupabaseClient,
   userId: string,
   bookId: string,
   disposedAt: string,
@@ -725,6 +489,9 @@ export async function recordOwnedPastReading(
       return { ok: false, error: GENERIC_ERROR_MESSAGE };
     }
   }
+
+  // Possédé : l'envie du livre se clôt (#384), même si la lecture est refusée ensuite.
+  await closeActiveWish(supabase, user.id, book.bookId, { reason: "owned" });
 
   // Les verdicts de lecture, APRÈS la possession (lus dans le même étage plus haut).
   if (inProgressError) return { ok: false, error: inProgressError };

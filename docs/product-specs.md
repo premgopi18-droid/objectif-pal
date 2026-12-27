@@ -1638,6 +1638,75 @@ tombe, et `search_barcode_cache` n'est servie qu'au serveur, après session et q
   « Saisie manuelle » reste dessous, pour qui veut taper sans chercher. « Aucun de ceux-là — saisie manuelle »
   après « quel numéro ? » pré-remplit désormais la série.
 
+### 4.22 Les envies — ce que je convoite (epic #381, lot 3 #384)
+
+**L'idée.** On repère un livre en librairie ou dans un podcast et on ne le prend pas. L'envie note ce qu'on
+convoite, à côté de ce qu'on achète et de ce qu'on lit : c'est le récit complet de l'émission. Le compteur
+« J'ai résisté » en tirera la fierté. Proto de référence : `docs/protos/proto-search-wishlist.html`. Les
+arbitrages d'origine sont au §12.
+
+**Le modèle** (`wishlist_items`, migration `20261228130000`) :
+- **Une envie est une fiche livre.** `book_id` NOT NULL, fiche créée par `findOrCreateBook`.
+  `origin` ∈ `scan | title_search | manual | release | import`. La feuille ne propose que les trois premières :
+  `release` attend le calendrier des sorties, `import` attend l'import Goodreads.
+- **`wished_at`** (date, obligatoire) est le jour du repérage, choisi dans la feuille (« Repéré le »).
+- **Une envie se clôt**, elle ne s'efface pas. `closed_at` + `close_reason` ∈ `purchased | owned | dropped`, avec
+  une contrainte de cohérence : les deux vont ensemble, et `purchase_id` n'existe que pour `purchased`.
+- **Une seule envie OUVERTE par livre** (index unique partiel). Une envie close ne bloque pas la suivante : on
+  peut re-convoiter un livre qu'on avait donné.
+- **RLS « own »** : le livre ET l'achat liés doivent être à soi, et l'achat du même livre. Pas de DELETE : la
+  suppression de compte cascade, le reste est soft delete. Le cloisonnement est prouvé en CI (test d'isolation
+  étendu).
+- **`merge_books`** porte les envies :
+  - deux envies ouvertes → la plus ancienne date survit sur le livre gardé ;
+  - toutes passent au livre gardé ;
+  - si celui-ci est possédé, son envie se clôt `owned`.
+
+  C'est ce qui permettra au rapprochement S1 (#393) de fermer l'envie en fusionnant.
+- **Retirer une fiche** de la Biblio (`softDeleteBook`) retire aussi ses envies.
+
+**Les gestes** (PR A) :
+- **« ♡ Envie · je résiste »**, 7ᵉ intention de la feuille d'actions (`components/scan/sheet-intents.ts`), au scan
+  comme dans la loupe. Elle a sa date du jour, modifiable, et son bouton « Noter sur ma liste ♡ ».
+  - L'origine vient de la porte : la saisie à la main donne `manual`, la loupe `title_search`, le Scanner `scan`
+    (`wishOriginOf`).
+  - Un livre déjà dans l'inventaire refuse l'envie (« tu l'as déjà »), une envie déjà ouverte aussi.
+- **« ♡ Sur ta liste d'envies — c'est le moment de l'acheter ? »** s'affiche au scan d'un livre déjà en envie,
+  sauf quand le bandeau « déjà dans ta bibliothèque » s'applique. La recherche « déjà à toi »
+  (`library-lookup.ts`) remonte `isWished`.
+- **Acquérir clôt l'envie** :
+  - **acheter** (feuille, ou « J'achète » de la liste) la clôt `purchased` et la relie à l'achat
+    (`purchaseBook`, `lib/books/book-writes.ts`, partagé par la feuille et la liste) ;
+  - **« je possède »** et **« possédé, déjà lu »** la closent `owned` (tranché par Prem le 27/12/2026) ;
+  - un emprunt ne la clôt pas : on peut lire un livre emprunté et le vouloir encore.
+- **Le segment « Envies » de la Biblio** (`/bibliotheque?vue=envies`) liste les envies ouvertes, le repérage le
+  plus récent d'abord (`deriveWishlist`, pur). Chaque ligne a deux gestes :
+  - **« J'achète »** : la date d'achat, la pénalité annoncée, et l'achat clôt l'envie ;
+  - **« Retirer »** : clôture `dropped`, avec un toast « Annuler » qui la rouvre (`restoreWish`, une envie
+    `dropped` seulement).
+- **Une envie n'est pas de l'inventaire.** Une fiche qui n'a qu'une envie n'est ni dans la Pile, ni dans
+  « Tous », ni dans les Stats : aucune règle de pile ne lit `wishlist_items`.
+- **L'export RGPD** inclut `wishlist_items`, closes comprises.
+
+**La lecture** (PR B, à venir) :
+- **Séries** : une envie s'affiche « ♡ Envie » dans la grille. Elle ne compte jamais dans le seuil (2 livres) et
+  ne déclenche jamais « il te manque ». Une série qui n'a QUE des envies reste **invisible** (tranché par Prem le
+  27/12/2026).
+- **La loupe** marque un livre en envie « ♡ Envie ».
+- **« J'ai résisté »** au Bilan : une ligne dérivée (`lib/wishlist/derive-resisted.ts`, pure). Une envie du mois
+  compte si elle n'est pas **achetée** au plus tard à la fin du mois. « Retirer » ne défait pas une résistance
+  déjà comptée, et une envie close `owned` (je l'avais déjà) compte aussi tant qu'aucun achat ne la suit
+  (tranché par Prem le 27/12/2026). Les envies `import` sont exclues. La ligne est absente du texte copiable
+  quand le compte est à 0. **Le barème ne bouge pas** : un test le fige.
+- **Pas dans l'agrégat du cercle en v1** (§4.14, tranché par Prem le 27/12/2026) : ni trigger de
+  `fact_version`, ni rematérialisation.
+
+**Différé** :
+- **S1 → lot 3 bis (#393)** : le scan d'un livre noté en envie sans code crée une seconde fiche. Le
+  rapprochement proposera la fusion, jamais en silence.
+- « Je le veux » sur une sortie (`origin = release`, S2 encore ouvert) attend le calendrier.
+- L'import Goodreads attend son lot.
+
 ## 5. Le scan — architecture
 
 ### 5.1 Un seul point d'entrée : le code se route lui-même
@@ -2242,6 +2311,16 @@ sinon, un achat actif vaut possession.
 > **Aucune lecture de cette table par le moteur de score.** C'est ce qui garantit qu'une possession ne peut
 > pas peser sur le barème, quoi qu'il arrive ensuite.
 
+**`wishlist_items`** (§4.22, #384) — une **envie** : `user_id`, `book_id`, `origin`
+(`scan`/`title_search`/`manual`/`release`/`import`), `wished_at` (date du repérage), puis `closed_at`,
+`close_reason` (`purchased`/`owned`/`dropped`) et `purchase_id` (l'achat qui l'a close), soft delete.
+
+- Une seule envie **ouverte** par livre (index unique partiel).
+- La clôture est cohérente par CHECK : `closed_at` et `close_reason` vont ensemble, et `purchase_id` n'existe
+  que pour `purchased`.
+- RLS « own » : le livre et l'achat liés doivent être à soi, et pas de DELETE.
+- Ni la règle de pile ni le moteur de score ne lisent cette table : une envie n'est pas de l'inventaire.
+
 **`monthly_picks`** (P1) — les **distinctions du mois** : `user_id`, `month` (1er du mois), `kind` (**enum** :
 `favorite` / `good_surprise` / `bad_surprise`), `reading_id`, `comment`. Une distinction de chaque type par mois
 au maximum (unicité sur `(user_id, month, kind)`).
@@ -2543,7 +2622,7 @@ sans réécrire l'app**. Le lock-in ne vient jamais de l'outil, il vient de ses 
     regarde `barcode_raw` ou `isbn`. Une envie **avec** ISBN (recherche par titre, sortie annoncée avec ISBN) est
     donc retrouvée au scan ; une envie **sans** code (saisie, sortie sans ISBN) ne l'est pas, et le scan crée une
     seconde fiche. À prévoir : un rapprochement série + numéro (ou titre + auteur) au scan, qui **propose** la
-    fusion par `merge_books` (§4.12), jamais en silence. Non tranché.
+    fusion par `merge_books` (§4.12), jamais en silence. **Découpé en lot 3 bis le 27/12/2026 (#393)**, voir §4.22.
   - **Point ouvert — le mois de rattachement d'une envie de sortie** dans le compteur « J'ai résisté » (review
     #376, S2) : le compteur ne la compte qu'à partir de sa date de sortie, mais dans quel mois exactement (celui de
     la sortie, ou chaque mois où elle reste non achetée) — à préciser.
@@ -2565,8 +2644,8 @@ sans réécrire l'app**. Le lock-in ne vient jamais de l'outil, il vient de ses 
     full-text SQL. **Lot 1 livré le 27/12/2026 (#382), voir §4.20** : le prédicat est élargi, et la loupe
     `/recherche` est en place. Le Journal, paginé, filtre côté SQL (`journal_entries.search_text`, titre + série) :
     il reste hors de cette règle tant qu'il n'a pas d'index en mémoire. **Le catalogue (lot 2, #383) est spécifié
-    au §4.21** : son moteur et ses routes d'abord, puis l'écran et les portes. Les envies (lot 3, #384) restent à
-    faire.
+    au §4.21** : son moteur et ses routes d'abord, puis l'écran et les portes. Les envies (lot 3, #384) sont
+    spécifiées au §4.22.
 - **Mode multi** (P2) : la comparaison mensuelle est **spécifiée en §4.14** (amis, 15/08/2026) ; reste ici
   le « meilleur paliste du mois » (+5), qui touche au barème et exige un cercle de référence officiel.
 - **Notifications** : rappel de fin de mois, objectif presque atteint — et les demandes d'ami (§4.14) s'y
