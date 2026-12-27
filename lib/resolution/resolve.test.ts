@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { GcdIssue, GcdSeries } from "./providers/gcd";
-import { findReplacementCover, resolveScannedCode, type ResolutionDeps } from "./resolve";
+import { findReplacementCover, resolveGcdSeries, resolveScannedCode, type ResolutionDeps } from "./resolve";
 import { ProviderUnavailableError } from "./types";
 
 /**
@@ -51,11 +51,18 @@ function fakeDeps(overrides: {
       findIssuesByPrefix: vi.fn(async () => []),
       getIssueByGcdId: vi.fn(async () => null),
       getSeriesByIds: vi.fn(async () => new Map<number, GcdSeries>()),
+      findIssuesBySeries: vi.fn(async () => []),
       ...overrides.gcd,
     },
-    bnf: { resolveIsbn: vi.fn(async () => null), searchSeriesFloors: vi.fn(async () => new Map()), ...overrides.bnf },
-    googleBooks: { resolveIsbn: vi.fn(async () => null), ...overrides.googleBooks },
-    openLibrary: { findCoverByIsbn: vi.fn(async () => null), searchEditionCovers: vi.fn(async () => []), findPublishedDateByIsbn: vi.fn(async () => null), ...overrides.openLibrary },
+    bnf: { resolveIsbn: vi.fn(async () => null), searchSeriesFloors: vi.fn(async () => new Map()), searchBooksByTitle: vi.fn(async () => []), ...overrides.bnf },
+    googleBooks: { isEnabled: () => true, resolveIsbn: vi.fn(async () => null), searchBooks: vi.fn(async () => []), ...overrides.googleBooks },
+    openLibrary: {
+      findCoverByIsbn: vi.fn(async () => null),
+      searchEditionCovers: vi.fn(async () => []),
+      findPublishedDateByIsbn: vi.fn(async () => null),
+      searchBooks: vi.fn(async () => []),
+      ...overrides.openLibrary,
+    },
     inventaire: { findCoverByIsbn: vi.fn(async () => null), findPublishedDateByIsbn: vi.fn(async () => null), ...overrides.inventaire },
     bnfCovers: { findCoverByIsbn: vi.fn(async () => null), ...overrides.bnfCovers },
     epagine: { findCoverByIsbn: vi.fn(async () => null), ...overrides.epagine },
@@ -1186,5 +1193,45 @@ describe("la date de parution — l'origine compte (review #358)", () => {
     expect(result.book.publishedDate).toBe("2023-10-18");
     expect(deps.cache.setPublishedDate).toHaveBeenCalledWith("9782302093744", "2023-10-18", "2023");
     expect(deps.cache.set).not.toHaveBeenCalled();
+  });
+});
+
+describe("une série GCD choisie dans la recherche catalogue (#383)", () => {
+  it("rend « quel numéro ? » comme le scan d'un préfixe : un numéro par ligne, variantes repliées, dans l'ordre", async () => {
+    const deps = fakeDeps({
+      gcd: {
+        findIssuesBySeries: vi.fn(async () => [
+          gcdIssue({ gcdId: 3, number: "10", barcode: "76194134174301011" }),
+          gcdIssue({ gcdId: 2, number: "2", barcode: "76194134174300221" }), // variante B du 2
+          gcdIssue({ gcdId: 1, number: "2", barcode: "76194134174300211" }),
+        ]),
+        getSeriesByIds: vi.fn(async () => new Map([[42, gcdSeries()]])),
+      },
+    });
+    expect(await resolveGcdSeries(42, deps)).toEqual({
+      kind: "pick-issue",
+      seriesId: 42,
+      seriesName: "Nightwing",
+      publisher: "DC",
+      issues: [
+        { gcdId: 1, number: "2", title: null },
+        { gcdId: 3, number: "10", title: null },
+      ],
+    });
+    expect(deps.metron.findIssueByGcdId).not.toHaveBeenCalled();
+  });
+
+  it("série inconnue ou sans fascicule : introuvable", async () => {
+    const withoutIssues = fakeDeps({ gcd: { getSeriesByIds: vi.fn(async () => new Map([[42, gcdSeries()]])) } });
+    expect(await resolveGcdSeries(42, withoutIssues)).toEqual({ kind: "not-found", coverUrl: null });
+    expect(await resolveGcdSeries(42, fakeDeps({ gcd: { findIssuesBySeries: vi.fn(async () => [gcdIssue()]) } }))).toEqual({
+      kind: "not-found",
+      coverUrl: null,
+    });
+  });
+
+  it("panne ≠ absence : une base en rade REMONTE (la route en fait un 503), jamais un faux « introuvable »", async () => {
+    const deps = fakeDeps({ gcd: { findIssuesBySeries: vi.fn(async () => Promise.reject(new Error("base indisponible"))) } });
+    await expect(resolveGcdSeries(42, deps)).rejects.toThrow("base indisponible");
   });
 });

@@ -64,6 +64,9 @@ import {
  */
 export const RESOLUTION_BUDGET_MILLISECONDS = 7_000;
 
+/** Le nom affiché d'une série que GCD ne nomme pas (« quel numéro ? », « quelle série ? »). */
+const UNKNOWN_SERIES_LABEL = "Série inconnue";
+
 const isBudgetExhausted = (startedAtMs: number) => Date.now() - startedAtMs >= RESOLUTION_BUDGET_MILLISECONDS;
 
 /**
@@ -639,7 +642,7 @@ async function resolveUpc(
       return {
         kind: "pick-issue",
         seriesId: seriesIds[0],
-        seriesName: series?.name ?? "Série inconnue",
+        seriesName: series?.name ?? UNKNOWN_SERIES_LABEL,
         publisher: series?.publisher ?? null,
         issues: sortIssueCandidates(prefixMatches),
       };
@@ -652,7 +655,7 @@ async function resolveUpc(
         const series = seriesById.get(seriesId);
         return {
           seriesId,
-          seriesName: series?.name ?? "Série inconnue",
+          seriesName: series?.name ?? UNKNOWN_SERIES_LABEL,
           publisher: series?.publisher ?? null,
           issues: sortIssueCandidates(prefixMatches.filter((issue) => issue.seriesId === seriesId)),
         };
@@ -884,6 +887,26 @@ export async function findReplacementCover(
     return metronIssue?.coverUrl ?? null;
   }
   return null;
+}
+
+/**
+ * Une série GCD choisie dans la recherche catalogue (#383) → « quel numéro ? »,
+ * la même liste que le scan d'un préfixe : un numéro par ligne (variantes
+ * repliées), dans l'ordre. Le tap suivant passe par `resolveGcdIssue`.
+ * `not-found` si la série n'existe pas ou n'a aucun fascicule. Une PANNE de la
+ * base, elle, remonte (panne ≠ absence, #175) : la route en fait un 503.
+ */
+export async function resolveGcdSeries(seriesId: number, deps: ResolutionDeps = createDefaultDeps()): Promise<ScanLookupResult> {
+  const [issues, seriesById] = await Promise.all([deps.gcd.findIssuesBySeries(seriesId), deps.gcd.getSeriesByIds([seriesId])]);
+  const series = seriesById.get(seriesId);
+  if (!series || issues.length === 0) return { kind: "not-found", coverUrl: null };
+  return {
+    kind: "pick-issue",
+    seriesId,
+    seriesName: series.name ?? UNKNOWN_SERIES_LABEL,
+    publisher: series.publisher,
+    issues: sortIssueCandidates(issues),
+  };
 }
 
 /** Résout une issue GCD précise — après un choix dans une liste (pick). */

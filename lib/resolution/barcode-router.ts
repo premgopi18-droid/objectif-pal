@@ -83,6 +83,24 @@ export function classifyScannedCode(input: string): ScannedCode {
   };
 }
 
+/** Le préfixe EAN des ISMN (partitions musicales) : 979-0, jamais un ISBN. */
+const ISMN_PREFIX = "9790";
+
+/** La clé d'un EAN-13 : pondération 1-3-1-3…, complément à 10. */
+const ean13CheckDigit = (first12: string): string => {
+  let sum = 0;
+  for (let index = 0; index < 12; index += 1) sum += Number(first12[index]) * (index % 2 === 0 ? 1 : 3);
+  return String((10 - (sum % 10)) % 10);
+};
+
+/** La clé d'un ISBN-10 : pondération 10…2, modulo 11 (X = 10). */
+const isbn10CheckDigit = (first9: string): string => {
+  let sum = 0;
+  for (let index = 0; index < 9; index += 1) sum += Number(first9[index]) * (10 - index);
+  const remainder = (11 - (sum % 11)) % 11;
+  return remainder === 10 ? "X" : String(remainder);
+};
+
 /**
  * ISBN-13 → ISBN-10. Seuls les `978…` ont un équivalent (les `979…` n'en ont
  * jamais eu) : on retire le préfixe et on recalcule la clé.
@@ -90,12 +108,29 @@ export function classifyScannedCode(input: string): ScannedCode {
 export function isbn13ToIsbn10(ean13: string): string | null {
   if (!ean13.startsWith("978") || ean13.length !== EAN13_LENGTH) return null;
   const core = ean13.slice(3, 12);
-  let checksum = 0;
-  for (let index = 0; index < 9; index += 1) {
-    checksum += Number(core[index]) * (10 - index);
+  return core + isbn10CheckDigit(core);
+}
+
+/**
+ * Un ISBN tel qu'une SOURCE l'écrit (« 978-2-35294-794-3 », « 2811215727 »,
+ * « 043942089x ») → son EAN-13, ou `null` si ce n'est pas un ISBN valide.
+ * La recherche catalogue (#383) en dépend : un résultat sans ISBN fiable ne
+ * se tape pas (il n'aurait rien à rendre à la cascade du scan). La CLÉ est
+ * vérifiée — les notices anciennes en portent de fausses. Les `9790…` sont des
+ * ISMN (partitions musicales), pas des livres : écartés (review #391).
+ */
+export function normalizeIsbn(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const compact = raw.replace(/[\s-]/g, "").toUpperCase();
+  if (/^97[89]\d{10}$/.test(compact) && !compact.startsWith(ISMN_PREFIX)) {
+    return ean13CheckDigit(compact.slice(0, 12)) === compact[12] ? compact : null;
   }
-  const remainder = (11 - (checksum % 11)) % 11;
-  return core + (remainder === 10 ? "X" : String(remainder));
+  if (/^\d{9}[\dX]$/.test(compact)) {
+    if (isbn10CheckDigit(compact.slice(0, 9)) !== compact[9]) return null;
+    const first12 = `978${compact.slice(0, 9)}`;
+    return first12 + ean13CheckDigit(first12);
+  }
+  return null;
 }
 
 /**

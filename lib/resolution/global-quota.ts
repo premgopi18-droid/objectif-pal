@@ -11,7 +11,16 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * ne coupe pas le scan — elle est loggée pour rester visible (#181).
  */
 
-export type GlobalQuotaKind = "google_books_daily" | "metron" | "comic_vine_hourly";
+/**
+ * `google_books_search_daily` (#383) : le SOUS-plafond de la recherche catalogue
+ * Google Books, 100/jour, pris sur les mêmes 900 que le scan (chaque appel
+ * consomme AUSSI `google_books_daily`) — la recherche ne mange jamais le scan.
+ */
+/**
+ * `catalog_search_minute` (#383, review #391) : 120 recherches externes par
+ * minute pour toute l'app — la politesse envers la BnF et OpenLibrary.
+ */
+export type GlobalQuotaKind = "google_books_daily" | "google_books_search_daily" | "catalog_search_minute" | "metron" | "comic_vine_hourly";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 

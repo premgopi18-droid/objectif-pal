@@ -11,14 +11,15 @@ import type { createServerSupabaseClient } from "@/lib/supabase/server";
  * 20260814100100), pas ici : la RPC est appelable par tout authentifié, des
  * seuils passés en paramètres seraient choisis par l'attaquant (#174). Pour
  * mémoire : lookup 60/min (physiquement inatteignable au scanner, #126),
- * cover_repair 5/min (#177).
+ * cover_repair 5/min (#177), catalog_search 30/min (#383 : une frappe après
+ * le debounce, ou un tap « Chercher plus loin »).
  *
  * Le compteur vit en BASE : il survit aux cold starts Vercel, contrairement à
  * un compteur mémoire.
  */
 
 /** Les types d'action métrés — en phase avec le CHECK de la table. */
-export type QuotaKind = "lookup" | "cover_repair" | "cover_candidates" | "cover_share" | "series_write";
+export type QuotaKind = "lookup" | "cover_repair" | "cover_candidates" | "cover_share" | "series_write" | "catalog_search";
 
 /** Le message du 429 — partagé entre la route et l'écran de scan. */
 export const LOOKUP_RATE_LIMIT_MESSAGE = "Trop de recherches d'un coup — attends une minute et réessaie.";

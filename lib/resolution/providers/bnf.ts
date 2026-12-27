@@ -22,7 +22,8 @@
  */
 
 import { normalizePartialDate } from "@/lib/books/published-date";
-import { OUTBOUND_USER_AGENT, PROVIDER_REQUEST_TIMEOUT_MILLISECONDS, HTTP_TOO_MANY_REQUESTS, unavailableFromResponse } from "@/lib/resolution/types";
+import { normalizeIsbn } from "@/lib/resolution/barcode-router";
+import { OUTBOUND_USER_AGENT, PROVIDER_REQUEST_TIMEOUT_MILLISECONDS, HTTP_TOO_MANY_REQUESTS, formatAuthorList, unavailableFromResponse } from "@/lib/resolution/types";
 import { parseVolumeNumber } from "@/lib/resolution/volume-number";
 
 const BNF_SRU_ENDPOINT = "https://catalogue.bnf.fr/api/SRU";
@@ -91,7 +92,7 @@ type DataField = { code: string; value: string }[];
 const DATAFIELD_PATTERN = /<(?:mxc:)?datafield tag="(\d{3})"[^>]*>([^]*?)<\/(?:mxc:)?datafield>/g;
 const SUBFIELD_PATTERN = /<(?:mxc:)?subfield code="(\w)">([^<]*)<\/(?:mxc:)?subfield>/g;
 
-/** Toutes les zones de la PREMIÈRE notice, groupées par étiquette. */
+/** Toutes les zones d'un fragment, groupées par étiquette — à n'appeler que sur UNE notice. */
 function readDataFields(xml: string): Map<string, DataField[]> {
   const fields = new Map<string, DataField[]>();
   for (const [, tag, body] of xml.matchAll(DATAFIELD_PATTERN)) {
@@ -136,16 +137,6 @@ const splitTitleAndVolume = (title: string): { seriesName: string; issueNumber: 
   return { seriesName, issueNumber: String(Number(match[2])) };
 };
 
-/**
- * Une anthologie peut porter des dizaines de 701 : au-delà, la liste dépasse
- * le plafond de `validateBook` (1 000 caractères) et le scan refuserait un
- * livre parfaitement identifié (review #294). Six noms suffisent à l'affichage.
- */
-export const MAX_LISTED_AUTHORS = 6;
-
-const formatAuthorList = (names: string[]): string =>
-  names.length > MAX_LISTED_AUTHORS ? `${names.slice(0, MAX_LISTED_AUTHORS).join(", ")} et al.` : names.join(", ");
-
 /** « Nom, Prénom » chez la BnF → « Prénom Nom » pour l'affichage. */
 const personName = (field: DataField): string | null => {
   const lastName = subfield(field, "a");
@@ -154,15 +145,22 @@ const personName = (field: DataField): string | null => {
   return firstName ? `${firstName} ${lastName}` : lastName;
 };
 
+/** Les notices d'une réponse SRU, une par fragment (le scan en demande une, la recherche vingt). */
+const splitRecords = (xml: string): string[] => xml.split(/<(?:mxc:)?record\b/).slice(1);
+
 /**
- * Parse une réponse SRU en UNIMARC (marcxchange). Exporté pour être testé
- * sur des fixtures réelles sans réseau.
+ * Parse une réponse SRU en UNIMARC (marcxchange) : la PREMIÈRE notice.
+ * Exporté pour être testé sur des fixtures réelles sans réseau.
  */
 export function parseBnfResponse(xml: string): BnfRecord | null {
   const recordCount = xml.match(/<srw:numberOfRecords>(\d+)</)?.[1];
   if (!recordCount || recordCount === "0") return null;
+  const [first] = splitRecords(xml);
+  return first === undefined ? null : recordFromFields(readDataFields(first));
+}
 
-  const fields = readDataFields(xml);
+/** Une notice lue — partagée par le scan (une notice) et la recherche catalogue (#383, plusieurs). */
+function recordFromFields(fields: Map<string, DataField[]>): BnfRecord | null {
   const titleField = fields.get("200")?.[0];
   const seriesField = fields.get("461")?.[0];
 
@@ -211,6 +209,43 @@ export function parseBnfResponse(xml: string): BnfRecord | null {
   };
 }
 
+/** Une notice trouvée par la recherche catalogue (#383) : ce qu'en lit le scan, plus son ISBN. */
+export type BnfSearchBook = BnfRecord & { isbn: string };
+
+/**
+ * L'ISBN d'une notice : 010 `$a` (« 978-2-35294-794-3 », parfois répété —
+ * broché, relié), repli sur l'EAN du 073 `$a`. Le premier VALIDE l'emporte ;
+ * une notice sans ISBN fiable n'existe pas pour la recherche (elle n'aurait
+ * rien à rendre à la cascade du scan).
+ */
+function isbnFromFields(fields: Map<string, DataField[]>): string | null {
+  for (const tag of ["010", "073"]) {
+    for (const field of fields.get(tag) ?? []) {
+      const isbn = normalizeIsbn(subfield(field, "a"));
+      if (isbn) return isbn;
+    }
+  }
+  return null;
+}
+
+/**
+ * Parse une page de la recherche par titre (#383) : les notices dans l'ordre
+ * de la BnF — qui n'est PAS un ordre de pertinence (mesuré : ordre de
+ * catalogage) ; le classement est l'affaire de la recherche catalogue. Sans
+ * ISBN valide, une notice est écartée (les imprimés anciens, l'essentiel du
+ * bruit mesuré sur « seul sur mars »).
+ */
+export function parseBnfBookSearch(xml: string): BnfSearchBook[] {
+  const books: BnfSearchBook[] = [];
+  for (const record of splitRecords(xml)) {
+    const fields = readDataFields(record);
+    const isbn = isbnFromFields(fields);
+    const book = isbn ? recordFromFields(fields) : null;
+    if (isbn && book) books.push({ ...book, isbn });
+  }
+  return books;
+}
+
 /** Une notice de tome dans une page de recherche, rattachée à sa notice de série (461 $0). */
 export type BnfSearchVolume = { seriesId: string; volumeNumber: string | null; publisher: string | null };
 
@@ -229,7 +264,7 @@ export const BNF_SEARCH_PAGE_SIZE = 100;
 export function parseBnfSearchPage(xml: string): BnfSearchPage {
   const numberOfRecords = Number(xml.match(/<srw:numberOfRecords>(\d+)</)?.[1] ?? 0);
   const volumes: BnfSearchVolume[] = [];
-  for (const record of xml.split(/<(?:mxc:)?record\b/).slice(1)) {
+  for (const record of splitRecords(xml)) {
     const fields = readDataFields(record);
     const seriesField = fields.get("461")?.[0];
     const seriesId = subfield(seriesField, "0");
@@ -261,13 +296,40 @@ export function floorsBySeriesId(volumes: readonly BnfSearchVolume[], seriesIds:
   return floors;
 }
 
-/** Les guillemets casseraient la requête CQL ; les autres caractères sont sûrs entre guillemets. */
-const cqlTerm = (text: string): string => text.replace(/"/g, " ").replace(/\s+/g, " ").trim();
+/**
+ * Un terme CQL entre guillemets : `"` le fermerait, `\` y échappe, `*`, `?`
+ * et `^` y sont des jokers et des ancres (CQL 1.2). Ils tombent tous —
+ * depuis la recherche catalogue (#383), le terme vient d'une frappe.
+ */
+const cqlTerm = (text: string): string => text.replace(/["\\*?^]/g, " ").replace(/\s+/g, " ").trim();
+
+/** Les notices demandées par recherche catalogue : mesuré 1,2-2,6 s pour 10-20 (#383). */
+export const BNF_CATALOG_SEARCH_RECORDS = 20;
 
 export type BnfProvider = ReturnType<typeof createBnfProvider>;
 
 export function createBnfProvider(fetchImplementation: typeof fetch = fetch) {
   return {
+    /**
+     * La recherche catalogue par TITRE (#383) : tous les mots dans le titre,
+     * imprimés seulement (`bib.doctype any "a"`). L'auteur n'est pas tenté —
+     * mesuré : la recherche par auteur de la BnF ne rend rien d'utile ;
+     * OpenLibrary couvre ce côté-là. `[]` = rien (terme vidé compris).
+     */
+    async searchBooksByTitle(title: string): Promise<BnfSearchBook[]> {
+      const term = cqlTerm(title);
+      if (!term) return [];
+      const query = encodeURIComponent(`bib.title all "${term}" and bib.doctype any "a"`);
+      const url = `${BNF_SRU_ENDPOINT}?version=1.2&operation=searchRetrieve&query=${query}&recordSchema=unimarcXchange&maximumRecords=${BNF_CATALOG_SEARCH_RECORDS}`;
+      const response = await fetchImplementation(url, {
+        headers: { "User-Agent": OUTBOUND_USER_AGENT },
+        signal: AbortSignal.timeout(PROVIDER_REQUEST_TIMEOUT_MILLISECONDS),
+      });
+      if (response.status === HTTP_TOO_MANY_REQUESTS || response.status >= 500) throw unavailableFromResponse("BnF", response);
+      if (!response.ok) throw new Error(`BnF SRU (catalogue) : HTTP ${response.status}`);
+      return parseBnfBookSearch(await response.text());
+    },
+
     /** Identifie un ISBN au dépôt légal. `null` = introuvable (on descend d'un cran). */
     async resolveIsbn(isbn: string): Promise<BnfRecord | null> {
       const query = encodeURIComponent(`bib.isbn any "${isbn}"`);
