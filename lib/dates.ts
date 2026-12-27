@@ -105,13 +105,18 @@ export function appDateOfTimestamp(timestamp: string | null): string | null {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+/** Le fuseau le plus en retard en usage (UTC−12) : aucun appareil n'a de « aujourd'hui » plus ancien. */
+const EARLIEST_UTC_OFFSET_HOURS = -12;
+
 /**
- * Le MOIS courant (`YYYY-MM`) dans le fuseau de l'app — la référence du
- * SERVEUR, qui tourne en UTC : le 1ᵉʳ janvier à 0 h 30 à Paris (23 h 30 UTC le
- * 31 décembre), c'est déjà janvier.
+ * Le PLUS ANCIEN mois courant sur Terre (`YYYY-MM`) — le plancher qu'un SERVEUR
+ * peut opposer à une date venue du client (review #396, M1). La date vient
+ * toujours de l'appareil (`localToday`) : borner au mois de Paris refuserait,
+ * le 31 au soir, l'envie d'un utilisateur au Québec ou en Martinique, encore
+ * dans le mois d'avant. La feuille, elle, borne au mois LOCAL.
  */
-export function appCurrentMonth(now: Date = new Date()): string {
-  return (appDateOfTimestamp(now.toISOString()) ?? now.toISOString()).slice(0, 7);
+export function earliestCurrentMonth(now: Date = new Date()): string {
+  return new Date(now.getTime() + EARLIEST_UTC_OFFSET_HOURS * 3_600_000).toISOString().slice(0, 7);
 }
 
 /**

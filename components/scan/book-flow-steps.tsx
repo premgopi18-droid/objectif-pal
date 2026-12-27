@@ -14,6 +14,7 @@ import {
   type ScanActionResult,
 } from "@/lib/books/actions";
 import { recordWish } from "@/lib/books/wishlist-actions";
+import { formatBookSubtitle } from "@/lib/books/format";
 import { WISHLIST_COPY, wishMatchTitle } from "@/lib/wishlist/copy";
 import { wishOriginOf, type BookFlowDoor } from "./book-flow-state";
 import { GCD_UNNUMBERED_ISSUE_NUMBER } from "@/lib/resolution/types";
@@ -21,7 +22,7 @@ import { SCORING_SCALE } from "@/lib/scoring/scale";
 import { BookActionSheet } from "./book-action-sheet";
 import { ManualEntryForm } from "./manual-entry-form";
 import { ScreenTitle } from "./screen-title";
-import type { BookFlow } from "./use-book-flow";
+import type { BookFlow, SheetStep } from "./use-book-flow";
 
 /**
  * La feuille « Changer la couverture » en import DYNAMIQUE (fluidité #332,
@@ -52,6 +53,39 @@ const wishFrom =
     const result = await recordWish(input, wishedAt, wishOriginOf(input, door));
     return result.ok ? { ...result, bookAlreadyExisted: false } : result;
   };
+
+/**
+ * « ♡ C'est l'envie que tu avais notée ? » (#393). La série et le tome sous le
+ * titre (review #396, I1) : de quoi reconnaître l'envie, ou voir que ce n'est
+ * pas elle. `attaching` : la réponse « oui » est en vol.
+ */
+function WishMatchBanner({
+  match,
+  onAccept,
+  onDecline,
+}: {
+  match: NonNullable<SheetStep["wishMatch"]>;
+  onAccept: () => void;
+  onDecline: () => void;
+}) {
+  const subtitle = formatBookSubtitle(match.seriesName, match.issueNumber, null);
+  return (
+    <div role="group" aria-labelledby="wish-match-question" className="rounded-card border border-magenta/40 bg-magenta/10 p-3 text-sm text-ink">
+      <p id="wish-match-question">
+        {WISHLIST_COPY.matchQuestion} <span className="font-semibold">{wishMatchTitle(match.title)}</span>
+        {subtitle && <span className="block text-ink2">{subtitle}</span>}
+      </p>
+      <div className="mt-2 flex gap-2">
+        <Button type="button" variant="ghost" disabled={match.attaching} onClick={onAccept}>
+          {WISHLIST_COPY.matchAccept}
+        </Button>
+        <Button type="button" variant="ghost" aria-label={WISHLIST_COPY.matchDeclineLabel} disabled={match.attaching} onClick={onDecline}>
+          {WISHLIST_COPY.matchDecline}
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 const CHOICE_CLASS =
   "w-full rounded-xl border border-line bg-card px-4 py-3 text-left transition active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan";
@@ -90,19 +124,7 @@ export function BookFlowSteps({ flow }: { flow: BookFlow }) {
               PROPOSE, jamais de fusion silencieuse. Un geste choisi sans
               répondre vaut « non » : le livre scanné devient sa propre fiche. */}
           {state.wishMatch && (
-            <div className="rounded-card border border-magenta/40 bg-magenta/10 p-3 text-sm text-ink">
-              <p>
-                {WISHLIST_COPY.matchQuestion} <span className="font-semibold">{wishMatchTitle(state.wishMatch.title)}</span>
-              </p>
-              <div className="mt-2 flex gap-2">
-                <Button type="button" variant="ghost" disabled={state.wishMatch.attaching} onClick={() => void flow.acceptWishMatch()}>
-                  {WISHLIST_COPY.matchAccept}
-                </Button>
-                <Button type="button" variant="ghost" disabled={state.wishMatch.attaching} onClick={flow.dismissWishMatch}>
-                  {WISHLIST_COPY.matchDecline}
-                </Button>
-              </div>
-            </div>
+            <WishMatchBanner match={state.wishMatch} onAccept={() => void flow.acceptWishMatch()} onDecline={flow.dismissWishMatch} />
           )}
           {/* La bannière ne dit que du VRAI (#160) : « ta bibliothèque » =
               l'inventaire (règle partagée isInInventory), plus jamais la simple
@@ -117,7 +139,10 @@ export function BookFlowSteps({ flow }: { flow: BookFlow }) {
           ) : (
             // L'envie (#384) : un livre hors inventaire, sur la liste — le scan en librairie.
             state.isWished && (
-              <p className="rounded-card border border-magenta/40 bg-magenta/10 p-3 text-sm text-ink">{WISHLIST_COPY.onYourList}</p>
+              // `status` : après « oui, c'est elle » (#393), la bannière qui apparaît est la confirmation (review #396, N6).
+              <p role="status" className="rounded-card border border-magenta/40 bg-magenta/10 p-3 text-sm text-ink">
+                {WISHLIST_COPY.onYourList}
+              </p>
             )
           )}
           <BookActionSheet

@@ -69,9 +69,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ barc
 
   // Les envies sans code (#393) partent AVEC la cascade : une requête chez
   // nous, prête quand la cascade répond — le rapprochement ne coûte rien de plus.
+  // Pour la feuille UNITAIRE seulement, la seule à demander `?defer=cover` et
+  // la seule à poser la question : la rafale ne s'arrête jamais (review #396, N1).
   const [resolved, codelessWishes] = await Promise.all([
     resolveScannedCode(barcode, deps, probe, { deferCover }),
-    loadCodelessWishes(session.supabase, session.userId),
+    deferCover ? loadCodelessWishes(session.supabase, session.userId) : Promise.resolve([]),
   ]);
   if (resolved.kind === "invalid") return Response.json(resolved, { status: 400 });
   const wishMatch = resolved.kind === "resolved" ? matchCodelessWish(resolved.book, codelessWishes) : null;

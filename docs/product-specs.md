@@ -1770,22 +1770,34 @@ livre comptait comme « résisté » le mois de son achat (review #395, N5).
 - **Qui est candidate** : une envie ouverte dont le livre, vivant, n'a **ni** `barcode_raw` **ni** `isbn`
   (`loadCodelessWishes`, paginé, de la plus ancienne à la plus récente). Une envie qui a un code, le scan la
   trouve déjà.
-- **Quand** : sur un scan **résolu** seulement (pas un livre déjà à soi, ni un introuvable). La requête part avec la
-  cascade dans `/api/lookup/[code]` et ne coûte aucune attente de plus. La réponse porte `wishMatch`.
-- **La décision est pure** (`lib/wishlist/match-wish.ts`, testée), avec deux clés. Chaque clé exige ses deux
-  moitiés **des deux côtés** : un champ absent ne matche jamais.
-  - **la série et le tome** : même nom normalisé (`normalizeSeriesName`) et même tome canonique
-    (`parseVolumeNumber` : « T07 » = « Tome 7 » = « 7 ») ;
-  - **le titre et les auteurs** : même titre normalisé et même ensemble de mots d'auteurs (« Camus, Albert » =
-    « Albert Camus »).
-  Plusieurs candidates : la plus ancienne.
-- **La feuille propose, jamais en silence** : « ♡ C'est l'envie que tu avais notée ? « titre » », avec « Oui, c'est
-  elle » et « Non ».
+- **Quand** : sur un scan **résolu** de la feuille unitaire seulement (pas un livre déjà à soi, ni un introuvable,
+  ni la rafale). La requête part avec la cascade dans `/api/lookup/[code]` et ne coûte aucune attente de plus. La
+  réponse porte `wishMatch`. Le choix « quel numéro ? » (`/api/lookup/gcd/[id]`) propose aussi, quand le numéro
+  a un code-barres à donner (review #396, N2).
+- **La décision est pure** (`lib/wishlist/match-wish.ts`, testée).
+  - **D'abord un veto** (review #396, I1) : deux tomes lisibles qui diffèrent, ou deux séries connues qui diffèrent,
+    ne sont jamais le même livre, quelle que soit la clé. La BnF donne souvent un titre égal au nom de la série
+    (« Fables », tome 7) : sans veto, l'envie du tome 3 serait proposée au scan du tome 7.
+  - **Puis deux clés.** Chacune exige ses deux moitiés **des deux côtés** : un champ absent ne matche jamais.
+    - **la série et le tome** : même nom normalisé (`normalizeSeriesName`) et même tome canonique
+      (`parseVolumeNumber` : « T07 » = « Tome 7 » = « 7 ») ;
+    - **le titre et les auteurs** : les mots du titre, ponctuation et apostrophes ignorées, en entier ou avant le
+      sous-titre (« Joyland : roman » = « Joyland »). Et les auteurs de l'envie doivent tous figurer parmi ceux du
+      scan (« Camus, Albert » = « Albert Camus » ; un coauteur de plus ne gêne pas).
+  - Plusieurs candidates : la plus ancienne.
+- **La feuille propose, jamais en silence** : « ♡ C'est l'envie que tu avais notée ? « titre » », avec la série et
+  le tome de l'envie dessous, puis « Oui, c'est elle » et « Non ».
   - **« Oui »** (`attachScanToWish`) : la fiche de l'envie **reçoit le code** par la règle de `merge_books`. Elle
     garde son titre et sa catégorie, le scan ne fait que combler ses trous, et une couverture choisie n'est jamais
-    remplacée. L'écriture est gardée « sans code » à la lecture et dans son filtre. Un code déjà pris par une autre
-    fiche (même supprimée) est refusé. La feuille se rouvre ensuite sur **ce** livre, comme trouvé en
-    bibliothèque. Le geste choisi le retrouve alors par son code et clôt l'envie (`purchased` ou `owned`), comme
+    remplacée. L'écriture est gardée « sans code » à la lecture et dans son filtre.
+    - Un code porté par une fiche **vivante** est refusé (une course : le scan l'aurait trouvée).
+    - Un code porté par une fiche **supprimée** est cédé, comme le livre fusionné dans `merge_books` (review #396,
+      M3). Sinon le geste suivant ressusciterait cette fiche, et l'envie resterait ouverte à côté.
+    - Le lien au référentiel de séries (partagé) ne s'écrit qu'après ces gardes.
+
+    La feuille se rouvre ensuite sur **ce** livre, relu par son id, comme trouvé en bibliothèque. La date de
+    parution de l'envie n'est plus affinée par la seconde phase du scan, et son image propre n'est jamais
+    remplacée. Sans image à elle, elle prend celle du scan. Le geste choisi le retrouve alors par son code et clôt l'envie (`purchased` ou `owned`), comme
     pour toute envie. Pendant l'écriture, la feuille attend : un geste lancé avant créerait la seconde fiche.
   - **« Non »**, ou un geste choisi sans répondre : le livre scanné devient sa propre fiche, comme avant, et l'envie
     reste ouverte.
@@ -1798,7 +1810,9 @@ livre comptait comme « résisté » le mois de son achat (review #395, N5).
   est borné au **mois courant** : du 1ᵉʳ à aujourd'hui.
   - La feuille borne la sélection (`dateFromCurrentMonth`, `dateFloorOf`) et bloque le CTA d'une date tapée à la
     main, en disant pourquoi.
-  - `recordWish` refuse côté serveur, avec le mois de l'app (Europe/Paris, `appCurrentMonth`) comme référence.
+  - `recordWish` refuse côté serveur ce qui précède le **plus ancien mois courant sur Terre** (UTC−12,
+    `earliestCurrentMonth`). Le serveur ne connaît pas le fuseau de l'appareil : borner au mois de Paris
+    refuserait, le 31 au soir, l'envie d'un utilisateur au Québec ou en Martinique (review #396, M1).
   - « J'ai résisté » ne réécrit donc jamais un mois clos, comme l'import (§12).
 - « Je le veux » sur une sortie (`origin = release`, S2 encore ouvert) attend le calendrier.
 - L'import Goodreads attend son lot.

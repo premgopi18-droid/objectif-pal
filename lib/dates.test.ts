@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addMonths,
-  appCurrentMonth,
+  earliestCurrentMonth,
   appDateOfTimestamp,
   daysBetween,
   formatDateFrench,
@@ -120,10 +120,13 @@ describe("localToday et localCurrentMonth — la date LOCALE de l'appareil", () 
   });
 });
 
-describe("appCurrentMonth — le mois du serveur dans le fuseau de l'app", () => {
-  it("le 1ᵉʳ janvier à 0 h 30 à Paris est janvier, même si l'UTC dit encore décembre", () => {
-    expect(appCurrentMonth(new Date("2026-12-31T23:30:00Z"))).toBe("2027-01");
-    expect(appCurrentMonth(new Date("2026-12-31T22:30:00Z"))).toBe("2026-12");
+describe("earliestCurrentMonth — le plancher serveur d'une date venue de l'appareil", () => {
+  it("tant qu'un fuseau habité est encore dans le mois d'avant, ce mois-là reste permis", () => {
+    // Le 1ᵉʳ janvier à 3 h à Paris : le Québec est encore le 31 décembre au soir.
+    expect(earliestCurrentMonth(new Date("2027-01-01T02:00:00Z"))).toBe("2026-12");
+    // Midi UTC : même UTC−12 est passé au 1ᵉʳ.
+    expect(earliestCurrentMonth(new Date("2027-01-01T12:00:00Z"))).toBe("2027-01");
+    expect(earliestCurrentMonth(new Date("2027-01-15T00:00:00Z"))).toBe("2027-01");
   });
 });
 

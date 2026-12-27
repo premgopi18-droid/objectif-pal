@@ -85,6 +85,12 @@ export function useBookFlow({ onSaved, door = "scan" }: { onSaved?: () => void; 
   const deferredCoverRef = useRef<{ code: string; coverUrl: string } | null>(null);
   /** La date affinée par la seconde phase (#357) — même rôle que `deferredCoverRef`, pour un enregistrement en vol. */
   const deferredDateRef = useRef<{ code: string; publishedDate: string } | null>(null);
+  /**
+   * Le code dont la date de parution ne s'affine plus (review #396, N4) : la
+   * fiche d'une envie rapprochée (#393) a SA date, et le scan ne fait que
+   * combler — la seconde phase ne doit pas l'écraser, même en compare-and-swap.
+   */
+  const dateLockedCodeRef = useRef<string | null>(null);
 
   /**
    * Retour à la porte. La requête courante n'est PAS périmée (review #392,
@@ -120,7 +126,7 @@ export function useBookFlow({ onSaved, door = "scan" }: { onSaved?: () => void; 
     // sur CE code, et ADOPTÉE par le livre déjà enregistré depuis ce code
     // (review #358 — comme la couverture), en compare-and-swap sur la date
     // qu'il a reçue à l'enregistrement.
-    if (publishedDate !== null) {
+    if (publishedDate !== null && dateLockedCodeRef.current !== code) {
       const refinedDate = publishedDate;
       deferredDateRef.current = { code, publishedDate: refinedDate };
       const savedBook = savedBooksRef.current.get(code);
@@ -164,6 +170,7 @@ export function useBookFlow({ onSaved, door = "scan" }: { onSaved?: () => void; 
       const requestId = ++lookupIdRef.current;
       deferredCoverRef.current = null;
       deferredDateRef.current = null;
+      dateLockedCodeRef.current = null;
       setState({
         step: "loading",
         code,
@@ -267,7 +274,8 @@ export function useBookFlow({ onSaved, door = "scan" }: { onSaved?: () => void; 
         }
         // Le code scanné était un préfixe (la série entière) : ce n'est PAS le
         // code-barres de CE livre — on garde celui que GCD connaît pour l'issue.
-        setState({ step: "sheet", book: result.book, scannedCode: null });
+        // L'envie sans code qui lui ressemble est proposée comme au scan (#393).
+        setState({ step: "sheet", book: result.book, scannedCode: null, ...(result.wishMatch ? { wishMatch: result.wishMatch } : {}) });
         return;
       }
       setState(manualFallback);
@@ -330,6 +338,10 @@ export function useBookFlow({ onSaved, door = "scan" }: { onSaved?: () => void; 
       result = await attachScanToWish(proposal.wishId, input);
     } catch {
       result = { ok: false, error: NETWORK_ERROR_MESSAGE };
+    }
+    if (result.ok && result.match.book.publishedDate !== null) {
+      dateLockedCodeRef.current = code;
+      deferredDateRef.current = null;
     }
     setState((previous) => {
       if (!isSameProposal(previous)) return previous;

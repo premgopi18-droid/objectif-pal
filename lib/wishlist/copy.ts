@@ -37,8 +37,9 @@ export const WISHLIST_COPY = {
   matchQuestion: "♡ C'est l'envie que tu avais notée ?",
   matchAccept: "Oui, c'est elle",
   matchDecline: "Non",
+  matchDeclineLabel: "Non, ce n'est pas cette envie",
   matchUnavailable: "Cette envie a changé entre-temps — ce livre sera noté à part.",
-  matchCodeTaken: "Ce code est déjà sur une autre fiche de ta bibliothèque — ce livre sera noté à part.",
+  matchCodeTaken: "Ce livre est déjà dans ta bibliothèque, sur une autre fiche — le geste ira sur elle, l'envie reste à part.",
 } as const;
 
 /** La question, avec le titre de l'envie : l'utilisateur reconnaît ce qu'il a noté. */

@@ -145,7 +145,7 @@ describe("wishOriginOf — d'où vient l'envie (#384)", () => {
 });
 
 describe("l'envie sans code rapprochée au scan (#393)", () => {
-  const wishMatch = { wishId: "wish-1", bookId: "book-wish", title: "Blacksad 1" };
+  const wishMatch = { wishId: "wish-1", bookId: "book-wish", title: "Blacksad 1", seriesName: "Blacksad", issueNumber: "1" };
 
   it("un résultat avec une envie candidate ouvre la feuille AVEC la proposition", () => {
     const next = stepAfterLookup({ kind: "resolved", book: resolved, wishMatch }, "9782205050172");
@@ -179,6 +179,18 @@ describe("l'envie sans code rapprochée au scan (#393)", () => {
     expect(stepAfterWishAttach(previous, match, "9782205050172").coverPending).toBe(true);
     const withCover = { ...match, book: { ...resolved, coverUrl: "https://example.test/photo.webp" } };
     expect(stepAfterWishAttach(previous, withCover, "9782205050172").coverPending).toBe(false);
+  });
+
+  it("sans image à lui, le livre de l'envie prend celle du scan, arrivée pendant l'attache (review #396, N3)", () => {
+    const scanCover = "https://example.test/scan.webp";
+    const previous = { step: "sheet" as const, book: { ...resolved, coverUrl: scanCover }, scannedCode: "9782205050172", wishMatch };
+    const match = { book: { ...resolved, coverUrl: null }, hasFinishedReading: false, isOwned: false, isWished: true };
+    const next = stepAfterWishAttach(previous, match, "9782205050172");
+    expect(next.book.coverUrl).toBe(scanCover);
+    expect(next.coverPending).toBe(false);
+    // Une image à lui (choisie, photographiée) n'est jamais remplacée.
+    const own = { ...match, book: { ...resolved, coverUrl: "https://example.test/own.webp" } };
+    expect(stepAfterWishAttach(previous, own, "9782205050172").book.coverUrl).toBe("https://example.test/own.webp");
   });
 });
 

@@ -149,13 +149,16 @@ export function stepAfterLookup(
 /**
  * « Oui, c'est elle » confirmé par le serveur (#393) : la feuille se rouvre sur
  * le livre de l'envie, exactement comme si le scan l'avait trouvé dans la
- * bibliothèque — ses faits, son titre, son code. L'image encore en route
- * (seconde phase) reste attendue si le livre n'en a pas : elle le rejoindra.
+ * bibliothèque — ses faits, son titre, son code. Sans image à lui, il prend
+ * celle du scan, arrivée entre-temps ou pas (review #396, N3) : le geste la
+ * lui posera (le serveur ne comble qu'un trou) ; encore en route, elle reste
+ * attendue.
  */
 export function stepAfterWishAttach(previous: SheetStep, match: LibraryMatch, code: string): SheetStep {
   const { state } = stepAfterLookup({ kind: "in-library", ...match }, code);
   if (state.step !== "sheet") return previous; // in-library rend toujours une feuille
-  return { ...state, coverPending: previous.coverPending === true && match.book.coverUrl === null };
+  const coverUrl = match.book.coverUrl ?? previous.book.coverUrl;
+  return { ...state, book: { ...state.book, coverUrl }, coverPending: previous.coverPending === true && coverUrl === null };
 }
 
 /**

@@ -14,9 +14,9 @@ import {
 } from "@/lib/books/book-writes";
 import { GENERIC_ERROR_MESSAGE } from "@/lib/books/errors";
 import type { JournalActionResult } from "@/lib/books/journal-actions";
-import { findBookInLibrary, type LibraryMatch } from "@/lib/books/library-lookup";
+import { findLibraryBookById, type LibraryMatch } from "@/lib/books/library-lookup";
 import { isInInventory } from "@/lib/library/derive-library";
-import { appCurrentMonth } from "@/lib/dates";
+import { earliestCurrentMonth } from "@/lib/dates";
 import { getSessionOrError } from "@/lib/supabase/server";
 import { SHEET_WISH_ORIGINS, WISHLIST_COPY, type SheetWishOrigin } from "@/lib/wishlist/copy";
 
@@ -37,9 +37,10 @@ export async function recordWish(input: BookInput, wishedAt: string, origin: She
   if (invalid) return { ok: false, error: invalid };
   const date = validateDate(wishedAt);
   if (!date) return { ok: false, error: "Date invalide." };
-  // Pas de repérage dans un mois clos (#384, tranché par Prem le 27/12/2026) : le mois
-  // de l'app (Europe/Paris) fait foi, la feuille ne propose déjà rien d'avant le 1ᵉʳ.
-  if (date < `${appCurrentMonth()}-01`) return { ok: false, error: WISHLIST_COPY.wishedAtOutOfMonth };
+  // Pas de repérage dans un mois clos (#384, tranché par Prem le 27/12/2026) : la
+  // feuille borne au 1ᵉʳ du mois LOCAL ; le serveur, qui ne connaît pas le fuseau de
+  // l'appareil, refuse ce qui précède le plus ancien mois courant sur Terre (review #396, M1).
+  if (date < `${earliestCurrentMonth()}-01`) return { ok: false, error: WISHLIST_COPY.wishedAtOutOfMonth };
   // L'origine vient du client : seules celles des portes livrées entrent ici. Limite
   // assumée (review #394, N2) : la RLS laisse un compte écrire ses propres envies par
   // PostgREST, `origin` compris — sans enjeu tant que « J'ai résisté » reste hors de
@@ -173,8 +174,9 @@ export async function purchaseWish(wishId: string, purchasedAt: string): Promise
  * OUVERTE — le geste choisi ensuite dans la feuille (acheter, posséder…)
  * trouve désormais ce livre par son code et la clôt, comme pour toute envie.
  *
- * Rend le livre tel que le scan le retrouverait (`findBookInLibrary`) : la
- * feuille se rouvre sur LUI, avec ses faits (déjà lu, envie active).
+ * Rend le livre tel que le scan le retrouverait, relu par son ID (le code
+ * stocké est le code scanné, que la normalisation du scan ne retrouve pas
+ * toujours — review #396, M2) : la feuille se rouvre sur LUI, avec ses faits.
  */
 export async function attachScanToWish(
   wishId: string,
@@ -211,6 +213,6 @@ export async function attachScanToWish(
   }
 
   revalidatePath("/bibliotheque");
-  const match = await findBookInLibrary(supabase, user.id, barcodeRaw);
+  const match = await findLibraryBookById(supabase, user.id, wish.book_id);
   return match ? { ok: true, match } : { ok: false, error: GENERIC_ERROR_MESSAGE };
 }

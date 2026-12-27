@@ -154,22 +154,6 @@ export async function findOrCreateBook(
   return { bookId: created.id, alreadyExisted: false };
 }
 
-/**
- * Une saisie manuelle rattachée à un code-barres part dans `barcode_cache`
- * (issue #55) — APRÈS la création du livre, jamais bloquant : le geste de
- * l'utilisateur ne doit pas échouer parce que le cache partagé a toussé.
- * Une entrée d'une VRAIE source (BnF, Google Books…) n'est jamais écrasée :
- * elle peut exister si la cascade a abouti pendant que l'utilisateur sautait
- * vers la saisie manuelle — la source référencée reste meilleure que la main.
- */
-/**
- * Le cache partagé d'une saisie manuelle est alimenté APRÈS la réponse
- * (fluidité #332, item 5) : son `get` puis `set` étaient deux allers-retours
- * en série sur le chemin critique de CHAQUE geste de scan — pour un service
- * rendu aux scans suivants, pas à celui-ci. `after()` (next/server) l'exécute
- * une fois la réponse envoyée ; le client service-role du cache ne dépend
- * d'aucun cookie.
- */
 /** Pourquoi un livre n'a pas pu recevoir le code scanné (#393) — l'appelant en tire son message. */
 export type AdoptCodeFailure = "not-codeless" | "code-taken" | "error";
 
@@ -183,9 +167,16 @@ export type AdoptCodeFailure = "not-codeless" | "code-taken" | "error";
  *
  * Gardée deux fois sur « sans code » (`barcode_raw` ET `isbn` nuls) : à la
  * lecture, et dans le filtre de l'écriture — un code reçu entre-temps
- * (un autre onglet) n'est jamais écrasé. L'index unique `(user_id,
- * barcode_raw)` couvre aussi les livres supprimés : un code déjà pris par une
- * autre fiche est refusé, jamais deux fiches pour un code.
+ * (un autre onglet) n'est jamais écrasé.
+ *
+ * L'index unique `(user_id, barcode_raw)` couvre aussi les fiches SUPPRIMÉES
+ * (review #396, M3). Une fiche vivante qui porte déjà le code : refus (elle
+ * aurait été trouvée au scan — une course). Une fiche supprimée : elle CÈDE son
+ * code, comme le livre fusionné dans `merge_books` — sinon le geste suivant la
+ * ressusciterait (`findOrCreateBook`) et l'envie resterait ouverte à côté.
+ *
+ * Le lien au référentiel de séries (partagé) ne s'écrit qu'APRÈS ces gardes
+ * (review #396, N8) : une attache refusée ne crée rien.
  */
 export async function adoptScannedCode(
   supabase: SessionSupabaseClient,
@@ -193,8 +184,7 @@ export async function adoptScannedCode(
   bookId: string,
   input: BookInput & { barcodeRaw: string },
 ): Promise<{ ok: true } | { ok: false; reason: AdoptCodeFailure }> {
-  const [seriesId, lookup] = await Promise.all([
-    findOrCreateSeriesId(supabase, input),
+  const [lookup, holderLookup] = await Promise.all([
     supabase
       .from("books")
       .select("title, category, series_name, series_id, issue_number, authors, publisher, page_count, isbn, cover_url, published_date")
@@ -204,13 +194,31 @@ export async function adoptScannedCode(
       .is("barcode_raw", null)
       .is("isbn", null)
       .maybeSingle(),
+    supabase.from("books").select("id, deleted_at").eq("user_id", userId).eq("barcode_raw", input.barcodeRaw).maybeSingle(),
   ]);
-  if (lookup.error) {
-    console.error("[books] adoptScannedCode (lecture):", lookup.error.message);
+  if (lookup.error || holderLookup.error) {
+    console.error("[books] adoptScannedCode (lecture):", (lookup.error ?? holderLookup.error)?.message);
     return { ok: false, reason: "error" };
   }
   const existing = lookup.data;
   if (!existing) return { ok: false, reason: "not-codeless" };
+
+  const holder = holderLookup.data;
+  if (holder && holder.deleted_at === null) return { ok: false, reason: "code-taken" };
+  if (holder) {
+    const { error: releaseError } = await supabase
+      .from("books")
+      .update({ barcode_raw: null, barcode_type: null, barcode_prefix: null })
+      .eq("id", holder.id)
+      .eq("user_id", userId)
+      .not("deleted_at", "is", null);
+    if (releaseError) {
+      console.error("[books] adoptScannedCode (code cédé):", releaseError.message);
+      return { ok: false, reason: "error" };
+    }
+  }
+
+  const seriesId = await findOrCreateSeriesId(supabase, input);
 
   const { error, count } = await supabase
     .from("books")
@@ -236,6 +244,22 @@ export async function adoptScannedCode(
   return count ? { ok: true } : { ok: false, reason: "not-codeless" };
 }
 
+/**
+ * Une saisie manuelle rattachée à un code-barres part dans `barcode_cache`
+ * (issue #55) — APRÈS la création du livre, jamais bloquant : le geste de
+ * l'utilisateur ne doit pas échouer parce que le cache partagé a toussé.
+ * Une entrée d'une VRAIE source (BnF, Google Books…) n'est jamais écrasée :
+ * elle peut exister si la cascade a abouti pendant que l'utilisateur sautait
+ * vers la saisie manuelle — la source référencée reste meilleure que la main.
+ */
+/**
+ * Le cache partagé d'une saisie manuelle est alimenté APRÈS la réponse
+ * (fluidité #332, item 5) : son `get` puis `set` étaient deux allers-retours
+ * en série sur le chemin critique de CHAQUE geste de scan — pour un service
+ * rendu aux scans suivants, pas à celui-ci. `after()` (next/server) l'exécute
+ * une fois la réponse envoyée ; le client service-role du cache ne dépend
+ * d'aucun cookie.
+ */
 export function scheduleManualEntryCache(input: BookInput, userId: string): void {
   after(() => cacheManualEntry(input, userId));
 }
