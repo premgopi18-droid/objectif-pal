@@ -405,9 +405,10 @@
 <div class="intro">
   <h1>📼 La rétrospective de l'année 2026 — « Ton année PAL »</h1>
   <p>
-    L'émission de janvier parle de l'année. Aujourd'hui l'app n'a <b>aucun bilan annuel</b> : seule la carte de
-    paliste affiche un « total de l'année »… qui repasse à zéro le 1ᵉʳ janvier, pile au moment où on en a besoin.
-    Ce proto propose une <b>rétrospective en story</b> (plein écran, au tap), construite <b>uniquement avec des
+    L'émission de janvier parle de l'année. Aujourd'hui l'app n'a <b>aucun bilan annuel</b> : la carte de paliste
+    et le cercle donnent un <b>total</b> de l'année (depuis #367, le cumul garde l'année du dernier mois clos : tout
+    janvier, c'est 2026 qui s'affiche), mais un total ne <b>raconte</b> rien — ni le meilleur mois, ni la pile, ni
+    les distinctions, ni les séries. Ce proto propose une <b>rétrospective en story</b> (plein écran, au tap), construite <b>uniquement avec des
     données que l'app a déjà</b> : les bilans mensuels au barème, les stats, la pile, les distinctions, les séries,
     le cercle.
   </p>
@@ -499,6 +500,14 @@
       classé contre des années complètes. Ma ligne montre toujours mes chiffres, badge 🔒 compris.
       Jamais de notes ni de pile : elles ne sont pas dans les agrégats.
     </p>
+    <p class="note">
+      <b>⚠️ Divergence assumée avec #367.</b> Le « Cumul 2026 » livré par #367 classe en janvier un ami au décembre
+      🔒 <b>sur onze mois</b> ; le palmarès (lot C, #372) le met hors classement. Deux règles pour le même 2026 : c'est
+      précisément pour ça que le palmarès <b>remplace</b> la section « Cumul {année écoulée} » du cercle (en janvier et
+      février) — il n'y a jamais deux classements 2026 à l'écran. Le « Cumul {année en cours} » reste tel quel, et la
+      <b>carte de paliste</b> du Profil garde son total à onze mois pour un ami 🔒 : elle ne classe personne, c'est
+      l'aperçu honnête « à un mois près » de §4.14.
+    </p>
     <div class="sim" id="sim5">
       <span class="lbl">Simuler</span>
       <button data-rev="lena">Léna révèle décembre</button>
@@ -517,8 +526,12 @@
     <li><b>Entrée.</b> Rien avant le 1ᵉʳ janvier (le score de l'année = somme de mois <b>clos</b>). Du 15 au 31
       décembre, une ligne calme dans le volet Bilan annonce la date. Du 1ᵉʳ au 31 janvier, une <b>bannière</b> en tête
       du volet Bilan. Dès le 1ᵉʳ janvier et pour toujours, une entrée <b>« Mes années »</b> en tête du volet Stats
-      (une puce par année jouée). Route plein écran <code>/bilan/annee/2026</code> (URL française, gelée comme les autres).</li>
-    <li><b>Format.</b> Story plein écran, sans barre d'onglets, <b>au tap uniquement</b> (pas d'avance automatique :
+      (une puce par année jouée). Route <code>/bilan/annee/2026</code> (URL française, gelée comme les autres).
+      <b>Pas de notification push</b> pour la rétrospective en v1 : l'annonce in-app (la bannière de janvier) suffit — à
+      reconsidérer si le push de <code>proto-releases-push.html</code> arrive.</li>
+    <li><b>Format.</b> Story en <b>overlay plein écran</b> fixé au-dessus de la barre d'onglets (<code>fixed inset-0</code> :
+      la route reste sous <code>app/(app)/</code>, dont le layout rend toujours la <code>BottomNavigation</code>, en
+      <code>z-10</code> — l'overlay la recouvre, comme la roulette ou la fiche de série en <code>z-50</code>), <b>au tap uniquement</b> (pas d'avance automatique :
       le rythme appartient à l'antenne). Tiers gauche = retour, le reste = suivant, flèches clavier, ✕ ferme.
       <code>prefers-reduced-motion</code> coupe les animations (barres qui poussent, fondus).</li>
     <li><b>Périmètre = l'année civile, et seulement le daté.</b> Une lecture sans date n'a pas d'année (§4.13) :
@@ -557,7 +570,10 @@
     <li><b>Cercle : palmarès de l'année figé au reveal de décembre.</b> Un ami dont décembre est verrouillé est
       « 🔒 décembre à révéler », hors classement (trois états comme le classement mensuel : classé / 🔒 / « — ») ;
       bascule automatique au 1ᵉʳ février. Colonnes : score, nombre de lectures, catégorie reine. Un ami arrivé en
-      cours d'année est classé avec la mention « depuis oct. ». Raccourci « Révéler mon décembre » vers le Bilan.</li>
+      cours d'année est classé avec la mention « depuis oct. ». Raccourci « Révéler mon décembre » vers le Bilan.
+      <b>Le palmarès remplace la section « Cumul {année écoulée} »</b> de la page du cercle (#372) : celle-ci, livrée
+      par #367, classe l'ami 🔒 sur onze mois — règle différente, donc jamais affichée à côté. La carte de paliste
+      garde son total à onze mois (« à un mois près », §4.14) : un total, pas un classement.</li>
     <li><b>Les années passées restent consultables</b> (« Mes années »). Tout est recalculé à la volée depuis les
       faits : rien n'est stocké, une édition rétroactive corrige la rétrospective toute seule.</li>
   </ol>
@@ -567,14 +583,14 @@
   <table>
     <thead><tr><th>Écran</th><th>Source</th><th>État</th></tr></thead>
     <tbody>
-      <tr><td>Lectures de l'année</td><td><code>computeStats</code> → <code>volume.finishedThisYear</code> (lectures datées de l'année). Les non-datés : <code>finishedTotal</code> − somme datée.</td><td class="ok">tel quel</td></tr>
+      <tr><td>Lectures de l'année</td><td><code>computeStats</code> → <code>volume.finishedThisYear</code> (lectures datées de l'année <b>de <code>currentMonth</code></b>). Les non-datés : <code>finishedTotal</code> − somme datée.</td><td class="warn">tel quel seulement avec <code>currentMonth = "2026-12"</code> (en janvier 2027 il compte 2027) — sinon filtre</td></tr>
       <tr><td>Pages de l'année</td><td><code>volume.pagesRead</code> est <b>tous temps</b> (pas filtré par année) → même boucle, filtrée sur l'année. « Sur N où c'est connu » via <code>booksWithoutPageCount</code>, même filtre.</td><td class="warn">filtre à ajouter</td></tr>
       <tr><td>Catégorie reine</td><td><code>volume.finishedByCategory</code> / <code>breakdown.byCategory</code> sont <b>tous temps</b> → filtre année. Points = compteurs × <code>SCORING_SCALE</code>.</td><td class="warn">filtre à ajouter</td></tr>
       <tr><td>12 mois + meilleur mois</td><td><code>monthly.finishedByMonth</code> (mois datés seulement) filtré sur 2026 ; <code>bestMonth</code> recalculé sur l'année.</td><td class="ok">tel quel + filtre</td></tr>
       <tr><td>Voyage de la PAL</td><td><code>pal.cumulativeByMonth</code> (ligne de base non datée incluse) : « au départ » = dernier point avant 2026 ou la ligne de base. Entrées / sorties lues / cessions de l'année : <code>bookToMovement</code> (<code>lib/pal/derive-pal.ts</code>, <code>exitVia</code> = <code>finish</code> | <code>disposal</code>) — <code>computeStats</code> ne les expose que pour le <b>mois</b> courant. Emprunts : <code>pal.readOutsidePalCount</code> est tous temps → filtre.</td><td class="warn">agrégat annuel à écrire</td></tr>
       <tr><td>Taille de la pile au 1ᵉʳ janvier</td><td>Inconnaissable : l'étagère d'avant est sans date (§4.13) et l'app a démarré en juillet.</td><td class="no">pas de donnée — on dit « au départ »</td></tr>
       <tr><td>Score, objectifs, meilleur mois au score</td><td><code>computeMonthlyReport</code> mois par mois (les faits que le volet Bilan charge déjà), ou les lignes <code>monthly_reports</code> de l'année.</td><td class="ok">tel quel</td></tr>
-      <tr><td>Le mieux noté, note moyenne</td><td><code>tastes.ranking</code> (lectures notées <b>et datées</b>, note desc) filtré 2026 ; <code>ratings.averageThisYear</code>.</td><td class="ok">tel quel + filtre</td></tr>
+      <tr><td>Le mieux noté, note moyenne</td><td><code>tastes.ranking</code> (lectures notées <b>et datées</b>, note desc) filtré 2026 ; <code>ratings.averageThisYear</code> (même piège : l'année de <code>currentMonth</code>).</td><td class="ok">tel quel + filtre</td></tr>
       <tr><td>Distinctions de l'année</td><td>Table <code>monthly_picks</code> (<code>month, kind, reading_id, comment</code>), déjà chargée par le Bilan ; libellés et médailles : <code>PICK_KIND_LABELS</code> / <code>PICK_KIND_MEDALS</code>.</td><td class="ok">tel quel</td></tr>
       <tr><td>Série la plus avancée</td><td><code>loadSeriesProgress</code> / <code>SeriesProgress</code> (<code>read</code>, <code>pile</code>, <code>totalVolumes</code>, statut) + tomes terminés en 2026 comptés sur les lectures des livres de la série. <code>series.volumesRead</code> de <code>computeStats</code> est tous temps et par <code>series_name</code>.</td><td class="warn">filtre à ajouter</td></tr>
       <tr><td>Abandons et reprises</td><td><code>rythme.eventsByMonth</code> (journal <code>reading_events</code>, daté par <code>occurred_at</code>) filtré 2026 ; titres via <code>readingId</code>.</td><td class="ok">tel quel + filtre</td></tr>
@@ -591,7 +607,8 @@
       <code>bookToMovement</code>, <code>computeMonthlyReport</code>, <code>summarizeReadingEvents</code>, les filtres de
       <code>lib/pal</code> et les constantes de seuil, et filtre par année ce que <code>computeStats</code> ne filtre pas.
       Les seuils (3 mois, 10 lectures) dans une constante.</li>
-    <li><b>Une page</b> <code>app/(app)/bilan/annee/[an]/page.tsx</code> qui charge l'union des requêtes des deux volets du
+    <li><b>Une page</b> <code>app/(app)/bilan/annee/[an]/page.tsx</code> (la story s'y rend en overlay <code>fixed inset-0</code>
+      au-dessus de la <code>BottomNavigation</code> que le layout du groupe rend toujours) qui charge l'union des requêtes des deux volets du
       Bilan (livres + achats + lectures + possessions, lectures/achats paginés par <code>fetchAllRows</code>, objectifs,
       distinctions, <code>reading_events</code>, <code>profiles.created_at</code>) ; calcul côté client comme les Stats
       (le fuseau est celui de l'appareil). Les RPC du cercle en parallèle, leur échec n'emporte pas la story.</li>
@@ -614,10 +631,15 @@
 
   <h3>Ce que le code complique (découvert en préparant le proto)</h3>
   <ul>
-    <li><b>Le total de l'année disparaît en janvier.</b> La carte de paliste (<code>derivePalisteCard</code>) et le
-      « Cumul {année} » du cercle (<code>circle-reports-view.tsx</code>) prennent l'année du <b>mois courant</b> : le 2 janvier
-      ils affichent 2027, vide. Le cumul 2026 n'est plus visible nulle part — exactement quand l'émission en parle.
-      La rétrospective comble ce trou (<code>yearTotal</code> accepte déjà l'année en paramètre).</li>
+    <li><b>Le total de l'année ne disparaît plus en janvier — mais il ne raconte rien.</b> Depuis #367, la carte de paliste
+      (<code>derivePalisteCard</code>) prend l'année du <b>dernier mois clos</b> (<code>cumulativeYearOf</code>) et le cercle les
+      années des deux derniers mois clos (<code>cumulativeYearsOf</code>) : Cumul 2026 tout janvier, Cumul 2027 <b>et</b> 2026
+      complète en février. La rétrospective n'a donc aucun trou à combler : sa raison d'être est de <b>raconter l'année</b>
+      (meilleurs mois, voyage de la pile, distinctions, séries, cercle), pas de réparer un cumul. <code>yearTotal</code>
+      accepte déjà l'année en paramètre.</li>
+    <li><b>Deux règles pour classer 2026 en janvier.</b> Le Cumul 2026 de #367 classe l'ami au décembre 🔒 sur onze mois ;
+      le palmarès (#372) le met hors classement. Divergence assumée, d'où le remplacement de la section par le palmarès
+      (voir cadran 5).</li>
     <li><b>La plupart des stats sont « tous temps ».</b> Seuls <code>finishedThisYear</code> et <code>averageThisYear</code> sont
       filtrés par année dans <code>computeStats</code> : catégories, pages, éditeurs, séries et emprunts demandent un filtre.</li>
     <li><b>Les fonds de carte ne sont pas réutilisables</b> : « SCORE DU MOIS », « OBJECTIF DU MOIS » et « Bonus +3 si toutes
@@ -1313,8 +1335,7 @@
           ${circleProto.meRevealed ? "✓ Ton décembre est révélé : ton cercle voit ton année complète." : `<b style="color:var(--ink)">Ton décembre est encore 🔒.</b> Tes amis voient ton année jusqu'à novembre — on la révèle après l'émission.<button class="btn ghost sm" style="margin-top:9px;display:flex" data-goto-reveal>Révéler mon décembre au cercle →</button>`}
         </div>
         <p class="para" style="font-size:.76rem;color:var(--ink3)">Trois états, jamais confondus : classé · 🔒 décembre à révéler (hors classement) · « — » pas de bilan en 2026. Bascule automatique au 1ᵉʳ février.</p>
-        <div class="seclabel">Cumul 2027 <span style="text-transform:none;letter-spacing:0;font-weight:600">(l'existant)</span></div>
-        <div class="card muted" style="font-size:.8rem;line-height:1.45">Aucun mois clos en 2027 pour l'instant. <span style="color:var(--ink3)">— C'est ce que la section affiche aujourd'hui le 2 janvier : le cumul suit l'année du mois courant, 2026 n'y est plus.</span></div>
+        <div class="card muted" style="margin-top:14px;font-size:.8rem;line-height:1.45"><span style="color:var(--ink3)">Pas de « Cumul 2027 » le 2 janvier : aucun mois de 2027 n'est clos (<code>cumulativeYearsOf</code>, #367). Ce palmarès <b>remplace</b> la section « Cumul 2026 » de #367, qui classe l'ami 🔒 sur onze mois — jamais deux classements 2026 à l'écran.</span></div>
       </div>${tabbarHTML("profil")}`;
     renderRank(phone.querySelector("[data-rank]"), PREM_D, circleProto, animId);
     const g = phone.querySelector("[data-goto-reveal]");

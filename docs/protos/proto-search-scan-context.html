@@ -498,6 +498,20 @@
 <!-- ═══════════════════════════ DÉCISIONS ═══════════════════════════ -->
 <footer class="decisions">
   <h2>Décisions proposées</h2>
+  <div class="warnbox"><b>⚖️ À arbitrer (review #374) — I6 · « ta bibliothèque », deux moteurs.</b>
+    <code>proto-catalog-search.html</code> fait chercher son premier étage « Ta bibliothèque » par un <code>ilike</code>
+    serveur sur titre + série ; ici la loupe filtre en mémoire un index multi-champs (titre, série, auteur, éditeur,
+    codes, décisions 4 et 10). « blacksad canales » trouve son livre ici, pas là-bas. <b>Option A</b> : l'étage de
+    catalog-search réutilise l'index et le prédicat d'ici. <b>Option B</b> : un <code>ilike</code> serveur élargi à l'auteur et
+    à l'éditeur, partagé par les deux. Et catalog-search renvoie au « rien trouvé » d'ici (décision 9) pour sa porte
+    « Le chercher dans les catalogues → » : elle n'y est pas encore — à ajouter si les deux protos avancent.</div>
+  <div class="warnbox"><b>⚖️ À arbitrer (review #374) — I7 · les envies fuiraient ici.</b>
+    Dans <code>proto-resist-price.html</code>, une envie est une fiche <code>books</code> sans achat, possession ni lecture.
+    La décision 3 (« TOUS les livres non supprimés ») la mettrait dans la recherche globale, et la décision 16 (« au moins
+    un livre dans la série ») la compterait : la carte de scan dirait « il te manque le T.2 » d'une série seulement
+    convoitée. <b>Option A</b> : exclure de l'index et du seuil les fiches dont le seul fait est une envie (comme resist-price
+    le propose pour le segment Séries). <b>Option B</b> : un groupe « ♡ Envies » dans la recherche et un cas « ♡ sur ta liste »
+    dans la carte de scan, sans compter l'envie pour le seuil.</div>
   <h3>Recherche globale</h3>
   <ol>
     <li><b>Entrée : une loupe dans l'en-tête de la Biblio ET du Journal</b>, à droite du titre, qui ouvre une recherche
@@ -653,8 +667,6 @@
     <li><b><code>lib/locale.ts</code> n'existe pas encore</b> (CLAUDE.md y renvoie pour les pluriels et les formats) : les
       phrases « lu en octobre », « 3 dans la pile » devront passer par le fichier de copy du domaine
       (<code>lib/search/copy.ts</code>, <code>lib/series/copy.ts</code>) en attendant le lot 0 de l'i18n (#329).</li>
-    <li>Commentaire périmé repéré au passage : <code>lib/books/actions.ts</code> parle d'un « −2 silencieux » au rachat
-      d'un livre déjà en pile, le barème est à −1 depuis toujours (<code>SCORING_SCALE.unreadPurchasePenalty</code>).</li>
   </ul>
 
   <p class="foot">Proto sans logique réelle — <code>docs/protos/proto-search-scan-context.html</code>. Tokens et

@@ -411,7 +411,8 @@
     <p class="note">Au <b>Scanner</b>, « Pas de code-barres ? Cherche-le » prend la place du bouton « Saisie
     manuelle », qui passe en pied de recherche, toujours visible. Deux passerelles en plus : la <b>saisie
     manuelle</b> propose la recherche dès 3 lettres de titre, et la <b>Biblio</b> la propose quand sa propre
-    recherche ne trouve rien (cf. <code>proto-search-scan-context.html</code>).</p>
+    recherche ne trouve rien — une porte <b>à ajouter</b> au « rien trouvé » de <code>proto-search-scan-context.html</code>,
+    qui n'ouvre aujourd'hui que Scanner et Saisir à la main.</p>
     <span class="replay" data-replay="1">↺ Rejouer</span>
     <div class="ctrls" data-ctrls="1">
       <button class="ctrl on" data-base="scan">Scanner</button>
@@ -516,6 +517,18 @@
 
 <footer>
   <h2>Décisions proposées</h2>
+  <div style="margin-bottom:14px;border:1px solid color-mix(in srgb, var(--amber) 40%, transparent);background:color-mix(in srgb, var(--amber) 7%, transparent);border-radius:14px;padding:10px 14px">
+    <span class="warn">⚖️ À arbitrer (review #374) — une recherche par titre, deux contradictions.</span>
+    <b>Google Books</b> : ici jamais à la frappe, au tap « Chercher plus loin », sous un sous-plafond de 100/jour
+    (décision 4) ; <code>proto-resist-price.html</code> (cadran D) décrit la même porte du scan avec Google Books
+    <b>en parallèle à chaque recherche</b>. Option A : la règle d'ici partout. Option B : la sienne, en acceptant que la
+    recherche consomme le quota du scan.
+    <b>« Ta bibliothèque »</b> : ici un <code>ilike</code> serveur sur titre + série ; <code>proto-search-scan-context.html</code>
+    filtre en mémoire un index multi-champs (titre, série, auteur, éditeur, codes) — « blacksad canales » ne
+    trouverait donc pas son propre étage ici. Option A : cet étage réutilise l'index et le prédicat de la loupe.
+    Option B : un <code>ilike</code> serveur élargi à l'auteur et à l'éditeur (sur <code>books</code>, pas sur
+    <code>journal_entries</code>, qui ne voit que les lectures).
+  </div>
   <ol>
     <li><b>Un seul champ libre</b> (titre, auteur, série, tome : « frieren 4 »), pas de formulaire titre/auteur
       séparé. Un nombre en fin de requête est lu comme un tome par <code>parseVolumeNumber</code>, le parseur
@@ -524,7 +537,8 @@
     <li><b>Entrée principale au Scanner</b> : « Pas de code-barres ? Cherche-le » remplace le bouton « Pas de
       code-barres ? Saisie manuelle ». La saisie manuelle descend en pied de la recherche, toujours visible.
       Deux passerelles : la saisie manuelle propose la recherche dès 3 lettres de titre, et la Biblio la propose
-      quand sa propre recherche ne trouve rien. La recherche est un <b>état de l'écran Scanner</b>, pas une
+      quand sa propre recherche ne trouve rien (porte à ajouter au « rien trouvé » de
+      <code>proto-search-scan-context.html</code>, décision 9, qui ne propose que Scanner et Saisir à la main). La recherche est un <b>état de l'écran Scanner</b>, pas une
       nouvelle page (le scanner reste monté, en pause, comme pour les autres étapes).</li>
     <li><b>Trois étages, toujours dans cet ordre</b> : <i>Ta bibliothèque</i> → <i>Connu dans l'app</i>
       (référentiel <code>series</code>, cache <code>barcode_cache</code>, GCD importé) → <i>Catalogues</i> (BnF,
@@ -571,7 +585,9 @@
     <tr><th>Étage / brique</th><th>État vérifié dans le code</th><th>À faire</th></tr>
     <tr><td><b>Ta bibliothèque</b></td>
       <td>Livres de l'utilisateur (RLS). Normalisation partagée <code>lib/search/entry-search.ts</code>. Colonne
-      <code>search_text</code> (unaccent) dans la vue <code>journal_entries</code>.</td>
+      <code>search_text</code> (unaccent, titre + série) dans la vue <code>journal_entries</code> — mais cette vue part de
+      <code>readings</code> : elle ne voit que les livres <b>qui ont une lecture</b> (en cours, terminée, abandonnée), pas la pile
+      ni les possédés jamais ouverts. Inutilisable telle quelle pour « Ta bibliothèque ».</td>
       <td>Un <code>ilike</code> borné sur titre + série. Pas d'appel externe, pas de quota.</td></tr>
     <tr><td><b>Séries partagées</b></td>
       <td><code>searchSeries</code> (<code>lib/series/actions.ts</code>) : recherche <b>par préfixe</b> sur

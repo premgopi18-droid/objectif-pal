@@ -589,7 +589,16 @@
       comme les autres).</li>
     <li><b>« Je le veux » pose le tome dans la future wishlist « J'ai résisté »</b> (autre proto). Réponse à la question
       de la wishlist sans ISBN : <b>elle n'en a pas besoin</b> — la clé est <i>série + numéro</i> ; l'ISBN vient avec
-      quand l'éditeur l'annonce (Ki-oon, Glénat, Pika le donnent), sinon il se complète au scan.</li>
+      quand l'éditeur l'annonce (Ki-oon, Glénat, Pika le donnent), sinon il se complète au scan.
+      <div style="margin-top:10px;border:1px solid color-mix(in srgb, var(--amber) 40%, transparent);background:color-mix(in srgb, var(--amber) 7%, transparent);border-radius:14px;padding:10px 14px">
+      <span class="warn">⚖️ À arbitrer (review #374) — deux modèles de wishlist.</span> Ici, la clé est <i>série +
+      numéro</i>, sans ISBN ni fiche. <code>proto-resist-price.html</code> range l'envie dans
+      <code>wishlist_items.book_id</code> (fiche créée par <code>findOrCreateBook</code>), son <code>origin</code> n'a pas de
+      valeur « sortie », et « ♡ tome suivant » n'y arrive qu'en lot 2. Et un tome non paru compterait toujours
+      « J'ai résisté » (on ne peut pas l'acheter). <b>Option A</b> (modèle resist-price) : « Je le veux » crée une fiche
+      série + numéro, <code>origin = release</code>, et l'envie n'entre dans « J'ai résisté » qu'à sa date de sortie.
+      <b>Option B</b> (modèle d'ici) : une envie sans fiche (<code>series_id</code> + numéro, <code>book_id</code> nul), qui
+      devient une fiche au scan ou à l'ISBN annoncé ; « J'ai résisté » l'ignore tant qu'elle n'est pas parue.</div></li>
     <li><b>Encart Bilan</b> : mois en cours seulement, sous l'objectif ; absent si rien n'est connu ; <b>jamais</b> dans
       le texte copiable ni la carte image (cohérent avec §4.17-13).</li>
     <li><b>La permission ne se demande qu'après un tap sur un 🔔</b> — trois portes : la carte « à venir » d'une fiche
@@ -598,7 +607,9 @@
       jamais contourné (on explique où le changer).</li>
     <li><b>Quatre types, cochés dans la feuille, chacun coupable dans Réglages</b> : sorties (jour J, 9 h), rappel de
       fin de mois (avant-veille, 18 h), objectif presque atteint (J-5, 18 h, s'il manque 1 ou 2 lectures et qu'un
-      objectif est posé), demandes d'ami. Un 5ᵉ type ne s'ajoute qu'avec une décision écrite ici.</li>
+      objectif est posé), demandes d'ami. Un 5ᵉ type ne s'ajoute qu'avec une décision écrite ici. <b>Pas de
+      notification push pour la rétrospective de l'année en v1</b> (<code>proto-year-review.html</code>) : l'annonce
+      in-app suffit — la bannière de janvier en tête du volet Bilan. À reconsidérer si le push arrive.</li>
     <li><b>Le plafond</b> : <b>2 notifications par jour au plus</b> ; <b>heures calmes 21 h – 9 h</b> (Europe/Paris) — ce
       qui tombe la nuit attend 9 h ; les sorties du jour = <b>une seule</b> notification ; les demandes d'ami
       <b>regroupées</b> ; rappel et objectif une fois par mois chacun ; un report ou une correction de date <b>ne sonne
@@ -669,11 +680,13 @@
       <td>0 € — l'API comics.org est déjà relue toutes les heures (quota ~20/h, inchangé).</td></tr>
     <tr><td><b>Metron</b> <code>store_date</code></td>
       <td>⚠️ <b>Pas branché pour les sorties</b> : <code>lib/resolution/providers/metron.ts</code> ne fait que
-      <code>/issue/?upc=</code> puis <code>/issue/{id}/</code> au scan. Lister les numéros à venir d'une série demande
+      <code>/issue/?gcd_id=</code> ou <code>/issue/?upc=</code>, puis <code>/issue/{id}/</code>, au scan. Lister les numéros à venir d'une série demande
       l'identifiant de série Metron, que <code>series_external_ids</code> ne stocke pas. Les 601 numéros à paraître sur
       3 mois viennent de la mesure du 06/12/2026, pas du code. Filtre série + plage de dates de l'API :
       <span class="tbm">à mesurer</span>.</td>
-      <td>0 € ; 20 req/min (§10) — un job de nuit, débit contrôlé par <code>lib/net/rate-limiter.ts</code>.</td></tr>
+      <td>0 € ; <b>15 req/min pour toute l'app</b> (quota global <code>metron</code>, <code>lib/resolution/global-quota.ts</code> —
+      20/min chez Metron, 15 tenus chez nous), <b>partagés avec le scan</b> : un job de nuit, débit contrôlé par
+      <code>lib/net/rate-limiter.ts</code>, qui ne doit pas affamer les scans nocturnes.</td></tr>
     <tr><td><b>Ki-oon</b></td>
       <td>API JSON ouverte <b>non documentée</b> (mesurée le 06/12/2026) : <code>/planning?year=&amp;month=</code> (3 appels
       par nuit : M, M+1, M+2) et <code>/volumes?ean=</code> pour relier une fois une série par l'EAN d'un tome possédé.

@@ -546,6 +546,31 @@
 
 <div class="foot">
   <h2>Décisions proposées <span class="pill new">à valider par Prem</span></h2>
+  <p class="warn"><b>⚖️ À arbitrer (review #374) — I4 · deux modèles de wishlist.</b>
+    <code>proto-releases-push.html</code> (décision 10) pose « Je le veux » sur un tome à paraître <b>sans ISBN ni fiche</b>,
+    clé <i>série + numéro</i>. Ici, une envie est <code>wishlist_items.book_id</code> créé par <code>findOrCreateBook</code>,
+    <code>origin</code> n'a pas de valeur « sortie », et « ♡ tome suivant » n'arrive qu'en lot 2. Et un tome non paru, qu'on
+    ne peut pas acheter, compterait toujours dans « J'ai résisté ».
+    <b>Option A</b> (ce modèle) : « Je le veux » crée une fiche série + numéro via <code>findOrCreateBook</code>,
+    <code>origin = release</code>, et l'envie n'entre dans « J'ai résisté » qu'à partir de sa date de sortie.
+    <b>Option B</b> (modèle releases-push) : une envie sans fiche (<code>series_id</code> + numéro, <code>book_id</code> nul)
+    qui devient une fiche au scan ou à l'ISBN annoncé ; <code>wishlist_items</code> l'accepte, « J'ai résisté » l'ignore
+    tant qu'elle n'est pas parue.</p>
+  <p class="warn"><b>⚖️ À arbitrer (review #374) — I5 · la date d'une envie importée.</b>
+    <code>proto-onboarding-import-offline.html</code> (décision 16) garde les envies d'un export Goodreads pour la wishlist,
+    sans dire quelle date elles prennent, et <code>origin</code> n'a pas de valeur <code>import</code>.
+    <b>Option A</b> : <code>wished_at</code> = la « Date Added » — des résistances rétroactives dans des mois clos déjà
+    racontés, sauf à leur transposer la règle 10 de l'import. <b>Option B</b> : <code>wished_at</code> = la date d'import, avec
+    <code>origin = import</code> exclu du compteur — sinon « J'ai résisté à 85 livres » le mois de l'import.</p>
+  <p class="warn"><b>⚖️ À arbitrer (review #374) — I6 · une recherche par titre, deux règles.</b>
+    Ici (cadran D), Google Books est interrogé <b>en parallèle à chaque recherche</b> ; <code>proto-catalog-search.html</code>
+    (décision 4) décrit la même porte avec Google Books <b>jamais à la frappe</b>, au tap « Chercher plus loin », sous un
+    sous-plafond de 100/jour pris sur les 900. Les deux protos disent pourtant que c'est la même recherche, porte du scan.
+    <b>Option A</b> : la règle de catalog-search partout (BnF + OpenLibrary + GCD à la frappe, Google au tap).
+    <b>Option B</b> : la règle d'ici (4 sources en parallèle), en acceptant que la recherche consomme le quota du scan.</p>
+  <p class="warn"><b>⚖️ Rappel I7 (review #374).</b> Une envie est une fiche sans achat, possession ni lecture : elle fuirait
+    aussi dans la recherche globale et dans le seuil de la carte de série au scan de <code>proto-search-scan-context.html</code>
+    (voir son encart), pas seulement dans le segment Séries (plus bas).</p>
   <ol>
     <li><b>Zéro point, barème intact.</b> Une envie ne rapporte rien et ne coûte rien. Le moteur de score
       <b>ne lit jamais</b> <code>wishlist_items</code>, avec la même garantie que pour <code>ownerships</code> (§7).
@@ -602,8 +627,8 @@
           <code>origin</code> (scan | title_search | manual), <code>note</code> (borné), <code>purchase_id</code> (nul tant que non acheté),
           <code>dropped_at</code> date, <code>created_at</code>, <code>deleted_at</code>. Un index unique partiel « une envie active par livre ». RLS own.
           C'est la règle « une table par action » de §4.1, et la migration demande <code>npm run db:types</code>.</td>
-        <td>Aucune table wishlist ni colonne prix aujourd'hui (grep <code>wishlist|price</code> : rien dans <code>lib/</code>,
-          <code>components/</code>, <code>app/</code>). <code>purchases</code> a <code>user_id … on delete cascade</code>
+        <td>Aucune table wishlist ni colonne prix aujourd'hui (grep <code>wishlist|price</code> : rien dans <code>components/</code>
+          ni <code>app/</code> ; dans <code>lib/</code>, seulement le champ <code>price</code> des fixtures GCD — voir « Prix VO »). <code>purchases</code> a <code>user_id … on delete cascade</code>
           (<code>20260713170000_initial_schema.sql</code>) : on suit le même patron.</td></tr>
       <tr><td><b>Le livre hors inventaire</b> <span class="pill old">existant</span></td>
         <td>L'envie crée ou réutilise la fiche via <code>findOrCreateBook</code>, comme l'achat. Une fiche sans achat, sans
@@ -648,10 +673,13 @@
         <td>Le patron existe : <code>scripts/books-published-date-backfill.mts</code> (BnF, <code>RATE_LIMITS</code>, mémoire dans
           <code>data/</code>).</td></tr>
       <tr><td><b>Prix VO</b> <span class="pill later">plus tard</span></td>
-        <td>Le dump GCD a une colonne <code>price</code> sur <code>gcd_issue</code>, non importée. Le taux de remplissage et le format
-          (« 3.99 USD; … ») sont à mesurer.</td>
+        <td>Le dump GCD a une colonne <code>price</code> sur <code>gcd_issue</code>, non importée. <b>Plus simple encore</b> : l'API
+          comics.org relue toutes les heures par <code>series:gcd-live</code> renvoie déjà <code>price</code> par fascicule — on le
+          reçoit et on le jette. Le taux de remplissage et le format (« 3.99 USD; … ») sont à mesurer.</td>
         <td>La colonne <code>price</code> figure dans le <code>CREATE TABLE gcd_issue</code> du dump. Elle est absente de <code>COLUMNS</code>
-          (<code>scripts/gcd-export.mjs</code>).</td></tr>
+          (<code>scripts/gcd-export.mjs</code>). Les fixtures de l'API (<code>lib/resolution/providers/fixtures/gcd/issue-*.json</code>)
+          portent <code>"price": "18 EUR"</code>, <code>"22,50 EUR"</code> — une VF Urban Comics —, et <code>parseGcdIssue</code>
+          (<code>lib/resolution/providers/gcd-live.ts</code>, appelé par <code>scripts/series-gcd-live.mts</code>) ne le lit pas.</td></tr>
       <tr><td><b>Formatage monétaire</b></td>
         <td>Ça passe par le module de locale : aucun « € » ni virgule posé à la main (§4.18).</td>
         <td>⚠️ <code>lib/locale.ts</code> <b>n'existe pas encore</b> (lot 0 i18n #329). Le formateur de prix sera son premier client,
@@ -674,7 +702,8 @@
       reliés à une série, et <code>deriveSeriesProgress</code> range un livre sans lecture ni pile en état
       <code>"other"</code>. Une envie reliée à une série compterait donc dans le seuil des 2 livres
       (<code>MIN_BOOKS_TO_SHOW_SERIES</code>) et ferait apparaître une série que je ne possède pas. Il faut l'exclure, ou
-      mieux lui donner un 4ᵉ état « ♡ convoité » dans la grille (<code>lib/series/queries.ts</code>, <code>derive-series.ts</code>).</li>
+      mieux lui donner un 4ᵉ état « ♡ convoité » dans la grille (<code>lib/series/queries.ts</code>, <code>derive-series.ts</code>).
+      Même fuite dans <code>proto-search-scan-context.html</code> (recherche globale, carte de série au scan) : voir le rappel I7 en tête des décisions.</li>
     <li class="warn"><b>La recherche par titre n'existe pas pour ajouter un livre.</b> On ne réutilise que des morceaux : le CQL
       BnF du job de nuit, l'appel OpenLibrary du sélecteur de couverture, le quota global Google Books. L'orchestration,
       le dédoublonnage par ISBN et l'écran sont neufs.</li>

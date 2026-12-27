@@ -466,8 +466,8 @@
         <p class="subtitle">Ici, on raconte ta pile à lire : ce qui y entre, ce qui en sort, et ce que tu en as pensé.</p>
         <div class="gamecard">
           <p><b>Le jeu, en une phrase :</b> chaque livre terminé rapporte des points selon sa catégorie, chaque
-          achat pas encore lu en coûte un. Ce qui dort déjà sur tes étagères ne compte pas — seul ce qui se passe
-          à partir d'aujourd'hui joue.</p>
+          achat pas encore lu en coûte un. Ce qui dort déjà sur tes étagères ne coûte rien ; une lecture passée
+          ne rapporte que si tu la dates — dans le mois de sa date.</p>
           <button class="linkbtn" onclick="openSheet('phA2','a2Scale')">Comment ça compte ?</button>
         </div>
         <div class="seclabel">Par où commencer ?</div>
@@ -665,9 +665,10 @@
   <h2>L'import — <span class="g">ton historique en un fichier</span></h2>
   <p>Le backlog §12 « Import rétroactif » et l'issue #97 (passerelle League of Comic Geeks). Le parcours :
   <b>source → fichier → rapprochement → aperçu → comment ça compte → récap</b>, et rien n'est écrit avant la
-  confirmation. La règle centrale : <b>un import ne touche jamais un mois clos</b>. Tout ce qui est terminé avant
-  le mois de l'import entre dans les stats à sa vraie date, mais hors barème — les bilans déjà lus à l'antenne, et
-  ce que voit le cercle, ne bougent pas.</p>
+  confirmation. La règle centrale <b>proposée</b> (rien n'est tranché : §12 laisse l'outillage en masse au backlog,
+  et le socle « déjà lu » daté crédite aujourd'hui son mois passé, §4.13) : <b>un import ne touche jamais un mois
+  clos</b>. Tout ce qui est terminé avant le mois de l'import entrerait dans les stats à sa vraie date, mais hors
+  barème — les bilans déjà lus à l'antenne, et ce que voit le cercle, ne bougeraient pas.</p>
 </div>
 <div class="protos">
 
@@ -732,8 +733,9 @@
   <section class="proto" id="pB3">
     <span class="tag">B3 · Rapprochement</span>
     <h3>Les sources gratuites, à débit poli</h3>
-    <p class="note">Chaque ISBN passe dans la cascade existante, mais <b>sans Google Books</b> : cache partagé, GCD
-    (chez nous) et BnF (gratuite, sans clé). <b>~40 recherches/min</b>, sous les 60/min du quota de l'utilisateur
+    <p class="note">Chaque ISBN passe dans la cascade existante, en mode <b>« sources gratuites seulement »</b> (à
+    écrire : <code>?defer=cover</code> ne suffit pas) : cache partagé, GCD (chez nous) et BnF (gratuite, sans clé) —
+    ni Google Books, ni Metron. <b>~40 recherches/min</b>, sous les 60/min du quota de l'utilisateur
     — un scan reste possible en parallèle. On peut <b>fermer l'app</b> : l'import reprend à sa ligne.</p>
     <div class="replays">
       <button class="replay" onclick="b3Start()">↺ Rejouer</button>
@@ -1074,8 +1076,10 @@
     « Plus tard ». Toute sortie (porte ou « Plus tard ») pose <code>onboarded_at</code> — l'écran n'est jamais
     imposé deux fois ; les états vides prennent le relais.</li>
     <li><b>La phrase de jeu :</b> « chaque livre terminé rapporte des points selon sa catégorie, chaque achat pas
-    encore lu en coûte un. Ce qui dort déjà sur tes étagères ne compte pas ». Le barème complet est dans une feuille
-    lue depuis <code>SCORING_SCALE</code>, jamais recopié.</li>
+    encore lu en coûte un. Ce qui dort déjà sur tes étagères ne coûte rien ; une lecture passée ne rapporte que si
+    tu la dates ». Pas de « seul ce qui se passe à partir d'aujourd'hui joue » : c'est faux, un déjà-lu daté crédite
+    son mois (§4.13, <code>sheet-intents.ts</code>). Le barème complet est dans une feuille lue depuis
+    <code>SCORING_SCALE</code>, jamais recopié.</li>
     <li><b>Porte 1 = la rafale existante</b>, intention par défaut « Je possède » (déjà le défaut du code), avec une
     bulle de conseil fermable. <b>Porte 3 = le scanner</b>, feuille pré-réglée sur « Je commence la lecture ».
     Porte 2 = l'import (partie 2).</li>
@@ -1090,8 +1094,10 @@
     un vrai export de Prem (#97, travail préparatoire).</li>
     <li><b>Rien n'est écrit avant « Importer »</b> : rapprochement → aperçu en 4 paquets (trouvés par ISBN · repris
     du fichier · à compléter · déjà là) → « comment ça compte » → confirmation.</li>
-    <li><b>Identification sur les sources gratuites seulement</b> : cache partagé, GCD, BnF. Google Books n'est
-    <b>jamais</b> sollicité par un import (il partage 900 appels/jour entre tous les comptes). Ce que ces sources ne
+    <li><b>Identification sur les sources gratuites seulement</b> : cache partagé, GCD, BnF. Ni Google Books (900
+    appels/jour partagés entre tous les comptes) ni Metron (15/min, partagé avec le scan) ne sont sollicités par un
+    import — à condition d'écrire un vrai mode « sources gratuites seulement » : <code>?defer=cover</code> laisse
+    passer trois appels (voir « Identification » plus bas). Ce que ces sources ne
     connaissent pas est <b>repris du fichier</b> (titre, auteur, éditeur, pages), catégorie devinée marquée « ? »,
     corrigeable en lot. Les métadonnées d'un fichier <b>ne nourrissent pas</b> le cache partagé : c'est le fichier
     d'un lecteur, pas une source.</li>
@@ -1108,7 +1114,10 @@
     <li><b>Étagères :</b> read → lecture terminée, <b>lecture seule par défaut</b> (possédé si Owned Copies ≥ 1, ou
     bascule « je les possède ») ; to-read → PAL si Owned Copies ≥ 1, sinon <b>mises de côté comme envies par
     défaut</b> (85 livres convoités dans la PAL fausseraient la stat centrale de l'émission) ; currently-reading →
-    lecture en cours, début inconnu ; StoryGraph did-not-finish → lecture abandonnée. La « Date Added » n'est
+    lecture en cours, début inconnu (<span class="measure">non vérifié</span> : <code>reading</code> avec
+    <code>started_at</code> NULL n'est pas un cas de la table de vérité de la migration <code>20260720140000</code> — la
+    contrainte ne l'interdit pas, mais Journal, fin de lecture et stats n'ont pas été vérifiés sur ce cas) ;
+    StoryGraph did-not-finish → lecture abandonnée. La « Date Added » n'est
     <b>jamais</b> une date d'acquisition : la possession importée est non datée (stock, pas de pic de flux).</li>
     <li><b>Notes et avis repris</b> (case cochée par défaut) : Goodreads en étoiles entières (0 = pas notée) ;
     StoryGraph au quart d'étoile, arrondi au demi le plus proche (3,75 → 4). « My Review » devient le commentaire.</li>
@@ -1121,7 +1130,13 @@
     <b>Réimporter le même fichier ne crée rien</b> (clé : source + identifiant de ligne).</li>
     <li><b>Les envies mises de côté sont gardées</b> dans les lignes de l'import, prêtes pour la wishlist (§12) le jour
     où elle existe — l'ISBN y est presque toujours, ce qui règle la question « une wishlist sans ISBN ? » pour ce
-    cas.</li>
+    cas.
+    <div class="warnbox"><b>⚖️ À arbitrer (review #374) — quelle date pour une envie importée ?</b> Ni ce proto ni
+    <code>proto-resist-price.html</code> ne le disent, et « J'ai résisté » compte les envies <b>repérées dans le mois</b>
+    (<code>wished_at</code>). Il manque aussi <code>origin = import</code> (resist-price n'a que scan | title_search | manual).
+    <b>Option A</b> : <code>wished_at</code> = la « Date Added » — vraie date, mais des résistances rétroactives dans des
+    mois clos (déjà racontés à l'antenne), sauf à leur transposer la règle 10. <b>Option B</b> : <code>wished_at</code> =
+    la date d'import, et <code>origin = import</code> exclu du compteur — sinon « J'ai résisté à 85 livres » le mois de l'import.</div></li>
   </ol>
 
   <h3>Hors ligne</h3>
@@ -1162,10 +1177,10 @@
     <tr><th>Quoi</th><th>Détail</th></tr>
     <tr><td>Tables</td><td><code>imports</code> (source, nom de fichier, nombre de lignes, dates de début/fin/annulation) et <code>import_rows</code> (numéro et clé de ligne — l'idempotence —, ligne brute en jsonb bornée, paquet, <code>book_id</code>). RLS propriétaire, à ajouter au test d'isolation quotidien en CI. Colonne <code>import_id</code> sur <code>books</code>, <code>readings</code>, <code>ownerships</code>, <code>scan_inbox</code> (toutes ont déjà <code>deleted_at</code> : l'annulation est une suppression douce). Export §4.10 : ajouter les deux tables.</td></tr>
     <tr><td>Parseur</td><td><code>lib/import/</code> pur et testé : CSV RFC 4180, déballage des <code>="978…"</code> de Goodreads, mapping par source. Aucune lib CSV dans <code>package.json</code> (vérifié) et le budget de bundle est contrôlé en CI : maison, chargé sur la seule page d'import. Chemins des menus d'export Goodreads/StoryGraph : <span class="measure">à revérifier au chantier</span> (les sites bougent). Format LoCG : <span class="measure">à figer sur un export réel</span>.</td></tr>
-    <tr><td>Identification</td><td>On passe par <code>/api/lookup/[barcode]?defer=cover</code> (le paramètre existe : identité d'abord, couverture différée). ⚠️ Même différée, la cascade appelle <b>Google Books pour identifier</b> quand la BnF rate (cran 4 de <code>lib/resolution/resolve.ts</code>) : il faut une option « sources gratuites seulement » qui saute ce cran. Taux de match BnF/GCD sur un vrai export : <span class="measure">à mesurer</span> (BnF mesurée à 95 % sur de la BD/manga VF, mais un Goodreads est riche en romans VO).</td></tr>
+    <tr><td>Identification</td><td>On passe par <code>/api/lookup/[barcode]?defer=cover</code> (le paramètre existe : identité d'abord, couverture différée). ⚠️ <b>Même différée, la cascade sollicite encore des sources sous quota global</b> (<code>lib/resolution/resolve.ts</code>, <code>resolveIsbn</code>) : <b>cran 1</b> — un ISBN en cache <b>sans couverture</b> dont le tampon <code>cover_checked_at</code> est périmé (30 j) repart dans <code>enrichCoverForIsbn</code>, qui commence par Google Books, avant tout test de <code>deferCover</code> ; <b>cran 2</b> — un recueil GCD <b>non-BD</b> passe par <code>enrichWithMetron</code> <b>avant</b> le test <code>deferCover</code> (quota global Metron 15/min partagé avec le scan, <code>lib/resolution/global-quota.ts</code>) ; <b>cran 4</b> — quand la BnF rate, Google Books <b>identifie</b>. Il faut une option « sources gratuites seulement » qui coupe ces trois appels (cran 1 : rendre l'entrée telle quelle ; cran 2 : sauter Metron ; cran 4 : sauter Google). Taux de match BnF/GCD sur un vrai export : <span class="measure">à mesurer</span> (BnF mesurée à 95 % sur de la BD/manga VF, mais un Goodreads est riche en romans VO).</td></tr>
     <tr><td>Quotas</td><td><code>consume_action_quota('lookup')</code> = 60/min par compte (migration <code>20260914100000_series.sql</code>) ; <code>consume_global_quota('google_books_daily')</code> = 900/jour pour tous. Débit proposé 40/min ⇒ ~10 min pour 400 lignes. Politesse de la BnF à ce débit : <span class="measure">à mesurer</span> (pas de quota global BnF aujourd'hui).</td></tr>
     <tr><td>Écritures</td><td>Mêmes portes et mêmes gardes que les gestes unitaires : <code>recordOwnership</code>, <code>recordOwnedPastReading</code>, <code>recordPastReading</code> (<code>lib/books/actions.ts</code>), plan pur façon <code>planBulkRead</code> (doublon même date ⇒ refus doux). <code>MAX_BULK_BOOKS = 100</code> borne le geste groupé : l'import a sa propre action, par lots.</td></tr>
-    <tr><td>Règle 10</td><td><code>lib/scoring/</code> reste pur : le filtre « hors barème » se pose à l'entrée, là où les <code>ReadingFact</code> sont construits pour le Bilan — <code>lib/bilan/report-sync.ts</code> et <code>scripts/materialize-monthly-reports.mts</code> (les deux référencent <code>ReadingFact</code>). Les stats (<code>lib/stats/</code>) gardent les lectures. Sans la règle, chaque lecture datée d'un mois clos ferait bouger son bilan : le trigger <code>readings_bump_fact_version</code> rematérialise les mois clos que voit le cercle.</td></tr>
+    <tr><td>Règle 10 <span class="measure">(proposée)</span></td><td><code>lib/scoring/</code> reste pur : le filtre « hors barème » se pose à l'entrée, là où les <code>ReadingFact</code> sont construits pour le Bilan — <code>lib/bilan/report-sync.ts</code> et <code>scripts/materialize-monthly-reports.mts</code> (les deux référencent <code>ReadingFact</code>), et un <b>troisième constructeur</b> à venir : la rétrospective de l'année (epic #369, <code>proto-year-review.html</code>), qui appelle <code>computeMonthlyReport</code> mois par mois et devra appliquer le même filtre. Les stats (<code>lib/stats/</code>) gardent les lectures. Sans la règle, chaque lecture datée d'un mois clos ferait bouger son bilan : le trigger <code>readings_bump_fact_version</code> rematérialise les mois clos que voit le cercle.</td></tr>
     <tr><td>Couvertures</td><td>Après coup, par la réparation existante et métrée (<code>cover_repair</code> 5/min). Elle passe d'abord par Google Books (900/jour partagés) puis replie sur les crans gratuits ; temps pour 70 livres « repris du fichier » : <span class="measure">à mesurer</span>.</td></tr>
   </table>
 
@@ -1184,7 +1199,7 @@
   <ul>
     <li><b>#97 contredit §4.13</b> : « entrée dans la PAL (achat) » coûterait −1 par album importé. Corrigé par la décision 14.</li>
     <li><b>Le geste unitaire « Possédé, déjà lu » daté crédite déjà un mois clos</b> (<code>sheet-intents.ts</code> : « Date connue : les points tombent dans le bilan de ce mois-là »). Sans la règle 10, un import en masse rejouerait ce comportement des centaines de fois — et réécrirait les mois révélés au cercle.</li>
-    <li><b><code>?defer=cover</code> n'empêche pas Google Books</b> : le cran 4 identifie les romans étrangers par Google. Un export Goodreads ordinaire viderait une bonne part des 900 appels quotidiens partagés par les 100 comptes.</li>
+    <li><b><code>?defer=cover</code> n'empêche ni Google Books ni Metron</b> : le cran 4 identifie les romans étrangers par Google ; le cran 1 (cache sans couverture, tampon périmé → <code>enrichCoverForIsbn</code>) appelle Google pour l'image ; le cran 2 (GCD non-BD → <code>enrichWithMetron</code>, avant le test <code>deferCover</code>) appelle Metron, 15/min pour toute l'app, scan compris. Un export Goodreads ordinaire viderait une bonne part des 900 appels quotidiens partagés par les 100 comptes, et un import riche en comics VO ralentirait le scan de tout le monde.</li>
     <li><b>La rafale a 4 intentions, pas 3</b> : « J'achète · −1/livre » existe depuis #120. La porte 1 doit rester sur « Je possède » — c'est déjà le défaut.</li>
     <li><b>La boîte de finition porte une date de fin</b> (<code>scan_inbox.finished_at</code>) : compléter un « à compléter » importé et daté écrirait une lecture datée d'un mois clos ⇒ la boîte doit porter <code>import_id</code> pour que la règle 10 suive.</li>
     <li><b>Hors ligne, aujourd'hui, un scan se perd deux fois</b> : unitaire (aucune trace) et rafale (le filet est lui-même un appel serveur).</li>
