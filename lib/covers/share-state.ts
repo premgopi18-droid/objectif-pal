@@ -29,11 +29,13 @@ export function deriveShareState(book: {
   barcodeRaw: string | null;
   /** La couverture-source de la contribution vivante de l'utilisateur pour ce code, s'il y en a une. */
   sharedSourceCoverUrl: string | null;
+  /** Le code est admis au pool (#399, décidé côté serveur) : un UPC nu de série ne propose rien — ni case, ni « partagée ». */
+  poolEligible: boolean;
   supabaseUrl?: string | undefined;
 }): CoverShareState {
   const supabaseUrl = book.supabaseUrl ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
   const none = { shareable: false, shared: false, defaultChecked: false, stale: false };
-  if (book.coverUrl === null || book.barcodeRaw === null) return none;
+  if (book.coverUrl === null || book.barcodeRaw === null || !book.poolEligible) return none;
   if (!isHouseCoverPhotoUrl(book.coverUrl, supabaseUrl) || isSharedCoverUrl(book.coverUrl, supabaseUrl)) return none;
   const shared = book.sharedSourceCoverUrl !== null && book.sharedSourceCoverUrl === book.coverUrl;
   const stale = book.sharedSourceCoverUrl !== null && !shared;

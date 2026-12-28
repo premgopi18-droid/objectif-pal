@@ -5,6 +5,7 @@ import { isSharedCoverUrl } from "@/lib/books/cover-photo";
 import { isKnownCoverImageUrl } from "@/lib/books/cover-repair";
 import { GENERIC_ERROR_MESSAGE } from "@/lib/books/errors";
 import { listCoverCandidates, listEditionCandidates, type CoverCandidate } from "@/lib/covers/candidates";
+import { loadPoolContributions } from "@/lib/covers/contributions";
 import { validateEditionQuery } from "@/lib/covers/edition-query";
 import { contributionLabel } from "@/lib/covers/share-state";
 import { isActionAllowed, LOOKUP_RATE_LIMIT_MESSAGE } from "@/lib/resolution/lookup-rate-limit";
@@ -79,30 +80,21 @@ export async function getCoverCandidates(bookId: string): Promise<CoverCandidate
   };
 
   // Les contributions des autres (#278) partent en parallèle des sources : une
-  // fonction `security definer` qui ne rend le pseudo qu'entre amis acceptés.
-  // Défense en profondeur (audit #274) : seule une URL du dossier commun est
-  // proposée, quoi que la table contienne.
+  // fonction `security definer` qui ne rend le pseudo qu'entre amis acceptés,
+  // derrière la porte de lecture du pool (admission #399, dossier commun seul).
   const [{ candidates, degraded }, contributions] = await Promise.all([
     listCoverCandidates(target, deps),
     target.barcode === null
       ? Promise.resolve([] as CoverCandidate[])
-      : supabase
-          .rpc("get_cover_contributions", { target_barcode: target.barcode })
-          .then(({ data, error: rpcError }) => {
-            if (rpcError) {
-              console.error("[covers] get_cover_contributions:", rpcError.message);
-              return [] as CoverCandidate[];
-            }
-            return (data ?? [])
-              .filter((row) => isSharedCoverUrl(row.cover_url))
-              .map((row) => ({
-                url: row.cover_url,
-                source: "contribution" as const,
-                // Le type généré dit `string`, le SQL rend null hors amitié acceptée.
-                label: contributionLabel(row.contributor_label),
-                preselected: false,
-              }));
-          }),
+      : loadPoolContributions(supabase, target.barcode, deps.gcd).then((rows) =>
+          rows.map((row) => ({
+            url: row.cover_url,
+            source: "contribution" as const,
+            // Le type généré dit `string`, le SQL rend null hors amitié acceptée.
+            label: contributionLabel(row.contributor_label),
+            preselected: false,
+          })),
+        ),
   ]);
   // La couverture actuelle est déjà en tête de la feuille : pas deux fois. Une
   // rapatriée (#208) vit chez nous sous une autre URL — impossible de la

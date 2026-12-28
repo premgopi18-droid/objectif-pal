@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { coverPhotoPath, COVERS_BUCKET } from "@/lib/books/cover-photo";
 import { GENERIC_ERROR_MESSAGE } from "@/lib/books/errors";
 import { isActionAllowed } from "@/lib/resolution/lookup-rate-limit";
+import { createGcdProvider } from "@/lib/resolution/providers/gcd";
 import { findReplacementCover } from "@/lib/resolution/resolve";
+import { isShareableBarcode } from "@/lib/resolution/shared-barcode";
 import { getSessionOrError } from "@/lib/supabase/server";
 
 /**
@@ -34,6 +36,8 @@ export type CoverState =
       barcodeRaw: string | null;
       /** La couverture-source de MA contribution vivante pour ce code (#278), ou null. */
       sharedSourceCoverUrl: string | null;
+      /** Le code peut-il alimenter le pool (#399) ? Un UPC nu de série, non : la case de partage disparaît. */
+      poolEligible: boolean;
       coverUrl: string | null;
       coverChosenAt: string | null;
     }
@@ -64,16 +68,22 @@ export async function getCoverState(bookId: string): Promise<CoverState> {
   const hasCode = (book.barcode_type === "upc" && book.barcode_raw !== null) || (book.barcode_type === "isbn" && book.isbn !== null);
   // Ma contribution vivante pour ce code (#278) — la RLS ne rend que les miennes… et celles des autres :
   // le filtre user_id est donc explicite.
+  // L'admission au pool (#399) part avec : une requête GCD pour un UPC nu, rien sinon.
   let sharedSourceCoverUrl: string | null = null;
+  let poolEligible = false;
   if (book.barcode_raw !== null) {
-    const { data: contribution } = await session.supabase
-      .from("cover_contributions")
-      .select("source_cover_url")
-      .eq("user_id", session.user.id)
-      .eq("barcode", book.barcode_raw)
-      .is("deleted_at", null)
-      .maybeSingle();
+    const [{ data: contribution }, eligible] = await Promise.all([
+      session.supabase
+        .from("cover_contributions")
+        .select("source_cover_url")
+        .eq("user_id", session.user.id)
+        .eq("barcode", book.barcode_raw)
+        .is("deleted_at", null)
+        .maybeSingle(),
+      isShareableBarcode(book.barcode_raw, createGcdProvider()),
+    ]);
     sharedSourceCoverUrl = contribution?.source_cover_url ?? null;
+    poolEligible = eligible;
   }
   return {
     ok: true,
@@ -82,6 +92,7 @@ export async function getCoverState(bookId: string): Promise<CoverState> {
     hasCode,
     barcodeRaw: book.barcode_raw,
     sharedSourceCoverUrl,
+    poolEligible,
     coverUrl: book.cover_url,
     coverChosenAt: book.cover_chosen_at,
   };

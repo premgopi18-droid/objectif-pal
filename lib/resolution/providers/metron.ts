@@ -1,4 +1,4 @@
-import { normalizeUpcForMetron } from "@/lib/resolution/barcode-router";
+import { classifyScannedCode, isBareUpc, normalizeUpcForMetron } from "@/lib/resolution/barcode-router";
 import { consumeGlobalQuota } from "@/lib/resolution/global-quota";
 import { truncateToMonth } from "@/lib/books/published-date";
 import { OUTBOUND_USER_AGENT, PROVIDER_REQUEST_TIMEOUT_MILLISECONDS, HTTP_TOO_MANY_REQUESTS, ProviderUnavailableError, unavailableFromResponse } from "@/lib/resolution/types";
@@ -113,6 +113,17 @@ export function createMetronProvider(
     return payload.count > 0 && payload.results?.[0] ? payload.results[0] : null;
   }
 
+  /**
+   * L'élément d'une liste qui n'en compte qu'UN (#399) : un UPC NU que Metron
+   * prête à plusieurs fascicules (un code de série) ne désigne personne — le
+   * premier venu serait servi, puis caché pour tous les comptes. Un UPC
+   * complet listé deux fois (doublon, retirage) garde le premier (review #400, m3).
+   */
+  async function onlyListItem(path: string): Promise<MetronListItem | null> {
+    const payload = await requestJson<{ count: number; results?: MetronListItem[] }>(path);
+    return payload.count === 1 && payload.results?.[0] ? payload.results[0] : null;
+  }
+
   /** Les variantes exploitables : une image, sinon rien à montrer. */
   const parseVariants = (detail: MetronDetail): MetronVariant[] =>
     (detail.variants ?? []).flatMap((variant) =>
@@ -156,7 +167,7 @@ export function createMetronProvider(
       return item ? toIssue(item, scannedUpc) : null;
     },
 
-    /** Par UPC : exact d'abord, puis normalisé sur la couverture principale. */
+    /** Par UPC : exact d'abord, puis normalisé sur la couverture principale — un code ambigu ne rend rien (#399). */
     async findIssueByUpc(upc: string): Promise<MetronIssue | null> {
       if (!authorization) return null;
       const upcsToTry = [upc];
@@ -166,7 +177,8 @@ export function createMetronProvider(
       for (const candidate of upcsToTry) {
         // Encodé (audit #274) : le code vient de la base, jamais brut dans une
         // requête authentifiée du compte de service.
-        const item = await firstListItem(`/issue/?upc=${encodeURIComponent(candidate)}`);
+        const path = `/issue/?upc=${encodeURIComponent(candidate)}`;
+        const item = isBareUpc(classifyScannedCode(candidate)) ? await onlyListItem(path) : await firstListItem(path);
         if (item) return toIssue(item, upc);
       }
       return null;

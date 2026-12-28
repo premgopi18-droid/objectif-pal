@@ -85,7 +85,6 @@ const BOUNDED_BY_DESIGN: Record<string, { count: number; reason: string }> = {
   "lib/circle/report-queries.ts::monthly_picks": { count: 1, reason: "3 distinctions par mois au plus, d'UN compte" },
   "lib/circle/report-queries.ts::monthly_reveals": { count: 1, reason: "un reveal par mois, d'UN compte" },
   "lib/circle/report-queries.ts::rpc:get_circle_profiles": { count: 1, reason: "les profils du cercle : ~100 comptes au plus" },
-  "lib/books/cover-choice-actions.ts::rpc:get_cover_contributions": { count: 1, reason: "`limit 10` dans la fonction SQL" },
   "lib/covers/contributions.ts::rpc:get_cover_contributions": { count: 1, reason: "`limit 10` dans la fonction SQL" },
   "lib/resolution/providers/gcd.ts::gcd_issues": {
     count: 3,
