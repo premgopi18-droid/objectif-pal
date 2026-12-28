@@ -113,6 +113,16 @@ export function createMetronProvider(
     return payload.count > 0 && payload.results?.[0] ? payload.results[0] : null;
   }
 
+  /**
+   * L'élément d'une liste qui n'en compte qu'UN (#399) : un UPC que Metron
+   * prête à plusieurs fascicules (un UPC nu de série) ne désigne personne —
+   * le premier venu serait servi, puis caché pour tous les comptes.
+   */
+  async function onlyListItem(path: string): Promise<MetronListItem | null> {
+    const payload = await requestJson<{ count: number; results?: MetronListItem[] }>(path);
+    return payload.count === 1 && payload.results?.[0] ? payload.results[0] : null;
+  }
+
   /** Les variantes exploitables : une image, sinon rien à montrer. */
   const parseVariants = (detail: MetronDetail): MetronVariant[] =>
     (detail.variants ?? []).flatMap((variant) =>
@@ -156,7 +166,7 @@ export function createMetronProvider(
       return item ? toIssue(item, scannedUpc) : null;
     },
 
-    /** Par UPC : exact d'abord, puis normalisé sur la couverture principale. */
+    /** Par UPC : exact d'abord, puis normalisé sur la couverture principale — un code ambigu ne rend rien (#399). */
     async findIssueByUpc(upc: string): Promise<MetronIssue | null> {
       if (!authorization) return null;
       const upcsToTry = [upc];
@@ -166,7 +176,7 @@ export function createMetronProvider(
       for (const candidate of upcsToTry) {
         // Encodé (audit #274) : le code vient de la base, jamais brut dans une
         // requête authentifiée du compte de service.
-        const item = await firstListItem(`/issue/?upc=${encodeURIComponent(candidate)}`);
+        const item = await onlyListItem(`/issue/?upc=${encodeURIComponent(candidate)}`);
         if (item) return toIssue(item, upc);
       }
       return null;

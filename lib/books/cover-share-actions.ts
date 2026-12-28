@@ -4,6 +4,9 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { GENERIC_ERROR_MESSAGE } from "@/lib/books/errors";
 import { coverStoragePathFromUrl, COVERS_BUCKET, isOwnHouseCoverPhotoUrl, isSharedPoolBarcode, sharedCoverPath } from "@/lib/books/cover-photo";
+import { COVER_COPY } from "@/lib/covers/copy";
+import { createGcdProvider } from "@/lib/resolution/providers/gcd";
+import { isShareableBarcode } from "@/lib/resolution/shared-barcode";
 import { isActionAllowed, LOOKUP_RATE_LIMIT_MESSAGE } from "@/lib/resolution/lookup-rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionOrError } from "@/lib/supabase/server";
@@ -48,6 +51,9 @@ export async function shareCover(bookId: string, options: { silent?: boolean } =
   // seule la forme que produit le scan (des chiffres) est acceptée — jamais
   // un `../` venu d'une saisie forgée.
   if (!isSharedPoolBarcode(book.barcode_raw)) return { ok: false, error: "Ce code-barres ne peut pas alimenter le pool partagé." };
+  // Un UPC nu que GCD ne rattache pas à UN fascicule (#399) : sa couverture
+  // serait proposée sur toute la série. Elle reste au livre de l'appelant.
+  if (!(await isShareableBarcode(book.barcode_raw, createGcdProvider()))) return { ok: false, error: COVER_COPY.seriesLevelBarcode };
   // Seul le PROPRE dossier de l'appelant se copie (#180) : jamais la photo d'un
   // autre rejouée depuis un export, jamais une URL externe (elle sera
   // rapatriée d'abord, puis partageable).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalBarcode, classifyScannedCode, isbn13ToIsbn10, normalizeIsbn, normalizeUpcForMetron } from "./barcode-router";
+import { canonicalBarcode, classifyScannedCode, isBareUpc, isbn13ToIsbn10, normalizeIsbn, normalizeUpcForMetron } from "./barcode-router";
 
 describe("le routage du code scanné (specs §5.1)", () => {
   it("un EAN-13 978… est un ISBN", () => {
@@ -102,6 +102,21 @@ describe("canonicalBarcode — la forme stockée d'un code (#397)", () => {
     expect(canonicalBarcode("978043942089151095")).toBe("978043942089151095");
     expect(canonicalBarcode("9782205050172")).toBe("9782205050172");
     expect(canonicalBarcode("3770017095013")).toBe("3770017095013");
+  });
+});
+
+describe("isBareUpc — un UPC sans supplément de 5, code de série possible (#399)", () => {
+  it("12 chiffres, ou 14 (supplément de 2), et la forme zxing qui s'y ramène", () => {
+    expect(isBareUpc(classifyScannedCode("761941341743"))).toBe(true);
+    expect(isBareUpc(classifyScannedCode("76194134174312"))).toBe(true);
+    expect(isBareUpc(classifyScannedCode("0761941341743"))).toBe(true);
+  });
+
+  it("un UPC complet, un ISBN, un EAN de produit ou un code invalide n'en sont pas", () => {
+    expect(isBareUpc(classifyScannedCode("76194134174312311"))).toBe(false);
+    expect(isBareUpc(classifyScannedCode("9782070342266"))).toBe(false);
+    expect(isBareUpc(classifyScannedCode("3770001234567"))).toBe(false);
+    expect(isBareUpc(classifyScannedCode("1234"))).toBe(false);
   });
 });
 

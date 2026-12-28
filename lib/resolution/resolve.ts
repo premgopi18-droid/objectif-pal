@@ -1,5 +1,5 @@
 import { MONTH_PRECISION, normalizePartialDate, publishedDatePrecision, refinePublishedDate, type DatedValue } from "@/lib/books/published-date";
-import { classifyScannedCode } from "./barcode-router";
+import { canonicalBarcode, classifyScannedCode } from "./barcode-router";
 import {
   guessCategoryFromGoogleBooksCategories,
   guessCategoryFromMetronSeriesType,
@@ -23,6 +23,7 @@ import { createGoogleBooksProvider, type GoogleBooksProvider } from "./providers
 import { createInventaireProvider, type InventaireProvider } from "./providers/inventaire";
 import { createMetronProvider, type MetronIssue, type MetronProvider } from "./providers/metron";
 import { createOpenLibraryProvider, type OpenLibraryProvider } from "./providers/open-library";
+import { countDistinctIssues, gcdFormsOfBareUpc, isShareableBarcode } from "./shared-barcode";
 import {
   COVER_RECHECK_DAYS,
   GCD_UNNUMBERED_ISSUE_NUMBER,
@@ -195,7 +196,8 @@ function fromGcdIssue(issue: GcdIssue, series: GcdSeries | undefined, barcodeTyp
     source: "gcd",
     sourceId: String(issue.gcdId),
     barcodeType,
-    barcode: issue.barcode,
+    // La forme que lit le scan (#397) : GCD indexe aussi des UPC sous leur forme EAN-13.
+    barcode: issue.barcode === null ? null : canonicalBarcode(issue.barcode),
     isbn: issue.isbn,
   };
 }
@@ -603,10 +605,13 @@ async function resolveUpc(
   }
 
   // 1. Match exact — GCD stocke souvent le code COMPLET (67 % avec supplément).
-  const exactCodes = raw === base ? [raw] : [raw, base];
-  const exactMatches = await attempt(() => deps.gcd.findIssuesByBarcode(exactCodes), health);
-  if (exactMatches && exactMatches.length > 0) {
-    const issue = exactMatches[0];
+  //    Un UPC nu se cherche aussi sous sa forme EAN-13 (un zéro devant) : GCD
+  //    indexe les deux (#399). Un code qui pointe plusieurs fascicules ne
+  //    désigne personne — il nourrit les listes de l'étape 3, jamais le cache.
+  const exactCodes = raw === base ? gcdFormsOfBareUpc(raw) : [raw, base];
+  const exactMatches = (await attempt(() => deps.gcd.findIssuesByBarcode(exactCodes), health)) ?? [];
+  const issue = pickExactIssue(raw, base, exactMatches);
+  if (issue) {
     const seriesById = await attempt(() => deps.gcd.getSeriesByIds([issue.seriesId]));
     const book = fromGcdIssue(issue, seriesById?.get(issue.seriesId), "upc");
     const enriched = await enrichWithMetron(book, deps, raw, startedAtMs);
@@ -631,8 +636,10 @@ async function resolveUpc(
 
   // 3. Par préfixe : les 12 premiers chiffres identifient le titre (93,9 % des
   //    préfixes ne pointent qu'une série — specs §6).
-  const prefixMatches = await attempt(() => deps.gcd.findIssuesByPrefix(base), health);
-  if (prefixMatches && prefixMatches.length > 0) {
+  //    Les matchs exacts ambigus s'y ajoutent (#399) : une forme EAN-13 de GCD
+  //    n'a pas le préfixe du code imprimé, ses fascicules doivent rester proposés.
+  const prefixMatches = mergeIssueRows(exactMatches, (await attempt(() => deps.gcd.findIssuesByPrefix(base), health)) ?? []);
+  if (prefixMatches.length > 0) {
     const seriesById = (await attempt(() => deps.gcd.getSeriesByIds(prefixMatches.map((issue) => issue.seriesId)))) ?? new Map();
     const seriesIds = [...new Set(prefixMatches.map((issue) => issue.seriesId))];
 
@@ -746,6 +753,27 @@ function dedupeIssuesByNumber(issues: GcdIssue[]): GcdIssue[] {
     }
   }
   return [...representativeByNumber.values()];
+}
+
+/**
+ * Le fascicule que désigne un match exact GCD, ou null s'il est ambigu (#399).
+ * Le code complet (supplément compris) prime sur sa base ; un lot qui pointe
+ * plusieurs fascicules DISTINCTS ne désigne personne — prendre le premier
+ * servirait un numéro arbitraire, et le cacherait pour tous les comptes. Entre
+ * les variantes d'un même numéro, la couverture principale représente.
+ */
+export function pickExactIssue(raw: string, base: string, matches: readonly GcdIssue[]): GcdIssue | null {
+  const fullCodeMatches = raw === base ? [] : matches.filter((issue) => issue.barcode === raw);
+  const candidates = fullCodeMatches.length > 0 ? fullCodeMatches : matches;
+  if (countDistinctIssues(candidates) !== 1) return null;
+  return dedupeIssuesByNumber([...candidates])[0];
+}
+
+/** Deux lots de lignes GCD réunis sans doublon (une ligne = un fascicule sous UN code). */
+function mergeIssueRows(first: readonly GcdIssue[], second: readonly GcdIssue[]): GcdIssue[] {
+  const rowKey = (issue: GcdIssue) => `${issue.gcdId}|${issue.barcode}`;
+  const seen = new Set(first.map(rowKey));
+  return [...first, ...second.filter((issue) => !seen.has(rowKey(issue)))];
 }
 
 const sortIssueCandidates = (issues: GcdIssue[]) =>
@@ -920,7 +948,9 @@ export async function resolveGcdIssue(gcdId: number, deps: ResolutionDeps = crea
   const enriched = await enrichWithMetron(book, deps, issue.barcode, startedAtMs);
   // Parcours « pick » : le code scanné était un préfixe (la série entière), il
   // ne peut pas servir de clé — on cache sous le code COMPLET que GCD connaît
-  // pour CETTE issue (un UPC : clé brute, supplément signifiant).
+  // pour CETTE issue (un UPC : supplément signifiant), dans la forme que lit
+  // le scan (#397). Mais seulement s'il est propre à ce fascicule (#399) : un
+  // UPC nu partagé par la série servirait ce numéro-ci à tous ses scans.
   //
   // LIMITE ASSUMÉE (review #23) : on n'arrive ici que parce que le code scanné
   // n'a PAS matché en exact chez GCD — `issue.barcode` en diffère donc par
@@ -931,6 +961,7 @@ export async function resolveGcdIssue(gcdId: number, deps: ResolutionDeps = crea
   // gratuite et correcte) ; cacher sous le préfixe scanné serait un BUG — il
   // pointe plusieurs issues, on résoudrait à tort les autres numéros vers
   // celui-ci.
-  if (issue.barcode) await cacheEnrichedGcdBook(issue.barcode, book, enriched, deps);
+  const cacheKey = issue.barcode ? canonicalBarcode(issue.barcode) : null;
+  if (cacheKey && (await isShareableBarcode(cacheKey, deps.gcd))) await cacheEnrichedGcdBook(cacheKey, book, enriched, deps);
   return { kind: "resolved", book: enriched };
 }

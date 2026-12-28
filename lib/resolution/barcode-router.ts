@@ -104,6 +104,19 @@ export function classifyScannedCode(input: string): ScannedCode {
  */
 export const canonicalBarcode = (raw: string): string => classifyScannedCode(raw).raw;
 
+const BARE_UPC_LENGTHS: ReadonlySet<number> = new Set([UPC_BASE_LENGTH, UPC_BASE_LENGTH + 2]);
+
+/**
+ * Un UPC-A SANS son supplément de 5 chiffres (#399) : 12 chiffres, ou 14 avec
+ * un supplément de 2 (celui des magazines). Ce code désigne souvent la SÉRIE
+ * entière — c'est le supplément qui porte le numéro (§5.1) : 2 719 des
+ * 10 262 UPC nus que GCD connaît pointent plusieurs fascicules (mesuré le
+ * 28/12/2026). Il n'entre dans le partagé qu'à la condition d'être unique.
+ */
+export function isBareUpc(code: ScannedCode): boolean {
+  return code.type === "upc" && code.supplement === null && BARE_UPC_LENGTHS.has(code.raw.length);
+}
+
 /** Le préfixe EAN des ISMN (partitions musicales) : 979-0, jamais un ISBN. */
 const ISMN_PREFIX = "9790";
 
