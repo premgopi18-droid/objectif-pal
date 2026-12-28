@@ -1468,14 +1468,18 @@ abandons et reprises de `summarizeReadingEvents` — le module ne fait que filtr
     bouton « Partager mon année ↗ » ouvre **la même feuille Texte / Image** que le bilan du mois
     (`ShareSheetDialog`, commune aux deux ; le geste de partage du texte aussi, `useShareText` : feuille native,
     repli copie, puis zone sélectionnable). La feuille, le toast et le repli vivent **dans** le calque de la story
-    (le reste du document est `inert`) ; Échap ferme la feuille sans fermer la story, et les flèches ne tournent
-    pas les écrans derrière elle. **Le texte d'antenne** (`yearReviewToText`, `lib/year-review/share-text.ts`,
-    pur et testé) suit le format du bilan du mois : titre (« rétrospective » ou « mes débuts », « depuis juillet »
-    si l'arrivée tombe dans l'année, « avant mon arrivée dans l'app » si elle est postérieure), lectures terminées
-    et pages (« sur N lectures où c'est connu » quand certaines ne le sont pas), une ligne par catégorie avec ses
+    (le reste du document est `inert`). La feuille ouverte rend la story inerte ; le focus y entre (sur le
+    texte) et revient au bouton à la fermeture ; Échap ferme la feuille sans fermer la story ; les flèches ne
+    tournent pas les écrans derrière elle. **Le texte d'antenne** (`yearReviewToText`, `lib/year-review/share-text.ts`,
+    pur et testé) suit le format du bilan du mois : titre (« rétrospective » ou « mes débuts », « avant mon arrivée
+    dans l'app » si l'arrivée est postérieure à l'année), lectures terminées — avec « dont N depuis mon arrivée en
+    juillet » quand le total compte des « déjà lu » rétrodatés d'avant l'arrivée, même règle que la story (review
+    #401 : « depuis juillet » au titre laissait croire que tout datait d'après) — et pages (« sur N lectures où
+    c'est connu » quand certaines ne le sont pas), une ligne par catégorie avec ses
     points, achats non lus, objectifs atteints (s'il y en a eu), score de l'année, **meilleur mois au score ·
     record de lectures** (story complète seulement), le voyage de la pile (« 120 au départ → 98 fin décembre
-    (−22) »), les **distinctions mois par mois** regroupées par type, et « Hors année : N « déjà lu » sans date ».
+    (−22) »), les **distinctions mois par mois** regroupées par type, et, s'il y en a, « Hors de l'année : N « déjà
+    lu » sans date ».
     **Jamais les notes.** La carte image (3 fonds annuels, PR 2) attend les fonds ; la feuille ne propose que le
     texte d'ici là.
 

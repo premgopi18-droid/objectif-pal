@@ -3,7 +3,7 @@ import { ALL_PICK_KINDS } from "@/lib/books/pick-kinds";
 import { formatPoints } from "@/lib/scoring/report-text";
 import { ALL_CATEGORIES } from "@/lib/scoring/types";
 import { PICK_KIND_YEAR_LABELS, YEAR_REVIEW_COPY } from "./copy";
-import type { YearReviewData } from "./derive-year-review";
+import { finishedSinceArrival, type YearReviewData } from "./derive-year-review";
 
 const TEXT = YEAR_REVIEW_COPY.shareText;
 
@@ -22,16 +22,19 @@ const TEXT = YEAR_REVIEW_COPY.shareText;
 export function yearReviewToText(review: YearReviewData): string {
   const { volume, categories, score, pile } = review;
   const knownPages = volume.finished - volume.withoutPageCount;
-  const lines: string[] = [TEXT.title(review.year, review.format, review.arrivalMonth, review.arrivedAfterYear)];
+  const sinceArrival = finishedSinceArrival(review);
+  const lines: string[] = [TEXT.title(review.year, review.format, review.arrivedAfterYear)];
 
-  // Les pages ne se disent que si au moins une lecture les connaît ; « sur N »
-  // seulement quand certaines ne les connaissent pas.
-  let finishedLine = TEXT.finished(volume.finished);
-  if (knownPages > 0) {
-    finishedLine += TEXT.pages(volume.pages);
-    if (volume.withoutPageCount > 0) finishedLine += TEXT.pagesKnownOn(knownPages);
-  }
-  lines.push(finishedLine);
+  // « dont N depuis mon arrivée » quand le total compte des rétrodatées (même
+  // règle que la story) ; les pages si au moins une lecture les connaît, « sur
+  // N » seulement quand certaines ne les connaissent pas.
+  lines.push(
+    TEXT.finished(
+      volume.finished,
+      review.arrivalMonth !== null && sinceArrival < volume.finished ? { count: sinceArrival, month: review.arrivalMonth } : null,
+      knownPages > 0 ? { total: volume.pages, knownOn: volume.withoutPageCount > 0 ? knownPages : null } : null,
+    ),
+  );
 
   for (const category of ALL_CATEGORIES) {
     const count = categories.counts[category];
@@ -45,11 +48,9 @@ export function yearReviewToText(review: YearReviewData): string {
 
   // Une lecture datée rend son mois actif : en story complète, le meilleur mois au score existe toujours.
   if (review.format === "full" && review.bestMonthByScore !== null) {
-    let recordLine = TEXT.bestScore(review.bestMonthByScore.month, formatPoints(review.bestMonthByScore.score));
-    if (review.bestMonthByFinished !== null) {
-      recordLine += TEXT.separator + TEXT.bestFinished(review.bestMonthByFinished.month, review.bestMonthByFinished.finished);
-    }
-    lines.push(recordLine);
+    lines.push(
+      TEXT.records({ month: review.bestMonthByScore.month, points: formatPoints(review.bestMonthByScore.score) }, review.bestMonthByFinished),
+    );
   }
 
   lines.push(TEXT.pile(pile.start, pile.end));

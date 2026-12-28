@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { MessageSquareText, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SHARE_COPY } from "@/lib/share/copy";
 
 /**
  * La feuille de partage Texte / Image (specs §4.15), commune au bilan du mois
@@ -15,14 +16,25 @@ type ShareSheetDialogProps = {
   /** Le partage TEXTE (feuille native → repli copie). */
   onShareText: () => void;
   onClose: () => void;
-  /** La partie image — absente, la feuille ne propose que le texte. */
+  /** La partie image — absente, la feuille ne propose que le texte, en geste principal. */
   children?: ReactNode;
 };
 
 export function ShareSheetDialog({ title, onShareText, onClose, children }: ShareSheetDialogProps) {
+  const textButtonRef = useRef<HTMLButtonElement>(null);
+  const hasImage = children !== undefined;
+
+  // Le focus entre dans la feuille à l'ouverture (sur le texte, le geste
+  // historique) et revient au déclencheur à la fermeture (review #401).
+  useEffect(() => {
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    textButtonRef.current?.focus();
+    return () => trigger?.focus();
+  }, []);
+
   // Échap ferme la feuille d'où que vienne le focus (review #264). Écouté sur
-  // `document` et arrêté là : un calque parent qui écoute `window` (la story de
-  // l'année, #371) ne se ferme pas avec elle.
+  // `document` et ARRÊTÉ là : la story de l'année (#371) écoute `window` — la
+  // phase de bouillonnement passe par `document` avant — et ne se ferme pas avec elle.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -50,16 +62,17 @@ export function ShareSheetDialog({ title, onShareText, onClose, children }: Shar
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fermer"
+            aria-label={SHARE_COPY.close}
             className="grid size-11 place-items-center rounded-xl border border-line bg-card2 text-ink2 transition active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
           >
             <X aria-hidden className="size-5" />
           </button>
         </div>
 
-        {/* Le texte d'antenne — l'usage historique, toujours à un tap. */}
+        {/* Le texte d'antenne — l'usage historique, toujours à un tap ; seul, il est le geste principal. */}
         <Button
-          variant="ghost"
+          ref={textButtonRef}
+          variant={hasImage ? "ghost" : "grad"}
           block
           onClick={() => {
             onShareText();
@@ -67,12 +80,12 @@ export function ShareSheetDialog({ title, onShareText, onClose, children }: Shar
           }}
         >
           <MessageSquareText aria-hidden className="size-5" />
-          En texte — pour le conducteur
+          {SHARE_COPY.textButton}
         </Button>
 
-        {children !== undefined && (
+        {hasImage && (
           <>
-            <p className="mb-2 mt-5 text-xs font-bold uppercase tracking-[0.12em] text-ink3">Ou en image</p>
+            <p className="mb-2 mt-5 text-xs font-bold uppercase tracking-[0.12em] text-ink3">{SHARE_COPY.imageHeading}</p>
             {children}
           </>
         )}

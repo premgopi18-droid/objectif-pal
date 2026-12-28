@@ -182,6 +182,8 @@ function ModalShell({
       // Les raccourcis du navigateur (Alt+← = retour…) ne sont pas à nous.
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
         return;
+      // Une feuille ouverte par-dessus (`ShareSheetDialog`, #371) arrête son
+      // Échap sur `document` : il n'arrive jamais ici, la story reste ouverte.
       if (event.key === "Escape") {
         router.replace(returnHref);
         return;
@@ -267,9 +269,9 @@ function StoryPlayer({
   }, [index]);
 
   // Un tap sur le contenu : le tiers gauche recule, le reste avance — sauf sur
-  // un lien, un bouton ou la zone de copie, qui gardent leur geste à eux.
+  // un lien, un bouton ou ce qui est marqué `data-no-tap` (le repli de copie).
   const onTap = (event: MouseEvent<HTMLDivElement>) => {
-    if (event.target instanceof Element && event.target.closest("a, button, textarea"))
+    if (event.target instanceof Element && event.target.closest("a, button, [data-no-tap]"))
       return;
     const bounds = event.currentTarget.getBoundingClientRect();
     go(event.clientX - bounds.left < bounds.width / 3 ? -1 : 1);
@@ -283,7 +285,12 @@ function StoryPlayer({
       onKeyDown={handleKeyDown}
       dialogRef={dialogRef}
     >
-      <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col overflow-hidden pt-[max(env(safe-area-inset-top),0.75rem)]">
+      {/* La feuille de partage ouverte rend la story inerte (review #401) : ni Tab,
+          ni bouton d'écran ne passent dessous. La feuille est sa sœur, pas sa fille. */}
+      <div
+        inert={isShareOpen}
+        className="relative mx-auto flex w-full max-w-md flex-1 flex-col overflow-hidden pt-[max(env(safe-area-inset-top),0.75rem)]"
+      >
         {/* La progression : un trait par écran. */}
         <div aria-hidden className="flex gap-1 px-4">
           {slides.map((candidate, position) => (
@@ -367,7 +374,9 @@ function StoryPlayer({
                 >
                   {COPY.share.cta} ↗
                 </button>
-                <CopyFallback text={fallbackText} />
+                <div data-no-tap>
+                  <CopyFallback text={fallbackText} />
+                </div>
                 <button
                   type="button"
                   onClick={() => setIndex(0)}

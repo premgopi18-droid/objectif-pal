@@ -18,7 +18,7 @@ function review(overrides: Partial<YearReviewData> = {}): YearReviewData {
   return {
     year: "2026",
     format: "full",
-    arrivalMonth: "2026-07",
+    arrivalMonth: null,
     arrivedAfterYear: false,
     activeMonthCount: 6,
     volume: { finished: 42, pages: 6120, withoutPageCount: 4, undatedFinished: 85 },
@@ -57,7 +57,7 @@ function review(overrides: Partial<YearReviewData> = {}): YearReviewData {
 describe("yearReviewToText — le texte d'antenne de l'année (#371)", () => {
   it("suit le format du bilan du mois, puis le record, la pile, les distinctions et le hors-année", () => {
     expect(yearReviewToText(review()).split("\n")).toEqual([
-      "Objectif PAL — rétrospective 2026 (depuis juillet)",
+      "Objectif PAL — rétrospective 2026",
       "Lectures terminées : 42 — 6\u202f120 pages (sur 38 lectures où c'est connu)",
       "Manga : 30 (+30)",
       "BD : 10 (+30)",
@@ -70,7 +70,7 @@ describe("yearReviewToText — le texte d'antenne de l'année (#371)", () => {
       "Œuvres préférées — janvier : Blacksad ; mars : Monster",
       "Bonnes surprises — mars : Pépite",
       "Mauvaises surprises — janvier : Raté",
-      "Hors année : 85 « déjà lu » sans date",
+      "Hors de l'année : 85 « déjà lu » sans date",
     ]);
   });
 
@@ -80,14 +80,26 @@ describe("yearReviewToText — le texte d'antenne de l'année (#371)", () => {
 
   it("« Tes débuts » : son titre, sans meilleur mois ni record", () => {
     const text = yearReviewToText(review({ format: "debut" }));
-    expect(text.split("\n")[0]).toBe("Objectif PAL — mes débuts 2026 (depuis juillet)");
+    expect(text.split("\n")[0]).toBe("Objectif PAL — mes débuts 2026");
     expect(text).not.toContain("Meilleur mois");
     expect(text).not.toContain("record de lectures");
   });
 
-  it("l'arrivée : rien quand l'app suivait toute l'année, « avant mon arrivée » quand elle est postérieure", () => {
-    expect(yearReviewToText(review({ arrivalMonth: null })).split("\n")[0]).toBe("Objectif PAL — rétrospective 2026");
-    expect(yearReviewToText(review({ arrivalMonth: null, arrivedAfterYear: true })).split("\n")[0]).toBe(
+  it("l'arrivée dans l'année : « dont N depuis mon arrivée » quand le total compte des rétrodatées, comme la story (review #401)", () => {
+    const months = [
+      { month: "2026-03", finished: 12, score: 0, beforeArrival: true },
+      { month: "2026-09", finished: 30, score: 0, beforeArrival: false },
+    ];
+    const lines = yearReviewToText(review({ arrivalMonth: "2026-07", months })).split("\n");
+    expect(lines[0]).toBe("Objectif PAL — rétrospective 2026");
+    expect(lines[1]).toBe("Lectures terminées : 42 (dont 30 depuis mon arrivée en juillet) — 6\u202f120 pages (sur 38 lectures où c'est connu)");
+    // Tout est d'après l'arrivée : rien à préciser.
+    const allAfter = [{ month: "2026-09", finished: 42, score: 0, beforeArrival: false }];
+    expect(yearReviewToText(review({ arrivalMonth: "2026-07", months: allAfter })).split("\n")[1]).not.toContain("dont");
+  });
+
+  it("l'arrivée APRÈS l'année se dit au titre : tout y est daté après coup", () => {
+    expect(yearReviewToText(review({ arrivedAfterYear: true })).split("\n")[0]).toBe(
       "Objectif PAL — rétrospective 2026 (avant mon arrivée dans l'app)",
     );
   });
@@ -103,7 +115,7 @@ describe("yearReviewToText — le texte d'antenne de l'année (#371)", () => {
     expect(lines).toContain("Lectures terminées : 3");
     expect(lines).toContain("Achats non lus : 0 (0)");
     expect(lines.some((line) => line.startsWith("Objectifs"))).toBe(false);
-    expect(lines.some((line) => line.startsWith("Hors année"))).toBe(false);
+    expect(lines.some((line) => line.startsWith("Hors de l'année"))).toBe(false);
     expect(lines.some((line) => line.includes(" — janvier"))).toBe(false);
   });
 
@@ -130,20 +142,20 @@ describe("yearReviewToText — le texte d'antenne de l'année (#371)", () => {
     });
     if (derived.kind !== "ready") throw new Error(`attendu « ready », reçu « ${derived.kind} »`);
     expect(yearReviewToText(derived).split("\n")).toEqual([
-      "Objectif PAL — mes débuts 2026 (depuis novembre)",
+      "Objectif PAL — mes débuts 2026",
       "Lectures terminées : 2 — 400 pages",
       "Manga : 2 (+2)",
       "Achats non lus : 0 (0)",
       "Score de l'année : +2",
       "PAL : 0 au départ → 0 fin décembre (0)",
       "Œuvres préférées — décembre : Frieren 2",
-      "Hors année : 1 « déjà lu » sans date",
+      "Hors de l'année : 1 « déjà lu » sans date",
     ]);
   });
 
   it("toutes les pages connues : pas de « sur N » ; une seule lecture, un seul « déjà lu », au singulier", () => {
     const text = yearReviewToText(review({ volume: { finished: 1, pages: 1, withoutPageCount: 0, undatedFinished: 1 } }));
     expect(text).toContain("Lectures terminées : 1 — 1 page\n");
-    expect(text).toContain("Hors année : 1 « déjà lu » sans date");
+    expect(text).toContain("Hors de l'année : 1 « déjà lu » sans date");
   });
 });

@@ -20,6 +20,7 @@ export function useShareText(onCopied: (message: string) => void) {
       if (typeof navigator.share === "function") {
         try {
           await navigator.share({ text });
+          setFallbackText(null); // un repli d'un essai précédent n'a plus lieu d'être (review #401)
           return; // Partagé — ou copié via la feuille native, c'est son affaire.
         } catch (error) {
           if (error instanceof DOMException && error.name === "AbortError") return;

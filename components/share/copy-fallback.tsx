@@ -1,3 +1,5 @@
+import { SHARE_COPY } from "@/lib/share/copy";
+
 /**
  * Le repli quand la copie automatique est bloquée (#245) : le texte dans une
  * zone sélectionnable — un échec muet est interdit pour le geste du livrable.
@@ -7,7 +9,7 @@ export function CopyFallback({ text }: { text: string | null }) {
   return (
     <div className="flex flex-col gap-1.5">
       <p role="alert" className="text-sm text-ink2">
-        La copie automatique a été bloquée — sélectionne le texte ci-dessous :
+        {SHARE_COPY.copyBlocked}
       </p>
       <textarea
         readOnly
