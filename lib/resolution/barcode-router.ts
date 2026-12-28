@@ -15,6 +15,14 @@ const UPC_BASE_LENGTH = 12;
 const UPC_WITH_SUPPLEMENT_LENGTH = 17;
 export const EAN13_LENGTH = 13;
 const MINIMUM_BARCODE_LENGTH = 8;
+/**
+ * Les longueurs du code que rend zxing-cpp pour un UPC-A : sa forme EAN-13, nue
+ * ou suivie d'un supplément de 2 ou 5 chiffres. Elles SEULES portent le zéro de
+ * tête ajouté (review #398, I1) : un UPC-A imprimé peut lui-même commencer par
+ * 0 (« 07447016502600111 », 17 chiffres) — retirer le zéro de tout code de 13
+ * chiffres ou plus tronquerait cette forme imprimée au second passage.
+ */
+const ZXING_UPC_AS_EAN13_LENGTHS: ReadonlySet<number> = new Set([EAN13_LENGTH, EAN13_LENGTH + 2, EAN13_LENGTH + 5]);
 
 /** Vrai si le code désigne un LIVRE (préfixe Bookland → ISBN). Pure, client-safe. */
 /**
@@ -54,7 +62,7 @@ export function classifyScannedCode(input: string): ScannedCode {
 
   // zxing-cpp rend l'UPC-A sous sa forme EAN-13 (un zéro de tête) : on le
   // retire pour retrouver le code tel qu'imprimé — et tel que GCD l'indexe.
-  if (digits.length >= EAN13_LENGTH && digits.startsWith("0") && !BOOKLAND_PREFIXES.test(digits)) {
+  if (ZXING_UPC_AS_EAN13_LENGTHS.has(digits.length) && digits.startsWith("0")) {
     digits = digits.slice(1);
   }
 
@@ -82,6 +90,19 @@ export function classifyScannedCode(input: string): ScannedCode {
     supplement: digits.length >= UPC_WITH_SUPPLEMENT_LENGTH ? digits.slice(UPC_BASE_LENGTH, UPC_WITH_SUPPLEMENT_LENGTH) : null,
   };
 }
+
+/**
+ * LA forme stockée d'un code (#397) : celle du routeur — les chiffres, sans le
+ * zéro de tête que zxing-cpp ajoute à un UPC-A (le code tel qu'imprimé). C'est
+ * la forme que lisent la bibliothèque au scan (`findBookInLibrary`), le cache
+ * de résolutions, GCD et le pool de couvertures : tout ce qui ÉCRIT un code
+ * passe par ici, sinon le même livre vit sous deux codes. Un ISBN n'est pas
+ * touché (son supplément prix reste, comme avant). IDEMPOTENTE : la forme
+ * imprimée (12, 14 ou 17 chiffres) n'a jamais une longueur de zxing — le
+ * serveur reçoit souvent un code déjà canonique (le code stocké d'un livre
+ * rescanné, celui de GCD, de la boîte de finition).
+ */
+export const canonicalBarcode = (raw: string): string => classifyScannedCode(raw).raw;
 
 /** Le préfixe EAN des ISMN (partitions musicales) : 979-0, jamais un ISBN. */
 const ISMN_PREFIX = "9790";

@@ -15,6 +15,7 @@
     "postinstall": "node scripts/copy-zxing-wasm.mjs",
     "covers:internalize": "node --conditions=react-server --import tsx scripts/covers-internalize.mts",
     "covers:detach-comicvine": "node --conditions=react-server --import tsx scripts/covers-comicvine-detach.mts",
+    "covers:canonical-barcodes": "node --conditions=react-server --import tsx scripts/covers-canonical-barcodes.mts",
     "maintenance:purge": "node --conditions=react-server --import tsx scripts/maintenance-purge.mts",
     "reports:materialize": "node --conditions=react-server --import tsx scripts/materialize-monthly-reports.mts",
     "series:backfill-bnf": "node --conditions=react-server --import tsx scripts/series-backfill-bnf.mts",

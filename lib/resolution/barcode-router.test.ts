@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyScannedCode, isbn13ToIsbn10, normalizeIsbn, normalizeUpcForMetron } from "./barcode-router";
+import { canonicalBarcode, classifyScannedCode, isbn13ToIsbn10, normalizeIsbn, normalizeUpcForMetron } from "./barcode-router";
 
 describe("le routage du code scanné (specs §5.1)", () => {
   it("un EAN-13 978… est un ISBN", () => {
@@ -73,6 +73,35 @@ describe("le routage du code scanné (specs §5.1)", () => {
 
   it("un code trop court est invalide (jamais d'exception)", () => {
     expect(classifyScannedCode("1234")).toEqual({ type: "invalid", raw: "1234" });
+  });
+});
+
+describe("canonicalBarcode — la forme stockée d'un code (#397)", () => {
+  it("retire le zéro de tête de zxing sur un UPC-A, avec ou sans supplément", () => {
+    expect(canonicalBarcode("0761941341743")).toBe("761941341743");
+    expect(canonicalBarcode("076194134174312321")).toBe("76194134174312321");
+  });
+
+  it("laisse la forme imprimée telle quelle — l'opération est idempotente", () => {
+    expect(canonicalBarcode("761941341743")).toBe("761941341743");
+    expect(canonicalBarcode(canonicalBarcode("0761941341743"))).toBe("761941341743");
+  });
+
+  it("un UPC-A imprimé qui commence lui-même par 0 n'est jamais tronqué au second passage (review #398, I1)", () => {
+    // Titan, Zenescope, Topps… : 4 728 fascicules à 17 chiffres en 0 dans GCD.
+    expect(canonicalBarcode("007447016502600111")).toBe("07447016502600111");
+    expect(canonicalBarcode("07447016502600111")).toBe("07447016502600111");
+    expect(canonicalBarcode("0074470165026")).toBe("074470165026");
+    expect(canonicalBarcode("074470165026")).toBe("074470165026");
+    // Supplément de 2 chiffres : zxing rend 15 chiffres, la forme imprimée en a 14.
+    expect(canonicalBarcode("007447016502612")).toBe("07447016502612");
+    expect(canonicalBarcode("07447016502612")).toBe("07447016502612");
+  });
+
+  it("ne touche ni à un ISBN (supplément prix compris) ni à un EAN qui ne commence pas par 0", () => {
+    expect(canonicalBarcode("978043942089151095")).toBe("978043942089151095");
+    expect(canonicalBarcode("9782205050172")).toBe("9782205050172");
+    expect(canonicalBarcode("3770017095013")).toBe("3770017095013");
   });
 });
 

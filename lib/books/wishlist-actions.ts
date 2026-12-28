@@ -174,9 +174,8 @@ export async function purchaseWish(wishId: string, purchasedAt: string): Promise
  * OUVERTE — le geste choisi ensuite dans la feuille (acheter, posséder…)
  * trouve désormais ce livre par son code et la clôt, comme pour toute envie.
  *
- * Rend le livre tel que le scan le retrouverait, relu par son ID (le code
- * stocké est le code scanné, que la normalisation du scan ne retrouve pas
- * toujours — review #396, M2) : la feuille se rouvre sur LUI, avec ses faits.
+ * Rend le livre tel que le scan le retrouverait, relu par son ID (review #396,
+ * M2) : la feuille se rouvre sur LUI, avec ses faits.
  */
 export async function attachScanToWish(
   wishId: string,

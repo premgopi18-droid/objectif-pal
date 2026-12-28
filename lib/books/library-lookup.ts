@@ -88,9 +88,9 @@ export async function findBookInLibrary(
 
 /**
  * Le même livre, relu par son ID (#393) : après « oui, c'est elle », la fiche
- * de l'envie vient de recevoir le code TEL QUE SCANNÉ — relire par le code
- * passerait par la normalisation du scan (le zéro de tête d'un UPC-A retiré)
- * et pourrait la manquer (review #396, M2).
+ * de l'envie vient de recevoir un code — c'est ELLE qu'on veut relire, son id
+ * le dit sans détour, quelle que soit la forme du code (review #396, M2 ; la
+ * forme stockée est unique depuis #397).
  */
 export async function findLibraryBookById(
   supabase: SessionSupabaseClient,
