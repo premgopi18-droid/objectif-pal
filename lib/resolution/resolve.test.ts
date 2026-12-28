@@ -1260,7 +1260,11 @@ describe("un UPC nu de série ne désigne personne (#399)", () => {
     const full = gcdIssue({ gcdId: 7, number: "7", barcode: "76194134174300711" });
     const base = gcdIssue({ gcdId: 1, number: "1", barcode: "761941341743" });
     expect(pickExactIssue("76194134174300711", "761941341743", [base, full])?.gcdId).toBe(7);
-    expect(pickExactIssue("76194134174300711", "761941341743", [base])?.gcdId).toBe(1);
+    // Repli sur la base (review #400, M2) : le supplément dit « n° 7 », le seul fascicule connu est le n° 1 → personne.
+    expect(pickExactIssue("76194134174300711", "761941341743", [base])).toBeNull();
+    expect(pickExactIssue("76194134174300111", "761941341743", [base])?.gcdId).toBe(1);
+    // Le code complet sous sa forme EAN-13 chez GCD compte comme le code complet.
+    expect(pickExactIssue("76194134174300711", "761941341743", [base, { ...full, barcode: "076194134174300711" }])?.gcdId).toBe(7);
     expect(pickExactIssue("761941341743", "761941341743", [base, gcdIssue({ gcdId: 2, number: "2", barcode: "761941341743" })])).toBeNull();
     const variant = gcdIssue({ gcdId: 9, number: "1", barcode: "0761941341743" });
     expect(pickExactIssue("761941341743", "761941341743", [variant, base])?.number).toBe("1");
@@ -1352,5 +1356,98 @@ describe("un UPC nu de série ne désigne personne (#399)", () => {
     // Un UPC complet est propre au fascicule : GCD n'est pas réinterrogé.
     expect(complete.gcd.findIssuesByBarcode).not.toHaveBeenCalled();
     expect(complete.cache.set).toHaveBeenCalledWith(expect.objectContaining({ barcode: "76194134174312311" }));
+  });
+});
+
+describe("la règle d'admission vaut pour TOUT le cache UPC (review #400)", () => {
+  const metronIssue = {
+    metronId: 9,
+    storeDate: null,
+    coverDate: null,
+    issueName: "Nouveauté #1",
+    seriesName: "Nouveauté",
+    number: "1",
+    coverUrl: "https://static.metron.cloud/new.jpg",
+    seriesType: "Single Issue",
+    mainCoverUrl: null,
+    variants: [],
+    matchedVariantUpc: null,
+    publisher: "Image",
+    pageCount: 32,
+  };
+  const cachedEntry = {
+    barcode: "761941341743",
+    title: "Nightwing #1",
+    seriesName: "Nightwing",
+    issueNumber: "1",
+    authors: null,
+    publisher: "DC",
+    pageCount: 32,
+    coverUrl: null,
+    suggestedCategory: "issue" as const,
+    source: "gcd" as const,
+    sourceId: "1",
+  };
+
+  it("I1 — un UPC nu inconnu de GCD, résolu par Metron : servi, mais jamais caché ; GCD en panne non plus", async () => {
+    const unknown = fakeDeps({ metron: { findIssueByUpc: vi.fn(async () => metronIssue) } });
+    expect(await resolveScannedCode("761941341743", unknown)).toMatchObject({ kind: "resolved", book: { source: "metron" } });
+    expect(unknown.cache.set).not.toHaveBeenCalled();
+
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const down = fakeDeps({
+      gcd: { findIssuesByBarcode: vi.fn(async () => Promise.reject(new Error("base indisponible"))) },
+      metron: { findIssueByUpc: vi.fn(async () => metronIssue) },
+    });
+    expect(await resolveScannedCode("761941341743", down)).toMatchObject({ kind: "resolved" });
+    expect(down.cache.set).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it("I2 — une entrée de cache dont l'UPC nu n'est plus propre à un fascicule est ignorée : la liste revient", async () => {
+    const deps = fakeDeps({
+      cache: { get: vi.fn(async () => cachedEntry as never) },
+      gcd: {
+        findIssuesByBarcode: vi.fn(async () => [
+          gcdIssue({ gcdId: 1, number: "1", barcode: "761941341743" }),
+          gcdIssue({ gcdId: 2, number: "2", barcode: "761941341743" }),
+        ]),
+        getSeriesByIds: vi.fn(async () => new Map([[42, gcdSeries()]])),
+      },
+    });
+    expect((await resolveScannedCode("761941341743", deps)).kind).toBe("pick-issue");
+
+    const stillUnique = fakeDeps({
+      cache: { get: vi.fn(async () => cachedEntry as never) },
+      gcd: { findIssuesByBarcode: vi.fn(async () => [gcdIssue({ gcdId: 1, number: "1", barcode: "761941341743" })]) },
+    });
+    expect(await resolveScannedCode("761941341743", stillUnique)).toMatchObject({ kind: "resolved", book: { title: "Nightwing #1" } });
+  });
+
+  it("M1 — un UPC à 14 chiffres (supplément de 2) : base cherchée sous ses deux formes, caché seulement si propre", async () => {
+    const deps = fakeDeps({
+      gcd: {
+        findIssuesByBarcode: vi.fn(async () => [gcdIssue({ gcdId: 1, number: "1", barcode: "0761941341743" })]),
+        getSeriesByIds: vi.fn(async () => new Map([[42, gcdSeries()]])),
+      },
+      metron: { findIssueByGcdId: vi.fn(async () => metronIssue) },
+    });
+    expect(await resolveScannedCode("76194134174301", deps)).toMatchObject({ kind: "resolved" });
+    expect(deps.gcd.findIssuesByBarcode).toHaveBeenCalledWith(["76194134174301", "076194134174301", "761941341743", "0761941341743"]);
+    expect(deps.cache.set).toHaveBeenCalledWith(expect.objectContaining({ barcode: "76194134174301" }));
+  });
+
+  it("M3 — deux spéciaux sans numéro sous le même UPC nu ne sont pas un seul fascicule", async () => {
+    const deps = fakeDeps({
+      gcd: {
+        findIssuesByBarcode: vi.fn(async () => [
+          gcdIssue({ gcdId: 1, number: "[nn]", barcode: "761941341743" }),
+          gcdIssue({ gcdId: 2, number: "[nn]", barcode: "761941341743" }),
+        ]),
+        getSeriesByIds: vi.fn(async () => new Map([[42, gcdSeries()]])),
+      },
+    });
+    expect((await resolveScannedCode("761941341743", deps)).kind).not.toBe("resolved");
+    expect(deps.cache.set).not.toHaveBeenCalled();
   });
 });

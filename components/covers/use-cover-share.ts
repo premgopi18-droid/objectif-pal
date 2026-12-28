@@ -11,11 +11,16 @@ import type { CoverSheetBook, CoverSheetFacts } from "./cover-sheet-book";
  * fiche. La contribution est proposée aux autres, jamais imposée.
  */
 export function useCoverShare(book: CoverSheetBook, setBook: Dispatch<SetStateAction<CoverSheetBook>>) {
-  // Dérivé pur, inconnu tant que la base n'a pas répondu (`barcodeRaw` undefined).
+  // Dérivé pur, inconnu tant que la base n'a pas répondu (`barcodeRaw` ou `poolEligible` undefined).
   const share: CoverShareState | null =
-    book.barcodeRaw === undefined
+    book.barcodeRaw === undefined || book.poolEligible === undefined
       ? null
-      : deriveShareState({ coverUrl: book.coverUrl, barcodeRaw: book.barcodeRaw, sharedSourceCoverUrl: book.sharedSourceCoverUrl ?? null });
+      : deriveShareState({
+          coverUrl: book.coverUrl,
+          barcodeRaw: book.barcodeRaw,
+          sharedSourceCoverUrl: book.sharedSourceCoverUrl ?? null,
+          poolEligible: book.poolEligible,
+        });
   const [shareBusy, setShareBusy] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
 
@@ -49,7 +54,12 @@ export function useCoverShare(book: CoverSheetBook, setBook: Dispatch<SetStateAc
    */
   const autoShareIfDefault = useCallback(
     (bookId: string, facts: CoverSheetFacts, isCancelled: () => boolean) => {
-      const shareState = deriveShareState({ coverUrl: facts.coverUrl, barcodeRaw: facts.barcodeRaw, sharedSourceCoverUrl: facts.sharedSourceCoverUrl });
+      const shareState = deriveShareState({
+        coverUrl: facts.coverUrl,
+        barcodeRaw: facts.barcodeRaw,
+        sharedSourceCoverUrl: facts.sharedSourceCoverUrl,
+        poolEligible: facts.poolEligible,
+      });
       if (!(shareState.shareable && shareState.defaultChecked && !shareState.shared && !shareState.stale)) return;
       shareCover(bookId, { silent: true })
         .then((result) => {

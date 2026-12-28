@@ -1855,20 +1855,29 @@ couvertures.
 - **Un UPC nu n'entre dans le partagé que s'il est propre à UN fascicule** (#399, décidé le 28/12/2026). Le partagé,
   c'est le cache de résolutions et le pool de couvertures : ils servent tous les comptes, et une erreur n'y guérit pas
   d'elle-même. Un ISBN, un EAN de produit ou un UPC complet désignent un livre : admis. Un UPC sans son supplément de 5
-  (12 chiffres, ou 14 avec un supplément de 2, `isBareUpc`) n'est admis que si GCD le connaît, sous sa forme
-  imprimée ou EAN-13, pour **un seul fascicule distinct** (une série, un numéro : les variantes comptent une fois).
-  Sinon il reste au compte qui l'a scanné. Une panne de GCD refuse. Sur 10 262 UPC nus que GCD connaît, 7 543 sont
+  (12 chiffres, ou 14 avec un supplément de 2, `isBareUpc`) n'est admis que si GCD le connaît, lui ou sa base, sous
+  leur forme imprimée ou EAN-13 (`gcdLookupCodes`), pour **un seul fascicule distinct** (une série, un numéro : les
+  variantes comptent une fois, un fascicule sans numéro compte pour lui-même). Sinon il reste au compte qui l'a
+  scanné. Une panne de GCD refuse. Sur 10 262 UPC nus que GCD connaît, 7 543 sont
   propres à un fascicule et 2 719 en pointent plusieurs (mesuré le 28/12/2026). Une exclusion totale aurait perdu
   les vrais codes produit uniques (TPB, one-shots).
   - **Au scan, un code ambigu ne désigne personne** : le match exact GCD (`pickExactIssue`) ne prend plus le premier
     fascicule venu. Le code complet prime sur sa base. Un lot qui pointe plusieurs fascicules distincts passe aux
     listes (« quel numéro ? », « quelle série ? »), où les matchs exacts s'ajoutent à ceux du préfixe (une forme
-    EAN-13 n'a pas le préfixe du code imprimé), et rien n'est mis en cache. Metron suit la même règle : une liste
-    `?upc=` de plus d'un fascicule ne rend personne.
+    EAN-13 n'a pas le préfixe du code imprimé). Quand seule la base d'un code complet est connue, le numéro porté par
+    le supplément (ses 3 premiers chiffres) doit être celui du fascicule, sinon les listes (review #400). Metron suit
+    la même règle : une liste `?upc=` de plus d'un fascicule ne rend personne pour un UPC nu (un UPC complet listé
+    deux fois garde le premier).
+  - **Le cache applique la règle à l'écriture ET à la relecture** (review #400). Toute écriture d'un UPC (GCD, Metron
+    exact ou en dernier recours) passe par `isShareableBarcode` : un UPC nu inconnu de GCD que Metron résout est
+    servi, mais pas caché (Metron sera relu au prochain scan). Et un hit de cache sur un UPC nu est revérifié : une
+    série qui démarre n'a que son n° 1 sous ce code, le dump suivant lui ajoute les autres. L'entrée est alors
+    ignorée et la liste revient.
   - **Après un choix dans la liste**, `resolveGcdIssue` ne cache le code GCD du fascicule (sous sa forme imprimée)
     que s'il est admissible.
   - **Le pool applique la règle à l'écriture** (`shareCover` refuse : « ta couverture reste à toi ») **et à la
-    lecture**, par une seule porte (`loadPoolContributions`) pour le scan et le sélecteur. La seule contribution
+    lecture**, par une seule porte (`loadPoolContributions`) pour le scan et le sélecteur. La feuille de couverture
+    reçoit l'admission du serveur (`poolEligible`) : pour un code refusé, ni case de partage, ni « partagée ». La seule contribution
     sur un UPC nu, au moment de la décision, porte un code que GCD ne connaît pas : elle n'est plus servie, et
     reste en base.
 - Avant #397, les écritures stockaient le code brut. Le même fascicule vivait sous deux codes, « déjà dans ta

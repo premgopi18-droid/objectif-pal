@@ -88,6 +88,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ barc
   const needsCover =
     !isCoverPending &&
     ((result.kind === "resolved" && result.book.coverUrl === null) || (result.kind === "not-found" && result.coverUrl === null));
-  const contribution = needsCover ? await findContributionCover(session.supabase, barcode) : null;
+  const contribution = needsCover ? await findContributionCover(session.supabase, barcode, deps.gcd) : null;
   return Response.json(withContributionCover(result, contribution));
 }

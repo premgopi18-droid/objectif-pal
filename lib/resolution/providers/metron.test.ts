@@ -130,6 +130,15 @@ describe("findIssueById — un tick au lieu de trois (audit #274)", () => {
     expect(calls.every((path) => path.includes("/issue/?upc="))).toBe(true);
   });
 
+  it("un UPC COMPLET listé deux fois (doublon, retirage) garde le premier (review #400, m3)", async () => {
+    const fetchImplementation = (async (url: string | URL) =>
+      String(url).includes("/issue/?upc=")
+        ? jsonResponse({ count: 2, results: [{ id: 1, number: "1" }, { id: 2, number: "1" }] })
+        : jsonResponse({ id: 1, number: "1", variants: [] })) as unknown as typeof fetch;
+    const provider = createMetronProvider(credentials, fetchImplementation, vi.fn(async () => true));
+    expect(await provider.findIssueByUpc(MAIN_UPC)).toMatchObject({ metronId: 1 });
+  });
+
   it("le code scanné est encodé dans la requête de liste (audit #274)", async () => {
     const { provider, calls } = fakeMetron();
     await provider.findIssueByUpc("123&page_size=1000");

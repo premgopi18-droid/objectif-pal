@@ -1,5 +1,5 @@
 import { MONTH_PRECISION, normalizePartialDate, publishedDatePrecision, refinePublishedDate, type DatedValue } from "@/lib/books/published-date";
-import { canonicalBarcode, classifyScannedCode } from "./barcode-router";
+import { canonicalBarcode, classifyScannedCode, supplementIssueNumber } from "./barcode-router";
 import {
   guessCategoryFromGoogleBooksCategories,
   guessCategoryFromMetronSeriesType,
@@ -23,7 +23,7 @@ import { createGoogleBooksProvider, type GoogleBooksProvider } from "./providers
 import { createInventaireProvider, type InventaireProvider } from "./providers/inventaire";
 import { createMetronProvider, type MetronIssue, type MetronProvider } from "./providers/metron";
 import { createOpenLibraryProvider, type OpenLibraryProvider } from "./providers/open-library";
-import { countDistinctIssues, gcdFormsOfBareUpc, isShareableBarcode } from "./shared-barcode";
+import { countDistinctIssues, gcdLookupCodes, isShareableBarcode } from "./shared-barcode";
 import {
   COVER_RECHECK_DAYS,
   GCD_UNNUMBERED_ISSUE_NUMBER,
@@ -594,8 +594,11 @@ async function resolveUpc(
   // La clé de cache d'un UPC est le code BRUT : ici le supplément est
   // signifiant (numéro d'issue, couverture, tirage — specs §5.1). Déjà lu par
   // la sonde de la route quand elle est là (#332, item 4).
+  // Un UPC nu n'est servi depuis le cache que s'il est TOUJOURS propre à un
+  // fascicule (review #400, I2) : une série qui démarre n'a que son n° 1 sous
+  // ce code, le dump suivant lui ajoute les autres — l'entrée est alors ignorée.
   const cached = probe ? probe.cached : await attempt(() => deps.cache.get(raw));
-  if (cached) return { kind: "resolved", book: fromCache(cached, "upc") };
+  if (cached && (await isShareableBarcode(raw, deps.gcd))) return { kind: "resolved", book: fromCache(cached, "upc") };
 
   // Le cache négatif (#176) : seul Metron coûte sur ce chemin (GCD est en
   // base), mais un compte partagé à 20 req/min n'a pas de marge à perdre.
@@ -605,17 +608,17 @@ async function resolveUpc(
   }
 
   // 1. Match exact — GCD stocke souvent le code COMPLET (67 % avec supplément).
-  //    Un UPC nu se cherche aussi sous sa forme EAN-13 (un zéro devant) : GCD
-  //    indexe les deux (#399). Un code qui pointe plusieurs fascicules ne
-  //    désigne personne — il nourrit les listes de l'étape 3, jamais le cache.
-  const exactCodes = raw === base ? gcdFormsOfBareUpc(raw) : [raw, base];
-  const exactMatches = (await attempt(() => deps.gcd.findIssuesByBarcode(exactCodes), health)) ?? [];
+  //    Le code et sa base se cherchent aussi sous leur forme EAN-13 (un zéro
+  //    devant) : GCD indexe les deux (#399). Un code qui pointe plusieurs
+  //    fascicules ne désigne personne — il nourrit les listes de l'étape 3.
+  //    Toute écriture d'un UPC dans le cache passe par la règle d'admission.
+  const exactMatches = (await attempt(() => deps.gcd.findIssuesByBarcode(gcdLookupCodes(raw, base)), health)) ?? [];
   const issue = pickExactIssue(raw, base, exactMatches);
   if (issue) {
     const seriesById = await attempt(() => deps.gcd.getSeriesByIds([issue.seriesId]));
     const book = fromGcdIssue(issue, seriesById?.get(issue.seriesId), "upc");
     const enriched = await enrichWithMetron(book, deps, raw, startedAtMs);
-    await cacheEnrichedGcdBook(raw, book, enriched, deps);
+    if (await isShareableBarcode(raw, deps.gcd)) await cacheEnrichedGcdBook(raw, book, enriched, deps);
     return { kind: "resolved", book: enriched };
   }
 
@@ -629,7 +632,7 @@ async function resolveUpc(
     const metronExact = await attempt(() => deps.metron.findIssueByUpc(raw), health);
     if (metronExact) {
       const book = fromMetronIssue(metronExact, raw);
-      await attempt(() => deps.cache.set(toCacheEntry(raw, book, "metron")));
+      if (await isShareableBarcode(raw, deps.gcd)) await attempt(() => deps.cache.set(toCacheEntry(raw, book, "metron")));
       return { kind: "resolved", book };
     }
   }
@@ -676,7 +679,9 @@ async function resolveUpc(
     const metronIssue = await attempt(() => deps.metron.findIssueByUpc(raw), health);
     if (metronIssue) {
       const book = fromMetronIssue(metronIssue, raw);
-      await attempt(() => deps.cache.set(toCacheEntry(raw, book, "metron")));
+      // Un UPC nu que GCD ne connaît pas reste hors du cache (review #400, I1) :
+      // Metron sera relu au prochain scan — le prix d'un code peut-être de série.
+      if (await isShareableBarcode(raw, deps.gcd)) await attempt(() => deps.cache.set(toCacheEntry(raw, book, "metron")));
       return { kind: "resolved", book };
     }
   }
@@ -763,10 +768,21 @@ function dedupeIssuesByNumber(issues: GcdIssue[]): GcdIssue[] {
  * les variantes d'un même numéro, la couverture principale représente.
  */
 export function pickExactIssue(raw: string, base: string, matches: readonly GcdIssue[]): GcdIssue | null {
-  const fullCodeMatches = raw === base ? [] : matches.filter((issue) => issue.barcode === raw);
+  const fullCodeMatches = raw === base ? [] : matches.filter((issue) => issue.barcode !== null && canonicalBarcode(issue.barcode) === raw);
   const candidates = fullCodeMatches.length > 0 ? fullCodeMatches : matches;
   if (countDistinctIssues(candidates) !== 1) return null;
-  return dedupeIssuesByNumber([...candidates])[0];
+  const issue = dedupeIssuesByNumber([...candidates])[0];
+  // Repli sur la BASE d'un code complet (review #400, M2) : le supplément dit
+  // le numéro scanné — un n° 5 ne se résout pas vers le seul n° 1 que GCD
+  // connaît sous cette base. Discordant ou illisible : les listes.
+  return fullCodeMatches.length > 0 || supplementMatchesIssue(raw, issue) ? issue : null;
+}
+
+/** Le numéro porté par le supplément de 5 (s'il y en a un) est-il celui du fascicule ? */
+function supplementMatchesIssue(raw: string, issue: GcdIssue): boolean {
+  const code = classifyScannedCode(raw);
+  if (code.type !== "upc" || code.supplement === null) return true;
+  return /^\d+$/.test(issue.number) && Number(issue.number) === supplementIssueNumber(code.supplement);
 }
 
 /** Deux lots de lignes GCD réunis sans doublon (une ligne = un fascicule sous UN code). */
@@ -953,9 +969,9 @@ export async function resolveGcdIssue(gcdId: number, deps: ResolutionDeps = crea
   // UPC nu partagé par la série servirait ce numéro-ci à tous ses scans.
   //
   // LIMITE ASSUMÉE (review #23) : on n'arrive ici que parce que le code scanné
-  // n'a PAS matché en exact chez GCD — `issue.barcode` en diffère donc par
-  // construction, et re-scanner le même exemplaire repassera par préfixe+pick
-  // sans relire cette entrée. Le §8 (« jamais résolu deux fois ») n'est pas
+  // n'a pas désigné UN fascicule — pas de match exact, ou un match exact
+  // ambigu (#399) — `issue.barcode` en diffère donc en général, et re-scanner
+  // le même exemplaire repassera par la liste sans relire cette entrée. Le §8 (« jamais résolu deux fois ») n'est pas
   // tenu pour ce parcours : l'entrée ne sert qu'à un futur scan d'un exemplaire
   // dont le code vaut exactement celui de GCD. On la garde quand même (elle est
   // gratuite et correcte) ; cacher sous le préfixe scanné serait un BUG — il

@@ -33,8 +33,12 @@ export async function loadPoolContributions(
 }
 
 /** La contribution du pool qui peut devenir couverture par défaut d'un scan, ou null (#278). */
-export async function findContributionCover(supabase: SessionSupabaseClient, raw: string): Promise<string | null> {
-  return (await loadPoolContributions(supabase, raw))[0]?.cover_url ?? null;
+export async function findContributionCover(
+  supabase: SessionSupabaseClient,
+  raw: string,
+  gcd: BarcodeIssueLookup = createGcdProvider(),
+): Promise<string | null> {
+  return (await loadPoolContributions(supabase, raw, gcd))[0]?.cover_url ?? null;
 }
 
 /**

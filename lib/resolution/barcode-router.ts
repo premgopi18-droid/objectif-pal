@@ -104,6 +104,10 @@ export function classifyScannedCode(input: string): ScannedCode {
  */
 export const canonicalBarcode = (raw: string): string => classifyScannedCode(raw).raw;
 
+/** Les 3 premiers chiffres du supplément d'un fascicule portent son numéro (§5.1) : « 00511 » → 5. */
+const SUPPLEMENT_ISSUE_NUMBER_DIGITS = 3;
+export const supplementIssueNumber = (supplement: string): number => Number(supplement.slice(0, SUPPLEMENT_ISSUE_NUMBER_DIGITS));
+
 const BARE_UPC_LENGTHS: ReadonlySet<number> = new Set([UPC_BASE_LENGTH, UPC_BASE_LENGTH + 2]);
 
 /**

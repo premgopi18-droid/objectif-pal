@@ -19,6 +19,8 @@ export type CoverSheetBook = {
   barcodeRaw?: string | null;
   /** La couverture-source de ma contribution vivante pour ce code (#278). */
   sharedSourceCoverUrl?: string | null;
+  /** Le code est admis au pool (#399) ; inconnu tant que la base n'a pas répondu. */
+  poolEligible?: boolean;
 };
 
 /**
@@ -37,4 +39,5 @@ export const coverSheetBookFromFacts = (bookId: string, facts: CoverSheetFacts):
   hasCode: facts.hasCode,
   barcodeRaw: facts.barcodeRaw,
   sharedSourceCoverUrl: facts.sharedSourceCoverUrl,
+  poolEligible: facts.poolEligible,
 });
