@@ -13,6 +13,10 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { CopyFallback } from "@/components/share/copy-fallback";
+import { ShareSheetDialog } from "@/components/share/share-sheet-dialog";
+import { useShareText } from "@/components/share/use-share-text";
+import { Toast } from "@/components/ui/toast";
 import { localMonthOfTimestamp } from "@/lib/dates";
 import { YEAR_REVIEW_COPY as COPY } from "@/lib/year-review/copy";
 import {
@@ -21,6 +25,7 @@ import {
   type YearReviewFacts,
 } from "@/lib/year-review/derive-year-review";
 import { useDeviceToday } from "./use-device-today";
+import { yearReviewToText } from "@/lib/year-review/share-text";
 import { buildYearReviewSlides, glowBackground } from "./year-review-slides";
 
 /**
@@ -177,6 +182,8 @@ function ModalShell({
       // Les raccourcis du navigateur (Alt+← = retour…) ne sont pas à nous.
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
         return;
+      // Une feuille ouverte par-dessus (`ShareSheetDialog`, #371) arrête son
+      // Échap sur `document` : il n'arrive jamais ici, la story reste ouverte.
       if (event.key === "Escape") {
         router.replace(returnHref);
         return;
@@ -220,6 +227,13 @@ function StoryPlayer({
   );
   const [index, setIndex] = useState(0);
   const dialogRef = useRef<HTMLDivElement>(null);
+  // Le partage (#371) : la feuille Texte / Image depuis le récap. La feuille,
+  // le toast et le repli de copie vivent DANS le calque — le reste du document
+  // est `inert`, ils y seraient inaccessibles.
+  const [isShareOpen, setIsShareOpen] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const { shareText, fallbackText } = useShareText(setToastMessage);
+  const closeShare = useCallback(() => setIsShareOpen(false), []);
   const isFirst = index === 0;
   const isLast = index === slides.length - 1;
   const slide = slides[index];
@@ -234,6 +248,8 @@ function StoryPlayer({
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
+      // La feuille ouverte garde le clavier : les flèches ne tournent pas les écrans derrière elle.
+      if (isShareOpen) return;
       if (event.key === "ArrowRight") {
         event.preventDefault();
         go(1);
@@ -242,7 +258,7 @@ function StoryPlayer({
         go(-1);
       }
     },
-    [go],
+    [go, isShareOpen],
   );
 
   // Un bouton qui disparaît (« Revoir depuis le début ») laisserait le focus
@@ -253,9 +269,9 @@ function StoryPlayer({
   }, [index]);
 
   // Un tap sur le contenu : le tiers gauche recule, le reste avance — sauf sur
-  // un lien ou un bouton, qui garde son geste à lui.
+  // un lien, un bouton ou ce qui est marqué `data-no-tap` (le repli de copie).
   const onTap = (event: MouseEvent<HTMLDivElement>) => {
-    if (event.target instanceof Element && event.target.closest("a, button"))
+    if (event.target instanceof Element && event.target.closest("a, button, [data-no-tap]"))
       return;
     const bounds = event.currentTarget.getBoundingClientRect();
     go(event.clientX - bounds.left < bounds.width / 3 ? -1 : 1);
@@ -269,7 +285,12 @@ function StoryPlayer({
       onKeyDown={handleKeyDown}
       dialogRef={dialogRef}
     >
-      <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col overflow-hidden pt-[max(env(safe-area-inset-top),0.75rem)]">
+      {/* La feuille de partage ouverte rend la story inerte (review #401) : ni Tab,
+          ni bouton d'écran ne passent dessous. La feuille est sa sœur, pas sa fille. */}
+      <div
+        inert={isShareOpen}
+        className="relative mx-auto flex w-full max-w-md flex-1 flex-col overflow-hidden pt-[max(env(safe-area-inset-top),0.75rem)]"
+      >
         {/* La progression : un trait par écran. */}
         <div aria-hidden className="flex gap-1 px-4">
           {slides.map((candidate, position) => (
@@ -348,6 +369,16 @@ function StoryPlayer({
               <div className="mt-7 flex flex-col gap-2.5">
                 <button
                   type="button"
+                  onClick={() => setIsShareOpen(true)}
+                  className={`${LINK_CLASSES} bg-grad text-bg0 shadow-grad`}
+                >
+                  {COPY.share.cta} ↗
+                </button>
+                <div data-no-tap>
+                  <CopyFallback text={fallbackText} />
+                </div>
+                <button
+                  type="button"
                   onClick={() => setIndex(0)}
                   className={`${LINK_CLASSES} border border-line bg-card2 text-ink`}
                 >
@@ -356,7 +387,7 @@ function StoryPlayer({
                 <Link
                   href={returnHref}
                   replace
-                  className={`${LINK_CLASSES} bg-grad text-bg0 shadow-grad`}
+                  className={`${LINK_CLASSES} border border-line bg-card2 text-ink`}
                 >
                   {COPY.recap.back}
                 </Link>
@@ -375,6 +406,15 @@ function StoryPlayer({
           </div>
         )}
       </div>
+
+      {isShareOpen && (
+        <ShareSheetDialog
+          title={COPY.share.sheetTitle}
+          onShareText={() => shareText(yearReviewToText(data), COPY.share.copied)}
+          onClose={closeShare}
+        />
+      )}
+      <Toast message={toastMessage} onDismiss={() => setToastMessage(null)} />
     </ModalShell>
   );
 }

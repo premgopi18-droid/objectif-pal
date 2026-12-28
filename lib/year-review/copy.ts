@@ -176,6 +176,54 @@ export const YEAR_REVIEW_COPY = {
     back: "Retour au bilan",
   },
 
+  /** Le partage (#371, lot B) : la feuille Texte / Image, depuis le récap de la story. */
+  share: {
+    cta: "Partager mon année",
+    sheetTitle: "Partager mon année",
+    copied: "Rétrospective copiée ✓",
+  },
+
+  /**
+   * Le texte d'antenne de l'année (#371) — au format du bilan mensuel
+   * (`reportToText`) : on le colle au conducteur tel quel. Les points arrivent
+   * déjà formatés (`formatPoints`), les comptes passent par `lib/locale.ts`.
+   */
+  shareText: {
+    /** L'arrivée APRÈS l'année se dit au titre : tout y est daté après coup. Dans l'année, c'est la ligne des lectures qui la précise. */
+    title: (year: string, format: "full" | "debut", arrivedAfterYear: boolean) =>
+      `Objectif PAL — ${format === "debut" ? "mes débuts" : "rétrospective"} ${year}${arrivedAfterYear ? " (avant mon arrivée dans l'app)" : ""}`,
+    /**
+     * La ligne des lectures, en UNE phrase (§4.18 : l'ordre des mots appartient
+     * à la langue). `sinceArrival` : le total compte des rétrodatées d'avant
+     * l'arrivée (review #401) ; `knownOn` : certaines lectures n'ont pas de pages.
+     */
+    finished: (
+      finished: number,
+      sinceArrival: { count: number; month: Month } | null,
+      pages: { total: number; knownOn: number | null } | null,
+    ) =>
+      `Lectures terminées : ${formatNumber(finished)}${
+        sinceArrival === null ? "" : ` (dont ${formatNumber(sinceArrival.count)} depuis mon arrivée en ${formatMonthNameFrench(sinceArrival.month)})`
+      }${pages === null ? "" : ` — ${pluralize(pages.total, "page")}`}${
+        pages === null || pages.knownOn === null ? "" : ` (sur ${pluralize(pages.knownOn, "lecture")} où c'est connu)`
+      }`,
+    category: (label: string, count: number, points: string) => `${label} : ${formatNumber(count)} (${points})`,
+    unread: (count: number, points: string) => `Achats non lus : ${formatNumber(count)} (${points})`,
+    objectives: (achieved: number, set: number, points: string) =>
+      `Objectifs atteints : ${formatNumber(achieved)} sur ${formatNumber(set)} (${points})`,
+    score: (points: string) => `Score de l'année : ${points}`,
+    records: (bestScore: { month: Month; points: string }, bestFinished: { month: Month; finished: number } | null) =>
+      `Meilleur mois : ${formatMonthNameFrench(bestScore.month)} (${bestScore.points})${
+        bestFinished === null ? "" : ` · record de lectures : ${formatMonthNameFrench(bestFinished.month)} (${formatNumber(bestFinished.finished)})`
+      }`,
+    pile: (start: number, end: number) =>
+      `PAL : ${formatNumber(start)} au départ → ${formatNumber(end)} fin décembre (${formatSignedCount(end - start)})`,
+    picks: (kindLabel: string, entries: string[]) => `${kindLabel} — ${entries.join(" ; ")}`,
+    pickEntry: (month: Month, title: string) => `${formatMonthNameFrench(month)} : ${title}`,
+    /** « déjà lu » est invariable ; même titre que l'écran de la story (« Hors de l'année »). */
+    undated: (count: number) => `Hors de l'année : ${formatNumber(count)} « déjà lu » sans date`,
+  },
+
   entry: {
     teaser: (year: string) => `Ta rétrospective ${year} arrive le 1ᵉʳ janvier — le temps que décembre se termine.`,
     bannerKicker: "Disponible tout janvier",

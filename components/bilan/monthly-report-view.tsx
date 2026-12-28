@@ -6,6 +6,8 @@ import { ObjectiveSection } from "@/components/bilan/objective-section";
 import { PicksSection } from "@/components/bilan/picks-section";
 import { RevealSection } from "@/components/bilan/reveal-section";
 import { ShareSheet } from "@/components/bilan/share-sheet";
+import { CopyFallback } from "@/components/share/copy-fallback";
+import { useShareText } from "@/components/share/use-share-text";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Toast } from "@/components/ui/toast";
@@ -124,7 +126,7 @@ export function MonthlyReportView({
   const deviceToday = useDeviceToday();
   const [isShareSheetOpen, setIsShareSheetOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [copyFallbackText, setCopyFallbackText] = useState<string | null>(null);
+  const { shareText, fallbackText: copyFallbackText } = useShareText(setToastMessage);
 
   // L'objectif posé au tap s'affiche AVANT la réponse serveur (#363 — optimisme
   // = règle, epic #330) : jauges, score et texte copiable suivent le même état.
@@ -175,33 +177,9 @@ export function MonthlyReportView({
     [monthPicks, readings],
   );
 
-  async function shareReport() {
-    const text = reportToText(report, pickLines, { resistedCount });
-    // Le partage NATIF d'abord (#245) : la feuille iOS/Android — qui contient
-    // déjà « Copier » parmi ses cibles — sur les plateformes réelles de la
-    // PWA. « Pour l'antenne » était le vocabulaire du duo fondateur ; à 100
-    // comptes, le bilan se partage.
-    if (typeof navigator.share === "function") {
-      try {
-        await navigator.share({ text });
-        return; // Partagé — ou copié via la feuille native, c'est son affaire.
-      } catch (error) {
-        // Refermer la feuille n'est PAS une erreur : silence total.
-        if (error instanceof DOMException && error.name === "AbortError") return;
-        // Autre refus (permission, contexte) : on retombe sur la copie.
-      }
-    }
-    // Le repli copie (desktop, ou partage refusé). Le presse-papiers peut
-    // rejeter (permission, focus) : pour LE bouton du livrable, un échec muet
-    // est interdit — le texte s'affiche alors dans une zone sélectionnable.
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopyFallbackText(null);
-      setToastMessage("Bilan copié ✓");
-    } catch {
-      setCopyFallbackText(text);
-    }
-  }
+  // Le partage NATIF d'abord (#245), repli copie puis zone sélectionnable —
+  // le geste commun avec la rétrospective (`useShareText`, #371).
+  const shareReport = () => shareText(reportToText(report, pickLines, { resistedCount }), "Bilan copié ✓");
 
   // La rétrospective s'annonce en tête du volet (#370, §4.19) : une ligne du
   // 15 au 31 décembre, la bannière tout janvier — seulement s'il y a des
@@ -326,20 +304,7 @@ export function MonthlyReportView({
         />
       )}
 
-      {copyFallbackText && (
-        <div className="flex flex-col gap-1.5">
-          <p role="alert" className="text-sm text-ink2">
-            La copie automatique a été bloquée — sélectionne le texte ci-dessous :
-          </p>
-          <textarea
-            readOnly
-            value={copyFallbackText}
-            rows={copyFallbackText.split("\n").length}
-            onFocus={(event) => event.target.select()}
-            className="rounded-xl border border-line bg-card2 p-3 font-mono text-sm text-ink"
-          />
-        </div>
-      )}
+      <CopyFallback text={copyFallbackText} />
 
       {/* Le reveal au cercle (#243) — le geste qui SUIT la copie : on lit le
           bilan à l'antenne, puis on le révèle aux amis. Sur les mois CLOS

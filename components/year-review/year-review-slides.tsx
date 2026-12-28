@@ -8,7 +8,7 @@ import { formatNumber } from "@/lib/locale";
 import { formatPointsLabel } from "@/lib/scoring/report-text";
 import type { BookCategory } from "@/lib/scoring/types";
 import { MONTH_INITIALS, PICK_KIND_YEAR_LABELS, YEAR_REVIEW_COPY as COPY, formatSignedCount } from "@/lib/year-review/copy";
-import type { YearReviewData } from "@/lib/year-review/derive-year-review";
+import { finishedSinceArrival as countFinishedSinceArrival, type YearReviewData } from "@/lib/year-review/derive-year-review";
 
 /**
  * Les écrans de la story (#370, maquette `docs/protos/proto-year-review.html`)
@@ -127,7 +127,7 @@ export function buildYearReviewSlides(
   const isFull = data.format === "full";
   const balance = pile.end - pile.start;
   // Les lectures d'après l'arrivée — le total compte aussi les rétrodatées.
-  const finishedSinceArrival = data.months.reduce((sum, point) => (point.beforeArrival ? sum : sum + point.finished), 0);
+  const finishedSinceArrival = countFinishedSinceArrival(data);
   const slides: YearReviewSlide[] = [];
 
   // 0 · La couverture.

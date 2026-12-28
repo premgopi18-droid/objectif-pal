@@ -215,6 +215,14 @@ function topNamed(counts: Map<string, number>, threshold: number): { name: strin
   return top;
 }
 
+/**
+ * Les lectures de l'année terminées APRÈS l'arrivée dans l'app — le total
+ * compte aussi les « déjà lu » rétrodatés d'avant (§4.19, décision 5). La story
+ * et le texte d'antenne disent « dont N depuis ton arrivée » avec ce compte.
+ */
+export const finishedSinceArrival = (review: Pick<YearReviewData, "months">): number =>
+  review.months.reduce((sum, point) => (point.beforeArrival ? sum : sum + point.finished), 0);
+
 export function deriveYearReview(year: string, currentMonth: Month, facts: YearReviewFacts): YearReview {
   // L'année n'existe en rétrospective qu'une fois close : décembre doit être passé.
   if (currentMonth <= `${year}-12`) return { kind: "not-yet", year };
