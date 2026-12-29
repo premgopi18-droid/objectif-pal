@@ -66,6 +66,11 @@ type MonthlyReportViewProps = {
   /** Le pseudo (confirmé ou à confirmer, #403) et la photo — la carte de partage en image (§4.15) les dessine. */
   cardName: CardName;
   avatarUrl: string | null;
+  /**
+   * Le mois d'ouverture (`?mois=`, #372 — le raccourci « Révéler mon décembre »
+   * du palmarès). `null`, ou un mois à venir, ouvre le mois courant.
+   */
+  initialMonth: string | null;
 };
 
 /** « × 3 pts », « × 0,5 pt », « × −1 pt » — le barème par unité, virgule française. */
@@ -119,9 +124,10 @@ export function MonthlyReportView({
   inCircle,
   cardName,
   avatarUrl,
+  initialMonth,
 }: MonthlyReportViewProps) {
   const currentMonth = localCurrentMonth();
-  const [month, setMonth] = useState(currentMonth);
+  const [month, setMonth] = useState(initialMonth !== null && initialMonth < currentMonth ? initialMonth : currentMonth);
   // Le jour de l'APPAREIL, attendu après l'hydratation (review #375) : au réveillon,
   // le serveur (UTC) et l'appareil ne sont pas dans la même année.
   const deviceToday = useDeviceToday();

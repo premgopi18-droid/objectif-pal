@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { CircleReportsView } from "@/components/circle/circle-reports-view";
+import { ErrorAlert } from "@/components/error-alert";
 import { PageLoadError } from "@/components/page-load-error";
 import { getCircleReportsView } from "@/lib/circle/report-queries";
-import { cumulativeYearsOf } from "@/lib/scoring/closed-months";
+import { cumulativeYearsOf, isInMonthClosingWindow } from "@/lib/scoring/closed-months";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 /**
@@ -22,7 +23,8 @@ export default async function CircleReportsPage() {
 
   // Le mois courant AVANT la requête (review #367) : l'heure JS reste ≤ l'heure SQL
   // du reveal, donc « février côté page » implique « février côté serveur ».
-  const currentMonth = new Date().toISOString().slice(0, 7);
+  const now = new Date();
+  const currentMonth = now.toISOString().slice(0, 7);
   const view = await getCircleReportsView(supabase, userId);
   // Les années de cumul = celles des deux derniers mois clos (#366) : l'année écoulée
   // en janvier, l'année nouvelle ET l'année écoulée (complète) en février.
@@ -52,12 +54,20 @@ export default async function CircleReportsPage() {
           vos mois clos s&apos;affichent côte à côte.
         </p>
       ) : (
-        <CircleReportsView
-          participants={view.participants}
-          cumulativeYears={cumulativeYears}
-          currentMonth={currentMonth}
-          myManualReveals={view.myManualReveals}
-        />
+        <>
+          {/* Les bilans des amis n'ont pas pu être lus : on le dit, plutôt que de les
+              laisser passer pour « pas de bilan » (review #405). */}
+          {view.friendReportsFailed && (
+            <ErrorAlert message="Les bilans de tes amis n'ont pas pu être chargés — recharge la page." />
+          )}
+          <CircleReportsView
+            participants={view.participants}
+            cumulativeYears={cumulativeYears}
+            currentMonth={currentMonth}
+            myManualReveals={view.myManualReveals}
+            closingWindow={isInMonthClosingWindow(now)}
+          />
+        </>
       )}
     </section>
   );

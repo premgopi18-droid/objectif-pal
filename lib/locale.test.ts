@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareNames, compareText, formatNumber, pluralNoun, pluralize } from "./locale";
+import { compareNames, compareText, formatNumber, formatShortMonth, pluralNoun, pluralize } from "./locale";
 
 describe("pluralize — la règle de la locale, jamais un `> 1` à la main", () => {
   it("0 et 1 sont au singulier en français", () => {
@@ -40,5 +40,14 @@ describe("pluralNoun", () => {
     expect(pluralNoun(1, "lecture")).toBe("lecture");
     expect(pluralNoun(12, "lecture")).toBe("lectures");
     expect(pluralNoun(2, "tome lu", "tomes lus")).toBe("tomes lus");
+  });
+});
+
+describe("formatShortMonth (#372) — l'abréviation vient de la locale", () => {
+  it("« oct. », « mai », « déc. » — et le mois ne glisse pas selon le fuseau", () => {
+    expect(formatShortMonth("2026-10")).toBe("oct.");
+    expect(formatShortMonth("2026-05")).toBe("mai");
+    expect(formatShortMonth("2026-12")).toBe("déc.");
+    expect(formatShortMonth("2026-01")).toBe("janv.");
   });
 });

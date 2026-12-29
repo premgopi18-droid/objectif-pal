@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
 import { BookCover } from "@/components/book-cover";
+import { YearPalmaresList } from "@/components/circle/year-palmares-list";
 import { Stars } from "@/components/ui/stars";
 import { ALL_CATEGORIES, CATEGORY_LABELS } from "@/lib/books/categories";
 import { ALL_PICK_KINDS, PICK_KIND_MEDALS } from "@/lib/books/pick-kinds";
+import { PALMARES_COPY } from "@/lib/circle/copy";
+import type { YearPalmares } from "@/lib/circle/year-palmares";
 import { formatMonthNameFrench } from "@/lib/dates";
 import { formatNumber } from "@/lib/locale";
 import { formatPointsLabel } from "@/lib/scoring/report-text";
@@ -17,7 +20,7 @@ import { finishedSinceArrival as countFinishedSinceArrival, type YearReviewData 
  *
  * Story complète : couverture · volume · catégorie reine · les 12 mois · la
  * pile · le score · les mieux notés · les distinctions · la série · abandons ·
- * l'éditeur · le récap (le cercle viendra au lot C, #372).
+ * l'éditeur · le cercle (#372, au cercle seulement) · le récap.
  * « Tes débuts » : couverture · volume · pile · score · récap.
  */
 
@@ -120,8 +123,11 @@ const pileTone = (balance: number) => (balance < 0 ? "text-green" : balance > 0 
 
 export function buildYearReviewSlides(
   data: YearReviewData,
-  /** `isLatestClosedYear` : « Tes débuts » ne promet la suite que pour la dernière année close. */
-  { isLatestClosedYear }: { isLatestClosedYear: boolean },
+  /**
+   * `isLatestClosedYear` : « Tes débuts » ne promet la suite que pour la dernière année close.
+   * `palmares` : le palmarès du cercle (#372), `null` quand l'écran n'a rien à montrer.
+   */
+  { isLatestClosedYear, palmares = null }: { isLatestClosedYear: boolean; palmares?: YearPalmares | null },
 ): YearReviewSlide[] {
   const { year, volume, categories, score, pile } = data;
   const isFull = data.format === "full";
@@ -511,7 +517,28 @@ export function buildYearReviewSlides(
     });
   }
 
-  // 11 · Le récap — le seul écran avec des boutons (posés par le lecteur).
+  // 11 · Le cercle (#372) — le palmarès de la page du cercle, tel quel. Absent
+  // de « Tes débuts » et hors du cercle (le serveur le passe alors à `null`).
+  if (isFull && palmares !== null) {
+    slides.push({
+      key: "circle",
+      glow: ["magenta", "cyan"],
+      content: (
+        <>
+          <Kicker>{PALMARES_COPY.story.kicker(year)}</Kicker>
+          <Lead>{palmares.isFilling ? PALMARES_COPY.story.leadFilling : PALMARES_COPY.story.leadComplete}</Lead>
+          <div className="mt-5">
+            <YearPalmaresList palmares={palmares} />
+          </div>
+          <p className="mt-4 text-xs leading-relaxed text-ink3">
+            {PALMARES_COPY.story.note(palmares.isComplete ? null : palmares.autoRevealMonth)}
+          </p>
+        </>
+      ),
+    });
+  }
+
+  // 12 · Le récap — le seul écran avec des boutons (posés par le lecteur).
   const recapTiles: { label: string; value: ReactNode }[] = [
     { label: COPY.recap.readings, value: formatNumber(volume.finished) },
     ...(volume.pages > 0 ? [{ label: COPY.recap.pages, value: formatNumber(volume.pages) }] : []),

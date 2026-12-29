@@ -1,6 +1,9 @@
 import { notFound, unstable_rethrow } from "next/navigation";
 import { PageLoadError } from "@/components/page-load-error";
 import { YearReviewStory } from "@/components/year-review/year-review-story";
+import { getCircleReportsView } from "@/lib/circle/report-queries";
+import { deriveYearPalmares, hasCircleContent } from "@/lib/circle/year-palmares";
+import { isInMonthClosingWindow } from "@/lib/scoring/closed-months";
 import { ownershipFactOf } from "@/lib/pal/derive-pal";
 import { cardNameOf } from "@/lib/profile/display-name";
 import { fetchReadingEventFacts } from "@/lib/stats/reading-events";
@@ -44,7 +47,7 @@ export default async function YearReviewPage({
   const firstMonth = `${year}-01-01`;
   const lastMonth = `${year}-12-01`;
 
-  // UN étage : tout part en parallèle, rien ne dépend de rien. Les livres sont
+  // UN étage : tout part en parallèle (seul le cercle attend le profil). Les livres sont
   // TOUS chargés (pas seulement ceux de l'année) : la pile « au départ » est la
   // ligne de base sans date + l'avant-année, et les non-datés se comptent à
   // part. Paginés (#178) : un gros compte franchit le plafond PostgREST.
@@ -55,8 +58,23 @@ export default async function YearReviewPage({
   let picksResult;
   let readingEvents;
   let profileResult;
+  let circleView;
+  // Le mois courant AVANT les requêtes (review #367) : l'heure JS reste ≤ l'heure
+  // SQL du reveal. UTC, la convention des agrégats du cercle (#214).
+  const now = new Date();
+  const currentMonth = now.toISOString().slice(0, 7);
+  const isPastYear = year < currentMonth.slice(0, 4);
+  // `Promise.resolve` : un builder PostgREST est un thenable PARESSEUX — chaque
+  // `then` relancerait la requête ; la promesse, elle, ne s'exécute qu'une fois.
+  const profilePromise = Promise.resolve(
+    supabase
+      .from("profiles")
+      .select("created_at, display_name, display_name_confirmed_at, avatar_url, circle_joined_at")
+      .eq("id", userId)
+      .single(),
+  );
   try {
-    [bookRows, objectivesResult, picksResult, readingEvents, profileResult] = await Promise.all([
+    [bookRows, objectivesResult, picksResult, readingEvents, profileResult, circleView] = await Promise.all([
       fetchAllRows(async (from, to) => {
         const { data, error } = await supabase
           .from("books")
@@ -90,11 +108,23 @@ export default async function YearReviewPage({
         .lte("month", lastMonth),
       // Son échec n'emporte pas la page : l'écran « abandons » se masque.
       fetchReadingEventFacts(supabase, userId),
-      supabase
-        .from("profiles")
-        .select("created_at, display_name, display_name_confirmed_at, avatar_url")
-        .eq("id", userId)
-        .single(),
+      profilePromise,
+      // Le palmarès du cercle (#372) : les agrégats DÉJÀ servis à la page du
+      // cercle (aucune RPC nouvelle), sans les distinctions. Chargé seulement
+      // pour une année écoulée ET un compte entré au cercle — enchaîné au profil,
+      // en parallèle des livres. Son échec n'emporte pas la story : l'écran
+      // « cercle » se masque, comme celui des abandons.
+      profilePromise
+        .then((profile) =>
+          isPastYear && profile.data?.circle_joined_at != null
+            ? getCircleReportsView(supabase, userId, { withPicks: false })
+            : null,
+        )
+        .catch((error: unknown) => {
+          unstable_rethrow(error);
+          console.error("[annee] cercle:", error);
+          return null;
+        }),
     ]);
   } catch (error) {
     // Ne jamais avaler un signal de Next (rendu dynamique, redirection) — #337.
@@ -158,6 +188,18 @@ export default async function YearReviewPage({
     readingEvents: readingEvents ?? [],
   };
 
+  // Seules les lignes du palmarès partent au client — jamais les agrégats
+  // complets des amis. Pas d'écran pour une année pas encore écoulée, hors du
+  // cercle, ou si aucun ami n'a rien à montrer.
+  // Les bilans des amis illisibles (RPC en échec) : pas de palmarès plutôt
+  // qu'un cercle affiché « pas de bilan » à tort (review #405).
+  const palmares =
+    circleView?.joined && !circleView.friendReportsFailed
+      ? deriveYearPalmares(circleView.participants, year, currentMonth, circleView.myManualReveals, {
+          closingWindow: isInMonthClosingWindow(now),
+        })
+      : null;
+
   return (
     <YearReviewStory
       year={year}
@@ -166,6 +208,7 @@ export default async function YearReviewPage({
       cardName={cardNameOf(profileResult.data ?? null)}
       avatarUrl={profileResult.data?.avatar_url ?? null}
       returnHref={yearReviewReturnHref(parseYearReviewOrigin(depuis))}
+      palmares={palmares !== null && hasCircleContent(palmares) ? palmares : null}
     />
   );
 }

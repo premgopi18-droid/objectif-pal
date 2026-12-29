@@ -137,6 +137,10 @@ Solo au lancement, modèle de données multi-utilisateur dès le départ.
 > **La carte image suit le 29/12 (PR 2, §4.19 décision 13)** : 3 thèmes (Néon, Manga, Grimoire) dont les fonds sont
 > **dessinés en code, sans texte** (`npm run share:year-backgrounds`) depuis UNE grille (`YEAR_SHARE_LAYOUT`) qui
 > place aussi le texte ; le composeur devient générique (`ThemedCardComposer` + `CardKind`).
+> **Le lot C (#372, §4.19 décision 14) livre le palmarès du cercle** : il remplace le cumul de l'année écoulée en
+> janvier-février et devient l'écran « cercle » de la story. `deriveYearPalmares` (pur, côté serveur, aucune RPC
+> nouvelle) : l'ami 🔒 hors classement, jamais sur onze mois ; lectures, catégorie reine (`topCategoryOf` partagé),
+> « depuis oct. » ; « Révéler mon décembre » ouvre `/bilan?mois=2026-12`.
 > **Le 27/12/2026 aussi, la loupe (epic #381, lot 1 #382, specs §4.20)** : `/recherche` cherche dans TOUS ses
 > livres sur l'appareil (index normalisé une fois, aucune requête par frappe), états par les règles partagées ; le
 > prédicat commun (`OWN_BOOK_SEARCH_FIELDS`) fouille désormais auteur, éditeur et codes dans la Biblio, la Pile et les séries.

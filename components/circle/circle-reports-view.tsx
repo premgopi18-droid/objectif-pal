@@ -1,20 +1,26 @@
 "use client";
 
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import Image from "next/image";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { MonthReportCard } from "@/components/circle/month-report-card";
+import { ParticipantAvatar, RankBadge } from "@/components/circle/ranking-parts";
+import { YearPalmaresList } from "@/components/circle/year-palmares-list";
 import { Card } from "@/components/ui/card";
+import { PALMARES_COPY } from "@/lib/circle/copy";
 import { circleMonths, rankParticipants, yearTotal, type RankedEntry } from "@/lib/circle/ranking";
 import type { CircleParticipant } from "@/lib/circle/report-queries";
 import { isRevealedToCircle, isYearFullyRevealed } from "@/lib/circle/reveal";
+import { deriveYearPalmares, isShowingRow, type YearPalmares } from "@/lib/circle/year-palmares";
+import { bilanMonthHref } from "@/lib/bilan/routes";
 import { formatMonthFrench } from "@/lib/dates";
 import type { Month } from "@/lib/scoring/types";
 import { formatPointsLabel } from "@/lib/scoring/report-text";
 
 /**
  * Les bilans comparés du cercle (§4.14, lot B) — moi + mes amis, mois clos
- * par mois clos, et le cumul de l'année civile. Deux règles de spec rendues
+ * par mois clos, et le cumul de l'année civile — devenu, pour l'année ÉCOULÉE
+ * (janvier et février), le palmarès de l'année (#372). Deux règles de spec rendues
  * ici : ex-aequo = même rang, et « — » hors rang quand un membre n'a pas de
  * ligne pour la période (jamais un zéro inventé). Tout est dérivé des props
  * serveur — aucune requête côté client.
@@ -34,9 +40,20 @@ type CircleReportsViewProps = {
   currentMonth: Month;
   /** Mes reveals manuels — le badge 🔒 sur ma propre ligne (#243). */
   myManualReveals: string[];
+  /**
+   * La nuit du 1ᵉʳ, avant le job des agrégats (`isInMonthClosingWindow`, review #405) : le dernier
+   * mois clos peut encore manquer de lignes — le palmarès ne classe pas sur un mois de moins.
+   */
+  closingWindow: boolean;
 };
 
-export function CircleReportsView({ participants, cumulativeYears, currentMonth, myManualReveals }: CircleReportsViewProps) {
+export function CircleReportsView({
+  participants,
+  cumulativeYears,
+  currentMonth,
+  myManualReveals,
+  closingWindow,
+}: CircleReportsViewProps) {
   // Les mois verrouillés (#243) participent à la navigation : un mois où tout
   // le cercle attend son émission existe quand même.
   const months = useMemo(
@@ -74,12 +91,21 @@ export function CircleReportsView({ participants, cumulativeYears, currentMonth,
     };
   }, [participants, selectedMonth]);
 
-  const yearRankings = useMemo(
+  // Deux sections possibles par année de cumul (#372) : l'année écoulée devient
+  // le PALMARÈS (🔒 hors classement, jamais un total sur onze mois) ; l'année en
+  // cours garde le cumul simple. « Écoulée » = antérieure au mois courant (UTC).
+  const currentYear = currentMonth.slice(0, 4);
+  const yearSections = useMemo(
     () =>
       cumulativeYears
-        .map((year) => ({
-          year,
-          ranking: rankParticipants(
+        .map((year): YearSection =>
+          year < currentYear
+            ? {
+                kind: "palmares",
+                year,
+                palmares: deriveYearPalmares(participants, year, currentMonth, myManualReveals, { closingWindow }),
+              }
+            : { kind: "cumulative", year, ranking: rankParticipants(
             participants.map((participant) => ({
               participantId: participant.id,
               score: yearTotal(
@@ -90,12 +116,18 @@ export function CircleReportsView({ participants, cumulativeYears, currentMonth,
                 year,
               ),
             })),
-          ),
-        }))
+          ) },
+        )
         // La première section reste toujours (comportement d'avant #366) ; une section
         // d'appoint où personne n'a joué l'année ne serait que des « — » (review #367).
-        .filter(({ ranking }, index) => index === 0 || ranking.some((entry) => entry.score !== null)),
-    [participants, cumulativeYears],
+        .filter(
+          (section, index) =>
+            index === 0 ||
+            (section.kind === "palmares"
+              ? section.palmares.rows.some(isShowingRow)
+              : section.ranking.some((entry) => entry.score !== null)),
+        ),
+    [participants, cumulativeYears, currentYear, currentMonth, myManualReveals, closingWindow],
   );
 
   const participantById = useMemo(
@@ -125,13 +157,13 @@ export function CircleReportsView({ participants, cumulativeYears, currentMonth,
           aria-expanded={isOpen}
           className="flex w-full items-center gap-3 rounded-card p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan disabled:cursor-default"
         >
-          <RankBadge entry={entry} />
+          <RankBadge rank={entry.rank} />
           <ParticipantAvatar displayName={participant.displayName} avatarUrl={participant.avatarUrl} />
           <span className="min-w-0 flex-1 truncate text-sm font-bold">
             {participant.displayName}
             {participant.isMe && <span className="font-semibold text-ink3"> (moi)</span>}
             {isMyLockedMonth && (
-              <span aria-label="Pas encore révélé au cercle" title="Pas encore révélé au cercle">
+              <span role="img" aria-label="Pas encore révélé au cercle" title="Pas encore révélé au cercle">
                 {" "}
                 🔒
               </span>
@@ -225,16 +257,19 @@ export function CircleReportsView({ participants, cumulativeYears, currentMonth,
         </p>
       </section>
 
-      {yearRankings.map(({ year, ranking }) => (
-        <section key={year} className="flex flex-col gap-3">
-          <h2 className={SECTION_LABEL}>Cumul {year}</h2>
+      {yearSections.map((section) =>
+        section.kind === "palmares" ? (
+          <PalmaresSection key={section.year} palmares={section.palmares} />
+        ) : (
+        <section key={section.year} className="flex flex-col gap-3">
+          <h2 className={SECTION_LABEL}>Cumul {section.year}</h2>
           <Card className="flex flex-col gap-2 p-3">
-            {ranking.map((entry) => {
+            {section.ranking.map((entry) => {
               const participant = participantById.get(entry.participantId);
               if (participant === undefined) return null;
               return (
                 <div key={participant.id} className="flex items-center gap-3">
-                  <RankBadge entry={entry} />
+                  <RankBadge rank={entry.rank} />
                   <ParticipantAvatar displayName={participant.displayName} avatarUrl={participant.avatarUrl} />
                   <span className="min-w-0 flex-1 truncate text-sm font-bold">
                     {participant.displayName}
@@ -250,12 +285,49 @@ export function CircleReportsView({ participants, cumulativeYears, currentMonth,
           {/* L'année dont décembre s'est auto-révélé chez tout le cercle (#243) : complète
               — pas figée, une édition rétroactive peut encore la recalculer. La condition
               vient de la règle de reveal elle-même, pas de la position de la section. */}
-          {isYearFullyRevealed(year, currentMonth) && (
-            <p className="text-xs text-ink3">{year} est complète : tous ses mois sont révélés au cercle.</p>
+          {isYearFullyRevealed(section.year, currentMonth) && (
+            <p className="text-xs text-ink3">{PALMARES_COPY.complete(section.year)}</p>
           )}
         </section>
-      ))}
+        ),
+      )}
     </div>
+  );
+}
+
+type YearSection =
+  | { kind: "palmares"; year: string; palmares: YearPalmares }
+  | { kind: "cumulative"; year: string; ranking: RankedEntry[] };
+
+/**
+ * Le palmarès de l'année écoulée (#372) — même place que le cumul qu'il
+ * remplace. Ma ligne garde mes chiffres ; tant que le cercle ne voit pas mon
+ * dernier mois, un encart mène droit au geste de reveal du Bilan.
+ */
+function PalmaresSection({ palmares }: { palmares: YearPalmares }) {
+  const pendingMonth = palmares.rows.find((row) => row.isMe)?.pendingRevealMonth ?? null;
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className={SECTION_LABEL}>{PALMARES_COPY.title(palmares.year)}</h2>
+      <YearPalmaresList palmares={palmares} />
+      {pendingMonth !== null && (
+        <Card className="flex flex-col gap-2.5 p-3 text-sm text-ink2">
+          <p>
+            <b className="text-ink">{PALMARES_COPY.myPending.title(pendingMonth)}</b> {PALMARES_COPY.myPending.body}
+          </p>
+          <Link
+            href={bilanMonthHref(pendingMonth, { toReveal: true })}
+            className="self-start rounded-xl border border-line px-3 py-2 text-sm font-bold text-cyan transition active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
+          >
+            {PALMARES_COPY.myPending.action(pendingMonth)}
+          </Link>
+        </Card>
+      )}
+      <p className="text-xs text-ink3">
+        {PALMARES_COPY.legend(palmares.year, palmares.isComplete ? null : palmares.autoRevealMonth)}
+      </p>
+      {palmares.isComplete && <p className="text-xs text-ink3">{PALMARES_COPY.complete(palmares.year)}</p>}
+    </section>
   );
 }
 
@@ -263,41 +335,10 @@ export function CircleReportsView({ participants, cumulativeYears, currentMonth,
 function LockedRow({ participant }: { participant: CircleParticipant }) {
   return (
     <Card className="flex items-center gap-3 p-3">
-      <span
-        aria-label="Pas encore révélé"
-        className="grid size-7 shrink-0 place-items-center rounded-full border border-line bg-card2 text-xs"
-      >
-        🔒
-      </span>
+      <RankBadge rank={null} locked />
       <ParticipantAvatar displayName={participant.displayName} avatarUrl={participant.avatarUrl} />
       <span className="min-w-0 flex-1 truncate text-sm font-bold">{participant.displayName}</span>
       <span className="shrink-0 text-sm font-semibold text-ink3">à révéler</span>
     </Card>
-  );
-}
-
-function RankBadge({ entry }: { entry: RankedEntry }) {
-  return (
-    <span
-      aria-label={entry.rank === null ? "hors classement" : entry.rank === 1 ? "1er" : `${entry.rank}e`}
-      className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-black ${
-        entry.rank === 1 ? "bg-grad text-bg0" : "border border-line bg-card2 text-ink2"
-      }`}
-    >
-      {entry.rank ?? "—"}
-    </span>
-  );
-}
-
-function ParticipantAvatar({ displayName, avatarUrl }: { displayName: string; avatarUrl: string | null }) {
-  if (avatarUrl !== null) {
-    return (
-      <Image src={avatarUrl} alt="" width={32} height={32} unoptimized className="size-8 shrink-0 rounded-full object-cover" />
-    );
-  }
-  return (
-    <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-grad text-sm font-black text-bg0">
-      {displayName.charAt(0).toUpperCase()}
-    </span>
   );
 }
