@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { BookRow } from "@/components/ui/book-row";
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,7 @@ import { OWN_BOOKS_SEARCH_PLACEHOLDER } from "@/lib/search/copy";
 import { WISHLIST_COPY } from "@/lib/wishlist/copy";
 import { buildSearchIndex, OWN_BOOK_SEARCH_FIELDS, searchIndex } from "@/lib/search/entry-search";
 import {
-  sortLibraryEntries,
+  sortLibraryIndex,
   type LibraryEntry,
   type LibrarySortOrder,
   type LibraryStatus,
@@ -143,16 +143,21 @@ export function LibraryView({ entries: serverEntries, focusBookId = null }: Libr
     });
   }
 
-  // L'index normalise une fois par chargement ; la frappe ne fait que filtrer (#382).
+  // Chercher et trier sans refaire le travail (#333, item 6) : l'index
+  // normalise UNE fois par liste (#382), le tri le réordonne sans renormaliser,
+  // et la frappe — différée, comme la loupe : le champ répond d'abord, la liste
+  // suit — ne fait plus que filtrer un ordre déjà prêt.
+  const deferredSearchText = useDeferredValue(searchText);
   const index = useMemo(() => buildSearchIndex(entries, OWN_BOOK_SEARCH_FIELDS), [entries]);
-  const visible = useMemo(() => sortLibraryEntries(searchIndex(index, searchText), sortOrder), [index, searchText, sortOrder]);
+  const sortedIndex = useMemo(() => sortLibraryIndex(index, sortOrder), [index, sortOrder]);
+  const visible = useMemo(() => searchIndex(sortedIndex, deferredSearchText), [sortedIndex, deferredSearchText]);
   // Le rendu par fenêtres (#333, item 5) : toute la liste reste filtrable et
   // triable sur l'appareil, seules les premières lignes sont rendues. La fiche
   // OUVERTE (édition ou fusion) reste rendue quoi qu'il arrive — y compris celle
   // d'un lien `?livre=`, ouverte au montage, pour que l'effet y défile.
   const openBookId = editingId ?? mergingId;
   const { shown, totalCount, showMore } = useListWindow(visible, {
-    resetKey: `${searchText}\u0000${sortOrder}`,
+    resetKey: `${deferredSearchText}\u0000${sortOrder}`,
     pinnedIndex: openBookId === null ? -1 : visible.findIndex((entry) => entry.bookId === openBookId),
   });
 

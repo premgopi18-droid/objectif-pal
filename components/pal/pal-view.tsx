@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { BookRow } from "@/components/ui/book-row";
 import { Button } from "@/components/ui/button";
 import { SortSelect } from "@/components/ui/sort-select";
@@ -22,7 +22,13 @@ import type { IsoDate } from "@/lib/scoring/types";
 import { computePalHealth, isMonthEntry } from "@/lib/pal/health";
 import { buildSearchIndex, OWN_BOOK_SEARCH_FIELDS, searchIndex } from "@/lib/search/entry-search";
 import { OWN_BOOKS_SEARCH_PLACEHOLDER } from "@/lib/search/copy";
-import { ENTRY_SORT_LABELS, isPublicationSort, sortEntriesBy, type EntrySortOption } from "@/lib/sort/entry-sort";
+import {
+  ENTRY_SORT_LABELS,
+  isPublicationSort,
+  sortWrappedEntriesBy,
+  type EntrySortFields,
+  type EntrySortOption,
+} from "@/lib/sort/entry-sort";
 import { PublishedDateMeta } from "@/components/ui/published-date-meta";
 import { ShowMoreButton } from "@/components/ui/show-more-button";
 import { useListWindow } from "@/lib/hooks/use-list-window";
@@ -33,6 +39,12 @@ const PAL_SORT_OPTIONS = (["ajout", "ajout-ancien", "titre", "titre-inverse", "p
   value,
   label: ENTRY_SORT_LABELS[value],
 }));
+/** Les champs du tri de la pile — déclarés une fois, hors du rendu. */
+const PILE_SORT_FIELDS: EntrySortFields<PalEntry> = {
+  createdAt: (entry) => entry.createdAt,
+  title: (entry) => entry.title,
+  publishedDate: (entry) => entry.publishedDate,
+};
 
 /**
  * La vue PAL — la pile à lire et sa santé (specs §4.5 et §4.6). Le geste :
@@ -133,28 +145,25 @@ export function PalView({
 
   // Le mois de l'appareil, sans désaccord d'hydratation le 1ᵉʳ du mois (#408).
   const currentMonth = useCurrentMonth(renderedToday);
-  // L'index normalise une fois par chargement ; la frappe ne fait que filtrer (#382).
-  const searchableEntries = useMemo(() => buildSearchIndex(entries, OWN_BOOK_SEARCH_FIELDS), [entries]);
-  const sortedEntries = useMemo(
+  // Chercher et trier sans refaire le travail (#333, item 6) : l'index
+  // normalise UNE fois par liste (#382), le tri le réordonne sans renormaliser,
+  // et la frappe — différée, comme la loupe : le champ répond d'abord, la liste
+  // suit — ne fait plus que filtrer un ordre déjà prêt.
+  const deferredSearchText = useDeferredValue(searchText);
+  const index = useMemo(() => buildSearchIndex(entries, OWN_BOOK_SEARCH_FIELDS), [entries]);
+  const sortedIndex = useMemo(() => sortWrappedEntriesBy(index, sortOption, PILE_SORT_FIELDS), [index, sortOption]);
+  const visibleEntries = useMemo(
     () =>
-      sortEntriesBy(
-        searchIndex(searchableEntries, searchText).filter(
-          (entry) => !isMonthFilterActive || isMonthEntry(entry.enteredAt, currentMonth),
-        ),
-        sortOption,
-        {
-          createdAt: (entry) => entry.createdAt,
-          title: (entry) => entry.title,
-          publishedDate: (entry) => entry.publishedDate,
-        },
+      searchIndex(sortedIndex, deferredSearchText).filter(
+        (entry) => !isMonthFilterActive || isMonthEntry(entry.enteredAt, currentMonth),
       ),
-    [searchableEntries, searchText, sortOption, isMonthFilterActive, currentMonth],
+    [sortedIndex, deferredSearchText, isMonthFilterActive, currentMonth],
   );
   // Le rendu par fenêtres (#333, item 5) : la recherche, le tri, la roulette et
   // la sélection travaillent sur toute la pile, seules les premières lignes
   // sont rendues. Un livre sélectionné hors fenêtre le reste.
-  const { shown: shownEntries, totalCount, showMore } = useListWindow(sortedEntries, {
-    resetKey: `${searchText}\u0000${sortOption}\u0000${isMonthFilterActive ? currentMonth : ""}`,
+  const { shown: shownEntries, totalCount, showMore } = useListWindow(visibleEntries, {
+    resetKey: `${deferredSearchText}\u0000${sortOption}\u0000${isMonthFilterActive ? currentMonth : ""}`,
   });
 
   /** bookId → titre, pour retraduire les échecs partiels du serveur. */
@@ -318,9 +327,9 @@ export function PalView({
               </Button>
             </div>
           )}
-          {sortedEntries.length === 0 ? (
+          {visibleEntries.length === 0 ? (
             <p className="py-6 text-center text-sm text-ink2">
-              {isMonthFilterActive && searchText.trim() === ""
+              {isMonthFilterActive && deferredSearchText.trim() === ""
                 ? "Aucune entrée de ce mois-ci n'est encore en pile — un livre entré puis lu dans le mois est déjà au Journal."
                 : "Aucun livre de la pile ne correspond à la recherche."}
             </p>
