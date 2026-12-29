@@ -1,8 +1,8 @@
 "use client";
 
 import { useId } from "react";
-import { formatMonthFrench } from "@/lib/dates";
 import type { Month } from "@/lib/scoring/types";
+import { formatMonth } from "@/lib/locale";
 
 /**
  * La courbe cumulée de la pile — SVG inline, zéro dépendance de charting
@@ -59,7 +59,7 @@ export function PalCurve({ points }: PalCurveProps) {
     <svg
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       role="img"
-      aria-label={`Courbe de la pile : ${first.size} en ${formatMonthFrench(first.month)}, ${last.size} en ${formatMonthFrench(last.month)}.`}
+      aria-label={`Courbe de la pile : ${first.size} en ${formatMonth(first.month)}, ${last.size} en ${formatMonth(last.month)}.`}
       className="block h-auto w-full"
     >
       <defs>
@@ -112,7 +112,7 @@ export function PalCurve({ points }: PalCurveProps) {
           // visibles sont masquées (historique long, review #38).
           <g key={point.month}>
             <circle cx={point.x} cy={point.y} r={10} fill="transparent">
-              <title>{`${formatMonthFrench(point.month)} : ${point.size}`}</title>
+              <title>{`${formatMonth(point.month)} : ${point.size}`}</title>
             </circle>
             {isLast ? (
               // Le point terminal — cyan, la valeur d'aujourd'hui.
@@ -129,11 +129,11 @@ export function PalCurve({ points }: PalCurveProps) {
         {last.size}
       </text>
       <text x={PADDING.left} y={HEIGHT - 6} className="fill-ink3 text-[10px]">
-        {formatMonthFrench(first.month)}
+        {formatMonth(first.month)}
       </text>
       {points.length > 1 && (
         <text x={WIDTH - PADDING.right} y={HEIGHT - 6} textAnchor="end" className="fill-ink3 text-[10px]">
-          {formatMonthFrench(last.month)}
+          {formatMonth(last.month)}
         </text>
       )}
     </svg>

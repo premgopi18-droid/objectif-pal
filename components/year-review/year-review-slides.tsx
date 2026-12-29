@@ -6,8 +6,7 @@ import { ALL_CATEGORIES, CATEGORY_LABELS } from "@/lib/books/categories";
 import { ALL_PICK_KINDS, PICK_KIND_MEDALS } from "@/lib/books/pick-kinds";
 import { PALMARES_COPY } from "@/lib/circle/copy";
 import type { YearPalmares } from "@/lib/circle/year-palmares";
-import { formatMonthNameFrench } from "@/lib/dates";
-import { formatNumber } from "@/lib/locale";
+import { formatMonthName, formatNumber } from "@/lib/locale";
 import { formatPointsLabel } from "@/lib/scoring/report-text";
 import type { BookCategory } from "@/lib/scoring/types";
 import { MONTH_INITIALS, PICK_KIND_YEAR_LABELS, YEAR_REVIEW_COPY as COPY, formatSignedCount } from "@/lib/year-review/copy";
@@ -253,7 +252,7 @@ export function buildYearReviewSlides(
         <>
           <Kicker>{COPY.months.kicker}</Kicker>
           <Big gradient className="capitalize">
-            {formatMonthNameFrench(best.month)}
+            {formatMonthName(best.month)}
           </Big>
           <Lead>
             {COPY.months.lead(best.finished)} <Soft>{COPY.months.leadSoft}</Soft>
@@ -399,7 +398,7 @@ export function buildYearReviewSlides(
               <li key={reading.readingId} className="flex w-24 flex-col gap-1.5">
                 <BookCover coverUrl={reading.coverUrl} size="large" title={reading.title} />
                 <span className="line-clamp-2 text-xs font-semibold text-ink">{reading.title}</span>
-                <span className="text-[11px] capitalize text-ink3">{formatMonthNameFrench(reading.finishedAt.slice(0, 7))}</span>
+                <span className="text-[11px] capitalize text-ink3">{formatMonthName(reading.finishedAt.slice(0, 7))}</span>
               </li>
             ))}
             {hidden > 0 && (
@@ -439,7 +438,7 @@ export function buildYearReviewSlides(
                   <ul className="mt-1.5 flex flex-col gap-1">
                     {entries.map((pick) => (
                       <li key={`${pick.month}-${kind}`} className="grid grid-cols-[5.5rem_1fr] gap-2 text-sm">
-                        <span className="capitalize text-ink3">{formatMonthNameFrench(pick.month)}</span>
+                        <span className="capitalize text-ink3">{formatMonthName(pick.month)}</span>
                         <span className="truncate font-semibold text-ink">{pick.title}</span>
                       </li>
                     ))}
@@ -544,7 +543,7 @@ export function buildYearReviewSlides(
     ...(volume.pages > 0 ? [{ label: COPY.recap.pages, value: formatNumber(volume.pages) }] : []),
     ...(isFull && categories.top !== null ? [{ label: COPY.recap.category, value: CATEGORY_LABELS[categories.top.category] }] : []),
     ...(isFull && data.bestMonthByFinished !== null
-      ? [{ label: COPY.recap.bestMonth, value: <span className="capitalize">{formatMonthNameFrench(data.bestMonthByFinished.month)}</span> }]
+      ? [{ label: COPY.recap.bestMonth, value: <span className="capitalize">{formatMonthName(data.bestMonthByFinished.month)}</span> }]
       : []),
     { label: COPY.recap.pile, value: <span className={pileTone(balance)}>{formatSignedCount(balance)}</span> },
     isFull

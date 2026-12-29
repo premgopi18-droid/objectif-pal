@@ -42,37 +42,9 @@ export function localToday(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
-/** `2026-07-14` → `14/07/2026` — découpage pur, aucun risque de fuseau. */
-export function formatDateFrench(isoDate: string): string {
-  const [year, month, day] = isoDate.split("-");
-  return `${day}/${month}/${year}`;
-}
-
-const FRENCH_MONTHS = [
-  "janvier",
-  "février",
-  "mars",
-  "avril",
-  "mai",
-  "juin",
-  "juillet",
-  "août",
-  "septembre",
-  "octobre",
-  "novembre",
-  "décembre",
-] as const;
-
-/** `2026-07` → `juillet 2026`. */
-export function formatMonthFrench(month: string): string {
-  const [year, monthNumber] = month.split("-");
-  return `${FRENCH_MONTHS[Number(monthNumber) - 1]} ${year}`;
-}
-
-/** `2026-07` → `juillet` — le mois seul, quand l'année est déjà dite (la rétrospective). */
-export function formatMonthNameFrench(month: string): string {
-  return FRENCH_MONTHS[Number(month.slice(5, 7)) - 1];
-}
+// Les dates ÉCRITES (« 14/07/2026 », « juillet 2026 ») vivent dans lib/locale.ts
+// (formatDate, formatMonth, formatMonthName — #329) : c'est de la langue, ce
+// module-ci n'est que de l'arithmétique de calendrier.
 
 /**
  * Le mois LOCAL (fuseau de l'APPAREIL) d'un horodatage ISO — à Paris,

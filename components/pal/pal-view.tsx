@@ -15,7 +15,7 @@ import { formatBulkFailures, type BulkActionResult } from "@/lib/books/bulk-read
 import { NETWORK_ERROR_MESSAGE } from "@/lib/books/errors";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { formatBookSubtitle } from "@/lib/books/format";
-import { formatDateFrench, localToday } from "@/lib/dates";
+import { localToday } from "@/lib/dates";
 import { useCurrentMonth } from "@/lib/hooks/use-device-today";
 import type { PalEntry } from "@/lib/pal/derive-pal";
 import type { IsoDate } from "@/lib/scoring/types";
@@ -32,7 +32,7 @@ import {
 import { PublishedDateMeta } from "@/components/ui/published-date-meta";
 import { ShowMoreButton } from "@/components/ui/show-more-button";
 import { useListWindow } from "@/lib/hooks/use-list-window";
-import { formatNumber, pluralNoun, pluralSelect, pluralize } from "@/lib/locale";
+import { formatDate, formatNumber, pluralize, pluralNoun, pluralSelect } from "@/lib/locale";
 
 /** Les tris de la pile (#217) — pas d'« activité » ici : une pile n'a que des non-lus. */
 type PalSortOption = Exclude<EntrySortOption, "activite">;
@@ -69,8 +69,8 @@ const PILE_SORT_FIELDS: EntrySortFields<PalEntry> = {
 function entryLabel(entry: PalEntry): string {
   if (entry.enteredAt === null) return "Déjà dans ma bibliothèque";
   return entry.entrySource.kind === "purchase"
-    ? `Acheté le ${formatDateFrench(entry.enteredAt)}`
-    : `Possédé depuis le ${formatDateFrench(entry.enteredAt)}`;
+    ? `Acheté le ${formatDate(entry.enteredAt)}`
+    : `Possédé depuis le ${formatDate(entry.enteredAt)}`;
 }
 
 /** Capture l'id hors du JSX : le narrowing d'un champ ne survit pas à la closure. */

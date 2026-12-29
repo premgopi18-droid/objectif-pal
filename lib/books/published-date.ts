@@ -1,4 +1,4 @@
-import { formatDateFrench, formatMonthFrench } from "@/lib/dates";
+import { formatDate, formatMonth } from "@/lib/locale";
 
 /**
  * La date de parution d'un livre (#357) — celle de l'ÉDITION scannée, au plus
@@ -318,9 +318,9 @@ export function publishedDateToInput(date: string | null): string {
 export function formatPublishedDate(date: string): string {
   switch (precisionOf(date)) {
     case 3:
-      return formatDateFrench(date);
+      return formatDate(date);
     case 2:
-      return formatMonthFrench(date);
+      return formatMonth(date);
     default:
       return date;
   }

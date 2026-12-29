@@ -8,9 +8,9 @@ import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { isHouseCoverPhotoUrl } from "@/lib/books/cover-photo";
 import { isKnownCoverImageUrl } from "@/lib/books/cover-repair";
 import { FINISHED_COVERS_CAP, coverGridSlice } from "@/lib/circle/cover-grid";
-import { formatMonthFrench } from "@/lib/dates";
 import type { StoredFinishedReading } from "@/lib/scoring/closed-months";
 import type { Month } from "@/lib/scoring/types";
+import { formatMonth } from "@/lib/locale";
 
 /**
  * Une couverture d'AMI passe-t-elle à côté de l'optimiseur `next/image` ?
@@ -199,7 +199,7 @@ export function FinishedCovers({ readings, ownerDisplayName, month }: FinishedCo
             </div>
             <p className="mt-3 border-t border-line pt-3 text-xs leading-relaxed text-ink3">
               Terminé par <span className="font-bold text-ink2">{ownerDisplayName}</span> en{" "}
-              <span className="capitalize">{formatMonthFrench(month)}</span>
+              <span className="capitalize">{formatMonth(month)}</span>
             </p>
           </div>
         </div>

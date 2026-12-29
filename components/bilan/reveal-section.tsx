@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { REVEAL_SECTION_ID } from "@/lib/bilan/routes";
 import { revealMonth } from "@/lib/circle/actions";
 import { autoRevealMonth, isAutoRevealed } from "@/lib/circle/reveal";
-import { formatMonthFrench } from "@/lib/dates";
 import type { Month } from "@/lib/scoring/types";
+import { formatMonth } from "@/lib/locale";
 
 /**
  * Le reveal au cercle (#243) — « le reveal appartient à l'émission » : le
@@ -71,11 +71,11 @@ export function RevealSection({ month, currentMonth, revealedMonths, onDone }: R
           });
         }}
       >
-        🔓 Révéler <span className="capitalize">{formatMonthFrench(month)}</span> au cercle
+        🔓 Révéler <span className="capitalize">{formatMonth(month)}</span> au cercle
       </Button>
       <p className="text-center text-xs text-ink3">
         Tes amis ne voient pas encore ce bilan — sinon, il sera visible automatiquement le 1ᵉʳ{" "}
-        <span className="capitalize">{formatMonthFrench(autoRevealMonth(month))}</span>.
+        <span className="capitalize">{formatMonth(autoRevealMonth(month))}</span>.
       </p>
       {error && <ErrorAlert message={error} />}
     </div>

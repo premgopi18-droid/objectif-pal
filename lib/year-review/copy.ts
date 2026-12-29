@@ -1,6 +1,5 @@
 import type { PickKind } from "@/lib/books/pick-kinds";
-import { formatMonthNameFrench } from "@/lib/dates";
-import { formatNumber, pluralNoun, pluralize } from "@/lib/locale";
+import { formatMonthName, formatNumber, pluralize, pluralNoun } from "@/lib/locale";
 import type { Month } from "@/lib/scoring/types";
 import type { YearReviewData } from "./derive-year-review";
 
@@ -51,7 +50,7 @@ export const YEAR_REVIEW_COPY = {
         ? "Avant ton arrivée dans l'app"
         : arrivalMonth === null
           ? "Toute l'année"
-          : `L'app te suit depuis ${formatMonthNameFrench(arrivalMonth)}`,
+          : `L'app te suit depuis ${formatMonthName(arrivalMonth)}`,
     activeMonths: (count: number) => pluralize(count, "mois de bilan", "mois de bilans"),
   },
 
@@ -60,7 +59,7 @@ export const YEAR_REVIEW_COPY = {
     unit: (finished: number) => pluralNoun(finished, "lecture"),
     /** Le total compte AUSSI les lectures rétrodatées d'avant l'arrivée : on dit combien sont d'après. */
     sinceArrival: (count: number, arrivalMonth: Month) =>
-      `dont ${formatNumber(count)} depuis ton arrivée en ${formatMonthNameFrench(arrivalMonth)}`,
+      `dont ${formatNumber(count)} depuis ton arrivée en ${formatMonthName(arrivalMonth)}`,
     pages: (pages: number) => pluralize(pages, "page"),
     pagesKnownOn: (known: number) => `— sur ${pluralize(known, "lecture")} où le nombre de pages est connu`,
     undatedTitle: "Hors de l'année :",
@@ -80,11 +79,11 @@ export const YEAR_REVIEW_COPY = {
     lead: (finished: number) => pluralize(finished, "lecture terminée", "lectures terminées"),
     leadSoft: "en un mois",
     chartLabel: (year: string) => `Lectures terminées par mois en ${year}`,
-    monthBar: (month: Month, finished: number) => `${formatMonthNameFrench(month)} : ${pluralize(finished, "lecture")}`,
+    monthBar: (month: Month, finished: number) => `${formatMonthName(month)} : ${pluralize(finished, "lecture")}`,
     legendBest: "record",
     legendRetro: "lu avant ton arrivée, daté après coup",
     retroTitle: (arrivalMonth: Month | null, year: string) =>
-      arrivalMonth === null ? `En ${year},` : `Avant ${formatMonthNameFrench(arrivalMonth)},`,
+      arrivalMonth === null ? `En ${year},` : `Avant ${formatMonthName(arrivalMonth)},`,
     retro: (arrivedAfterYear: boolean) =>
       `l'app ne te suivait ${arrivedAfterYear ? "pas encore" : "pas"} : ces barres sont des « déjà lu » auxquels tu as donné une date. Leurs points sont dans les bilans de ces mois-là.`,
   },
@@ -119,7 +118,7 @@ export const YEAR_REVIEW_COPY = {
     unread: "Achats non lus",
     objectives: "Objectifs atteints",
     objectivesCount: (achieved: number, set: number) => `${formatNumber(achieved)} sur ${formatNumber(set)}`,
-    bestMonth: (month: Month, points: string) => `Ton meilleur mois au score : ${formatMonthNameFrench(month)}, ${points}.`,
+    bestMonth: (month: Month, points: string) => `Ton meilleur mois au score : ${formatMonthName(month)}, ${points}.`,
   },
 
   topRated: {
@@ -207,7 +206,7 @@ export const YEAR_REVIEW_COPY = {
       pages: { total: number; knownOn: number | null } | null,
     ) =>
       `Lectures terminées : ${formatNumber(finished)}${
-        sinceArrival === null ? "" : ` (dont ${formatNumber(sinceArrival.count)} depuis mon arrivée en ${formatMonthNameFrench(sinceArrival.month)})`
+        sinceArrival === null ? "" : ` (dont ${formatNumber(sinceArrival.count)} depuis mon arrivée en ${formatMonthName(sinceArrival.month)})`
       }${pages === null ? "" : ` — ${pluralize(pages.total, "page")}`}${
         pages === null || pages.knownOn === null ? "" : ` (sur ${pluralize(pages.knownOn, "lecture")} où c'est connu)`
       }`,
@@ -217,13 +216,13 @@ export const YEAR_REVIEW_COPY = {
       `Objectifs atteints : ${formatNumber(achieved)} sur ${formatNumber(set)} (${points})`,
     score: (points: string) => `Score de l'année : ${points}`,
     records: (bestScore: { month: Month; points: string }, bestFinished: { month: Month; finished: number } | null) =>
-      `Meilleur mois : ${formatMonthNameFrench(bestScore.month)} (${bestScore.points})${
-        bestFinished === null ? "" : ` · record de lectures : ${formatMonthNameFrench(bestFinished.month)} (${formatNumber(bestFinished.finished)})`
+      `Meilleur mois : ${formatMonthName(bestScore.month)} (${bestScore.points})${
+        bestFinished === null ? "" : ` · record de lectures : ${formatMonthName(bestFinished.month)} (${formatNumber(bestFinished.finished)})`
       }`,
     pile: (start: number, end: number) =>
       `PAL : ${formatNumber(start)} au départ → ${formatNumber(end)} fin décembre (${formatSignedCount(end - start)})`,
     picks: (kindLabel: string, entries: string[]) => `${kindLabel} — ${entries.join(" ; ")}`,
-    pickEntry: (month: Month, title: string) => `${formatMonthNameFrench(month)} : ${title}`,
+    pickEntry: (month: Month, title: string) => `${formatMonthName(month)} : ${title}`,
     /** « déjà lu » est invariable ; même titre que l'écran de la story (« Hors de l'année »). */
     undated: (count: number) => `Hors de l'année : ${formatNumber(count)} « déjà lu » sans date`,
   },
@@ -238,7 +237,7 @@ export const YEAR_REVIEW_COPY = {
     dateLabel: (year: string, format: YearReviewData["format"]) => (format === "debut" ? `Mes débuts ${year}` : year),
     /** Sa nuance, sur une ligne à part (review #402 : collée à la date, elle rétrécissait jusqu'à l'illisible). */
     dateNote: (arrival: YearArrivalNuance) =>
-      arrival.kind === "after" ? "avant mon arrivée" : `arrivée en ${formatMonthNameFrench(arrival.month)}`,
+      arrival.kind === "after" ? "avant mon arrivée" : `arrivée en ${formatMonthName(arrival.month)}`,
     scoreLabel: "Score de l'année",
     finishedLabel: "Lectures",
     /** L'astérisque renvoie à la note de bas de carte quand des lectures n'ont pas de pages. */

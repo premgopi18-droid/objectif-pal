@@ -16,7 +16,7 @@ import { YEAR_TO_DATE_COPY } from "@/lib/bilan/copy";
 import { openingBilanMonth } from "@/lib/bilan/routes";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { ALL_PICK_KINDS, type PickKind } from "@/lib/books/pick-kinds";
-import { addMonths, formatMonthFrench } from "@/lib/dates";
+import { addMonths } from "@/lib/dates";
 import { applyObjectiveUpdate, findLatestObjectiveBefore } from "@/lib/goals/previous-objective";
 import { useDeviceToday } from "@/lib/hooks/use-device-today";
 import { computeMonthlyReport } from "@/lib/scoring/monthly-report";
@@ -29,7 +29,7 @@ import { yearReviewAnnouncement } from "@/lib/year-review/availability";
 import { countResisted, firstResistMonth, type ResistWish } from "@/lib/wishlist/derive-resisted";
 import { RESISTED_COPY, resistedLabel } from "@/lib/wishlist/resisted-copy";
 import type { CardName } from "@/lib/profile/display-name";
-import { compareText, formatNumber, pluralize } from "@/lib/locale";
+import { compareText, formatMonth, formatNumber, pluralize } from "@/lib/locale";
 
 /**
  * La vue du bilan — le décompte par catégorie, les achats non lus, l'objectif
@@ -233,7 +233,7 @@ export function MonthlyReportView({
         >
           <ChevronLeft aria-hidden className="size-5" />
         </button>
-        <h2 className="text-[17px] font-extrabold capitalize text-ink">{formatMonthFrench(month)}</h2>
+        <h2 className="text-[17px] font-extrabold capitalize text-ink">{formatMonth(month)}</h2>
         <button
           type="button"
           onClick={() => setChosenMonth(addMonths(month, 1))}

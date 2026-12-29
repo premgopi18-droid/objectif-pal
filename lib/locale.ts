@@ -1,6 +1,6 @@
 /**
  * LA source unique de tout ce qui dépend de la langue (specs §4.18, lot 0 de
- * l'i18n #329) : collation, casse, nombres, pluriel. Aucun autre module ne pose `"fr"`
+ * l'i18n #329) : collation, casse, nombres, pluriel, dates écrites. Aucun autre module ne pose `"fr"`
  * en dur ni n'accorde un pluriel à la main — il passe par ici. La locale de
  * l'app reste `fr` : ce module garde la porte ouverte, il ne traduit rien.
  *
@@ -23,8 +23,12 @@ const nameCollator = new Intl.Collator(APP_LOCALE, { sensitivity: "base" });
 const numberFormat = new Intl.NumberFormat(APP_LOCALE);
 const pluralRules = new Intl.PluralRules(APP_LOCALE);
 const ordinalRules = new Intl.PluralRules(APP_LOCALE, { type: "ordinal" });
-// UTC : un `YYYY-MM` n'a pas de fuseau, le 1ᵉʳ à minuit UTC reste dans son mois partout.
+// Les dates s'écrivent en UTC : une date calendaire (`YYYY-MM-DD`, `YYYY-MM`) n'a
+// pas de fuseau, et minuit UTC reste dans son jour et son mois partout.
 const shortMonthFormat = new Intl.DateTimeFormat(APP_LOCALE, { month: "short", timeZone: "UTC" });
+const monthNameFormat = new Intl.DateTimeFormat(APP_LOCALE, { month: "long", timeZone: "UTC" });
+const monthYearFormat = new Intl.DateTimeFormat(APP_LOCALE, { month: "long", year: "numeric", timeZone: "UTC" });
+const calendarDateFormat = new Intl.DateTimeFormat(APP_LOCALE, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
 
 /** Compare deux textes (titres, séries, éditeurs) selon la collation de l'app. */
 export const compareText = (left: string, right: string): number => textCollator.compare(left, right);
@@ -85,11 +89,47 @@ export const toUpperText = (text: string): string => text.toLocaleUpperCase(APP_
 export const toLowerText = (text: string): string => text.toLocaleLowerCase(APP_LOCALE);
 
 /**
- * Le nom court d'un mois `YYYY-MM` (« oct. », « mai ») — la mention « depuis
- * oct. » du palmarès du cercle (#372). Premier morceau des dates par `Intl` du
- * lot 0 #329 : la locale fournit l'abréviation, jamais une table recopiée.
+ * Minuit UTC d'un jour du calendrier, ou `null` si la chaîne n'en est pas un.
+ * `setUTCFullYear` et pas `Date.UTC`, qui lirait l'an 50 comme 1950. Le
+ * contrôle aller-retour refuse ce que `Date` ferait déborder en silence
+ * (`2026-13` deviendrait janvier 2027, `2026-02-30` le 2 mars).
  */
-export function formatShortMonth(month: string): string {
-  const [year, monthNumber] = month.split("-").map(Number);
-  return shortMonthFormat.format(Date.UTC(year, monthNumber - 1, 1));
+function utcMidnight(isoDate: string): Date | null {
+  const [year, month, day = 1] = isoDate.split("-").map(Number);
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  const isSameDay = date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  return isSameDay ? date : null;
 }
+
+/**
+ * Écrit une date du calendrier avec un formateur de la locale. Une valeur qui
+ * n'est pas une date ressort telle quelle : un format qui lève ferait tomber
+ * l'écran entier pour une donnée abîmée (l'ancien découpage ne levait jamais).
+ */
+const formatCalendar = (format: Intl.DateTimeFormat, isoDate: string): string => {
+  const date = utcMidnight(isoDate);
+  return date === null ? isoDate : format.format(date);
+};
+
+/**
+ * Les dates à l'écran, par `Intl` (lot 0 #329, PR 3) — la locale fournit les
+ * noms de mois et l'ordre jour/mois/année, jamais une table recopiée. La
+ * parité avec l'ancien découpage (`14/07/2026`, `juillet 2026`) est testée
+ * sur des siècles de dates.
+ */
+
+/** `2026-07-14` → `14/07/2026`. */
+export const formatDate = (isoDate: string): string => formatCalendar(calendarDateFormat, isoDate);
+
+/** `2026-07` → `juillet 2026` (une date complète donne son mois). */
+export const formatMonth = (month: string): string => formatCalendar(monthYearFormat, month.slice(0, 7));
+
+/** `2026-07` → `juillet` — le mois seul, quand l'année est déjà dite (la rétrospective, le cercle). */
+export const formatMonthName = (month: string): string => formatCalendar(monthNameFormat, month.slice(0, 7));
+
+/**
+ * Le nom court d'un mois `YYYY-MM` (« oct. », « mai ») — la mention « depuis
+ * oct. » du palmarès du cercle (#372).
+ */
+export const formatShortMonth = (month: string): string => formatCalendar(shortMonthFormat, month.slice(0, 7));

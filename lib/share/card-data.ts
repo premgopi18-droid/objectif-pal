@@ -1,8 +1,7 @@
-import { formatMonthFrench } from "@/lib/dates";
 import { formatPoints } from "@/lib/scoring/report-text";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
 import { ALL_CATEGORIES, type MonthlyReport } from "@/lib/scoring/types";
-import { toUpperText } from "@/lib/locale";
+import { formatMonth, toUpperText } from "@/lib/locale";
 
 /**
  * La carte de partage — dérivation PURE des données à dessiner (specs §4.15,
@@ -46,7 +45,7 @@ export function deriveShareCardData(report: MonthlyReport, displayName: string):
   const targetByCategory = new Map(report.objective?.progress.map((line) => [line.category, line]) ?? []);
   return {
     name: toUpperText(displayName),
-    monthLabel: toUpperText(formatMonthFrench(report.month)),
+    monthLabel: toUpperText(formatMonth(report.month)),
     score: formatPoints(report.total),
     objectives: ALL_CATEGORIES.map((category) => {
       const line = targetByCategory.get(category);

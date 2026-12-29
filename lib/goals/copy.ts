@@ -1,5 +1,5 @@
-import { formatMonthFrench } from "@/lib/dates";
 import type { Month } from "@/lib/scoring/types";
+import { formatMonth } from "@/lib/locale";
 
 /**
  * Les textes de la reprise d'objectif (#363, specs §4.11). Le composant pose,
@@ -14,7 +14,7 @@ export const OBJECTIVE_CARRY_COPY = {
 } as const;
 
 /** L'encart qui montre les cibles proposées : « Comme en décembre 2026 ». */
-export const carriedFromLabel = (month: Month) => `Comme en ${formatMonthFrench(month)}`;
+export const carriedFromLabel = (month: Month) => `Comme en ${formatMonth(month)}`;
 
 /** Le toast après la reprise, celui qui porte « Annuler ». */
-export const carriedToastMessage = (month: Month) => `Cibles de ${formatMonthFrench(month)} reprises ✓`;
+export const carriedToastMessage = (month: Month) => `Cibles de ${formatMonth(month)} reprises ✓`;

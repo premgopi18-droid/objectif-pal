@@ -12,8 +12,9 @@ import { userFacingSqlError } from "@/lib/supabase/user-facing-sql-error";
  * l'appelant, consomment le quota `series_write` et journalisent dans
  * `series_events` : déclarer le total ou la parution en cours, renommer,
  * fusionner deux graphies, relier un de ses livres. Ici, on ne fait que
- * traduire le résultat pour l'écran (les refus `UX:` remontent tels quels,
- * tout le reste part sur le message générique — §8).
+ * traduire le résultat pour l'écran (les refus `UX:` passent par
+ * `userFacingSqlError` — clé du catalogue ou phrase d'avant le lot 0 —, tout
+ * le reste part sur le message générique — §8).
  *
  * Les surfaces revalidées sont celles qui affichent des séries : la Biblio
  * (segment Séries, lot B) et le Bilan (Stats, lot C). Le Journal montre le
