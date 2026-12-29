@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { sortEntriesBy } from "./entry-sort";
+import { buildSearchIndex, searchIndex } from "@/lib/search/entry-search";
+import { sortEntriesBy, type EntrySortOption } from "./entry-sort";
 
 /** Le tri commun des listes (#217) — chaque option, ses égalités, sa stabilité. */
 
@@ -84,5 +85,39 @@ describe("sortEntriesBy — la date de parution (#357)", () => {
 
   it("une liste qui ne branche pas la date : tout le monde est « sans date », ordre alphabétique", () => {
     expect(sortEntriesBy(entries, "parution", get).map((entry) => entry.title)).toEqual(["Astérix", "La Dernière Flamme", "Zola"]);
+  });
+});
+
+describe("trier, puis chercher (#333, item 6)", () => {
+  type Book = { title: string; seriesName: string | null; createdAt: string; publishedDate: string | null };
+  const books: Book[] = [
+    { title: "Astérix le Gaulois", seriesName: "Astérix", createdAt: "2026-07-19T12:00:00Z", publishedDate: "1961" },
+    { title: "Élodie", seriesName: null, createdAt: "2026-09-01T08:00:00Z", publishedDate: null },
+    { title: "Blacksad", seriesName: "Blacksad", createdAt: "2026-07-19T12:00:00Z", publishedDate: "2000-11" },
+    { title: "astérix chez les Belges", seriesName: "Astérix", createdAt: "2026-12-24T18:30:00Z", publishedDate: "1979-03-01" },
+    { title: "Zorro", seriesName: null, createdAt: "2026-08-15T10:00:00Z", publishedDate: "2000" },
+    { title: "Œuvre au noir", seriesName: null, createdAt: "2026-09-01T08:00:00Z", publishedDate: "1968" },
+  ];
+  const accessors = { createdAt: (book: Book) => book.createdAt, title: (book: Book) => book.title, publishedDate: (book: Book) => book.publishedDate };
+  const fields = { title: (book: Book) => book.title, seriesName: (book: Book) => book.seriesName };
+  const options: EntrySortOption[] = ["ajout", "ajout-ancien", "activite", "titre", "titre-inverse", "parution", "parution-ancienne"];
+
+  it.each(options)("« %s » : filtrer la liste triée donne le tri des résultats filtrés", (option) => {
+    for (const needle of ["", "asterix", "a", "oeuvre", "zzz"]) {
+      const sortThenSearch = searchIndex(buildSearchIndex(sortEntriesBy(books, option, accessors), fields), needle);
+      const searchThenSort = sortEntriesBy(searchIndex(buildSearchIndex(books, fields), needle), option, accessors);
+      expect(sortThenSearch.map((book) => book.title)).toEqual(searchThenSort.map((book) => book.title));
+    }
+  });
+
+  it("A → Z suit la collation française : accents et casse ne repoussent pas un titre en fin de liste", () => {
+    expect(sortEntriesBy(books, "titre", accessors).map((book) => book.title)).toEqual([
+      "astérix chez les Belges",
+      "Astérix le Gaulois",
+      "Blacksad",
+      "Élodie",
+      "Œuvre au noir",
+      "Zorro",
+    ]);
   });
 });

@@ -1,3 +1,5 @@
+import { compareText } from "@/lib/locale";
+
 /**
  * Le tri des listes (issue #217) — un vocabulaire d'options commun aux trois
  * pages (PAL, Biblio, Journal) et UN comparateur pur, paramétré par des
@@ -7,7 +9,7 @@
  * Décisions du 15/08/2026 :
  *  - « ajout » = `created_at` de la FICHE (le moment du scan) — jamais une
  *    date métier nullable qui enverrait le dernier scan en bas de liste ;
- *  - alphabétique tel qu'écrit (article compté, `localeCompare` fr) — le
+ *  - alphabétique tel qu'écrit (article compté, collation de l'app) — le
  *    classement « à la bibliothécaire » (articles ignorés) reste une évolution
  *    possible, notée dans le ticket ;
  *  - les égalités se départagent par titre puis stabilité d'entrée : deux
@@ -45,7 +47,12 @@ export const ENTRY_SORT_LABELS: Record<EntrySortOption, string> = {
 /** Vrai si l'option trie par date de parution — la ligne affiche alors la date (#357, décision 5). */
 export const isPublicationSort = (option: string): boolean => option === "parution" || option === "parution-ancienne";
 
-const byTitle = (left: string, right: string) => left.localeCompare(right, "fr");
+// Les titres : la collation de l'app (§4.18 — aucune locale en dur ici).
+const byTitle = compareText;
+// Les dates ISO (complètes ou partielles) et les horodatages : l'ordre des
+// caractères EST l'ordre chronologique — pas de collation à payer (#333,
+// item 6 : `localeCompare` sur 788 dates coûtait 5 ms par tri sur un PC).
+const byIsoDate = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
 
 export function sortEntriesBy<T>(
   entries: T[],
@@ -77,13 +84,13 @@ export function sortEntriesBy<T>(
           if (leftDate !== rightDate) return leftDate === null ? 1 : -1;
           return byTitle(get.title(left), get.title(right));
         }
-        const byDate = option === "parution" ? rightDate.localeCompare(leftDate) : leftDate.localeCompare(rightDate);
+        const byDate = option === "parution" ? byIsoDate(rightDate, leftDate) : byIsoDate(leftDate, rightDate);
         return byDate || byTitle(get.title(left), get.title(right));
       }
       case "ajout-ancien":
-        return dateOf(left).localeCompare(dateOf(right)) || byTitle(get.title(left), get.title(right));
+        return byIsoDate(dateOf(left), dateOf(right)) || byTitle(get.title(left), get.title(right));
       default: // « ajout » et « activite » : la plus récente d'abord
-        return dateOf(right).localeCompare(dateOf(left)) || byTitle(get.title(left), get.title(right));
+        return byIsoDate(dateOf(right), dateOf(left)) || byTitle(get.title(left), get.title(right));
     }
   });
   return sorted;

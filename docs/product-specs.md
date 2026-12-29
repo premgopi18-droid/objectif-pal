@@ -2837,6 +2837,22 @@ HTML) pour 788 livres, 764 (92 Ko) avec la fenêtre. Les **props** des 788 livre
 portent la recherche sur l'appareil. Retirer les champs d'édition de la liste (#333, item 4) est **abandonné** :
 depuis #382, la recherche fouille l'auteur et l'éditeur, il n'en resterait que le nombre de pages.
 
+**La frappe ne fait que filtrer** (#333, item 6, 29/12/2026). La Biblio et la Pile **trient d'abord**, une fois par
+liste et par ordre choisi, puis indexent dans cet ordre (`buildSearchIndex`, #382) : la frappe ne fait plus que
+filtrer un index prêt, sans retrier. Les dates ISO se comparent par l'ordre des caractères — c'est l'ordre
+chronologique, sans collation à payer —, les titres par la collation de l'app (`compareText`, §4.18). Mesuré sur
+788 livres (PC) : un tri par date passait de 5 à 6,6 ms à 0,3 ms, et ne repasse plus à chaque lettre ; le filtre
+coûte 0,05 ms. Pas de temporisation de la saisie : avec 50 lignes rendues (ci-dessus), il n'y a plus rien à lisser.
+
+**Le serveur n'est pas le goulot, mesures à l'appui** (#333, décision du 29/12/2026). Sur le plus gros journal
+(484 lectures, 788 livres), sous le rôle `authenticated` et la RLS, cache chaud : la page du Journal ~2 ms, une
+page profonde ~2,8 ms, le comptage exact ~1,3 ms, les options de filtre ~2 ms, la recherche ~5,7 ms. Toutes les
+requêtes sont bornées par utilisateur (index `readings_user_finished_idx`, `books_user_id_idx`), et la base
+entière compte 914 lectures, 1 721 livres, 24 bilans de mois et 3 amitiés. Les chantiers base du lot 3 (colonnes
+générées et curseur du Journal, RPC d'options, trigramme, RPC du cercle réécrites, RPC de la carte) sont **clos** :
+1 à 2 ms ne se voient pas derrière un aller-retour réseau. **Seuil de réouverture** : un journal au-delà de
+~5 000 lectures, ou une requête du Journal ou du cercle au-delà de 50 ms côté base, remesurée de la même façon.
+
 **Les images sont compressées côté client** (WebP, ~150 Ko) avant l'upload : pas de photo de 5 Mo qui plombe le
 Go gratuit et la bande passante mobile.
 

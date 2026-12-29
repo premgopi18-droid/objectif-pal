@@ -133,22 +133,27 @@ export function PalView({
 
   // Le mois de l'appareil, sans désaccord d'hydratation le 1ᵉʳ du mois (#408).
   const currentMonth = useCurrentMonth(renderedToday);
-  // L'index normalise une fois par chargement ; la frappe ne fait que filtrer (#382).
-  const searchableEntries = useMemo(() => buildSearchIndex(entries, OWN_BOOK_SEARCH_FIELDS), [entries]);
-  const sortedEntries = useMemo(
+  // Trier, PUIS chercher (#333, item 6) : le tri ne dépend que de la pile et
+  // de l'ordre choisi, l'index en suit l'ordre (normalisé une fois par tri,
+  // #382) et la frappe ne fait plus que filtrer — l'ordre est déjà là.
+  const searchableEntries = useMemo(
     () =>
-      sortEntriesBy(
-        searchIndex(searchableEntries, searchText).filter(
-          (entry) => !isMonthFilterActive || isMonthEntry(entry.enteredAt, currentMonth),
-        ),
-        sortOption,
-        {
+      buildSearchIndex(
+        sortEntriesBy(entries, sortOption, {
           createdAt: (entry) => entry.createdAt,
           title: (entry) => entry.title,
           publishedDate: (entry) => entry.publishedDate,
-        },
+        }),
+        OWN_BOOK_SEARCH_FIELDS,
       ),
-    [searchableEntries, searchText, sortOption, isMonthFilterActive, currentMonth],
+    [entries, sortOption],
+  );
+  const sortedEntries = useMemo(
+    () =>
+      searchIndex(searchableEntries, searchText).filter(
+        (entry) => !isMonthFilterActive || isMonthEntry(entry.enteredAt, currentMonth),
+      ),
+    [searchableEntries, searchText, isMonthFilterActive, currentMonth],
   );
   // Le rendu par fenêtres (#333, item 5) : la recherche, le tri, la roulette et
   // la sélection travaillent sur toute la pile, seules les premières lignes

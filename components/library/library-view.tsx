@@ -143,9 +143,12 @@ export function LibraryView({ entries: serverEntries, focusBookId = null }: Libr
     });
   }
 
-  // L'index normalise une fois par chargement ; la frappe ne fait que filtrer (#382).
-  const index = useMemo(() => buildSearchIndex(entries, OWN_BOOK_SEARCH_FIELDS), [entries]);
-  const visible = useMemo(() => sortLibraryEntries(searchIndex(index, searchText), sortOrder), [index, searchText, sortOrder]);
+  // Trier, PUIS chercher (#333, item 6) : le tri ne dépend que de la liste et
+  // de l'ordre choisi, l'index en suit l'ordre (normalisé une fois par tri,
+  // #382) et la frappe ne fait plus que filtrer — l'ordre est déjà là.
+  const sortedEntries = useMemo(() => sortLibraryEntries(entries, sortOrder), [entries, sortOrder]);
+  const index = useMemo(() => buildSearchIndex(sortedEntries, OWN_BOOK_SEARCH_FIELDS), [sortedEntries]);
+  const visible = useMemo(() => searchIndex(index, searchText), [index, searchText]);
   // Le rendu par fenêtres (#333, item 5) : toute la liste reste filtrable et
   // triable sur l'appareil, seules les premières lignes sont rendues. La fiche
   // OUVERTE (édition ou fusion) reste rendue quoi qu'il arrive — y compris celle
