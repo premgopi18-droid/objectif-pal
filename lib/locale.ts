@@ -22,6 +22,8 @@ const textCollator = new Intl.Collator(APP_LOCALE);
 const nameCollator = new Intl.Collator(APP_LOCALE, { sensitivity: "base" });
 const numberFormat = new Intl.NumberFormat(APP_LOCALE);
 const pluralRules = new Intl.PluralRules(APP_LOCALE);
+// UTC : un `YYYY-MM` n'a pas de fuseau, le 1ᵉʳ à minuit UTC reste dans son mois partout.
+const shortMonthFormat = new Intl.DateTimeFormat(APP_LOCALE, { month: "short", timeZone: "UTC" });
 
 /** Compare deux textes (titres, séries, éditeurs) selon la collation de l'app. */
 export const compareText = (left: string, right: string): number => textCollator.compare(left, right);
@@ -54,3 +56,13 @@ export function pluralize(count: number, singular: string, plural = `${singular}
  * code nouveau s'en sert, l'existant n'est pas migré en passant.
  */
 export const toUpperText = (text: string): string => text.toLocaleUpperCase(APP_LOCALE);
+
+/**
+ * Le nom court d'un mois `YYYY-MM` (« oct. », « mai ») — la mention « depuis
+ * oct. » du palmarès du cercle (#372). Premier morceau des dates par `Intl` du
+ * lot 0 #329 : la locale fournit l'abréviation, jamais une table recopiée.
+ */
+export function formatShortMonth(month: string): string {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return shortMonthFormat.format(Date.UTC(year, monthNumber - 1, 1));
+}

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { ErrorAlert } from "@/components/error-alert";
 import { Button } from "@/components/ui/button";
+import { REVEAL_SECTION_ID } from "@/lib/bilan/routes";
 import { revealMonth } from "@/lib/circle/actions";
 import { autoRevealMonth, isAutoRevealed } from "@/lib/circle/reveal";
 import { formatMonthFrench } from "@/lib/dates";
@@ -33,14 +34,14 @@ export function RevealSection({ month, currentMonth, revealedMonths, onDone }: R
 
   if (isVisible) {
     return (
-      <p className="text-center text-sm text-ink3">
+      <p id={REVEAL_SECTION_ID} className="scroll-mt-6 text-center text-sm text-ink3">
         🔓 Visible du cercle{isManuallyRevealed ? " — révélé ✓" : " (bascule automatique)"}
       </p>
     );
   }
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div id={REVEAL_SECTION_ID} className="flex scroll-mt-6 flex-col gap-1.5">
       <Button
         type="button"
         variant="ghost"

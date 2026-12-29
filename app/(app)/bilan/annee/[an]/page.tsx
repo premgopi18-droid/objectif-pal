@@ -1,6 +1,8 @@
 import { notFound, unstable_rethrow } from "next/navigation";
 import { PageLoadError } from "@/components/page-load-error";
 import { YearReviewStory } from "@/components/year-review/year-review-story";
+import { getCircleReportsView } from "@/lib/circle/report-queries";
+import { deriveYearPalmares, hasCircleContent } from "@/lib/circle/year-palmares";
 import { ownershipFactOf } from "@/lib/pal/derive-pal";
 import { cardNameOf } from "@/lib/profile/display-name";
 import { fetchReadingEventFacts } from "@/lib/stats/reading-events";
@@ -55,8 +57,13 @@ export default async function YearReviewPage({
   let picksResult;
   let readingEvents;
   let profileResult;
+  let circleView;
+  // Le mois courant AVANT les requêtes (review #367) : l'heure JS reste ≤ l'heure
+  // SQL du reveal. UTC, la convention des agrégats du cercle (#214).
+  const currentMonth = new Date().toISOString().slice(0, 7);
+  const isPastYear = year < currentMonth.slice(0, 4);
   try {
-    [bookRows, objectivesResult, picksResult, readingEvents, profileResult] = await Promise.all([
+    [bookRows, objectivesResult, picksResult, readingEvents, profileResult, circleView] = await Promise.all([
       fetchAllRows(async (from, to) => {
         const { data, error } = await supabase
           .from("books")
@@ -95,6 +102,17 @@ export default async function YearReviewPage({
         .select("created_at, display_name, display_name_confirmed_at, avatar_url")
         .eq("id", userId)
         .single(),
+      // Le palmarès du cercle (#372) : les agrégats DÉJÀ servis à la page du
+      // cercle (aucune RPC nouvelle). Son échec n'emporte pas la story — l'écran
+      // « cercle » se masque, comme celui des abandons. Une année pas encore
+      // écoulée n'a pas de palmarès : rien à charger.
+      isPastYear
+        ? getCircleReportsView(supabase, userId).catch((error: unknown) => {
+            unstable_rethrow(error);
+            console.error("[annee] cercle:", error);
+            return null;
+          })
+        : null,
     ]);
   } catch (error) {
     // Ne jamais avaler un signal de Next (rendu dynamique, redirection) — #337.
@@ -158,6 +176,14 @@ export default async function YearReviewPage({
     readingEvents: readingEvents ?? [],
   };
 
+  // Seules les lignes du palmarès partent au client — jamais les agrégats
+  // complets des amis. Pas d'écran pour une année pas encore écoulée, hors du
+  // cercle, ou si aucun ami n'a rien à montrer.
+  const palmares =
+    circleView?.joined && isPastYear
+      ? deriveYearPalmares(circleView.participants, year, currentMonth, circleView.myManualReveals)
+      : null;
+
   return (
     <YearReviewStory
       year={year}
@@ -166,6 +192,7 @@ export default async function YearReviewPage({
       cardName={cardNameOf(profileResult.data ?? null)}
       avatarUrl={profileResult.data?.avatar_url ?? null}
       returnHref={yearReviewReturnHref(parseYearReviewOrigin(depuis))}
+      palmares={palmares !== null && hasCircleContent(palmares) ? palmares : null}
     />
   );
 }

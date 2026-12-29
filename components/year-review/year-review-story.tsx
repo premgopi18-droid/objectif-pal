@@ -19,6 +19,7 @@ import { ShareSheetDialog } from "@/components/share/share-sheet-dialog";
 import { useShareText } from "@/components/share/use-share-text";
 import { YearCardComposer } from "@/components/year-review/year-card-composer";
 import { Toast } from "@/components/ui/toast";
+import type { YearPalmares } from "@/lib/circle/year-palmares";
 import { localMonthOfTimestamp } from "@/lib/dates";
 import type { CardName } from "@/lib/profile/display-name";
 import { YEAR_REVIEW_COPY as COPY } from "@/lib/year-review/copy";
@@ -62,6 +63,12 @@ type YearReviewStoryProps = {
   avatarUrl: string | null;
   /** Là d'où l'on vient : le volet Bilan, ou les Stats (« Mes années »). */
   returnHref: string;
+  /**
+   * Le palmarès du cercle pour cette année (#372), dérivé côté serveur des
+   * agrégats servis — `null` hors du cercle, sans ami qui ait quelque chose à
+   * montrer, ou pour une année pas encore écoulée : l'écran ne s'empile pas.
+   */
+  palmares: YearPalmares | null;
 };
 
 export function YearReviewStory({
@@ -71,6 +78,7 @@ export function YearReviewStory({
   cardName,
   avatarUrl,
   returnHref,
+  palmares,
 }: YearReviewStoryProps) {
   const today = useDeviceToday();
   const review = useMemo(() => {
@@ -141,6 +149,7 @@ export function YearReviewStory({
       avatarUrl={avatarUrl}
       returnHref={returnHref}
       isLatestClosedYear={isLatestClosedYear}
+      palmares={palmares}
     />
   );
 }
@@ -225,16 +234,18 @@ function StoryPlayer({
   avatarUrl,
   returnHref,
   isLatestClosedYear,
+  palmares,
 }: {
   data: YearReviewData;
   cardName: CardName;
   avatarUrl: string | null;
   returnHref: string;
   isLatestClosedYear: boolean;
+  palmares: YearPalmares | null;
 }) {
   const slides = useMemo(
-    () => buildYearReviewSlides(data, { isLatestClosedYear }),
-    [data, isLatestClosedYear],
+    () => buildYearReviewSlides(data, { isLatestClosedYear, palmares }),
+    [data, isLatestClosedYear, palmares],
   );
   const [index, setIndex] = useState(0);
   const dialogRef = useRef<HTMLDivElement>(null);

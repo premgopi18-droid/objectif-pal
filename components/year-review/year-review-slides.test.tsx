@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { YearPalmares, YearPalmaresRow } from "@/lib/circle/year-palmares";
 import { deriveYearReview, type YearReviewBookRecord, type YearReviewData } from "@/lib/year-review/derive-year-review";
 import { buildYearReviewSlides } from "./year-review-slides";
 
@@ -86,5 +87,64 @@ describe("buildYearReviewSlides — les promesses de la story", () => {
       buildYearReviewSlides(data, { isLatestClosedYear }).map((slide) => renderToStaticMarkup(<>{slide.content}</>)).join("");
     expect(render(true)).toContain("2027 est tout à toi");
     expect(render(false)).not.toContain("est tout à toi");
+  });
+});
+
+/** Un palmarès minimal : moi classé, un ami 🔒 — la forme que le serveur passe à la story (#372). */
+function palmaresRow(extra: Partial<YearPalmaresRow>): YearPalmaresRow {
+  return {
+    participantId: "id",
+    displayName: "nom",
+    avatarUrl: null,
+    isMe: false,
+    state: "ranked",
+    rank: 1,
+    score: 12,
+    readingCount: 10,
+    topCategory: "bd",
+    sinceMonth: null,
+    lockedMonth: null,
+    pendingRevealMonth: null,
+    ...extra,
+  };
+}
+
+const PALMARES: YearPalmares = {
+  year: "2026",
+  isComplete: false,
+  rows: [
+    palmaresRow({ participantId: "moi", displayName: "Prem", isMe: true, pendingRevealMonth: "2026-12", sinceMonth: "2026-10" }),
+    palmaresRow({ participantId: "lena", displayName: "Léna", state: "locked", rank: null, score: null, readingCount: null, topCategory: null, lockedMonth: "2026-12" }),
+    palmaresRow({ participantId: "tom", displayName: "tom_lit", state: "none", rank: null, score: null, readingCount: null, topCategory: null }),
+  ],
+};
+
+describe("buildYearReviewSlides — l'écran « cercle » (#372)", () => {
+  it("story complète au cercle : l'écran s'empile juste avant le récap", () => {
+    const data = review(TEN_DATES.map((date) => book(date)));
+    expect(buildYearReviewSlides(data, { isLatestClosedYear: true, palmares: PALMARES }).map((slide) => slide.key).slice(-2)).toEqual([
+      "circle",
+      "recap",
+    ]);
+  });
+
+  it("absent de « Tes débuts » et hors du cercle (palmarès null)", () => {
+    const debut = review([book("2026-11-02"), book("2026-12-01")]);
+    expect(buildYearReviewSlides(debut, { isLatestClosedYear: true, palmares: PALMARES }).map((slide) => slide.key)).not.toContain("circle");
+    const full = review(TEN_DATES.map((date) => book(date)));
+    expect(buildYearReviewSlides(full, { isLatestClosedYear: true, palmares: null }).map((slide) => slide.key)).not.toContain("circle");
+  });
+
+  it("le rendu dit les trois états, mes chiffres et la mention « depuis »", async () => {
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const data = review(TEN_DATES.map((date) => book(date)));
+    const circle = buildYearReviewSlides(data, { isLatestClosedYear: true, palmares: PALMARES }).find((slide) => slide.key === "circle");
+    const html = renderToStaticMarkup(<>{circle?.content}</>);
+    expect(html).toContain("Le cercle en 2026");
+    expect(html).toContain("10 lectures · BD · depuis oct.");
+    expect(html).toContain("Pas encore révélé au cercle"); // le 🔒 de ma ligne
+    expect(html).toContain("décembre à révéler");
+    expect(html).toContain("🔒 à révéler");
+    expect(html).toContain("pas de bilan en 2026");
   });
 });

@@ -3,6 +3,7 @@ import { MonthlyReportView } from "@/components/bilan/monthly-report-view";
 import type { ResistWish } from "@/lib/wishlist/derive-resisted";
 import type { BilanReading, MonthlyPickRecord } from "@/components/bilan/monthly-report-view";
 import { PageLoadError } from "@/components/page-load-error";
+import { parseBilanMonth } from "@/lib/bilan/routes";
 import { StatsView } from "@/components/stats/stats-view";
 import { SegmentNav } from "@/components/ui/segment-nav";
 import { readFactVersion, syncMonthlyReports } from "@/lib/bilan/report-sync";
@@ -24,6 +25,8 @@ import { cardNameOf } from "@/lib/profile/display-name";
  * Les deux vues sont DÉPLACÉES telles quelles depuis `/bilan` et `/stats`
  * (vague 2, refonte #64) ; leur rhabillage viendra en vague 3. On ne charge que
  * les données du volet demandé — bascule = navigation d'URL.
+ * `?mois=YYYY-MM` ouvre le volet Bilan sur un mois passé (#372, le raccourci
+ * « Révéler mon décembre » du palmarès du cercle).
  */
 const REPORT_VIEWS = [
   { value: "bilan", label: "Bilan" },
@@ -35,9 +38,9 @@ type ReportViewKey = (typeof REPORT_VIEWS)[number]["value"];
 export default async function BilanPage({
   searchParams,
 }: {
-  searchParams: Promise<{ vue?: string }>;
+  searchParams: Promise<{ vue?: string; mois?: string }>;
 }) {
-  const { vue } = await searchParams;
+  const { vue, mois } = await searchParams;
   // Défaut « bilan » : le volet le plus fréquent (§3). Toute valeur inconnue y retombe.
   const view: ReportViewKey = vue === "stats" ? "stats" : "bilan";
   const supabase = await createServerSupabaseClient();
@@ -327,6 +330,7 @@ export default async function BilanPage({
           inCircle={inCircle}
           cardName={cardName}
           avatarUrl={avatarUrl}
+          initialMonth={parseBilanMonth(mois)}
         />,
       )}
     </section>

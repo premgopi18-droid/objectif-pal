@@ -952,9 +952,13 @@ bonus, pas de podium officiel, **un ordre d'affichage** dérivé des agrégats d
   **Le cercle affiche les cumuls des années des DEUX derniers mois clos** (`cumulativeYearsOf`, review
   #367) : décembre s'auto-révèle le 1ᵉʳ février (§ reveal), donc en janvier le décembre d'un ami qui ne
   révèle pas à la main est encore 🔒 et son cumul de l'année écoulée court sur onze mois. En **février**,
-  le cercle montre les deux : **Cumul de l'année nouvelle** (dès janvier clos) **et Cumul de l'année
-  écoulée**, désormais complet pour tout le monde (« complète » — tous ses mois révélés, pas figés : une édition rétroactive la recalcule encore ; condition dérivée de la règle de reveal, `isYearFullyRevealed`). De mars à décembre, l'année courante
+  le cercle montre les deux : **Cumul de l'année nouvelle** (dès janvier clos) **et l'année
+  écoulée**, désormais complète pour tout le monde (« complète » — tous ses mois révélés, pas figés : une édition rétroactive la recalcule encore ; condition dérivée de la règle de reveal, `isYearFullyRevealed`). De mars à décembre, l'année courante
   seule. La carte de paliste, plus compacte, suit le dernier mois clos : l'année nouvelle dès février.
+  **Depuis #372 (29/12/2026), l'année écoulée n'est plus un cumul mais le palmarès de l'année** (§4.19,
+  décision 14) : même place, plus riche (score, lectures, catégorie reine, « depuis oct. »), et l'ami dont
+  décembre est 🔒 y est **hors classement** au lieu d'être classé sur onze mois. Le cumul simple ne reste
+  que pour l'année en cours.
 - **L'ami sans ligne un mois donné s'affiche « — », hors classement** : pas de ligne = pas de bilan à
   raconter. Le zéro reste réservé à un mois **joué** (une ligne existe : achats sans lecture, objectif
   raté…) — on ne confond pas « n'a rien fait » et « pas de bilan ».
@@ -1429,8 +1433,8 @@ nouveau thème suit la §4.15.
 
 ### 4.19 La rétrospective de l'année (epic #369, lot A #370, décisions du 27/12/2026)
 
-> Maquette : `docs/protos/proto-year-review.html`. Lots : **A #370** (moteur + story + entrées, ce lot),
-> B #371 (carte et texte d'antenne de l'année), C #372 (palmarès du cercle), D #373 (« œuvre de l'année »).
+> Maquette : `docs/protos/proto-year-review.html`. Lots : **A #370** (moteur + story + entrées), B #371 (carte et
+> texte d'antenne de l'année, livré), C #372 (palmarès du cercle, livré — décision 14), D #373 (« œuvre de l'année »).
 
 **Ce que c'est.** Une story plein écran qui raconte une année **close** : volume, catégorie reine, mois record,
 voyage de la pile, score, mieux notés, distinctions, série, abandons, éditeur, récap. Rien n'est stocké :
@@ -1522,6 +1526,25 @@ abandons et reprises de `summarizeReadingEvents` — le module ne fait que filtr
     (le malus), « Objectifs atteints » (« 4/6 » ou « — », le bonus) — **la colonne des points somme au score**.
     Ni titres, ni notes, ni distinctions sur l'image : ce sont des comptes (les distinctions restent au texte).
     Rendu sur l'appareil, partage natif de fichier, repli téléchargement — le geste du mois.
+14. **Le palmarès du cercle** (lot C #372, 29/12/2026). Il **remplace** le « Cumul {année écoulée} » de la page du
+    cercle en janvier et février (§4.14 : jamais deux classements de la même année à l'écran), et la story complète
+    en fait son écran « cercle », juste avant le récap — **absent** de « Tes débuts », hors du cercle, pour une année
+    pas encore écoulée, et quand aucun ami n'est classé ni 🔒 (un écran sans données ne s'empile pas). Le palmarès
+    se dérive **côté serveur** (`deriveYearPalmares`, `lib/circle/year-palmares.ts`, pur et testé) depuis les
+    agrégats déjà servis (`getCircleReportsView`, aucune RPC nouvelle) : seules ses lignes partent au client, et son
+    échec masque l'écran sans emporter la story. Colonnes : **score de l'année, nombre de lectures, catégorie reine**
+    (la règle de la rétrospective, partagée : `topCategoryOf`, `lib/scoring/top-category.ts`), comptées sur les
+    terminées des agrégats. Les états et l'ordre sont ceux du mois — classés, puis 🔒, puis « — » :
+    - **un ami dont un mois de l'année est 🔒 est hors classement** (« décembre à révéler »), **jamais classé sur
+      onze mois** ; le palmarès se remplit au fil des reveals et tout le cercle est classé le 1ᵉʳ février ;
+    - **une ligne illisible** dans l'année sort aussi du classement (« indisponible ») : jamais un total partiel ;
+    - **« depuis oct. »** : le premier bilan d'un participant tombe dans l'année après janvier. On ne voit d'un ami
+      que ses agrégats, pas sa date d'inscription : la règle est la même pour tous, moi compris ;
+    - **ma ligne** garde mes chiffres ; tant que le cercle ne voit pas mon décembre, un badge 🔒 et, sur la page
+      du cercle, l'encart « Révéler mon décembre au cercle → » qui ouvre le Bilan sur ce mois (`/bilan?mois=2026-12`,
+      clé française gelée, §4.18) et descend jusqu'au bouton. La story montre le badge, pas de bouton (le récap
+      reste le seul écran à boutons).
+    Jamais les notes ni la pile d'un ami : elles ne sont pas dans les agrégats (§4.14).
 
 **Dette connue.** Une reprise est datée à `now()` : saisie après coup, elle tombe dans le mois de saisie (§4.5).
 

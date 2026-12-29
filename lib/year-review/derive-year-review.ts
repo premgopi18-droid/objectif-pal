@@ -4,6 +4,7 @@ import { activeOwnershipOf, activePurchasesOf, bookToMovement, finishedReadingsO
 import { listClosedActivityMonths } from "@/lib/scoring/closed-months";
 import { computeMonthlyReport } from "@/lib/scoring/monthly-report";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
+import { topCategoryOf, type TopCategory } from "@/lib/scoring/top-category";
 import {
   ALL_CATEGORIES,
   type BookCategory,
@@ -135,7 +136,7 @@ export type YearReviewData = {
     counts: Record<BookCategory, number>;
     points: Record<BookCategory, number>;
     /** La catégorie reine : la plus lue ; à égalité, celle qui rapporte le plus, puis l'ordre du barème. */
-    top: { category: BookCategory; count: number; points: number } | null;
+    top: TopCategory | null;
   };
   /** Les douze mois, janvier → décembre. */
   months: YearReviewMonth[];
@@ -395,19 +396,7 @@ export function deriveYearReview(year: string, currentMonth: Month, facts: YearR
   const points = Object.fromEntries(
     ALL_CATEGORIES.map((category) => [category, counts[category] * SCORING_SCALE.pointsByCategory[category]]),
   ) as Record<BookCategory, number>;
-  let topCategory: YearReviewData["categories"]["top"] = null;
-  for (const category of ALL_CATEGORIES) {
-    const count = counts[category];
-    if (count === 0) continue;
-    // L'ordre du barème départage en dernier : `>` sur un parcours ordonné le garantit.
-    if (
-      topCategory === null ||
-      count > topCategory.count ||
-      (count === topCategory.count && points[category] > topCategory.points)
-    ) {
-      topCategory = { category, count, points: points[category] };
-    }
-  }
+  const topCategory = topCategoryOf(counts);
 
   const picks = facts.picks
     .filter((pick) => yearOf(pick.month) === year)

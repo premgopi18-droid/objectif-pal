@@ -1,0 +1,175 @@
+import { describe, expect, it } from "vitest";
+import type { StoredMonthlyReport } from "@/lib/scoring/closed-months";
+import { ALL_CATEGORIES, type BookCategory, type Month } from "@/lib/scoring/types";
+import { deriveYearPalmares, hasCircleContent, type PalmaresParticipant } from "./year-palmares";
+
+function stored(month: Month, total: number, finished: Partial<Record<BookCategory, number>> = {}): StoredMonthlyReport {
+  return {
+    report: {
+      month,
+      finishedByCategory: Object.fromEntries(ALL_CATEGORIES.map((category) => [category, finished[category] ?? 0])) as Record<
+        BookCategory,
+        number
+      >,
+      readingPoints: total,
+      unreadPurchaseCount: 0,
+      purchasePenalty: 0,
+      objective: null,
+      total,
+    },
+    finishedReadings: [],
+  };
+}
+
+function participant(
+  id: string,
+  reports: StoredMonthlyReport[],
+  extra: Partial<Pick<PalmaresParticipant, "isMe" | "lockedMonths" | "unreadableMonths">> = {},
+): PalmaresParticipant {
+  return {
+    id,
+    displayName: id,
+    avatarUrl: null,
+    isMe: false,
+    reportsByMonth: Object.fromEntries(reports.map((entry) => [entry.report.month, entry])),
+    unreadableMonths: [],
+    lockedMonths: [],
+    ...extra,
+  };
+}
+
+/** Une année entière, janvier → décembre, au même score mensuel. */
+const fullYear = (year: string, monthlyTotal: number, finished: Partial<Record<BookCategory, number>> = { bd: 1 }) =>
+  Array.from({ length: 12 }, (_, index) => stored(`${year}-${String(index + 1).padStart(2, "0")}`, monthlyTotal, finished));
+
+const summary = (rows: ReturnType<typeof deriveYearPalmares>["rows"]) =>
+  rows.map((row) => [row.participantId, row.state, row.rank, row.score]);
+
+describe("deriveYearPalmares (#372)", () => {
+  it("en janvier, l'ami dont décembre est 🔒 est hors classement — jamais classé sur onze mois", () => {
+    const lena = participant("lena", fullYear("2026", 10).slice(0, 11), { lockedMonths: ["2026-12"] });
+    const tom = participant("tom", fullYear("2026", 2));
+    const palmares = deriveYearPalmares([lena, tom], "2026", "2027-01", []);
+
+    expect(summary(palmares.rows)).toEqual([
+      ["tom", "ranked", 1, 24],
+      ["lena", "locked", null, null],
+    ]);
+    expect(palmares.rows[1].lockedMonth).toBe("2026-12");
+    expect(palmares.rows[1].readingCount).toBeNull();
+    expect(palmares.isComplete).toBe(false);
+  });
+
+  it("le palmarès se remplit au reveal : décembre servi, l'ami est classé sur ses douze mois", () => {
+    const lena = participant("lena", fullYear("2026", 10));
+    const tom = participant("tom", fullYear("2026", 2));
+    expect(summary(deriveYearPalmares([lena, tom], "2026", "2027-01", []).rows)).toEqual([
+      ["lena", "ranked", 1, 120],
+      ["tom", "ranked", 2, 24],
+    ]);
+  });
+
+  it("au 1ᵉʳ février, tout le cercle est classé et l'année est complète", () => {
+    const lena = participant("lena", fullYear("2026", 10));
+    const palmares = deriveYearPalmares([lena], "2026", "2027-02", []);
+    expect(palmares.rows[0].state).toBe("ranked");
+    expect(palmares.isComplete).toBe(true);
+  });
+
+  it("un ami sans ligne dans l'année est « — », après les classés et les 🔒", () => {
+    const none = participant("aaa-sans-bilan", [stored("2025-06", 4)]);
+    const locked = participant("lena", [], { lockedMonths: ["2026-12"] });
+    const ranked = participant("tom", [stored("2026-03", 1)]);
+    expect(summary(deriveYearPalmares([none, locked, ranked], "2026", "2027-01", []).rows)).toEqual([
+      ["tom", "ranked", 1, 1],
+      ["lena", "locked", null, null],
+      ["aaa-sans-bilan", "none", null, null],
+    ]);
+  });
+
+  it("une ligne illisible dans l'année : hors classement, jamais un total partiel", () => {
+    const broken = participant("broken", fullYear("2026", 5).slice(0, 11), { unreadableMonths: ["2026-12"] });
+    const row = deriveYearPalmares([broken], "2026", "2027-02", []).rows[0];
+    expect([row.state, row.rank, row.score]).toEqual(["unavailable", null, null]);
+  });
+
+  it("égalités : même rang, le rang suivant saute, l'ordre d'entrée départage", () => {
+    const palmares = deriveYearPalmares(
+      [participant("a", [stored("2026-05", 8)]), participant("b", [stored("2026-07", 8)]), participant("c", [stored("2026-02", 3)])],
+      "2026",
+      "2027-02",
+      [],
+    );
+    expect(palmares.rows.map((row) => [row.participantId, row.rank])).toEqual([
+      ["a", 1],
+      ["b", 1],
+      ["c", 3],
+    ]);
+  });
+
+  it("lectures et catégorie reine viennent des terminées des agrégats de l'année", () => {
+    const mangavore = participant("mangavore", [
+      stored("2025-12", 99, { roman: 40 }), // une autre année : ignorée
+      stored("2026-01", 5, { manga: 5 }),
+      stored("2026-02", 6, { bd: 3 }),
+      stored("2026-03", 2, { manga: 2 }),
+    ]);
+    const row = deriveYearPalmares([mangavore], "2026", "2027-02", []).rows[0];
+    expect([row.score, row.readingCount, row.topCategory]).toEqual([13, 10, "manga"]);
+  });
+
+  it("un ami arrivé en cours d'année est classé, avec son premier mois (« depuis oct. »)", () => {
+    const newcomer = participant("bdphile", [stored("2026-10", 20), stored("2026-11", 21)]);
+    const veteran = participant("veteran", [stored("2025-11", 1), stored("2026-04", 3)]);
+    const january = participant("janvier", [stored("2026-01", 2)]);
+    const rows = deriveYearPalmares([newcomer, veteran, january], "2026", "2027-02", []).rows;
+    const sinceOf = (id: string) => rows.find((row) => row.participantId === id)?.sinceMonth;
+
+    expect(rows[0]).toMatchObject({ participantId: "bdphile", state: "ranked", rank: 1, sinceMonth: "2026-10" });
+    expect(sinceOf("veteran")).toBeNull(); // premier bilan avant l'année
+    expect(sinceOf("janvier")).toBeNull(); // là dès janvier : toute l'année
+  });
+
+  it("le premier mois 🔒 compte aussi comme arrivée", () => {
+    const row = deriveYearPalmares([participant("late", [], { lockedMonths: ["2026-12"] })], "2026", "2027-01", []).rows[0];
+    expect(row.sinceMonth).toBe("2026-12");
+  });
+
+  it("mon décembre non révélé : ma ligne garde mes chiffres et porte le raccourci", () => {
+    const me = participant("moi", fullYear("2026", 4), { isMe: true });
+    const row = deriveYearPalmares([me], "2026", "2027-01", []).rows[0];
+    expect([row.state, row.rank, row.score, row.pendingRevealMonth]).toEqual(["ranked", 1, 48, "2026-12"]);
+  });
+
+  it("mon décembre révélé à la main, ou auto-révélé au 1ᵉʳ février : plus de raccourci", () => {
+    const me = participant("moi", fullYear("2026", 4), { isMe: true });
+    expect(deriveYearPalmares([me], "2026", "2027-01", ["2026-12"]).rows[0].pendingRevealMonth).toBeNull();
+    expect(deriveYearPalmares([me], "2026", "2027-02", []).rows[0].pendingRevealMonth).toBeNull();
+  });
+
+  it("sans bilan en décembre, rien à révéler : pas de raccourci", () => {
+    const me = participant("moi", [stored("2026-06", 4)], { isMe: true });
+    expect(deriveYearPalmares([me], "2026", "2027-01", []).rows[0].pendingRevealMonth).toBeNull();
+  });
+
+  it("le raccourci ne vise jamais un ami", () => {
+    const friend = participant("lena", fullYear("2026", 4));
+    expect(deriveYearPalmares([friend], "2026", "2027-01", []).rows[0].pendingRevealMonth).toBeNull();
+  });
+});
+
+describe("hasCircleContent", () => {
+  it("un palmarès où seuls moi et des « — » figurent n'a rien à raconter", () => {
+    const me = participant("moi", [stored("2026-06", 4)], { isMe: true });
+    const absent = participant("tom", []);
+    expect(hasCircleContent(deriveYearPalmares([me, absent], "2026", "2027-01", []))).toBe(false);
+  });
+
+  it("un ami classé ou 🔒 suffit", () => {
+    const me = participant("moi", [], { isMe: true });
+    expect(hasCircleContent(deriveYearPalmares([me, participant("lena", [], { lockedMonths: ["2026-12"] })], "2026", "2027-01", []))).toBe(
+      true,
+    );
+    expect(hasCircleContent(deriveYearPalmares([me, participant("tom", [stored("2026-02", 1)])], "2026", "2027-01", []))).toBe(true);
+  });
+});
