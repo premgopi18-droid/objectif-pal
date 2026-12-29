@@ -1073,8 +1073,11 @@ catégorie, achats non lus, objectifs **facultatifs** — et la même carte au b
   aucune trace. Les saisies sont assainies (entiers [0, 999]) — une faute de frappe ne fabrique
   pas un million de faits.
 - **La feuille sert aussi l'année** (#371, §4.19 décision 12) : le dialogue Texte / Image est commun
-  (`components/share/share-sheet-dialog.tsx`), la partie image se passe en enfant — le composeur pour
-  le mois, rien pour l'année tant que ses 3 fonds annuels ne sont pas calés au labo.
+  (`components/share/share-sheet-dialog.tsx`), la partie image se passe en enfant. Le composeur est
+  **générique sur la famille de cartes** (`ThemedCardComposer` + `CardKind` : thèmes, moteur, vignettes,
+  clé de mémoire du thème) — `CardComposer` pour le mois (bilan, invité ; clé de mémoire inchangée),
+  `YearCardComposer` pour l'année. Chaque famille arrive par son module : le bilan ne charge pas le moteur
+  de l'année. Les briques canvas (polices, texte, avatar, export) sont communes (`lib/share/canvas-text.ts`).
 
 ### 4.16 La roulette de la PAL — tirer sa prochaine lecture au sort (#262, décisions du 01-03/09/2026)
 
@@ -1480,8 +1483,23 @@ abandons et reprises de `summarizeReadingEvents` — le module ne fait que filtr
     record de lectures** (story complète seulement), le voyage de la pile (« 120 au départ → 98 fin décembre
     (−22) »), les **distinctions mois par mois** regroupées par type, et, s'il y en a, « Hors de l'année : N « déjà
     lu » sans date ».
-    **Jamais les notes.** La carte image (3 fonds annuels, PR 2) attend les fonds ; la feuille ne propose que le
-    texte d'ici là.
+    **Jamais les notes.**
+13. **La carte image de l'année** (lot B #371 — PR 2, 29/12/2026). Sous le texte, la feuille propose la carte
+    1024×1536 en **3 thèmes : Néon, Manga, Grimoire** (dernier choix mémorisé, à part de celui du mois). Décision :
+    **les fonds sont dessinés en code, sans aucun texte** (`scripts/gen-year-share-backgrounds.mts`, SVG → sharp →
+    WebP, aléa à graine fixe, `npm run share:year-backgrounds`) — contrairement aux fonds du mois (illustrations
+    calées au labo). UNE grille (`YEAR_SHARE_LAYOUT`, `lib/share/year-themes.ts`) dessine les cadres ET place le
+    texte : rien ne peut se décaler, aucun calage, et aucun libellé incrusté à traduire (§4.18 — tout vient de
+    `YEAR_REVIEW_COPY.shareCard`). Toucher la grille = régénérer ET bumper `YEAR_SHARE_BACKGROUND_VERSION`.
+    **Le contenu** (`deriveYearShareCardData`, pur et testé) : photo (ou initiale), pseudo, l'année — « arrivée en
+    juillet » quand des mois précèdent l'arrivée, « avant mon arrivée » quand elle est postérieure, « Mes débuts »
+    sous les seuils —, le score de l'année, le trio **lectures · pages · variation de la pile** (« — » sans aucune
+    page connue, « PAGES* » et la note « * sur N lectures où c'est connu » si une partie seulement l'est), le
+    **rythme en 12 barres** rapportées au mois record (les mois d'avant l'arrivée en encre pâle, expliqués en note :
+    des « déjà lu » datés après coup), et le **tableau** : les 6 catégories (nombre, points), « Achats non lus »
+    (le malus), « Objectifs atteints » (« 4/6 » ou « — », le bonus) — **la colonne des points somme au score**.
+    Ni titres, ni notes, ni distinctions sur l'image : ce sont des comptes (les distinctions restent au texte).
+    Rendu sur l'appareil, partage natif de fichier, repli téléchargement — le geste du mois.
 
 **Dette connue.** Une reprise est datée à `now()` : saisie après coup, elle tombe dans le mois de saisie (§4.5).
 

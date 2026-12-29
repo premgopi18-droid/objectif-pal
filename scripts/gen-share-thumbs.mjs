@@ -26,8 +26,10 @@ const THUMBNAIL_SUFFIX = "-thumb";
 const projectRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const themesDirectory = join(projectRoot, "public", "share", "themes");
 
+// Les fonds du MOIS seulement (theme_N) : ceux de l'année et leurs vignettes
+// sont produits ensemble par scripts/gen-year-share-backgrounds.mts (#371).
 const backgrounds = readdirSync(themesDirectory).filter(
-  (file) => file.endsWith(".webp") && !file.endsWith(`${THUMBNAIL_SUFFIX}.webp`),
+  (file) => file.startsWith("theme_") && file.endsWith(".webp") && !file.endsWith(`${THUMBNAIL_SUFFIX}.webp`),
 );
 
 for (const file of backgrounds) {

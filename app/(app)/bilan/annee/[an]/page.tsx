@@ -89,7 +89,7 @@ export default async function YearReviewPage({
         .lte("month", lastMonth),
       // Son échec n'emporte pas la page : l'écran « abandons » se masque.
       fetchReadingEventFacts(supabase, userId),
-      supabase.from("profiles").select("created_at, display_name").eq("id", userId).single(),
+      supabase.from("profiles").select("created_at, display_name, avatar_url").eq("id", userId).single(),
     ]);
   } catch (error) {
     // Ne jamais avaler un signal de Next (rendu dynamique, redirection) — #337.
@@ -159,6 +159,7 @@ export default async function YearReviewPage({
       facts={facts}
       arrivedAt={profileResult.data?.created_at ?? null}
       displayName={profileResult.data?.display_name ?? "Paliste"}
+      avatarUrl={profileResult.data?.avatar_url ?? null}
       returnHref={yearReviewReturnHref(parseYearReviewOrigin(depuis))}
     />
   );
