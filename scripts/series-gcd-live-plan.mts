@@ -20,6 +20,7 @@
  */
 
 import type { GcdLiveSeries } from "@/lib/resolution/providers/gcd-live";
+import { compareIsoDates } from "@/lib/dates";
 
 /** Appels (série + fascicule) par run — la moitié des ~20/heure GLISSANTE mesurés : deux runs voisins tiennent dans la fenêtre. */
 export const LIVE_CALLS_PER_RUN = 10;
@@ -53,7 +54,7 @@ export function selectLiveTargets(targets: readonly LiveTarget[], now: Date, lim
       (left, right) =>
         Number(isOpen(right)) - Number(isOpen(left)) ||
         Number(left.liveCheckedAt !== null) - Number(right.liveCheckedAt !== null) ||
-        (left.liveCheckedAt ?? "").localeCompare(right.liveCheckedAt ?? "") ||
+        compareIsoDates(left.liveCheckedAt ?? "", right.liveCheckedAt ?? "") ||
         left.gcdId - right.gcdId,
     )
     .slice(0, limit);

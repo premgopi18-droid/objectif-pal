@@ -1,3 +1,6 @@
+import { compareText } from "@/lib/locale";
+import { compareIsoDates } from "@/lib/dates";
+
 /**
  * Le plan et le verdict du job « plancher VF » (#299) — purs, testés, partagés
  * par scripts/series-bnf-floor.mts.
@@ -47,8 +50,8 @@ export function selectFloorTargets(targets: readonly FloorTarget[], limit = FLOO
     .sort(
       (left, right) =>
         Number(left.oldestCheckedAt !== null) - Number(right.oldestCheckedAt !== null) ||
-        (left.oldestCheckedAt ?? "").localeCompare(right.oldestCheckedAt ?? "") ||
-        left.name.localeCompare(right.name, "fr"),
+        compareIsoDates(left.oldestCheckedAt ?? "", right.oldestCheckedAt ?? "") ||
+        compareText(left.name, right.name),
     )
     .slice(0, limit);
 }

@@ -1,6 +1,6 @@
 /**
  * LA source unique de tout ce qui dépend de la langue (specs §4.18, lot 0 de
- * l'i18n #329) : collation, nombres, pluriel. Aucun autre module ne pose `"fr"`
+ * l'i18n #329) : collation, casse, nombres, pluriel. Aucun autre module ne pose `"fr"`
  * en dur ni n'accorde un pluriel à la main — il passe par ici. La locale de
  * l'app reste `fr` : ce module garde la porte ouverte, il ne traduit rien.
  *
@@ -52,10 +52,14 @@ export function pluralize(count: number, singular: string, plural = `${singular}
 
 /**
  * Le texte en capitales, aux règles de casse de la locale (#371 — la carte de
- * l'année parle en capitales). Premier morceau de la casse du lot 0 #329 : le
- * code nouveau s'en sert, l'existant n'est pas migré en passant.
+ * l'année parle en capitales ; les cartes du mois aussi, #329). La casse de
+ * `fr` est celle de `fr-FR` (seules tr, az et lt ont des règles propres) :
+ * la parité pixel des cartes (§4.15) tient, un test le vérifie.
  */
 export const toUpperText = (text: string): string => text.toLocaleUpperCase(APP_LOCALE);
+
+/** Le texte en minuscules, aux règles de casse de la locale (le nom de fichier d'une carte invitée). */
+export const toLowerText = (text: string): string => text.toLocaleLowerCase(APP_LOCALE);
 
 /**
  * Le nom court d'un mois `YYYY-MM` (« oct. », « mai ») — la mention « depuis

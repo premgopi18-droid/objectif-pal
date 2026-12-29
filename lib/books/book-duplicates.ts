@@ -1,4 +1,5 @@
 import type { LibraryEntry } from "@/lib/library/derive-library";
+import { compareText } from "@/lib/locale";
 
 /**
  * La fusion de doublons (issue #100) — la partie PURE : qui peut fusionner
@@ -66,7 +67,7 @@ export function findMergeCandidates(
     const leftExact = normalize(left.title) === keepTitle ? 0 : 1;
     const rightExact = normalize(right.title) === keepTitle ? 0 : 1;
     if (leftExact !== rightExact) return leftExact - rightExact;
-    return left.title.localeCompare(right.title, "fr");
+    return compareText(left.title, right.title);
   });
 }
 

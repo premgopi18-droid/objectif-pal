@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { compareNames, compareText, formatNumber, formatShortMonth, pluralNoun, pluralize } from "./locale";
+import {
+  compareNames,
+  compareText,
+  formatNumber,
+  formatShortMonth,
+  pluralNoun,
+  pluralize,
+  toLowerText,
+  toUpperText,
+} from "./locale";
 
 describe("pluralize — la règle de la locale, jamais un `> 1` à la main", () => {
   it("0 et 1 sont au singulier en français", () => {
@@ -49,5 +58,20 @@ describe("formatShortMonth (#372) — l'abréviation vient de la locale", () => 
     expect(formatShortMonth("2026-05")).toBe("mai");
     expect(formatShortMonth("2026-12")).toBe("déc.");
     expect(formatShortMonth("2026-01")).toBe("janv.");
+  });
+});
+
+describe("toUpperText / toLowerText (#329) — la casse de la locale", () => {
+  // Les pièges de casse : ligatures, ß, i pointé/non pointé, accents, ÿ.
+  const samples = ["Léna Décibel", "œuvre", "Straße", "ÿ", "istanbul", "IĞDIR", "éÉàÀçÇ", "ǆ", "ﬁn"];
+
+  it("en capitales comme « fr-FR » au caractère près : la parité pixel des cartes (§4.15) tient", () => {
+    for (const sample of samples) expect(toUpperText(sample)).toBe(sample.toLocaleUpperCase("fr-FR"));
+    expect(toUpperText("décembre")).toBe("DÉCEMBRE");
+  });
+
+  it("en minuscules comme « fr-FR » au caractère près", () => {
+    for (const sample of samples) expect(toLowerText(sample)).toBe(sample.toLocaleLowerCase("fr-FR"));
+    expect(toLowerText("LÉNA")).toBe("léna");
   });
 });

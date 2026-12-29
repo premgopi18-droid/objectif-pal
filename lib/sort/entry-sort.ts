@@ -1,3 +1,4 @@
+import { compareIsoDates } from "@/lib/dates";
 import { compareText } from "@/lib/locale";
 
 /**
@@ -49,16 +50,9 @@ export const isPublicationSort = (option: string): boolean => option === "paruti
 
 // Les titres : la collation de l'app (§4.18 — aucune locale en dur ici).
 const byTitle = compareText;
-// Les dates ISO et les horodatages : l'ordre des caractères EST l'ordre
-// chronologique — pas de collation à payer (#333, item 6 : `localeCompare`
-// sur 788 dates coûtait 5 ms par tri sur un PC). PRÉCONDITION : un seul format
-// et un seul fuseau par colonne, ce que la base garantit — les dates de
-// parution sont contraintes (`^\d{4}(-\d{2}(-\d{2})?)?$`, partiel ≤ précis),
-// les horodatages sortent de PostgREST en `+00:00`, où le `+` passe avant le
-// `.` des fractions : `…12:00:00+00:00` avant `…12:00:00.5+00:00`, comme le
-// temps (la collation, qui classe le `.` avant le `+`, les inversait). Faux
-// pour `…00Z` contre `…00.5Z` ou entre deux fuseaux : jamais servis au tri.
-const byIsoDate = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
+// Les dates ISO et les horodatages : l'ordre des caractères (précondition
+// dans `compareIsoDates`, #333 item 6).
+const byIsoDate = compareIsoDates;
 
 /** Les champs qu'une liste branche sur le tri — chacune les déclare UNE fois. */
 export type EntrySortFields<T> = {

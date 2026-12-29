@@ -36,6 +36,7 @@ import {
   type ResolvedBook,
   type ScanLookupResult,
 } from "./types";
+import { compareText } from "@/lib/locale";
 
 /**
  * La cascade de résolution — specs §5.2 :
@@ -799,7 +800,7 @@ const sortIssueCandidates = (issues: GcdIssue[]) =>
       const leftNumber = Number(left.number);
       const rightNumber = Number(right.number);
       if (Number.isFinite(leftNumber) && Number.isFinite(rightNumber)) return leftNumber - rightNumber;
-      return left.number.localeCompare(right.number);
+      return compareText(left.number, right.number);
     });
 
 /** Le point d'entrée : un code scanné, un résultat — jamais d'exception. */
