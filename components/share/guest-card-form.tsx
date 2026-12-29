@@ -5,7 +5,7 @@ import { ImagePlus, X } from "lucide-react";
 import { CardComposer } from "@/components/share/card-composer";
 import { Toast } from "@/components/ui/toast";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
-import { localCurrentMonth } from "@/lib/dates";
+import { useCurrentMonth } from "@/lib/hooks/use-device-today";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
 import { formatPoints } from "@/lib/scoring/report-text";
 import { ALL_CATEGORIES } from "@/lib/scoring/types";
@@ -56,10 +56,14 @@ const fileSlug = (name: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
-export function GuestCardForm() {
+export function GuestCardForm({ renderedToday }: { renderedToday: string }) {
   const [name, setName] = useState("");
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
-  const [month, setMonth] = useState(localCurrentMonth);
+  // Le mois de l'APPAREIL, sans désaccord d'hydratation le 1ᵉʳ (#408, review
+  // #409 S3) : tant qu'on n'a rien choisi, le champ suit le mois courant.
+  const currentMonth = useCurrentMonth(renderedToday);
+  const [chosenMonth, setMonth] = useState<string | null>(null);
+  const month = chosenMonth ?? currentMonth;
   const [counts, setCounts] = useState<Drafts>(emptyDrafts);
   const [purchases, setPurchases] = useState("");
   const [targets, setTargets] = useState<Drafts>(emptyDrafts);
@@ -79,7 +83,7 @@ export function GuestCardForm() {
 
   // Un input `month` effacé (ou non supporté) ne doit pas casser la carte :
   // repli sur le mois courant, comme au chargement.
-  const safeMonth = MONTH_PATTERN.test(month) ? month : localCurrentMonth();
+  const safeMonth = MONTH_PATTERN.test(month) ? month : currentMonth;
 
   const report = useMemo(() => {
     const finishedByCategory = Object.fromEntries(

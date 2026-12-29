@@ -15,7 +15,8 @@ import { formatBulkFailures, type BulkActionResult } from "@/lib/books/bulk-read
 import { NETWORK_ERROR_MESSAGE } from "@/lib/books/errors";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { formatBookSubtitle } from "@/lib/books/format";
-import { formatDateFrench, localCurrentMonth, localToday } from "@/lib/dates";
+import { formatDateFrench, localToday } from "@/lib/dates";
+import { useCurrentMonth } from "@/lib/hooks/use-device-today";
 import type { PalEntry } from "@/lib/pal/derive-pal";
 import type { IsoDate } from "@/lib/scoring/types";
 import { computePalHealth, isMonthEntry } from "@/lib/pal/health";
@@ -88,6 +89,8 @@ type PalViewProps = {
   disposalExitDates: IsoDate[];
   /** Les tomes suivants déjà dans la pile (§4.16, lot C) — le mode « on continue une série » de la roulette. */
   seriesNextBookIds?: string[];
+  /** Le jour du rendu serveur (`appToday()`, #408) — celui de la vue tant que l'appareil n'est pas connu. */
+  renderedToday: string;
 };
 
 export function PalView({
@@ -98,6 +101,7 @@ export function PalView({
   undatedExitCount,
   disposalExitDates,
   seriesNextBookIds,
+  renderedToday,
 }: PalViewProps) {
   // Pending PAR LIVRE (#331 item 3) : un geste n'attend que sur sa ligne.
   const { run, isPendingFor, error, setError } = useBookGestures();
@@ -125,7 +129,8 @@ export function PalView({
   // instable rejouait le focus du CTA à chaque bascule d'état du parent.
   const closeReadSheet = useCallback(() => setIsReadSheetOpen(false), []);
 
-  const currentMonth = localCurrentMonth();
+  // Le mois de l'appareil, sans désaccord d'hydratation le 1ᵉʳ du mois (#408).
+  const currentMonth = useCurrentMonth(renderedToday);
   // L'index normalise une fois par chargement ; la frappe ne fait que filtrer (#382).
   const searchableEntries = useMemo(() => buildSearchIndex(entries, OWN_BOOK_SEARCH_FIELDS), [entries]);
   const sortedEntries = useMemo(

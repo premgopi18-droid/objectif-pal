@@ -501,6 +501,18 @@ stockage : les mois clos y valent exactement leur bilan, le mois en cours ce qu'
   et au cercle (#366).
 - Aucune requête nouvelle : le Bilan charge déjà tous les faits ; le mois en cours est celui de l'appareil.
 
+**Le mois courant d'une vue est celui de l'appareil** (#408, 29/12/2026) — Bilan, PAL, Stats et carte d'invité. Au
+rendu serveur et à l'hydratation, la date de l'appareil n'est pas encore connue : la vue rend le jour que **la page a
+calculé au fuseau de l'app** (`appToday`, `lib/dates.ts`) et lui transmet en prop (`renderedToday`). Le client
+hydrate donc avec la valeur exacte du serveur — aucun désaccord possible —, jamais l'horloge UTC du serveur (qui, le
+1ᵉʳ entre minuit et 1 h — 2 h l'été — à Paris, rendait encore le mois précédent et cassait l'hydratation). Juste
+après, la vue passe au jour de l'appareil (`useToday`, `useCurrentMonth`, `lib/hooks/use-device-today.ts`), relu
+aussi quand l'app redevient visible. Le **mois affiché du Bilan se fixe une seule fois**, quand l'appareil est connu
+(`openingBilanMonth`, `?mois=` prioritaire) : un appareil hors de Paris à la frontière s'ouvre sur son propre mois,
+mais un minuit franchi en pleine session ne fait pas sauter la vue — le mois regardé reste affiché et devient un mois
+clos. Les dates initiales des feuilles (scan, rafale, envies, lecture groupée) ne se montent qu'après un geste, côté
+client : elles lisent l'appareil. La rétrospective et le cercle restent au mois UTC, celui du reveal SQL (#214).
+
 ### 4.8 Authentification (P0)
 
 **Connexion Google (OAuth), via Supabase Auth.** Un bouton, un tap, pas de mot de passe à retenir.

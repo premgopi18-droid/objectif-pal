@@ -11,6 +11,12 @@ import { configDefaults, defineConfig } from "vitest/config";
 const require = createRequire(import.meta.url);
 const serverOnlyEmpty = path.join(path.dirname(require.resolve("server-only")), "empty.js");
 
+// Le fuseau des tests est celui de la CI et du serveur (Vercel) : UTC (review
+// #409, N4). Sur un poste à Paris, un test du 1ᵉʳ du mois restait vert même
+// revenu à l'horloge LOCALE — le désaccord serveur/appareil ne s'y voyait pas.
+// Posé avant que Vitest ne lance ses workers, qui héritent de l'environnement.
+process.env.TZ = "UTC";
+
 export default defineConfig({
   plugins: [tsconfigPaths()],
   resolve: {

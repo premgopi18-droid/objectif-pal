@@ -57,11 +57,6 @@ export function formatMonthNameFrench(month: string): string {
   return FRENCH_MONTHS[Number(month.slice(5, 7)) - 1];
 }
 
-/** Le mois calendaire local de l'appareil, `YYYY-MM`. */
-export function localCurrentMonth(): string {
-  return localToday().slice(0, 7);
-}
-
 /**
  * Le mois LOCAL (fuseau de l'APPAREIL) d'un horodatage ISO — à Paris,
  * `2026-06-30T22:30:00Z` est en juillet. `null` si l'horodatage est illisible.
@@ -100,9 +95,25 @@ export function appDateOfTimestamp(timestamp: string | null): string | null {
   if (timestamp === null) return null;
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return null;
+  return appDateOf(date);
+}
+
+/** Le jour, dans le fuseau de l'app, d'un instant LISIBLE (validé par l'appelant). */
+function appDateOf(date: Date): string {
   const parts = appDayFormat.formatToParts(date);
   const part = (type: "year" | "month" | "day") => parts.find((candidate) => candidate.type === type)?.value ?? "";
   return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+/**
+ * Le jour courant dans le fuseau de l'app (#408), `YYYY-MM-DD`. Une page le
+ * calcule au rendu et le transmet aux vues (`renderedToday`) : c'est leur jour
+ * au rendu serveur et à l'hydratation, avant que l'appareil soit connu
+ * (`useToday`) — jamais celui de l'horloge du serveur (UTC), qui a une heure de
+ * retard sur Paris à minuit.
+ */
+export function appToday(now: Date = new Date()): string {
+  return appDateOf(now);
 }
 
 /** Le fuseau le plus en retard en usage (UTC−12) : aucun appareil n'a de « aujourd'hui » plus ancien. */

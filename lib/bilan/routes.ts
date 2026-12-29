@@ -17,3 +17,10 @@ export const bilanMonthHref = (month: Month, { toReveal = false }: { toReveal?: 
 /** Une valeur de `?mois=` → le mois, ou `null` si elle n'en est pas un (on retombe sur le mois courant). */
 export const parseBilanMonth = (value: string | undefined): Month | null =>
   value !== undefined && MONTH_PARAM_PATTERN.test(value) ? value : null;
+
+/**
+ * Le mois sur lequel le Bilan S'OUVRE : celui de `?mois=` s'il est passé, sinon
+ * le mois courant (un mois futur ou le mois courant lui-même y retombent).
+ */
+export const openingBilanMonth = (requested: Month | null, currentMonth: Month): Month =>
+  requested !== null && requested < currentMonth ? requested : currentMonth;

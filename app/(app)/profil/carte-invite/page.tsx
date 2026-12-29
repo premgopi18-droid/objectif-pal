@@ -1,14 +1,20 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { GuestCardForm } from "@/components/share/guest-card-form";
+import { appToday } from "@/lib/dates";
 
 /**
  * La carte d'invité (§4.15) — l'outil d'antenne : générer une carte de bilan
  * pour un invité du live qui n'utilise pas l'app. Nom, photo, compteurs par
  * catégorie — le score sort du même barème, la carte du même moteur de rendu.
  * Rien ne touche la base : l'invité n'existe pas en base, et c'est voulu.
+ *
+ * `connection()` : la page ne lit aucune donnée, mais le mois proposé est celui
+ * du JOUR (#408) — jamais celui d'un prérendu figé au déploiement.
  */
 
-export default function CarteInvitePage() {
+export default async function CarteInvitePage() {
+  await connection();
   return (
     <section className="flex min-h-full flex-col gap-6 py-6">
       <div>
@@ -24,7 +30,7 @@ export default function CarteInvitePage() {
           son score au même barème et dessine la même carte. Rien n&apos;est enregistré.
         </p>
       </div>
-      <GuestCardForm />
+      <GuestCardForm renderedToday={appToday()} />
     </section>
   );
 }

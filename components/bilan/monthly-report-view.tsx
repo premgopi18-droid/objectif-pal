@@ -11,13 +11,14 @@ import { useShareText } from "@/components/share/use-share-text";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Toast } from "@/components/ui/toast";
-import { useDeviceToday } from "@/components/year-review/use-device-today";
 import { YearReviewAnnouncementCard } from "@/components/year-review/year-review-entry";
 import { YEAR_TO_DATE_COPY } from "@/lib/bilan/copy";
+import { openingBilanMonth } from "@/lib/bilan/routes";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { ALL_PICK_KINDS, type PickKind } from "@/lib/books/pick-kinds";
-import { addMonths, formatMonthFrench, localCurrentMonth } from "@/lib/dates";
+import { addMonths, formatMonthFrench } from "@/lib/dates";
 import { applyObjectiveUpdate, findLatestObjectiveBefore } from "@/lib/goals/previous-objective";
+import { useDeviceToday } from "@/lib/hooks/use-device-today";
 import { computeMonthlyReport } from "@/lib/scoring/monthly-report";
 import { formatPoints, reportToText, type PickLine } from "@/lib/scoring/report-text";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
@@ -73,6 +74,8 @@ type MonthlyReportViewProps = {
    * du palmarès). `null`, ou un mois à venir, ouvre le mois courant.
    */
   initialMonth: string | null;
+  /** Le jour du rendu serveur (`appToday()`, #408) — celui de la vue tant que l'appareil n'est pas connu. */
+  renderedToday: string;
 };
 
 /** « × 3 pts », « × 0,5 pt », « × −1 pt » — le barème par unité, virgule française. */
@@ -127,12 +130,24 @@ export function MonthlyReportView({
   cardName,
   avatarUrl,
   initialMonth,
+  renderedToday,
 }: MonthlyReportViewProps) {
-  const currentMonth = localCurrentMonth();
-  const [month, setMonth] = useState(initialMonth !== null && initialMonth < currentMonth ? initialMonth : currentMonth);
   // Le jour de l'APPAREIL, attendu après l'hydratation (review #375) : au réveillon,
   // le serveur (UTC) et l'appareil ne sont pas dans la même année.
   const deviceToday = useDeviceToday();
+  // Le mois courant est celui de l'APPAREIL (#408) ; au rendu serveur et à
+  // l'hydratation, celui du jour que la page a rendu — la même valeur des deux
+  // côtés, plus de désaccord le 1ᵉʳ du mois.
+  const currentMonth = (deviceToday ?? renderedToday).slice(0, 7);
+  // Le mois AFFICHÉ se fixe UNE fois, quand l'appareil a parlé (review #409,
+  // B1) : un appareil hors de Paris à la frontière s'ouvre sur SON mois, mais un
+  // minuit franchi en pleine session ne fait plus sauter la vue (ni fermer la
+  // feuille de partage, ni perdre un brouillon) — le mois qu'on regardait reste
+  // affiché et devient, simplement, un mois clos. Ajustement pendant le rendu
+  // (pas d'effet) : React rejoue le rendu avant de peindre.
+  const [chosenMonth, setChosenMonth] = useState<string | null>(null);
+  if (chosenMonth === null && deviceToday !== null) setChosenMonth(openingBilanMonth(initialMonth, currentMonth));
+  const month = chosenMonth ?? openingBilanMonth(initialMonth, currentMonth);
   const [isShareSheetOpen, setIsShareSheetOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const { shareText, fallbackText: copyFallbackText } = useShareText(setToastMessage);
@@ -214,7 +229,7 @@ export function MonthlyReportView({
       <div className="flex items-center justify-between">
         <button
           type="button"
-          onClick={() => setMonth(addMonths(month, -1))}
+          onClick={() => setChosenMonth(addMonths(month, -1))}
           aria-label="Mois précédent"
           className="grid size-11 place-items-center rounded-xl border border-line bg-card text-ink2 transition active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
         >
@@ -223,7 +238,7 @@ export function MonthlyReportView({
         <h2 className="text-[17px] font-extrabold capitalize text-ink">{formatMonthFrench(month)}</h2>
         <button
           type="button"
-          onClick={() => setMonth(addMonths(month, 1))}
+          onClick={() => setChosenMonth(addMonths(month, 1))}
           disabled={month >= currentMonth}
           aria-label="Mois suivant"
           className="grid size-11 place-items-center rounded-xl border border-line bg-card text-ink2 transition active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan disabled:opacity-30 disabled:active:scale-100"

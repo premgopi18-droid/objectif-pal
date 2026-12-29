@@ -3,13 +3,13 @@ import {
   addMonths,
   earliestCurrentMonth,
   appDateOfTimestamp,
+  appToday,
   daysBetween,
   formatDateFrench,
   formatMonthFrench,
   formatMonthNameFrench,
   localMonthOfTimestamp,
   isValidIsoDate,
-  localCurrentMonth,
   localToday,
   monthsBetween,
 } from "./dates";
@@ -99,7 +99,7 @@ describe("formatMonthFrench", () => {
   });
 });
 
-describe("localToday et localCurrentMonth — la date LOCALE de l'appareil", () => {
+describe("localToday — la date LOCALE de l'appareil", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -109,14 +109,12 @@ describe("localToday et localCurrentMonth — la date LOCALE de l'appareil", () 
     // Construit en heure LOCALE : le test ne dépend pas du fuseau de la machine.
     vi.setSystemTime(new Date(2026, 2, 5, 9, 30));
     expect(localToday()).toBe("2026-03-05");
-    expect(localCurrentMonth()).toBe("2026-03");
   });
 
   it("le 31 décembre à 23 h reste le 31 décembre (pas de bascule UTC)", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 31, 23, 0));
     expect(localToday()).toBe("2026-12-31");
-    expect(localCurrentMonth()).toBe("2026-12");
   });
 });
 
@@ -220,5 +218,18 @@ describe("localMonthOfTimestamp", () => {
 
   it("un horodatage illisible donne null", () => {
     expect(localMonthOfTimestamp("pas une date")).toBeNull();
+  });
+});
+
+describe("appToday (#408) — le jour du rendu serveur ET de l'hydratation", () => {
+  it("le 1ᵉʳ janvier à 00 h 30 à Paris, c'est déjà 2027 — alors que l'horloge UTC dit encore 2026", () => {
+    const newYearsNight = new Date("2026-12-31T23:30:00Z");
+    expect(appToday(newYearsNight)).toBe("2027-01-01");
+    expect(newYearsNight.toISOString().slice(0, 7)).toBe("2026-12"); // ce que rendait le serveur
+  });
+
+  it("l'été aussi (UTC+2) : le 1ᵉʳ juillet à 01 h 30", () => {
+    expect(appToday(new Date("2026-06-30T23:30:00Z"))).toBe("2026-07-01");
+    expect(appToday(new Date("2026-06-30T21:30:00Z"))).toBe("2026-06-30");
   });
 });
