@@ -224,6 +224,34 @@ export const YEAR_REVIEW_COPY = {
     undated: (count: number) => `Hors de l'année : ${formatNumber(count)} « déjà lu » sans date`,
   },
 
+  /**
+   * La carte image de l'année (#371, PR 2) : les fonds ne portent aucun texte,
+   * tout ce qui s'y lit vient d'ici (§4.18). La mise en capitales est faite
+   * par la dérivation (`toLocaleUpperCase(APP_LOCALE)`), pas recopiée.
+   */
+  shareCard: {
+    brand: "Objectif PAL · rétrospective",
+    /** La date de la carte, et ce qui la nuance : les débuts, l'arrivée en cours d'année ou après. */
+    dateLabel: (year: string, format: "full" | "debut", arrival: { kind: "during"; month: Month } | { kind: "after" } | null) =>
+      `${format === "debut" ? `Mes débuts ${year}` : year}${
+        arrival === null ? "" : arrival.kind === "after" ? " · avant mon arrivée" : ` · arrivée en ${formatMonthNameFrench(arrival.month)}`
+      }`,
+    scoreLabel: "Score de l'année",
+    finishedLabel: "Lectures",
+    /** L'astérisque renvoie à la note de bas de carte quand des lectures n'ont pas de pages. */
+    pagesLabel: (partial: boolean) => (partial ? "Pages*" : "Pages"),
+    pileLabel: "PAL",
+    tableHeaders: { label: "Catégorie", count: "Nb", points: "Pts" },
+    unreadLabel: "Achats non lus",
+    objectivesLabel: "Objectifs atteints",
+    objectivesCount: (achieved: number, set: number) => `${formatNumber(achieved)}/${formatNumber(set)}`,
+    /** La valeur absente (aucune page connue, aucun objectif posé). */
+    missing: "—",
+    pagesFootnote: (knownOn: number) => `* sur ${pluralize(knownOn, "lecture")} où c'est connu`,
+    retroFootnote: "Barres pâles : lectures datées avant mon arrivée",
+    footnoteSeparator: " · ",
+  },
+
   entry: {
     teaser: (year: string) => `Ta rétrospective ${year} arrive le 1ᵉʳ janvier — le temps que décembre se termine.`,
     bannerKicker: "Disponible tout janvier",

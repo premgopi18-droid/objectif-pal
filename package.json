@@ -7,6 +7,7 @@
     "build": "next build",
     "bundle:budget": "node scripts/check-bundle-budget.mjs",
     "share:thumbs": "node scripts/gen-share-thumbs.mjs",
+    "share:year-backgrounds": "node --import tsx scripts/gen-year-share-backgrounds.mts",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",

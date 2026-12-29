@@ -133,8 +133,10 @@ Solo au lancement, modèle de données multi-utilisateur dès le départ.
 > janvier », les non-datés comptés à part), « Tes débuts » sous les seuils, annonce de décembre, bannière de
 > janvier et « Mes années » dans les Stats. `lib/locale.ts` naît avec elle (collation, nombres, pluriel).
 > **Le lot B (#371) commence par le texte (28/12/2026)** : « Partager mon année » au récap ouvre la feuille Texte / Image
-> du bilan, devenue commune (`ShareSheetDialog`, `useShareText`), et `yearReviewToText` écrit le texte d'antenne ;
-> la carte image attend ses 3 fonds annuels (PR 2).
+> du bilan, devenue commune (`ShareSheetDialog`, `useShareText`), et `yearReviewToText` écrit le texte d'antenne.
+> **La carte image suit le 29/12 (PR 2, §4.19 décision 13)** : 3 thèmes (Néon, Manga, Grimoire) dont les fonds sont
+> **dessinés en code, sans texte** (`npm run share:year-backgrounds`) depuis UNE grille (`YEAR_SHARE_LAYOUT`) qui
+> place aussi le texte ; le composeur devient générique (`ThemedCardComposer` + `CardKind`).
 > **Le 27/12/2026 aussi, la loupe (epic #381, lot 1 #382, specs §4.20)** : `/recherche` cherche dans TOUS ses
 > livres sur l'appareil (index normalisé une fois, aucune requête par frappe), états par les règles partagées ; le
 > prédicat commun (`OWN_BOOK_SEARCH_FIELDS`) fouille désormais auteur, éditeur et codes dans la Biblio, la Pile et les séries.

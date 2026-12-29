@@ -9,7 +9,11 @@ import { versionedBackgroundUrl } from "@/lib/share/themes";
  */
 export const THEME_THUMBNAIL_SUFFIX = "-thumb";
 
+/** Le chemin de la vignette d'un fond, NON versionné — chaque famille de cartes versionne le sien. */
+export const thumbnailPath = (background: string): string =>
+  background.replace(/\.webp$/, `${THEME_THUMBNAIL_SUFFIX}.webp`);
+
 /** Versionnée comme le fond (`versionedBackgroundUrl`) : le cache HTTP ne ressert jamais une ancienne vignette. */
 export function themeThumbnailUrl(background: string): string {
-  return versionedBackgroundUrl(background.replace(/\.webp$/, `${THEME_THUMBNAIL_SUFFIX}.webp`));
+  return versionedBackgroundUrl(thumbnailPath(background));
 }
