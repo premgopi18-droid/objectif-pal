@@ -11,8 +11,6 @@ import { CARD_HEIGHT, CARD_WIDTH, type ShareFontKey, type ShareTheme, versionedB
  * `canvas-text.ts`, partagées avec la carte de l'année (#371).
  */
 
-export { shareCardBlob } from "@/lib/share/canvas-text";
-
 function themeFontKeys(theme: ShareTheme): ShareFontKey[] {
   return [
     theme.name.style.font,

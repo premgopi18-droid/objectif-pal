@@ -11,7 +11,8 @@
  * incrusté à traduire un jour (§4.18).
  *
  * Déterministe (aléa à graine fixe) : relancer sans toucher à la grille rend
- * les mêmes images. Toucher à la grille = relancer ET bumper
+ * les mêmes images — à version de sharp/librsvg égale (une montée de version
+ * peut changer quelques octets ; la géométrie, elle, ne bouge pas). Toucher à la grille = relancer ET bumper
  * `YEAR_SHARE_BACKGROUND_VERSION`.
  *
  * Usage : `npm run share:year-backgrounds` (les WebP sont committés).
@@ -33,7 +34,7 @@ const RANDOM_SEED = 2026;
 const projectRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const themesDirectory = join(projectRoot, "public", "share", "themes");
 
-/** Aléa à graine fixe (mulberry32) : les fonds sont reproductibles à l'octet près. */
+/** Aléa à graine fixe (mulberry32) : les mêmes lignes, étoiles et éclats à chaque génération. */
 function seededRandom(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
@@ -59,13 +60,11 @@ const line = (x1: number, y1: number, x2: number, y2: number, attributes: string
 /** Les séparateurs de la grille (trio, graphe, tableau) — le style change, pas la géométrie. */
 function gridRules(styles: { divider: string; baseline: string; headerRule: string; rowRule: string; columnRule: string }): string {
   const { trio, graph, table } = L;
-  const tableLeft = L.tablePanel.x + 24;
-  const tableRight = L.tablePanel.x + L.tablePanel.width - 24;
   return [
     ...trio.dividers.map((x) => line(x, trio.dividerTop, x, trio.dividerBottom, styles.divider)),
     line(graph.left - 12, graph.baseY, graph.right + 12, graph.baseY, styles.baseline),
-    line(tableLeft, table.headerRuleY, tableRight, table.headerRuleY, styles.headerRule),
-    ...table.rowRules.map((y) => line(tableLeft, y, tableRight, y, styles.rowRule)),
+    line(table.rulesLeft, table.headerRuleY, table.rulesRight, table.headerRuleY, styles.headerRule),
+    ...table.rowRules.map((y) => line(table.rulesLeft, y, table.rulesRight, y, styles.rowRule)),
     ...table.columnRules.map((x) => line(x, table.rulesTop, x, table.rulesBottom, styles.columnRule)),
   ].join("");
 }

@@ -25,6 +25,13 @@ export const YEAR_TABLE_ROW_COUNT = 8;
 
 const TABLE_FIRST_ROW_Y = 1150;
 const TABLE_ROW_STEP = 38;
+const TABLE_PANEL_X = 96;
+const TABLE_PANEL_WIDTH = 832;
+const TABLE_RULES_INSET = 24;
+const TABLE_RULES_LEFT = TABLE_PANEL_X + TABLE_RULES_INSET;
+const TABLE_RULES_RIGHT = TABLE_PANEL_X + TABLE_PANEL_WIDTH - TABLE_RULES_INSET;
+const TABLE_COUNT_RULE = 612;
+const TABLE_POINTS_RULE = 768;
 const GRAPH_LEFT = 136;
 const GRAPH_RIGHT = 888;
 const GRAPH_MONTHS = 12;
@@ -36,8 +43,16 @@ export const YEAR_SHARE_LAYOUT = {
   avatar: { cx: 236, cy: 250, rx: 112 } satisfies AvatarMask,
   /** Le cartouche du pseudo et de la date, à droite de la photo. */
   identityPanel: { x: 396, y: 150, width: 532, height: 200, radius: 26 },
-  name: { x: 662, y: 222, maxWidth: 470 },
-  date: { x: 662, y: 298, maxWidth: 470 },
+  /**
+   * Le pseudo, l'année et, s'il y en a une, sa nuance (« arrivée en juillet »)
+   * sur une 3ᵉ ligne — deux répartitions verticales selon qu'elle existe.
+   */
+  identity: {
+    x: 662,
+    maxWidth: 470,
+    single: { nameY: 222, dateY: 298 },
+    withNote: { nameY: 206, dateY: 270, noteY: 316 },
+  },
   scorePanel: { x: 96, y: 396, width: 832, height: 204, radius: 28 },
   scoreLabel: { x: 512, y: 438, maxWidth: 760 },
   score: { x: 512, y: 528, maxWidth: 720 },
@@ -58,6 +73,8 @@ export const YEAR_SHARE_LAYOUT = {
     /** Le pied des barres — la ligne de base dessinée par le fond. */
     baseY: 960,
     maxHeight: 100,
+    /** Un mois à une lecture reste visible face à un record à 30. */
+    minBarHeight: 6,
     barWidth: 30,
     /** Centres x des 12 barres, janvier → décembre. */
     centers: Array.from({ length: GRAPH_MONTHS }, (_, index) => GRAPH_LEFT + ((GRAPH_RIGHT - GRAPH_LEFT) / GRAPH_MONTHS) * (index + 0.5)),
@@ -65,22 +82,25 @@ export const YEAR_SHARE_LAYOUT = {
     left: GRAPH_LEFT,
     right: GRAPH_RIGHT,
   },
-  tablePanel: { x: 96, y: 1050, width: 832, height: 400, radius: 28 },
+  tablePanel: { x: TABLE_PANEL_X, y: 1050, width: TABLE_PANEL_WIDTH, height: 400, radius: 28 },
   table: {
     headerY: 1092,
     headerRuleY: 1116,
+    /** Les filets horizontaux, en retrait du cartouche (le fond les dessine). */
+    rulesLeft: TABLE_RULES_LEFT,
+    rulesRight: TABLE_RULES_RIGHT,
     rows: Array.from({ length: YEAR_TABLE_ROW_COUNT }, (_, index) => TABLE_FIRST_ROW_Y + TABLE_ROW_STEP * index),
     /** Les séparateurs entre lignes, à mi-chemin (le fond les dessine). */
     rowRules: Array.from({ length: YEAR_TABLE_ROW_COUNT - 1 }, (_, index) => TABLE_FIRST_ROW_Y + TABLE_ROW_STEP * (index + 0.5)),
     labelX: 136,
     /** La catégorie s'arrête avant le premier séparateur de colonne. */
     labelMaxWidth: 456,
-    /** Centres des colonnes NB (612 → 768) et PTS (768 → 904). */
-    countX: 690,
-    pointsX: 836,
+    /** Centres des colonnes NB et PTS, entre leurs filets (vérifié par les tests). */
+    countX: (TABLE_COUNT_RULE + TABLE_POINTS_RULE) / 2,
+    pointsX: (TABLE_POINTS_RULE + TABLE_RULES_RIGHT) / 2,
     cellMaxWidth: 124,
     /** Les deux séparateurs de colonnes (catégorie | nb | pts). */
-    columnRules: [612, 768] as const,
+    columnRules: [TABLE_COUNT_RULE, TABLE_POINTS_RULE] as const,
     rulesTop: 1066,
     rulesBottom: 1436,
   },
@@ -96,6 +116,7 @@ export type YearShareTheme = {
     brand: ShareTextStyle;
     name: ShareTextStyle;
     date: ShareTextStyle;
+    dateNote: ShareTextStyle;
     scoreLabel: ShareTextStyle;
     score: ShareTextStyle;
     trioValue: ShareTextStyle;
@@ -125,6 +146,7 @@ export const YEAR_SHARE_THEMES: readonly YearShareTheme[] = [
       brand: { font: "roboto-900", size: 18, color: "#8f6ac6", letterSpacing: 0.42 },
       name: { font: "exo-2-900", size: 64, color: "#ffffff", letterSpacing: 0.05, skewDeg: -13 },
       date: { font: "roboto-900", size: 22, color: "#8f6ac6", letterSpacing: 0.45 },
+      dateNote: { font: "roboto-900", size: 17, color: "#2bd8d8", letterSpacing: 0.32 },
       scoreLabel: { font: "roboto-900", size: 22, color: "#8f6ac6", letterSpacing: 0.45 },
       score: {
         font: "exo-2-800-italic",
@@ -152,6 +174,7 @@ export const YEAR_SHARE_THEMES: readonly YearShareTheme[] = [
       brand: { font: "bebas-neue-400", size: 26, color: "#131110", letterSpacing: 0.3, stroke: { width: 9, color: "#f6f1e6" } },
       name: { font: "knewave", size: 78, color: "#131110", letterSpacing: 0.04, skewDeg: -3 },
       date: { font: "bebas-neue-400", size: 32, color: "#131110", letterSpacing: 0.32 },
+      dateNote: { font: "bebas-neue-400", size: 25, color: "#9a1613", letterSpacing: 0.26 },
       scoreLabel: { font: "bebas-neue-400", size: 32, color: "#131110", letterSpacing: 0.36 },
       score: { font: "barlow-condensed-800-italic", size: 168, color: "#131110", letterSpacing: 0.03, skewDeg: -9 },
       trioValue: { font: "oswald-600", size: 58, color: "#131110", letterSpacing: 0.03 },
@@ -173,6 +196,7 @@ export const YEAR_SHARE_THEMES: readonly YearShareTheme[] = [
       brand: { font: "lora-700", size: 18, color: "#cfc0a0", letterSpacing: 0.36 },
       name: { font: "new-rocker-400", size: 74, color: "#d5b26f", letterSpacing: 0.04, shadows: [{ dx: 0, dy: 2, blur: 4, color: "rgba(0,0,0,.65)" }] },
       date: { font: "lora-700", size: 24, color: "#cfc0a0", letterSpacing: 0.3 },
+      dateNote: { font: "eb-garamond-500", size: 22, color: "#a99a7c", letterSpacing: 0.12 },
       scoreLabel: { font: "lora-700", size: 24, color: "#cfc0a0", letterSpacing: 0.32 },
       score: { font: "caudex-700", size: 150, color: "#cfa54f", letterSpacing: -0.03, shadows: [{ dx: 0, dy: 2, blur: 5, color: "rgba(0,0,0,.6)" }] },
       trioValue: { font: "eb-garamond-800", size: 58, color: "#d8c9a4" },

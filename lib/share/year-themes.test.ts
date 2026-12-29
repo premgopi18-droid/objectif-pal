@@ -78,8 +78,14 @@ describe("YEAR_SHARE_LAYOUT — la grille commune au fond et au texte", () => {
   });
 
   it("chaque texte tombe dans son cartouche", () => {
-    expect(inside(L.identityPanel, L.name.x, L.name.y)).toBe(true);
-    expect(inside(L.identityPanel, L.date.x, L.date.y)).toBe(true);
+    const { identity } = L;
+    for (const rows of [identity.single, identity.withNote]) {
+      expect(inside(L.identityPanel, identity.x, rows.nameY)).toBe(true);
+      expect(inside(L.identityPanel, identity.x, rows.dateY)).toBe(true);
+      expect(rows.dateY).toBeGreaterThan(rows.nameY);
+    }
+    expect(inside(L.identityPanel, identity.x, identity.withNote.noteY)).toBe(true);
+    expect(identity.withNote.noteY).toBeGreaterThan(identity.withNote.dateY);
     expect(inside(L.scorePanel, L.scoreLabel.x, L.scoreLabel.y)).toBe(true);
     expect(inside(L.scorePanel, L.score.x, L.score.y)).toBe(true);
     for (const x of L.trio.columns) {
@@ -95,11 +101,25 @@ describe("YEAR_SHARE_LAYOUT — la grille commune au fond et au texte", () => {
     expect(L.footnote.y).toBeLessThan(L.frame.y + L.frame.height);
   });
 
-  it("le pseudo et la date tiennent dans la largeur du cartouche", () => {
-    for (const point of [L.name, L.date]) {
-      expect(point.x - point.maxWidth / 2).toBeGreaterThanOrEqual(L.identityPanel.x);
-      expect(point.x + point.maxWidth / 2).toBeLessThanOrEqual(L.identityPanel.x + L.identityPanel.width);
-    }
+  it("le pseudo, l'année et sa nuance tiennent dans la largeur du cartouche", () => {
+    const { identity } = L;
+    expect(identity.x - identity.maxWidth / 2).toBeGreaterThanOrEqual(L.identityPanel.x);
+    expect(identity.x + identity.maxWidth / 2).toBeLessThanOrEqual(L.identityPanel.x + L.identityPanel.width);
+  });
+
+  it("les filets du tableau restent dans leur cartouche, et chaque colonne est centrée entre ses filets", () => {
+    const { table } = L;
+    const [countRule, pointsRule] = table.columnRules;
+    expect(table.rulesLeft).toBeGreaterThan(L.tablePanel.x);
+    expect(table.rulesRight).toBeLessThan(L.tablePanel.x + L.tablePanel.width);
+    expect(table.countX).toBe((countRule + pointsRule) / 2);
+    expect(table.pointsX).toBe((pointsRule + table.rulesRight) / 2);
+  });
+
+  it("la grille a une colonne par case du trio et une barre minimale positive", () => {
+    expect(L.trio.columns).toHaveLength(3);
+    expect(L.graph.minBarHeight).toBeGreaterThan(0);
+    expect(L.graph.minBarHeight).toBeLessThan(L.graph.maxHeight);
   });
 
   it("le tableau : 8 lignes croissantes, un séparateur entre deux, des colonnes entre leurs filets", () => {

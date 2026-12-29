@@ -1,8 +1,8 @@
 import { CATEGORY_LABELS } from "@/lib/books/categories";
-import { APP_LOCALE, formatNumber } from "@/lib/locale";
+import { formatNumber, toUpperText as upper } from "@/lib/locale";
 import { formatPoints } from "@/lib/scoring/report-text";
 import { ALL_CATEGORIES } from "@/lib/scoring/types";
-import { formatSignedCount, MONTH_INITIALS, YEAR_REVIEW_COPY } from "@/lib/year-review/copy";
+import { formatSignedCount, MONTH_INITIALS, YEAR_REVIEW_COPY, type YearArrivalNuance } from "@/lib/year-review/copy";
 import type { YearReviewData } from "@/lib/year-review/derive-year-review";
 
 /**
@@ -18,7 +18,6 @@ import type { YearReviewData } from "@/lib/year-review/derive-year-review";
  */
 
 const COPY = YEAR_REVIEW_COPY.shareCard;
-const upper = (text: string): string => text.toLocaleUpperCase(APP_LOCALE);
 
 export type YearShareCardRow = { label: string; count: string; points: number };
 
@@ -26,12 +25,14 @@ export type YearShareCardData = {
   brand: string;
   /** Le pseudo, en capitales — et son initiale sert de repli à la photo. */
   name: string;
-  /** « 2026 », « 2026 · ARRIVÉE EN JUILLET », « MES DÉBUTS 2026 »… */
+  /** « 2026 », « MES DÉBUTS 2026 ». */
   dateLabel: string;
+  /** « ARRIVÉE EN JUILLET », « AVANT MON ARRIVÉE » — sur sa propre ligne, ou null. */
+  dateNote: string | null;
   scoreLabel: string;
   /** « +85,5 », « −1 », « 0 ». */
   score: string;
-  /** Lectures, pages, variation de la pile — dans cet ordre (colonnes de la grille). */
+  /** Lectures, pages, variation de la pile (« PAL 120 → 98 » en légende) — les colonnes de la grille. */
   trio: { value: string; label: string }[];
   /** 12 barres, janvier → décembre : la part du mois record (0 → 1). */
   graph: { initial: string; ratio: number; beforeArrival: boolean }[];
@@ -49,10 +50,11 @@ export function deriveYearShareCardData(review: YearReviewData, displayName: str
   const peak = Math.max(0, ...review.months.map((point) => point.finished));
   const hasRetroBars = !review.arrivedAfterYear && review.months.some((point) => point.beforeArrival && point.finished > 0);
 
-  const arrival = review.arrivedAfterYear
-    ? ({ kind: "after" } as const)
+  // Une arrivée en janvier ne nuance rien : aucun mois ne la précède.
+  const arrival: YearArrivalNuance | null = review.arrivedAfterYear
+    ? { kind: "after" }
     : review.arrivalMonth !== null && review.months.some((point) => point.beforeArrival)
-      ? ({ kind: "during", month: review.arrivalMonth } as const)
+      ? { kind: "during", month: review.arrivalMonth }
       : null;
 
   const footnotes = [
@@ -61,15 +63,16 @@ export function deriveYearShareCardData(review: YearReviewData, displayName: str
   ].filter((note): note is string => note !== null);
 
   return {
-    brand: upper(COPY.brand),
+    brand: upper(YEAR_REVIEW_COPY.brand),
     name: upper(displayName),
-    dateLabel: upper(COPY.dateLabel(review.year, review.format, arrival)),
+    dateLabel: upper(COPY.dateLabel(review.year, review.format)),
+    dateNote: arrival === null ? null : upper(COPY.dateNote(arrival)),
     scoreLabel: upper(COPY.scoreLabel),
     score: formatPoints(score.total),
     trio: [
       { value: formatNumber(volume.finished), label: upper(COPY.finishedLabel) },
       { value: knownPagesOn > 0 ? formatNumber(volume.pages) : COPY.missing, label: upper(COPY.pagesLabel(partialPages)) },
-      { value: formatSignedCount(pile.end - pile.start), label: upper(COPY.pileLabel) },
+      { value: formatSignedCount(pile.end - pile.start), label: upper(COPY.pileLabel(pile.start, pile.end)) },
     ],
     graph: review.months.map((point) => ({
       initial: MONTH_INITIALS[Number(point.month.slice(5, 7)) - 1] ?? "",

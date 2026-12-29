@@ -22,9 +22,14 @@ export const loadYearThemeFonts = (theme: YearShareTheme): Promise<ShareFontKey[
   loadShareFonts(yearThemeFontKeys(theme));
 
 function drawHeader(ctx: Ctx, theme: YearShareTheme, data: YearShareCardData): void {
+  const { identity } = L;
   drawText(ctx, data.brand, L.brand.x, L.brand.y, theme.text.brand, { maxWidth: L.brand.maxWidth });
-  drawText(ctx, data.name, L.name.x, L.name.y, theme.text.name, { maxWidth: L.name.maxWidth });
-  drawText(ctx, data.dateLabel, L.date.x, L.date.y, theme.text.date, { maxWidth: L.date.maxWidth });
+  const rows = data.dateNote === null ? identity.single : identity.withNote;
+  drawText(ctx, data.name, identity.x, rows.nameY, theme.text.name, { maxWidth: identity.maxWidth });
+  drawText(ctx, data.dateLabel, identity.x, rows.dateY, theme.text.date, { maxWidth: identity.maxWidth });
+  if (data.dateNote !== null) {
+    drawText(ctx, data.dateNote, identity.x, identity.withNote.noteY, theme.text.dateNote, { maxWidth: identity.maxWidth });
+  }
   drawText(ctx, data.scoreLabel, L.scoreLabel.x, L.scoreLabel.y, theme.text.scoreLabel, { maxWidth: L.scoreLabel.maxWidth });
   drawText(ctx, data.score, L.score.x, L.score.y, theme.text.score, { maxWidth: L.score.maxWidth });
 }
@@ -47,8 +52,7 @@ function drawGraph(ctx: Ctx, theme: YearShareTheme, data: YearShareCardData): vo
     if (center === undefined) return;
     drawText(ctx, bar.initial, center, graph.initialY, theme.text.graphInitial);
     if (bar.ratio <= 0) return;
-    // Un mois à une lecture reste visible face à un record à 30.
-    const height = Math.max(6, bar.ratio * graph.maxHeight);
+    const height = Math.max(graph.minBarHeight, bar.ratio * graph.maxHeight);
     const left = center - graph.barWidth / 2;
     ctx.save();
     const fill = bar.beforeArrival ? theme.bars.retroFill : theme.bars.fill;

@@ -47,3 +47,10 @@ export const pluralNoun = (count: number, singular: string, plural = `${singular
 export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
   return `${formatNumber(count)} ${pluralNoun(count, singular, plural)}`;
 }
+
+/**
+ * Le texte en capitales, aux règles de casse de la locale (#371 — la carte de
+ * l'année parle en capitales). Premier morceau de la casse du lot 0 #329 : le
+ * code nouveau s'en sert, l'existant n'est pas migré en passant.
+ */
+export const toUpperText = (text: string): string => text.toLocaleUpperCase(APP_LOCALE);

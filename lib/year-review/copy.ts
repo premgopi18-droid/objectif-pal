@@ -2,6 +2,7 @@ import type { PickKind } from "@/lib/books/pick-kinds";
 import { formatMonthNameFrench } from "@/lib/dates";
 import { formatNumber, pluralNoun, pluralize } from "@/lib/locale";
 import type { Month } from "@/lib/scoring/types";
+import type { YearReviewData } from "./derive-year-review";
 
 /**
  * Les textes de la rétrospective (#370, specs §4.19). Les composants posent,
@@ -15,6 +16,9 @@ const nextYear = (year: string, offset = 1): string => String(Number(year) + off
 /** Un compte signé, au signe typographique : « +12 », « −3 », « 0 ». */
 export const formatSignedCount = (value: number): string =>
   value > 0 ? `+${formatNumber(value)}` : value < 0 ? `−${formatNumber(-value)}` : "0";
+
+/** Ce qui nuance l'année d'une carte : une arrivée en cours d'année, ou après elle. */
+export type YearArrivalNuance = { kind: "during"; month: Month } | { kind: "after" };
 
 /** Les initiales des mois, pour l'axe du graphe — janvier d'abord. */
 export const MONTH_INITIALS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"] as const;
@@ -226,21 +230,21 @@ export const YEAR_REVIEW_COPY = {
 
   /**
    * La carte image de l'année (#371, PR 2) : les fonds ne portent aucun texte,
-   * tout ce qui s'y lit vient d'ici (§4.18). La mise en capitales est faite
-   * par la dérivation (`toLocaleUpperCase(APP_LOCALE)`), pas recopiée.
+   * tout ce qui s'y lit vient d'ici (§4.18) — la marque est celle de la story
+   * (`brand`). La mise en capitales est faite par la dérivation (`toUpperText`).
    */
   shareCard: {
-    brand: "Objectif PAL · rétrospective",
-    /** La date de la carte, et ce qui la nuance : les débuts, l'arrivée en cours d'année ou après. */
-    dateLabel: (year: string, format: "full" | "debut", arrival: { kind: "during"; month: Month } | { kind: "after" } | null) =>
-      `${format === "debut" ? `Mes débuts ${year}` : year}${
-        arrival === null ? "" : arrival.kind === "after" ? " · avant mon arrivée" : ` · arrivée en ${formatMonthNameFrench(arrival.month)}`
-      }`,
+    /** L'année de la carte — « Mes débuts » sous les seuils. */
+    dateLabel: (year: string, format: YearReviewData["format"]) => (format === "debut" ? `Mes débuts ${year}` : year),
+    /** Sa nuance, sur une ligne à part (review #402 : collée à la date, elle rétrécissait jusqu'à l'illisible). */
+    dateNote: (arrival: YearArrivalNuance) =>
+      arrival.kind === "after" ? "avant mon arrivée" : `arrivée en ${formatMonthNameFrench(arrival.month)}`,
     scoreLabel: "Score de l'année",
     finishedLabel: "Lectures",
     /** L'astérisque renvoie à la note de bas de carte quand des lectures n'ont pas de pages. */
     pagesLabel: (partial: boolean) => (partial ? "Pages*" : "Pages"),
-    pileLabel: "PAL",
+    /** La variation se lit avec ses deux bornes (review #402 : un « 0 » seul sous « PAL » se lisait « pile vide »). */
+    pileLabel: (start: number, end: number) => `PAL ${formatNumber(start)} → ${formatNumber(end)}`,
     tableHeaders: { label: "Catégorie", count: "Nb", points: "Pts" },
     unreadLabel: "Achats non lus",
     objectivesLabel: "Objectifs atteints",
