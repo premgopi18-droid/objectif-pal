@@ -23,7 +23,7 @@ import type { SeriesSummary } from "@/lib/series/derive-series";
 import { finishedDatesOf } from "@/lib/pal/derive-pal";
 import { listReviewYears } from "@/lib/year-review/availability";
 import { YEAR_REVIEW_COPY } from "@/lib/year-review/copy";
-import { pluralNoun, pluralize } from "@/lib/locale";
+import { formatNumber, pluralize, pluralNoun } from "@/lib/locale";
 
 /**
  * La vue Stats — les quatre sections dans l'ordre de lecture antenne (specs
@@ -79,7 +79,7 @@ function seriesBarColor(seriesName: string): string {
 
 /** Moyenne → « 4,3 » : arrondi UI à une décimale, virgule française (le moteur n'arrondit pas). */
 function formatRating(value: number): string {
-  return String(Math.round(value * 10) / 10).replace(".", ",");
+  return formatNumber(Math.round(value * 10) / 10);
 }
 
 /** `12345` → `12 345` (espace fine insécable) — déterministe, même rendu serveur/client. */

@@ -43,13 +43,19 @@ export const pluralNoun = (count: number, singular: string, plural = `${singular
   pluralSelect(count, { one: singular, other: plural });
 
 /**
- * La PHRASE accordée au nombre, quand le pluriel ne tient pas à un « s » :
- * « Ne plus posséder ce livre ? » / « … ces 3 livres ? », un verbe conjugué,
- * un « l'autre tome ». La forme d'un message ICU `{count, plural, one {…} other {…}}` :
- * la règle vient de la locale (en `fr`, 0 et 1,5 sont « one »).
+ * La PHRASE accordée au nombre, quand le pluriel ne tient pas à un « s » : un
+ * verbe conjugué, un accord en chaîne. La forme d'un message ICU
+ * `{count, plural, =1 {…} one {…} other {…}}` :
+ *  - `one` / `other` sont des CATÉGORIES de la locale, pas des valeurs — en
+ *    `fr`, « one » couvre 0, 1 et 1,5 (en russe, il couvrirait 21) : leurs textes
+ *    portent le nombre, jamais un « 1 » écrit en dur ;
+ *  - `exactlyOne` (le `=1` d'ICU) est le texte qui ne vaut QUE pour un :
+ *    « ce livre », « l'autre tome ».
  */
-export const pluralSelect = (count: number, forms: { one: string; other: string }): string =>
-  pluralRules.select(Math.abs(count)) === "one" ? forms.one : forms.other;
+export const pluralSelect = (count: number, forms: { exactlyOne?: string; one: string; other: string }): string => {
+  if (forms.exactlyOne !== undefined && count === 1) return forms.exactlyOne;
+  return pluralRules.select(Math.abs(count)) === "one" ? forms.one : forms.other;
+};
 
 // Les suffixes ordinaux de la locale : « 1er », « 2e » (règles ordinales d'`Intl`).
 const ORDINAL_SUFFIXES: { one: string; other: string } = { one: "er", other: "e" };

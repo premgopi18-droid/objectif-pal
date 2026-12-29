@@ -7,7 +7,7 @@ import { Toast } from "@/components/ui/toast";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { useCurrentMonth } from "@/lib/hooks/use-device-today";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
-import { formatPoints } from "@/lib/scoring/report-text";
+import { formatPoints, formatPointsLabel } from "@/lib/scoring/report-text";
 import { ALL_CATEGORIES } from "@/lib/scoring/types";
 import type { BookCategory, MonthlyObjective } from "@/lib/scoring/types";
 import { deriveShareCardData } from "@/lib/share/card-data";
@@ -167,7 +167,7 @@ export function GuestCardForm({ renderedToday }: { renderedToday: string }) {
             <span className="text-sm text-ink">
               {CATEGORY_LABELS[category]}
               <span className="ml-1.5 text-[12.5px] text-ink3">
-                {formatPoints(SCORING_SCALE.pointsByCategory[category])} pt
+                {formatPointsLabel(SCORING_SCALE.pointsByCategory[category])}
               </span>
             </span>
             <input
@@ -186,7 +186,7 @@ export function GuestCardForm({ renderedToday }: { renderedToday: string }) {
           <span className="text-sm text-ink">
             Titres achetés non lus
             <span className="ml-1.5 text-[12.5px] text-ink3">
-              {formatPoints(SCORING_SCALE.unreadPurchasePenalty)} pt
+              {formatPointsLabel(SCORING_SCALE.unreadPurchasePenalty)}
             </span>
           </span>
           <input

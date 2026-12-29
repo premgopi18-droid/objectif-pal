@@ -1,5 +1,7 @@
 import { SCORING_SCALE } from "@/lib/scoring/scale";
 import type { ScanIntent } from "@/lib/books/scan-inbox";
+import { formatPoints, formatPointsLabel } from "@/lib/scoring/report-text";
+import { pluralNoun } from "@/lib/locale";
 
 /**
  * Les intentions de la feuille d'actions du scan simple (#165, specs §4.1) —
@@ -66,13 +68,13 @@ export const SHEET_INTENTS: Record<SheetIntent, SheetIntentConfig> = {
     cta: "Commencer la lecture",
   },
   purchase: {
-    label: `J'achète · −${PENALTY_POINTS} pt`,
+    label: `J'achète · ${formatPointsLabel(-PENALTY_POINTS)}`,
     hint: "Le retour de librairie — il entre dans la pile",
-    note: `−${PENALTY_POINTS} point immédiat, effacé si tu le termines dans le mois.`,
+    note: `${formatPoints(-PENALTY_POINTS)} ${pluralNoun(PENALTY_POINTS, "point")} immédiat, effacé si tu le termines dans le mois.`,
     dateLabel: "Acheté le",
     dateOptional: false,
     dateFromCurrentMonth: false,
-    cta: `Enregistrer l'achat · −${PENALTY_POINTS} pt`,
+    cta: `Enregistrer l'achat · ${formatPointsLabel(-PENALTY_POINTS)}`,
   },
   own: {
     label: "Je le possède déjà",

@@ -277,7 +277,7 @@ export function SeriesSheet({
           </div>
           {gridCells > MAX_GRID_CELLS && (
             <p className="text-xs text-ink3">
-              … et {gridCells - MAX_GRID_CELLS} tomes de plus — les compteurs et le tome suivant les comptent.
+              … et {pluralize(gridCells - MAX_GRID_CELLS, "tome")} de plus — les compteurs et le tome suivant les comptent.
             </p>
           )}
           <p className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ink3">

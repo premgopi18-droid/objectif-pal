@@ -91,7 +91,7 @@ export function describeMergeConsequence(keep: LibraryEntry, candidate: LibraryE
 
   const moved =
     traces.length > 0
-      ? `Ses ${traces.join(" et ")} seront rattachés à « ${keep.title} ». `
+      ? `« ${keep.title} » récupérera ${traces.join(" et ")}. `
       : "Il n'a aucune trace active à déplacer. ";
   const barcode =
     !keep.hasBarcode && candidate.hasBarcode

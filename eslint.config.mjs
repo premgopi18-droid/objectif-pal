@@ -33,7 +33,12 @@ const eslintConfig = defineConfig([
         {
           // Le pluriel « à la main » : `n > 1 ? "s" : ""`, `… ? "pts" : "pt"` (#329, PR 2).
           selector:
-            "ConditionalExpression[consequent.value='s'][alternate.value=''], ConditionalExpression[consequent.value=''][alternate.value='s'], ConditionalExpression[consequent.value=/^pts?$/][alternate.value=/^pts?$/]",
+            "ConditionalExpression[consequent.value='s'][alternate.value=''], ConditionalExpression[consequent.value=''][alternate.value='s'], ConditionalExpression[consequent.value=/^pts?$/][alternate.value=/^pts?$/], ConditionalExpression[consequent.type='TemplateLiteral'][consequent.expressions.length=0][consequent.quasis.0.value.cooked='s']",
+          message: "Le pluriel vient de la locale : pluralize, pluralNoun ou pluralSelect (lib/locale.ts, specs §4.18).",
+        },
+        {
+          // « lecture(s) », et un « pt » posé après un nombre (review #418).
+          selector: "Literal[value=/\\(s\\)/], TemplateElement[value.cooked=/\\(s\\)/], TemplateElement[value.cooked=/^ pts?\\b/], JSXText[value=/^\\s*pts?\\s*$/]",
           message: "Le pluriel vient de la locale : pluralize, pluralNoun ou pluralSelect (lib/locale.ts, specs §4.18).",
         },
         {

@@ -119,6 +119,11 @@ describe("describeMergeConsequence — dire ce qu'on fait avant de le faire", ()
     expect(message).toContain("« Akira »");
   });
 
+  it("une seule trace : la phrase reste juste au singulier (review #418)", () => {
+    const message = describeMergeConsequence(entry({ title: "Akira" }), entry({ activeReadingCount: 1, activePurchaseCount: 0 }));
+    expect(message).toContain("« Akira » récupérera 1 lecture.");
+  });
+
   it("le dit aussi quand il n'y a rien à déplacer", () => {
     const message = describeMergeConsequence(entry(), entry());
     expect(message).toContain("aucune trace active");

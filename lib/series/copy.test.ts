@@ -144,4 +144,13 @@ describe("les textes du suivi de séries", () => {
     expect(knownMaxExceedsLabel({ source: "bnf", value: 112, label: "Glénat" })).toBe("La BnF en connaît 112.");
     expect(knownMaxExceedsLabel({ source: "gcd", value: 15, label: null })).toBe("GCD en connaît 15.");
   });
+
+  it("au singulier, les totaux s'accordent (review #418) : le one-shot n'a plus « 1 volumes »", () => {
+    const declared = { totalVolumes: 1, isOngoing: false, factDeclaredBy: null, factDeclaredAt: "2026-09-14T10:00:00Z", factConfirmedBy: null };
+    expect(declaredByLabel({ ...declared, factSource: "anilist" }, null)).toBe("1 volume, série terminée d'après AniList");
+    expect(declaredByLabel({ ...declared, factSource: "gcd" }, null)).toBe("1 numéro, série close d'après GCD");
+    expect(declaredByLabel({ ...declared, factSource: "human", factDeclaredBy: "u" }, "Léna")).toBe("1 tome, déclaré par Léna le 14/09/2026");
+    expect(nextCardCopy({ kind: "complete" }, 1).body).toBe("Le tome est lu. Chapeau.");
+    expect(knownMaxSummary([{ source: "gcd", value: 1, label: null }])).toBe("1 numéro paru d'après GCD (au moins).");
+  });
 });

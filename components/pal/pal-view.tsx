@@ -84,9 +84,11 @@ const endOwnershipAction = (bookId: string) => () => endOwnership(bookId, localT
 
 /** L'accord du message avec la taille du lot — window.confirm, l'idiome Biblio. */
 function bulkDisposeConfirmMessage(count: number): string {
+  const several = `Ne plus posséder ces ${formatNumber(count)} livres ? Ils quitteront la pile — lectures, achats et points restent au bilan.`;
   return pluralSelect(count, {
-    one: "Ne plus posséder ce livre ? Il quittera la pile — lectures, achats et points restent au bilan.",
-    other: `Ne plus posséder ces ${formatNumber(count)} livres ? Ils quitteront la pile — lectures, achats et points restent au bilan.`,
+    exactlyOne: "Ne plus posséder ce livre ? Il quittera la pile — lectures, achats et points restent au bilan.",
+    one: several,
+    other: several,
   });
 }
 

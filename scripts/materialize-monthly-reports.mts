@@ -33,6 +33,7 @@ import { listClosedActivityMonths, type BilanReadingFact } from "@/lib/scoring/c
 import type { MonthlyObjective, PurchaseFact } from "@/lib/scoring/types";
 import { fetchAllRows } from "@/lib/supabase/pagination";
 import { createAdminClientFromEnv, isDryRun as readDryRun } from "./lib/env.mjs";
+import { pluralize } from "@/lib/locale";
 
 const isDryRun = readDryRun();
 const { admin: supabase } = createAdminClientFromEnv();
@@ -114,7 +115,7 @@ if (profilesError) {
 }
 
 console.log(
-  `Matérialisation des mois clos — ${profiles.length} compte(s), mois courant ${currentMonth} (UTC)${isDryRun ? ", DRY-RUN" : ""}`,
+  `Matérialisation des mois clos — ${pluralize(profiles.length, "compte")}, mois courant ${currentMonth} (UTC)${isDryRun ? ", DRY-RUN" : ""}`,
 );
 
 let fresh = 0;
@@ -173,5 +174,5 @@ for (const profile of profiles) {
   }
 }
 
-console.log(`Terminé : ${fresh} frais, ${updated} ${isDryRun ? "à recalculer" : "recalculés"}, ${failed} échec(s).`);
+console.log(`Terminé : ${fresh} frais, ${updated} ${isDryRun ? "à recalculer" : "recalculés"}, ${pluralize(failed, "échec")}.`);
 if (failed > 0) process.exit(1);

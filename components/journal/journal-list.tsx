@@ -669,7 +669,7 @@ function EditPanel({
             {RATING_CHOICES.map((choice) => (
               <option key={choice} value={choice}>
                 {"★".repeat(Math.floor(choice))}
-                {choice % 1 ? "½" : ""} ({String(choice).replace(".", ",")})
+                {choice % 1 ? "½" : ""} ({formatNumber(choice)})
               </option>
             ))}
           </select>

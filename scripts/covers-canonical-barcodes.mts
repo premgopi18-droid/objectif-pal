@@ -32,6 +32,7 @@ import { COVERS_BUCKET, coverStoragePathFromUrl, sharedCoverPath } from "@/lib/b
 import { canonicalBarcode } from "@/lib/resolution/barcode-router";
 import { fetchAllRows } from "@/lib/supabase/pagination";
 import { createAdminClientFromEnv, isDryRun as readDryRun } from "./lib/env.mjs";
+import { pluralize } from "@/lib/locale";
 
 const isDryRun = readDryRun();
 const { url, admin } = createAdminClientFromEnv();
@@ -52,7 +53,7 @@ const contributions = await fetchAllRows(async (from, to) => {
   return data;
 });
 const pending = contributions.filter((row) => canonicalBarcode(row.barcode) !== row.barcode);
-console.log(`${pending.length} contribution(s) à réécrire${isDryRun ? " (dry-run)" : ""}`);
+console.log(`${pluralize(pending.length, "contribution")} à réécrire${isDryRun ? " (dry-run)" : ""}`);
 
 let rewritten = 0;
 let failed = 0;
@@ -92,5 +93,5 @@ for (const row of pending) {
   rewritten += 1;
 }
 
-console.log(isDryRun ? "Dry-run : rien d'écrit." : `${rewritten} réécrite(s), ${failed} en échec.`);
+console.log(isDryRun ? "Dry-run : rien d'écrit." : `${pluralize(rewritten, "réécrite")}, ${failed} en échec.`);
 if (failed > 0) process.exitCode = 1;

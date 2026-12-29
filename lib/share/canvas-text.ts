@@ -154,17 +154,27 @@ export function cssGradient(ctx: Ctx, gradient: ShareGradient, x: number, y: num
 export type TextAlign = "center" | "left" | "right";
 
 /**
+ * Le texte tel que les polices des cartes savent le dessiner (review #418) :
+ * `formatNumber` groupe les milliers par l'espace fine insécable U+202F, qu'AUCUNE
+ * des polices auto-hébergées ne porte — le canvas la prendrait dans une police
+ * système, de largeur variable selon l'appareil. L'espace insécable U+00A0, que
+ * toutes portent (test de contrat `card-fonts.test.ts`), la remplace.
+ */
+export const toCardGlyphs = (text: string): string => text.replace(/\u202f/g, "\u00a0");
+
+/**
  * Dessine un texte : ombres (ordre CSS), contour, remplissage — avec
  * rétrécissement automatique si `maxWidth` est fourni (instances uniques).
  */
 export function drawText(
   ctx: Ctx,
-  text: string,
+  rawText: string,
   x: number,
   y: number,
   style: ShareTextStyle,
   options: { maxWidth?: number; align?: TextAlign } = {},
 ): void {
+  const text = toCardGlyphs(rawText);
   ctx.save();
   ctx.font = cssFont(style);
   applyLetterSpacing(ctx, style);
@@ -290,12 +300,13 @@ function capitalHalfHeight(ctx: Ctx, style: ShareTextStyle): number {
  */
 export function drawNameText(
   ctx: Ctx,
-  text: string,
+  rawText: string,
   x: number,
   y: number,
   style: ShareTextStyle,
   options: { maxWidth: number; align?: TextAlign },
 ): void {
+  const text = toCardGlyphs(rawText);
   const singleScale = Math.min(1, options.maxWidth / measureTextWidth(ctx, text, style));
   const best =
     singleScale < TWO_LINE_MAX_SCALE && style.arcRadius === undefined

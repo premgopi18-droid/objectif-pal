@@ -35,10 +35,14 @@ export function seriesAlignSheetCopy(
   return {
     title: `Toute la série en « ${categoryLabel} » ?`,
     body: pluralSelect(divergentCount, {
-      one: `1 autre tome de « ${seriesName} » a une autre catégorie. Les points de ses lectures suivront la nouvelle.`,
+      one: `${formatNumber(divergentCount)} autre tome de « ${seriesName} » a une autre catégorie. Les points de ses lectures suivront la nouvelle.`,
       other: `${formatNumber(divergentCount)} autres tomes de « ${seriesName} » ont une autre catégorie. Les points de leurs lectures suivront la nouvelle.`,
     }),
-    cta: pluralSelect(divergentCount, { one: "Appliquer à l'autre tome", other: `Appliquer aux ${formatNumber(divergentCount)} tomes` }),
+    cta: pluralSelect(divergentCount, {
+      exactlyOne: "Appliquer à l'autre tome",
+      one: `Appliquer à ${formatNumber(divergentCount)} tome`,
+      other: `Appliquer aux ${formatNumber(divergentCount)} tomes`,
+    }),
   };
 }
 

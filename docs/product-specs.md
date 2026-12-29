@@ -1478,16 +1478,22 @@ champ : les scripts `.mjs` de mesure GCD (Node pur, journaux de console).
 **Lot 0, PR 2 (#329, 30/12/2026) — pluriels, points, rangs.** Plus aucun accord à la main : le nombre et son nom
 passent par `pluralize` (« 3 lectures »), le nom seul par `pluralNoun` (le chiffre stylé à part), et une
 **phrase entière** qui change avec le nombre (« ce livre » / « ces 3 livres », un verbe conjugué, « l'autre
-tome ») par `pluralSelect(count, { one, other })` — la forme d'un message ICU. Les points : la virgule vient de
+tome ») par `pluralSelect(count, { exactlyOne?, one, other })` — la forme d'un message ICU : `one` et `other` sont
+des CATÉGORIES de la locale (en `fr`, « one » couvre aussi 0 ; en russe, 21), leurs textes portent donc le nombre ;
+`exactlyOne` (le `=1` d'ICU) porte ce qui ne vaut que pour un (« ce livre », « l'autre tome »). Les points : la virgule vient de
 `formatNumber` (le moins reste U+2212), l'unité de `pointsUnit` (« pt » sous 2, « pts » à partir de 2 : la
 règle `fr` des `Intl.PluralRules`, 0, 0,5, 1 et 1,5 singuliers) — dans le texte d'antenne, le toast et le Bilan.
-Le rang du cercle (« 1er », « 2e ») vient des règles **ordinales** (`formatRank`). Deux changements visibles,
-voulus : la confirmation de fusion dit « 2 lectures et 1 achat » au lieu de « 2 lecture(s) et 1 achat(s) », et
-un nombre à 4 chiffres est groupé à la française (« 1 234 », espace fine insécable U+202F, couverte par le
-sous-ensemble latin des polices des cartes). La règle ESLint refuse aussi `n > 1 ? "s" : ""` et `… ? "pts" : "pt"`.
+Le rang du cercle (« 1er », « 2e ») vient des règles **ordinales** (`formatRank`). Changements visibles, voulus :
+la confirmation de fusion dit « « Akira » récupérera 2 lectures et 1 achat » (fini « lecture(s) », et la tournure
+ne s'accorde plus avec ce qu'elle annonce) ; les totaux au singulier sont justes (« 1 volume », « Le tome est
+lu », « 1 page ») ; le barème de la carte invitée dit « +2 pts » ; un nombre à 4 chiffres est groupé à la
+française (« 1 234 », espace fine insécable U+202F). **Les polices des cartes n'ont PAS U+202F** (mesuré sur
+les 47 woff2 de `public/share/fonts`, toutes ont U+00A0 et U+2212) : le moteur la remplace par U+00A0 avant de
+dessiner (`toCardGlyphs`, `lib/share/canvas-text.ts`), et un test de contrat lit la table `cmap` de chaque police
+pour tout caractère que les nombres et les points lui envoient (`lib/share/card-fonts.test.ts`). La règle ESLint
+refuse aussi `? "s" : ""` (chaîne ou gabarit), `? "pts" : "pt"`, « (s) » et un « pt » écrit après un nombre.
 Reste du lot 0 : dates par `Intl` et catalogue SQL (PR 3). Les libellés d'un domaine vivent dans son fichier de copy
-(`lib/series/copy.ts`, `lib/books/categories.ts`, `lib/books/pick-kinds.ts`). Ce sont des modèles de
-*placement*, pas de pluriel : `lib/series/copy.ts` fait encore ses pluriels à la main, ce que le lot 0 corrigera.
+(`lib/series/copy.ts`, `lib/books/categories.ts`, `lib/books/pick-kinds.ts`).
 
 **Ce qui n'est PAS décidé** (et n'a pas à l'être aujourd'hui) : la deuxième langue elle-même, la date du
 chantier, et le sort des cartes : refaire les 11 fonds par langue, ou refondre les thèmes pour que le moteur

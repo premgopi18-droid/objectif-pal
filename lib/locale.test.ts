@@ -92,10 +92,15 @@ describe("pluralSelect (#329) — la phrase entière accordée au nombre", () =>
     expect([2, 3, -2, 1000].map((count) => pluralSelect(count, forms))).toEqual(["ces livres", "ces livres", "ces livres", "ces livres"]);
   });
 
-  it("pluralNoun en est le cas particulier : même règle", () => {
-    for (const count of [0, 0.5, 1, 1.5, 2, 12]) {
-      expect(pluralNoun(count, "pt", "pts")).toBe(pluralSelect(count, { one: "pt", other: "pts" }));
-    }
+  it("les catégories de fr, valeurs figées : 1e6 est « many » et retombe sur other", () => {
+    expect([0, 0.5, 1, 1.5, 1.99, 2, 2.5, 12, 1e6].map((count) => pluralNoun(count, "pt", "pts"))).toEqual([
+      "pt", "pt", "pt", "pt", "pt", "pts", "pts", "pts", "pts",
+    ]);
+  });
+
+  it("exactlyOne (le =1 d'ICU) ne vaut que pour 1 — 0 reste dans sa catégorie", () => {
+    const forms = { exactlyOne: "ce livre", one: "ces livres (one)", other: "ces livres" };
+    expect([1, 0, 2].map((count) => pluralSelect(count, forms))).toEqual(["ce livre", "ces livres (one)", "ces livres"]);
   });
 });
 
