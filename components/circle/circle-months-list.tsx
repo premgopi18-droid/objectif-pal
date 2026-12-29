@@ -3,8 +3,8 @@ import { MonthReportCard } from "@/components/circle/month-report-card";
 import { PalisteCard } from "@/components/profile/paliste-card";
 import { Card } from "@/components/ui/card";
 import type { CircleParticipant } from "@/lib/circle/report-queries";
-import { formatMonthFrench } from "@/lib/dates";
 import { derivePalisteCard } from "@/lib/profile/paliste-card";
+import { formatMonth } from "@/lib/locale";
 
 /**
  * La carte de paliste + les mois clos d'UN participant, tels que SERVIS —
@@ -51,7 +51,7 @@ export function CircleMonthsList({ participant, spectator = false }: { participa
         const stored = participant.reportsByMonth[month];
         return (
           <div key={month}>
-            <h2 className="mb-2 text-sm font-extrabold capitalize text-ink2">{formatMonthFrench(month)}</h2>
+            <h2 className="mb-2 text-sm font-extrabold capitalize text-ink2">{formatMonth(month)}</h2>
             <Card>
               {stored !== undefined ? (
                 <MonthReportCard

@@ -1,8 +1,7 @@
 import { ALL_PICK_KINDS, PICK_KIND_MEDALS, type PickKind } from "@/lib/books/pick-kinds";
 import type { PalisteCard as PalisteCardData } from "@/lib/profile/paliste-card";
-import { formatMonthFrench } from "@/lib/dates";
 import { formatPointsLabel } from "@/lib/scoring/report-text";
-import { pluralNoun } from "@/lib/locale";
+import { formatMonth, pluralNoun } from "@/lib/locale";
 
 /**
  * La carte de paliste en CARTE HÉROS (#234, maquette A validée le 15/08/2026)
@@ -66,7 +65,7 @@ export function PalisteCard({ card }: { card: PalisteCardData }) {
           <div className="px-2 text-center">
             <div className={CARD_LABEL}>Meilleur mois</div>
             <div className="mt-1 text-[21px] font-black tabular-nums">{formatPointsLabel(bestMonth.total)}</div>
-            <div className="mt-0.5 text-xs capitalize text-ink2">{formatMonthFrench(bestMonth.month)}</div>
+            <div className="mt-0.5 text-xs capitalize text-ink2">{formatMonth(bestMonth.month)}</div>
           </div>
           <div className="border-l border-line px-2 text-center">
             <div className={CARD_LABEL}>Lectures</div>

@@ -6,7 +6,6 @@ import { Card } from "@/components/ui/card";
 import { StatTile } from "@/components/ui/stat-tile";
 import { YearReviewYears } from "@/components/year-review/year-review-entry";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
-import { formatMonthFrench } from "@/lib/dates";
 import { useToday } from "@/lib/hooks/use-device-today";
 import type { BookCategory } from "@/lib/scoring/types";
 import {
@@ -23,7 +22,7 @@ import type { SeriesSummary } from "@/lib/series/derive-series";
 import { finishedDatesOf } from "@/lib/pal/derive-pal";
 import { listReviewYears } from "@/lib/year-review/availability";
 import { YEAR_REVIEW_COPY } from "@/lib/year-review/copy";
-import { formatNumber, pluralize, pluralNoun } from "@/lib/locale";
+import { formatMonth, formatNumber, pluralize, pluralNoun } from "@/lib/locale";
 
 /**
  * La vue Stats — les quatre sections dans l'ordre de lecture antenne (specs
@@ -283,7 +282,7 @@ export function StatsView({ records, readingEvents, seriesSummary = null, render
               label="Meilleur mois"
               value={monthly.bestMonth.count}
               tone="amber"
-              hint={formatMonthFrench(monthly.bestMonth.month)}
+              hint={formatMonth(monthly.bestMonth.month)}
             />
           </div>
         )}
@@ -346,7 +345,7 @@ export function StatsView({ records, readingEvents, seriesSummary = null, render
             <ul className="flex flex-col gap-1">
               {recentEventMonths.map((month) => (
                 <li key={month.month} className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="truncate text-ink2">{formatMonthFrench(month.month)}</span>
+                  <span className="truncate text-ink2">{formatMonth(month.month)}</span>
                   <span className="shrink-0 tabular-nums text-ink">
                     <span className="text-ink3">abandons</span>{" "}
                     <span className="font-bold">{month.abandons}</span>{" "}

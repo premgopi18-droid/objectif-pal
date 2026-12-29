@@ -27,8 +27,8 @@ import { applyReadingPatch, READING_PATCHES, type ReadingPatch } from "./reading
 import { FUTURE_DATE_MESSAGE } from "@/lib/books/errors";
 import { ALL_CATEGORIES, CATEGORY_LABELS } from "@/lib/books/categories";
 import { formatBookSubtitle } from "@/lib/books/format";
-import { formatDateFrench, formatMonthFrench, localToday } from "@/lib/dates";
-import { formatNumber, pluralize, toUpperText } from "@/lib/locale";
+import { localToday } from "@/lib/dates";
+import { formatDate, formatMonth, formatNumber, pluralize, toUpperText } from "@/lib/locale";
 import { formatPointsLabel } from "@/lib/scoring/report-text";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
 import type { BookCategory, ReadingStatus } from "@/lib/scoring/types";
@@ -79,9 +79,9 @@ const JOURNAL_SORT_OPTIONS: { value: JournalSort; label: string }[] = [
  * dit alors ce qu'on sait, sans inventer de date.
  */
 function readingDatesLabel(entry: JournalEntry): string {
-  const finished = entry.finishedAt === null ? null : `terminé le ${formatDateFrench(entry.finishedAt)}`;
+  const finished = entry.finishedAt === null ? null : `terminé le ${formatDate(entry.finishedAt)}`;
   if (entry.startedAt === null) return finished === null ? "Date inconnue" : capitalize(finished);
-  const started = `Commencé le ${formatDateFrench(entry.startedAt)}`;
+  const started = `Commencé le ${formatDate(entry.startedAt)}`;
   return finished === null ? started : `${started} · ${finished}`;
 }
 
@@ -368,7 +368,7 @@ export function JournalList({
           <option value="all">Mois : tous</option>
           {monthOptions.map((month) => (
             <option key={month} value={month}>
-              {formatMonthFrench(month)}
+              {formatMonth(month)}
             </option>
           ))}
         </select>
@@ -412,7 +412,7 @@ export function JournalList({
                 <Fragment key={entry.id}>
                   {separatorMonth !== null && (
                     <li aria-hidden className="mt-2 text-xs font-bold uppercase tracking-wide text-ink3">
-                      {separatorMonth === UNDATED_SEPARATOR ? "Plus anciennes — sans date" : formatMonthFrench(separatorMonth)}
+                      {separatorMonth === UNDATED_SEPARATOR ? "Plus anciennes — sans date" : formatMonth(separatorMonth)}
                     </li>
                   )}
                   <JournalItem

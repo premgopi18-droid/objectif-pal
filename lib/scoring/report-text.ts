@@ -1,10 +1,9 @@
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { PICK_KIND_LABELS, type PickKind } from "@/lib/books/pick-kinds";
-import { formatMonthFrench } from "@/lib/dates";
 import { resistedShareLine } from "@/lib/wishlist/resisted-copy";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
 import type { BookCategory, MonthlyReport } from "@/lib/scoring/types";
-import { formatNumber, pluralNoun } from "@/lib/locale";
+import { formatMonth, formatNumber, pluralNoun } from "@/lib/locale";
 
 /**
  * Le bilan en TEXTE — ce que le bouton « Copier pour l'antenne » met dans le
@@ -51,7 +50,7 @@ export const formatPointsLabel = (points: number): string => `${formatPoints(poi
  * l'appelant (`countResisted`), jamais du bilan — et la ligne n'existe pas à 0.
  */
 export function reportToText(report: MonthlyReport, picks: PickLine[] = [], { resistedCount = 0 }: { resistedCount?: number } = {}): string {
-  const lines: string[] = [`Objectif PAL — bilan de ${formatMonthFrench(report.month)}`];
+  const lines: string[] = [`Objectif PAL — bilan de ${formatMonth(report.month)}`];
   for (const [category, count] of Object.entries(report.finishedByCategory) as [BookCategory, number][]) {
     if (count === 0) continue;
     const points = count * SCORING_SCALE.pointsByCategory[category];

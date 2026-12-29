@@ -13,9 +13,9 @@ import type { CircleParticipant } from "@/lib/circle/report-queries";
 import { isRevealedToCircle, isYearFullyRevealed } from "@/lib/circle/reveal";
 import { deriveYearPalmares, isShowingRow, type YearPalmares } from "@/lib/circle/year-palmares";
 import { bilanMonthHref } from "@/lib/bilan/routes";
-import { formatMonthFrench } from "@/lib/dates";
 import type { Month } from "@/lib/scoring/types";
 import { formatPointsLabel } from "@/lib/scoring/report-text";
+import { formatMonth } from "@/lib/locale";
 
 /**
  * Les bilans comparés du cercle (§4.14, lot B) — moi + mes amis, mois clos
@@ -225,7 +225,7 @@ export function CircleReportsView({
             <ChevronLeft aria-hidden className="size-5" />
           </button>
           <h2 className="text-[17px] font-extrabold capitalize text-ink">
-            {selectedMonth !== null && formatMonthFrench(selectedMonth)}
+            {selectedMonth !== null && formatMonth(selectedMonth)}
           </h2>
           <button
             type="button"

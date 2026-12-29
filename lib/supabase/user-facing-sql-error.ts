@@ -14,14 +14,45 @@ export const SQL_USER_MESSAGE_PREFIX = "UX: ";
 export const POSTGRES_RAISE_EXCEPTION = "P0001";
 
 /**
+ * Le catalogue des refus SQL (specs §4.18, décision 6 — lot 0 #329, PR 3) : une
+ * RPC lève `raise exception 'UX: series_name_invalid'`, une CLÉ stable, et la
+ * phrase vit ici, côté TypeScript — là où une deuxième langue pourra la
+ * traduire, sans migration SQL.
+ *
+ * Vide à l'ouverture, volontairement : aucune RPC ne lève encore de clé, et une
+ * entrée qu'aucune RPC ne lève serait du texte mort. La première migration qui
+ * en lève une ajoute sa phrase ici, dans le même commit. Les 15 phrases
+ * d'avant le lot 0 continuent de s'afficher telles quelles (on ne les migre
+ * pas en passant).
+ */
+export const SQL_USER_MESSAGES: Readonly<Record<string, string>> = {};
+
+/** Une clé de catalogue : minuscules, chiffres, soulignés — jamais une phrase. */
+const SQL_MESSAGE_KEY_PATTERN = /^[a-z][a-z0-9_]*$/;
+
+/**
  * Un échec de RPC → le message à montrer. Tout ce qui n'est pas un refus
  * métier explicitement marqué part sur le message générique : une panne ne
  * doit jamais exposer d'interne (§8).
+ *
+ * Après le préfixe : une CLÉ est traduite par le catalogue ; une clé ABSENTE
+ * du catalogue est un oubli de développeur — journalisée, jamais affichée
+ * brute (« series_name_invalid » à l'écran) : le message générique la
+ * remplace. Une phrase (l'existant) s'affiche telle quelle.
  */
-export function userFacingSqlError(code: string | undefined, message: string): string {
+export function userFacingSqlError(
+  code: string | undefined,
+  message: string,
+  catalogue: Readonly<Record<string, string>> = SQL_USER_MESSAGES,
+): string {
   if (code !== POSTGRES_RAISE_EXCEPTION || !message.includes(SQL_USER_MESSAGE_PREFIX)) {
     return GENERIC_ERROR_MESSAGE;
   }
   // PostgREST peut préfixer le message ; on repart du marqueur, pas du début.
-  return message.slice(message.indexOf(SQL_USER_MESSAGE_PREFIX) + SQL_USER_MESSAGE_PREFIX.length).trim();
+  const text = message.slice(message.indexOf(SQL_USER_MESSAGE_PREFIX) + SQL_USER_MESSAGE_PREFIX.length).trim();
+  if (!SQL_MESSAGE_KEY_PATTERN.test(text)) return text;
+  // `Object.hasOwn` : une clé « constructor » ne doit pas lire le prototype.
+  if (Object.hasOwn(catalogue, text)) return catalogue[text];
+  console.error(`[sql] refus « ${text} » absent du catalogue SQL_USER_MESSAGES`);
+  return GENERIC_ERROR_MESSAGE;
 }

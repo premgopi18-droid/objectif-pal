@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   compareNames,
   compareText,
+  formatDate,
+  formatMonth,
+  formatMonthName,
   formatNumber,
   formatRank,
   formatShortMonth,
@@ -107,5 +110,65 @@ describe("pluralSelect (#329) — la phrase entière accordée au nombre", () =>
 describe("formatRank (#329) — les ordinaux de la locale", () => {
   it("« 1er », puis « e » partout ailleurs — y compris 21 et 101", () => {
     expect([1, 2, 3, 10, 11, 21, 101].map(formatRank)).toEqual(["1er", "2e", "3e", "10e", "11e", "21e", "101e"]);
+  });
+});
+
+// Les tests de dates.test.ts, déplacés avec leurs fonctions — assertions inchangées.
+describe("formatDate (#329, ex-formatDateFrench)", () => {
+  it("2026-07-14 → 14/07/2026", () => {
+    expect(formatDate("2026-07-14")).toBe("14/07/2026");
+  });
+});
+
+describe("formatMonth (#329, ex-formatMonthFrench)", () => {
+  it("2026-07 → juillet 2026", () => {
+    expect(formatMonth("2026-07")).toBe("juillet 2026");
+  });
+
+  it("couvre les bornes de l'année (janvier et décembre)", () => {
+    expect(formatMonth("2026-01")).toBe("janvier 2026");
+    expect(formatMonth("2026-12")).toBe("décembre 2026");
+  });
+});
+
+describe("formatMonthName (#329, ex-formatMonthNameFrench)", () => {
+  it("le mois seul, sans l'année", () => {
+    expect(formatMonthName("2026-01")).toBe("janvier");
+    expect(formatMonthName("2026-08")).toBe("août");
+    expect(formatMonthName("2026-12")).toBe("décembre");
+  });
+});
+
+describe("les dates par Intl = l'ancien découpage, sur des siècles (#329)", () => {
+  // L'ancienne implémentation, recopiée ici comme oracle.
+  const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  const oldDate = (isoDate: string) => isoDate.split("-").reverse().join("/");
+  const oldMonth = (month: string) => `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
+
+  it("chaque jour de 1999 à 2001, et chaque mois de 1800 à 2100", () => {
+    const differing: string[] = [];
+    for (let time = Date.UTC(1999, 0, 1); time <= Date.UTC(2001, 11, 31); time += 86_400_000) {
+      const isoDate = new Date(time).toISOString().slice(0, 10);
+      if (formatDate(isoDate) !== oldDate(isoDate)) differing.push(isoDate);
+    }
+    for (let year = 1800; year <= 2100; year++) {
+      for (let month = 1; month <= 12; month++) {
+        const value = `${year}-${String(month).padStart(2, "0")}`;
+        if (formatMonth(value) !== oldMonth(value)) differing.push(value);
+        if (formatMonthName(value) !== MONTHS[month - 1]) differing.push(`nom ${value}`);
+      }
+    }
+    expect(differing).toEqual([]);
+  });
+
+  it("une date complète donne son mois, une valeur abîmée ressort telle quelle (jamais d'exception)", () => {
+    expect(formatMonth("2026-07-14")).toBe("juillet 2026");
+    expect(formatMonthName("2026-08-31")).toBe("août");
+    expect(formatDate("pas une date")).toBe("pas une date");
+    expect(formatMonth("")).toBe("");
+  });
+
+  it("une année à deux chiffres n'est pas lue comme 19xx", () => {
+    expect(formatDate("0050-03-01")).toBe("01/03/50");
   });
 });

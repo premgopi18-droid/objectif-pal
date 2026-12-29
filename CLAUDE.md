@@ -218,11 +218,12 @@ une colonne renommée casse le build, pas la prod. **Après chaque migration app
   entière), rangs (`formatRank`) ; une date ISO se compare par `compareIsoDates` (`lib/dates.ts`) ; les points
   passent par `formatPoints` / `formatPointsLabel` / `pointsUnit` (`lib/scoring/report-text.ts`). **ESLint
   refuse** `localeCompare`, `toLocale*`, `Intl.*`, un `lang` littéral et un `? "s" : ""` hors de `lib/locale.ts`
-  (#329, PR 1 et 2). Le reste du lot 0 #329 (dates par `Intl`, catalogue SQL) n'est pas fait. Les libellés d'un
-  domaine vivent dans son fichier de copy (`lib/series/copy.ts`, `lib/books/categories.ts`,
-  `lib/goals/copy.ts`). Les refus SQL lèveront une **clé** (`UX: series_name_invalid`) **à partir du lot 0**
-  (le catalogue de `userFacingSqlError` n'existe pas encore : une clé s'afficherait brute) ; on ne migre pas les
-  phrases existantes en passant. Les URL et clés de query en français sont **gelées** (identifiants opaques).
+  (#329, PR 1 et 2). Les dates à l'écran : `formatDate`, `formatMonth`, `formatMonthName`, `formatShortMonth`
+  (`lib/locale.ts`). Les libellés d'un domaine vivent dans son fichier de copy (`lib/series/copy.ts`,
+  `lib/books/categories.ts`, `lib/goals/copy.ts`). **Toute nouvelle RPC lève une clé** (`UX: series_name_invalid`)
+  et ajoute sa phrase à `SQL_USER_MESSAGES` (`lib/supabase/user-facing-sql-error.ts`) dans le même commit — une clé
+  absente s'afficherait en message générique ; on ne migre pas les phrases existantes en passant. Le lot 0 #329
+  est complet (30/12/2026). Les URL et clés de query en français sont **gelées** (identifiants opaques).
 
 ## Git
 

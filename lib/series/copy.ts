@@ -1,5 +1,4 @@
-import { formatDateFrench } from "@/lib/dates";
-import { formatNumber, pluralize, pluralSelect } from "@/lib/locale";
+import { formatDate, formatNumber, pluralize, pluralSelect } from "@/lib/locale";
 import type { BookCategory } from "@/lib/scoring/types";
 import type {
   KnownMax,
@@ -172,7 +171,7 @@ export function declaredByLabel(
   const who = declarerLabel ?? "un membre";
   // Découpage pur de l'ISO (jour UTC) : le même rendu serveur et client, pas
   // de décalage d'hydratation autour de minuit (review #296).
-  const when = formatDateFrench(progress.factDeclaredAt.slice(0, 10));
+  const when = formatDate(progress.factDeclaredAt.slice(0, 10));
   // La validation visible (#317) : une source dit la même chose que l'humain.
   const confirmed = progress.factConfirmedBy === null ? "" : `, confirmé par ${SOURCE_NAMES[progress.factConfirmedBy]}`;
   return `${what}, déclaré par ${who} le ${when}${confirmed}`;
