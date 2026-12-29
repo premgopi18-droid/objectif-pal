@@ -24,9 +24,10 @@ describe("YEAR_TO_DATE_COPY (#368)", () => {
     expect(YEAR_TO_DATE_COPY.provisional(yearToDate(10, -3, 2))).toBe("dont −3 pts ce mois-ci, provisoires");
   });
 
-  it("janvier : « tout est en cours »", () => {
+  it("janvier : « tout est provisoire », invariable", () => {
     const value = yearToDate(0, 4, 0);
     expect(YEAR_TO_DATE_COPY.total(value)).toBe("Ton année 2027 : +4 pts");
-    expect(YEAR_TO_DATE_COPY.provisional(value)).toBe("tout est en cours, provisoires");
+    expect(YEAR_TO_DATE_COPY.provisional(value)).toBe("tout est provisoire");
+    expect(YEAR_TO_DATE_COPY.provisional(yearToDate(0, 1, 0))).toBe("tout est provisoire");
   });
 });

@@ -11,13 +11,12 @@ export const YEAR_TO_DATE_COPY = {
   total: (yearToDate: YearToDate) => `Ton année ${yearToDate.year} : ${formatPointsLabel(yearToDate.total)}`,
   /**
    * La part du mois en cours, toujours dite provisoire : « dont +4 pts ce
-   * mois-ci, provisoires » ; en janvier, « tout est en cours, provisoires ».
-   * L'accord suit celui de « pt/pts » (la règle de la locale).
+   * mois-ci, provisoires » — l'accord suit celui de « pt/pts » (la règle de la
+   * locale). En janvier, tout vient du mois en cours : « tout est provisoire »
+   * (invariable — il n'y a pas de points à qui s'accorder, review #407).
    */
-  provisional: (yearToDate: YearToDate) => {
-    const provisional = pluralNoun(Math.abs(yearToDate.currentMonthTotal), "provisoire");
-    return yearToDate.closedMonthCount === 0
-      ? `tout est en cours, ${provisional}`
-      : `dont ${formatPointsLabel(yearToDate.currentMonthTotal)} ce mois-ci, ${provisional}`;
-  },
+  provisional: (yearToDate: YearToDate) =>
+    yearToDate.closedMonthCount === 0
+      ? "tout est provisoire"
+      : `dont ${formatPointsLabel(yearToDate.currentMonthTotal)} ce mois-ci, ${pluralNoun(Math.abs(yearToDate.currentMonthTotal), "provisoire")}`,
 } as const;

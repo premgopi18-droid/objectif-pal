@@ -1,15 +1,15 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import { addMonths, localCurrentMonth } from "@/lib/dates";
-import { reportToText } from "@/lib/scoring/report-text";
-import { computeMonthlyReport } from "@/lib/scoring/monthly-report";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MonthlyObjective } from "@/lib/scoring/types";
 import { MonthlyReportView, type BilanReading } from "./monthly-report-view";
 
 /**
- * « Ton année en direct » dans le Bilan (#368) : sur le mois en cours
- * seulement, et jamais dans ce qui se partage.
+ * « Ton année en direct » dans le Bilan (#368) : la ligne complète, sur le
+ * mois en cours seulement. L'horloge est figée (review #407) : en janvier,
+ * c'est l'autre phrase. Midi, mi-mois : aucun fuseau ne change le mois.
+ * L'étanchéité au partage est structurelle — la feuille de partage ne reçoit
+ * que le bilan du mois, jamais `yearToDate`.
  */
-const currentMonth = localCurrentMonth();
 const reading = (finishedAt: string, index: number): BilanReading => ({
   bookId: `book-${index}`,
   readingId: `reading-${index}`,
@@ -21,14 +21,13 @@ const reading = (finishedAt: string, index: number): BilanReading => ({
   book: { coverUrl: null, seriesName: null, authors: null, publisher: null, pageCount: null, isbn: null },
 });
 
-const readings = [reading(`${currentMonth}-01`, 1)];
-const render = (initialMonth: string | null) =>
+const render = (readings: BilanReading[], objectivesByMonth: Record<string, MonthlyObjective>, initialMonth: string | null = null) =>
   renderToStaticMarkup(
     <MonthlyReportView
       readings={readings}
       purchases={[]}
       wishes={[]}
-      objectivesByMonth={{}}
+      objectivesByMonth={objectivesByMonth}
       picks={[]}
       revealedMonths={[]}
       inCircle={false}
@@ -38,18 +37,28 @@ const render = (initialMonth: string | null) =>
     />,
   );
 
+/** Le texte visible, balises retirées — la ligne se lit d'un bloc. */
+const textOf = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'");
+
 describe("MonthlyReportView — ton année en direct (#368)", () => {
-  it("sous le score du mois en cours", () => {
-    expect(render(null)).toContain(`Ton année ${currentMonth.slice(0, 4)} : `);
+  beforeEach(() => vi.useFakeTimers({ toFake: ["Date"] }));
+  afterEach(() => vi.useRealTimers());
+
+  it("en mars : le cumul exact sous le score du mois, objectif atteint compris", () => {
+    vi.setSystemTime(new Date("2027-03-15T12:00:00"));
+    // BD en janvier (+2) ; BD en mars (+2) et objectif « 1 BD » atteint (+3).
+    const html = render([reading("2027-01-10", 1), reading("2027-03-05", 2)], { "2027-03": { bd: 1 } });
+    expect(textOf(html)).toContain("Ton année 2027 : +7 pts — dont +5 pts ce mois-ci, provisoires");
+  });
+
+  it("en janvier : le seul mois en cours, « tout est provisoire »", () => {
+    vi.setSystemTime(new Date("2027-01-15T12:00:00"));
+    const html = render([reading("2026-12-20", 1), reading("2027-01-05", 2)], {});
+    expect(textOf(html)).toContain("Ton année 2027 : +2 pts — tout est provisoire");
   });
 
   it("absente d'un mois passé", () => {
-    expect(render(addMonths(currentMonth, -1))).not.toContain("Ton année");
-  });
-
-  it("absente du texte copiable", () => {
-    const text = reportToText(computeMonthlyReport(currentMonth, { readings, purchases: [] }));
-    expect(text).not.toContain("Ton année");
-    expect(text).not.toContain("provisoire");
+    vi.setSystemTime(new Date("2027-03-15T12:00:00"));
+    expect(textOf(render([reading("2027-01-10", 1)], {}, "2027-02"))).not.toContain("Ton année");
   });
 });

@@ -49,6 +49,26 @@ describe("computeYearToDate (#368) — ton année en direct", () => {
     expect(result.closedMonthCount).toBe(2);
   });
 
+  it("le barème entre deux mois, en valeurs absolues (review #407)", () => {
+    // Acheté en février, lu en mars : février garde son −1 (mois clos), mars gagne la BD.
+    const februaryBook = nextBookId();
+    const boughtThenRead = computeYearToDate(
+      "2027-03",
+      { readings: [finished("bd", "2027-03-15", februaryBook)], purchases: [purchase(februaryBook, "2027-02-10")] },
+      {},
+    );
+    expect(boughtThenRead).toMatchObject({ closedTotal: -1, currentMonthTotal: 2, total: 1 });
+
+    // Lu en janvier, racheté en mars : racheter un livre déjà lu ne coûte rien.
+    const januaryBook = nextBookId();
+    const readThenBought = computeYearToDate(
+      "2027-03",
+      { readings: [finished("bd", "2027-01-05", januaryBook)], purchases: [purchase(januaryBook, "2027-03-02")] },
+      {},
+    );
+    expect(readThenBought).toMatchObject({ closedTotal: 2, currentMonthTotal: 0, total: 2 });
+  });
+
   it("un achat du mois en cours fait baisser le provisoire, sa lecture le fait remonter", () => {
     const bookId = nextBookId();
     const bought = computeYearToDate("2027-04", { readings: [], purchases: [purchase(bookId, "2027-04-02")] }, {});

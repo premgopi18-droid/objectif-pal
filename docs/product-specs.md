@@ -487,12 +487,12 @@ et plus tard bonus objectif) + historique des mois précédents. **Entièrement 
 aucune saisie spécifique, aucun stockage de score.
 
 **Ton année en direct** (#368, 29/12/2026). Sous le score du **mois en cours**, et là seulement, une ligne pour
-moi seul : « Ton année 2027 : +14 pts — dont +4 pts ce mois-ci, provisoires » (en janvier : « tout est en cours,
-provisoires »). C'est la somme des bilans de janvier au mois en cours, mois par mois, par le moteur existant
+moi seul : « Ton année 2027 : +14 pts — dont +4 pts ce mois-ci, provisoires » (en janvier, tout vient du mois en
+cours : « tout est provisoire », invariable). C'est la somme des bilans de janvier au mois en cours, mois par mois, par le moteur existant
 (`computeYearToDate`, `lib/scoring/year-to-date.ts`, pur et testé) — zéro règle de barème nouvelle, zéro
 stockage : les mois clos y valent exactement leur bilan, le mois en cours ce qu'affiche le score au même instant.
-- **« provisoire » est toujours dit** pour la part du mois en cours (un achat la fait baisser, la lecture du livre
-  la fait remonter) ; l'accord suit celui de « pt/pts » (`pluralNoun`, §4.18).
+- **« provisoire » est toujours dit** pour la part du mois en cours (un achat **du mois** la fait baisser, la lecture
+  du livre avant la clôture la fait remonter ; un achat d'un mois clos garde son malus, §3) ; l'accord suit celui de « pt/pts » (`pluralNoun`, §4.18).
 - **Elle suit en direct** les gestes du mois : elle lit les objectifs **optimistes** (#363), comme le score.
 - **Sur un mois passé, elle disparaît** (v1) : les années passées vivent dans la carte de paliste, le cumul du
   cercle et la rétrospective (§4.19).
