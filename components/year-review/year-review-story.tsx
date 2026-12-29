@@ -13,12 +13,14 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { CardNameGate } from "@/components/share/card-name-gate";
 import { CopyFallback } from "@/components/share/copy-fallback";
 import { ShareSheetDialog } from "@/components/share/share-sheet-dialog";
 import { useShareText } from "@/components/share/use-share-text";
 import { YearCardComposer } from "@/components/year-review/year-card-composer";
 import { Toast } from "@/components/ui/toast";
 import { localMonthOfTimestamp } from "@/lib/dates";
+import type { CardName } from "@/lib/profile/display-name";
 import { YEAR_REVIEW_COPY as COPY } from "@/lib/year-review/copy";
 import {
   deriveYearReview,
@@ -55,6 +57,8 @@ type YearReviewStoryProps = {
   /** `profiles.created_at`, horodatage ISO. */
   arrivedAt: string | null;
   displayName: string;
+  /** Le nom que la carte image peut écrire : un pseudo confirmé seulement (#403). */
+  cardName: CardName;
   /** La photo du profil, pour la carte image — l'initiale la remplace sinon. */
   avatarUrl: string | null;
   /** Là d'où l'on vient : le volet Bilan, ou les Stats (« Mes années »). */
@@ -66,6 +70,7 @@ export function YearReviewStory({
   facts,
   arrivedAt,
   displayName,
+  cardName,
   avatarUrl,
   returnHref,
 }: YearReviewStoryProps) {
@@ -135,6 +140,7 @@ export function YearReviewStory({
     <StoryPlayer
       data={review}
       displayName={displayName}
+      cardName={cardName}
       avatarUrl={avatarUrl}
       returnHref={returnHref}
       isLatestClosedYear={isLatestClosedYear}
@@ -219,12 +225,14 @@ function ModalShell({
 function StoryPlayer({
   data,
   displayName,
+  cardName,
   avatarUrl,
   returnHref,
   isLatestClosedYear,
 }: {
   data: YearReviewData;
   displayName: string;
+  cardName: CardName;
   avatarUrl: string | null;
   returnHref: string;
   isLatestClosedYear: boolean;
@@ -242,8 +250,6 @@ function StoryPlayer({
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const { shareText, fallbackText } = useShareText(setToastMessage);
   const closeShare = useCallback(() => setIsShareOpen(false), []);
-  // Mémoïsée : le composeur redessine quand `cardData` change d'identité.
-  const cardData = useMemo(() => deriveYearShareCardData(data, displayName), [data, displayName]);
   const isFirst = index === 0;
   const isLast = index === slides.length - 1;
   const slide = slides[index];
@@ -423,16 +429,40 @@ function StoryPlayer({
           onShareText={() => shareText(yearReviewToText(data), COPY.share.copied)}
           onClose={closeShare}
         >
-          <YearCardComposer
-            data={cardData}
-            avatarUrl={avatarUrl}
-            fileName={`objectif-pal-annee-${data.year}.jpg`}
-            onToast={setToastMessage}
-            onShared={closeShare}
-          />
+          <CardNameGate cardName={cardName}>
+            {(name) => (
+              <YearCard data={data} name={name} avatarUrl={avatarUrl} onToast={setToastMessage} onShared={closeShare} />
+            )}
+          </CardNameGate>
         </ShareSheetDialog>
       )}
       <Toast message={toastMessage} onDismiss={() => setToastMessage(null)} />
     </ModalShell>
+  );
+}
+
+/** La carte image de l'année, avec le nom confirmé (#403) — mémoïsée : le composeur redessine quand `cardData` change d'identité. */
+function YearCard({
+  data,
+  name,
+  avatarUrl,
+  onToast,
+  onShared,
+}: {
+  data: YearReviewData;
+  name: string;
+  avatarUrl: string | null;
+  onToast: (message: string) => void;
+  onShared: () => void;
+}) {
+  const cardData = useMemo(() => deriveYearShareCardData(data, name), [data, name]);
+  return (
+    <YearCardComposer
+      data={cardData}
+      avatarUrl={avatarUrl}
+      fileName={`objectif-pal-annee-${data.year}.jpg`}
+      onToast={onToast}
+      onShared={onShared}
+    />
   );
 }

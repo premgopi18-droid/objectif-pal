@@ -14,6 +14,11 @@ import { getSessionOrError } from "@/lib/supabase/server";
 
 export type ProfileActionResult = { ok: true } | { ok: false; error: string };
 
+/**
+ * Enregistrer son pseudo, c'est le CHOISIR (#403) : `display_name_confirmed_at`
+ * est posé, et les cartes image peuvent l'écrire. Sert le Profil et la porte
+ * de la feuille de partage — un seul geste, une seule règle.
+ */
 export async function updateDisplayName(raw: string): Promise<ProfileActionResult> {
   const session = await getSessionOrError();
   if (!session) return { ok: false, error: "Authentification requise." };
@@ -23,7 +28,7 @@ export async function updateDisplayName(raw: string): Promise<ProfileActionResul
 
   const { error } = await session.supabase
     .from("profiles")
-    .update({ display_name: normalized.value })
+    .update({ display_name: normalized.value, display_name_confirmed_at: new Date().toISOString() })
     .eq("id", session.user.id);
   if (error) {
     // Le pseudo est unique depuis §4.14 : la violation d'unicité a un vrai message.
@@ -33,6 +38,8 @@ export async function updateDisplayName(raw: string): Promise<ProfileActionResul
   }
 
   revalidatePath("/profil");
+  // Le Bilan et la rétrospective écrivent le pseudo sur leurs cartes.
+  revalidatePath("/bilan", "layout");
   return { ok: true };
 }
 

@@ -847,6 +847,11 @@ modifiable + photo, #224). La v1 construit le lien, la lecture croisée et la su
   d'unicité (insensible à la casse) et une **porte** : au premier usage du cercle, l'app fait confirmer —
   ou choisir — son pseudo. **Seuls les comptes entrés au cercle sont cherchables** : jamais un vrai nom
   ni un début d'adresse email exposés par une recherche.
+- **Pseudo confirmé ≠ entrée au cercle** (#403, 29/12/2026). `profiles.display_name_confirmed_at` dit
+  seulement « ce nom, je l'ai choisi » : posé par l'entrée au cercle ET par tout enregistrement du pseudo
+  (Profil, porte de la carte image), jamais remis à nul. Confirmer son pseudo ne rend pas cherchable.
+  Rattrapage : les comptes du cercle (mesuré : 11 comptes sur 14 hors cercle avaient encore leur nom par
+  défaut, aucun hors cercle ne l'avait modifié).
 - **Demande par pseudo + acceptation.** Je cherche un pseudo, j'envoie une demande, l'autre accepte —
   l'amitié est symétrique, et **rien du bilan** n'est visible avant l'acceptation : seuls le pseudo et la
   photo, déjà publiés par l'entrée au cercle, s'échangent avec la demande (le destinataire doit voir qui
@@ -1026,6 +1031,18 @@ décisions tranchées en discussion (août 2026, protos `docs/protos/`) :
   tableau des catégories — **sans les distinctions** (le suspense des révélations appartient à
   l'antenne). La version « classique » (distinctions 🏆🎉💀 en couvertures — la carte d'archive)
   est **remise à plus tard** : elle exigera sa propre déclinaison de fonds, avec une zone dédiée.
+- **Jamais un nom subi sur une image** (#403). Une carte faite pour circuler n'écrit qu'un pseudo
+  **confirmé** (§4.14, `cardNameOf`). Sans confirmation, la partie image de la feuille (mois ET année)
+  est remplacée par la **porte du nom** (`CardNameGate`) : le nom actuel pré-rempli, modifiable,
+  « Confirmer ce nom » l'enregistre (`updateDisplayName`) et la carte apparaît aussitôt. Le texte
+  d'antenne, sans pseudo, n'attend rien ; la carte d'invité (nom saisi à la main) n'est pas concernée ;
+  profil illisible = « Paliste », confirmé d'office (rien de personnel, rien à écraser).
+- **Les noms longs passent sur deux lignes** (#403, `drawNameText`) : sous ×0,6 sur une ligne, le nom se
+  coupe à l'espace la plus proche du milieu, deux lignes à ×0,46 au plus, interligne 1 — le bloc tient
+  dans la boîte d'une ligne. Le rétrécissement garde la ligne de base du corps plein : le bloc remonte
+  d'une demi-capitale × (1 − échelle) pour garder le centre visuel sur lequel les cartouches sont calés
+  (vérifié au rendu sur les 11 thèmes du mois et les 3 de l'année, pseudo de 32 caractères). Un seul
+  mot ne se coupe pas ; le texte cintré (Carte au trésor) reste sur une ligne.
 - **Des fonds fixes, l'app ne dessine que les données.** Les 11 thèmes (`docs/protos/templates/`,
   2:3, 1024×1536) partagent la **même grille** : UN fichier de coordonnées les sert tous, un thème
   de plus = une image de plus, zéro code. Seul le « Bonus +3 » reste incrusté dans les fonds →

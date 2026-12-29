@@ -235,6 +235,95 @@ export function drawText(
   ctx.restore();
 }
 
+// --- Le nom sur deux lignes (#403) ---------------------------------------------
+
+/**
+ * Sous cette échelle, un nom sur UNE ligne devient illisible (un pseudo de 30
+ * caractères tombait à ×0,33) : il passe sur deux.
+ */
+export const SINGLE_LINE_MIN_SCALE = 0.6;
+/**
+ * L'échelle maximale des deux lignes : leur bloc (2 × 0,46 × 1 ≈ 0,92 corps)
+ * tient dans la boîte d'UNE ligne — les cartouches du mois, calés au labo pour
+ * une ligne au pixel près, la contiennent (vérifié au rendu sur les 11 thèmes).
+ */
+export const TWO_LINE_MAX_SCALE = 0.46;
+/** L'interligne des deux lignes, en corps rétréci. */
+export const TWO_LINE_SPACING = 1;
+
+/**
+ * Coupe un nom en deux lignes à l'espace la plus proche de son milieu (en
+ * caractères), ou null s'il n'en a pas — un seul mot ne se coupe pas.
+ */
+export function splitInTwoLines(text: string): [string, string] | null {
+  const middle = text.length / 2;
+  let best = -1;
+  for (let index = text.indexOf(" "); index !== -1; index = text.indexOf(" ", index + 1)) {
+    if (best === -1 || Math.abs(index - middle) < Math.abs(best - middle)) best = index;
+  }
+  if (best <= 0) return null;
+  const first = text.slice(0, best).trim();
+  const second = text.slice(best + 1).trim();
+  return first.length > 0 && second.length > 0 ? [first, second] : null;
+}
+
+/**
+ * La demi-hauteur des capitales au corps plein, en px. `drawText` rétrécit
+ * autour de la ligne de base du corps plein (le pied des glyphes reste en
+ * place) : une ligne à l'échelle `s` voit le centre de ses capitales descendre
+ * de cette demi-hauteur × (1 − s). Les cartouches du labo sont calés sur le
+ * centre des capitales d'une ligne pleine — c'est lui que le bloc doit garder.
+ */
+function capitalHalfHeight(ctx: Ctx, style: ShareTextStyle): number {
+  ctx.save();
+  ctx.font = cssFont(style);
+  const capitalHeight = ctx.measureText("H").actualBoundingBoxAscent;
+  ctx.restore();
+  return capitalHeight / 2;
+}
+
+function measureTextWidth(ctx: Ctx, text: string, style: ShareTextStyle): number {
+  ctx.save();
+  ctx.font = cssFont(style);
+  applyLetterSpacing(ctx, style);
+  const width = usefulWidth(ctx, text, style);
+  ctx.restore();
+  return width;
+}
+
+/**
+ * Un nom : sur une ligne tant qu'il reste lisible, sinon sur deux, centrées
+ * sur la même ligne médiane `y`. Chaque ligne passe par le rétrécissement de
+ * `drawText` (contour et ombres suivent, comme pour un nom simplement trop
+ * long). Le texte cintré reste sur une ligne : l'arc ne se dédouble pas.
+ */
+export function drawNameText(
+  ctx: Ctx,
+  text: string,
+  x: number,
+  y: number,
+  style: ShareTextStyle,
+  options: { maxWidth: number; align?: TextAlign },
+): void {
+  const singleScale = options.maxWidth / measureTextWidth(ctx, text, style);
+  const lines = singleScale < SINGLE_LINE_MIN_SCALE && style.arcRadius === undefined ? splitInTwoLines(text) : null;
+  if (lines === null) {
+    drawText(ctx, text, x, y, style, options);
+    return;
+  }
+  const widths = lines.map((line) => measureTextWidth(ctx, line, style));
+  const scale = Math.min(TWO_LINE_MAX_SCALE, options.maxWidth / Math.max(...widths));
+  const offset = (style.size * scale * TWO_LINE_SPACING) / 2;
+  // Le bloc garde le centre visuel du nom sur une ligne : on remonte de ce que le rétrécissement fait descendre.
+  const center = y - capitalHalfHeight(ctx, style) * (1 - scale);
+  lines.forEach((line, index) => {
+    drawText(ctx, line, x, index === 0 ? center - offset : center + offset, style, {
+      align: options.align,
+      maxWidth: widths[index] * scale,
+    });
+  });
+}
+
 // --- L'avatar -----------------------------------------------------------------
 
 /** Le masque photo : une ellipse — `ry` omis = cercle. */

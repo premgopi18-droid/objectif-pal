@@ -25,3 +25,24 @@ export function normalizeDisplayName(raw: string): DisplayNameResult {
   }
   return { ok: true, value };
 }
+
+/** Le nom montré quand le profil n'a pas pu être lu : neutre, jamais une donnée personnelle. */
+export const ANONYMOUS_DISPLAY_NAME = "Paliste";
+
+/**
+ * Le nom qu'une carte image peut écrire (#403) : un pseudo CHOISI, jamais le
+ * nom par défaut (nom Google, début d'email) d'un compte qui ne l'a pas
+ * confirmé — `suggestion` le propose alors à la confirmation. Profil
+ * illisible : le nom neutre, confirmé d'office (rien de personnel à publier,
+ * et surtout rien à écraser par erreur).
+ */
+export type CardName = { confirmed: true; name: string } | { confirmed: false; suggestion: string };
+
+export function cardNameOf(
+  profile: { display_name: string; display_name_confirmed_at: string | null } | null,
+): CardName {
+  if (profile === null) return { confirmed: true, name: ANONYMOUS_DISPLAY_NAME };
+  return profile.display_name_confirmed_at === null
+    ? { confirmed: false, suggestion: profile.display_name }
+    : { confirmed: true, name: profile.display_name };
+}
