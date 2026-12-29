@@ -1,6 +1,7 @@
 import { LibraryView } from "@/components/library/library-view";
 import { PageLoadError } from "@/components/page-load-error";
 import { PalView } from "@/components/pal/pal-view";
+import { appToday } from "@/lib/dates";
 import { TitleWithSearch } from "@/components/search/search-entry-link";
 import { SeriesView } from "@/components/series/series-view";
 import { SegmentNav } from "@/components/ui/segment-nav";
@@ -215,6 +216,7 @@ export default async function BibliothequePage({
           undatedExitCount={undatedExitCount}
           disposalExitDates={disposalExitDates}
           seriesNextBookIds={seriesNextBookIds}
+          renderedToday={appToday()}
         />,
       )}
     </section>

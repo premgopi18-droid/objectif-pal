@@ -7,7 +7,7 @@ import { StatTile } from "@/components/ui/stat-tile";
 import { YearReviewYears } from "@/components/year-review/year-review-entry";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { formatMonthFrench } from "@/lib/dates";
-import { useDeviceToday, useToday } from "@/lib/hooks/use-device-today";
+import { useToday } from "@/lib/hooks/use-device-today";
 import type { BookCategory } from "@/lib/scoring/types";
 import {
   computeStats,
@@ -144,11 +144,13 @@ type StatsViewProps = {
   readingEvents?: ReadingEventFact[];
   /** La moisson du suivi de séries (§4.17, lot C) — dérivée côté serveur ; absente ou nulle, la section explique. */
   seriesSummary?: { summary: SeriesSummary; seriesCount: number } | null;
+  /** Le jour du rendu serveur (`appToday()`, #408) — celui de la vue tant que l'appareil n'est pas connu. */
+  renderedToday: string;
 };
 
-export function StatsView({ records, readingEvents, seriesSummary = null }: StatsViewProps) {
+export function StatsView({ records, readingEvents, seriesSummary = null, renderedToday }: StatsViewProps) {
   // Le jour et le mois de l'appareil, sans désaccord d'hydratation le 1ᵉʳ (#408).
-  const today = useToday();
+  const today = useToday(renderedToday);
   const currentMonth = today.slice(0, 7);
   const report = useMemo(
     () => computeStats(records, currentMonth, { today, readingEvents }),
@@ -156,18 +158,15 @@ export function StatsView({ records, readingEvents, seriesSummary = null }: Stat
   );
   const curvePoints = useMemo(() => fillMonthGaps(report.pal.cumulativeByMonth), [report]);
   // « Mes années » (#370, §4.19) : une puce par année close avec des lectures
-  // datées. Au jour de l'APPAREIL, attendu après l'hydratation (review #375) :
-  // au réveillon, le serveur (UTC) n'a pas encore clos l'année.
-  const deviceToday = useDeviceToday();
+  // datées — au mois courant de la vue (#408) : au réveillon, l'année est close
+  // dès minuit à Paris, quand l'horloge UTC du serveur ne l'a pas encore close.
   const reviewYears = useMemo(
     () =>
-      deviceToday === null
-        ? []
-        : listReviewYears(
-            records.flatMap((record) => (record.deletedAt === null ? finishedDatesOf(record.readings) : [])),
-            deviceToday.slice(0, 7),
-          ),
-    [records, deviceToday],
+      listReviewYears(
+        records.flatMap((record) => (record.deletedAt === null ? finishedDatesOf(record.readings) : [])),
+        currentMonth,
+      ),
+    [records, currentMonth],
   );
 
   const { pal, volume, breakdown, ratings, rythme, series, tastes, monthly } = report;

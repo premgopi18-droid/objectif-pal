@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { appToday } from "@/lib/dates";
 import type { MonthlyObjective } from "@/lib/scoring/types";
 import { MonthlyReportView, type BilanReading } from "./monthly-report-view";
 
@@ -34,6 +35,8 @@ const render = (readings: BilanReading[], objectivesByMonth: Record<string, Mont
       cardName={{ confirmed: true, name: "Paliste" }}
       avatarUrl={null}
       initialMonth={initialMonth}
+      // Ce que la page calcule au rendu (#408) — à l'horloge figée du test.
+      renderedToday={appToday()}
     />,
   );
 

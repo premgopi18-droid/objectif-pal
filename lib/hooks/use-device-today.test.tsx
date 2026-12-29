@@ -1,26 +1,23 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { useCurrentMonth, useDeviceToday, useToday } from "./use-device-today";
 
 /**
  * Au rendu serveur (et donc à l'hydratation, même instantané), la date de
- * l'appareil est inconnue : le Bilan, la PAL et les Stats rendent au fuseau
- * de l'app — jamais à l'horloge UTC du serveur (#408).
+ * l'appareil est inconnue : les vues rendent le jour que la PAGE a calculé
+ * (`renderedToday`) — la valeur exacte du serveur, jamais une horloge relue
+ * côté client (#408, review #409).
  */
-function Probe() {
+function Probe({ renderedToday }: { renderedToday: string }) {
   return (
     <>
-      {String(useDeviceToday())}|{useToday()}|{useCurrentMonth()}
+      {String(useDeviceToday())}|{useToday(renderedToday)}|{useCurrentMonth(renderedToday)}
     </>
   );
 }
 
 describe("useCurrentMonth / useToday (#408) — au rendu serveur", () => {
-  beforeEach(() => vi.useFakeTimers({ toFake: ["Date"] }));
-  afterEach(() => vi.useRealTimers());
-
-  it("le 1ᵉʳ janvier à 00 h 30 à Paris : 2027, alors que l'horloge UTC dit le 31 décembre", () => {
-    vi.setSystemTime(new Date("2026-12-31T23:30:00Z"));
-    expect(renderToStaticMarkup(<Probe />)).toBe("null|2027-01-01|2027-01");
+  it("rendent le jour transmis par la page, pas l'horloge", () => {
+    expect(renderToStaticMarkup(<Probe renderedToday="2027-01-01" />)).toBe("null|2027-01-01|2027-01");
   });
 });

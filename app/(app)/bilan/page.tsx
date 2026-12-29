@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { appToday } from "@/lib/dates";
 import { MonthlyReportView } from "@/components/bilan/monthly-report-view";
 import type { ResistWish } from "@/lib/wishlist/derive-resisted";
 import type { BilanReading, MonthlyPickRecord } from "@/components/bilan/monthly-report-view";
@@ -143,7 +144,12 @@ export default async function BilanPage({
     return (
       <section className="py-6">
         <h1 className="text-2xl font-bold">Bilan du mois</h1>
-        {withSegments(<StatsView records={records} readingEvents={readingEvents ?? []} seriesSummary={seriesSummary} />)}
+        {withSegments(<StatsView
+            records={records}
+            readingEvents={readingEvents ?? []}
+            seriesSummary={seriesSummary}
+            renderedToday={appToday()}
+          />)}
       </section>
     );
   }
@@ -331,6 +337,7 @@ export default async function BilanPage({
           cardName={cardName}
           avatarUrl={avatarUrl}
           initialMonth={parseBilanMonth(mois)}
+          renderedToday={appToday()}
         />,
       )}
     </section>
