@@ -33,6 +33,8 @@ import {
 import { SortSelect } from "@/components/ui/sort-select";
 import { ENTRY_SORT_LABELS, isPublicationSort } from "@/lib/sort/entry-sort";
 import { PublishedDateMeta } from "@/components/ui/published-date-meta";
+import { ShowMoreButton } from "@/components/ui/show-more-button";
+import { useListWindow } from "@/lib/hooks/use-list-window";
 import type { ComponentProps } from "react";
 
 /** Les tris de l'inventaire (#217) — « Activité récente » = l'ancien « Récents » (#146). */
@@ -145,6 +147,13 @@ export function LibraryView({ entries: serverEntries, focusBookId = null }: Libr
   // L'index normalise une fois par chargement ; la frappe ne fait que filtrer (#382).
   const index = useMemo(() => buildSearchIndex(entries, OWN_BOOK_SEARCH_FIELDS), [entries]);
   const visible = useMemo(() => sortLibraryEntries(searchIndex(index, searchText), sortOrder), [index, searchText, sortOrder]);
+  // Le rendu par fenêtres (#333, item 5) : toute la liste reste filtrable et
+  // triable sur l'appareil, seules les premières lignes sont rendues. Le livre
+  // d'un lien `?livre=` est rendu dès le montage, pour que l'effet y défile.
+  const { shown, hiddenCount, showMore } = useListWindow(visible, {
+    resetKey: `${searchText}\u0000${sortOrder}`,
+    mustShowIndex: focusBookId === null ? -1 : visible.findIndex((entry) => entry.bookId === focusBookId),
+  });
 
   /**
    * UN seul geste de sortie (#114) : « Retirer de ma bibliothèque » = ne plus
@@ -227,7 +236,7 @@ export function LibraryView({ entries: serverEntries, focusBookId = null }: Libr
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
-          {visible.map((entry) => {
+          {shown.map((entry) => {
             const badge = STATUS_BADGES[entry.status];
             // Un SEUL appel (review #116) : action et confirmation viennent de
             // la même décision — pas deux calculs qui pourraient diverger.
@@ -328,6 +337,7 @@ export function LibraryView({ entries: serverEntries, focusBookId = null }: Libr
           })}
         </ul>
       )}
+      <ShowMoreButton hiddenCount={hiddenCount} onShowMore={showMore} />
 
       {alignProposal !== null && (
         <SeriesAlignSheet

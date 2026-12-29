@@ -2822,6 +2822,16 @@ vérifié le 27/12/2026) est mesuré chaque jour par `lib/supabase/max-rows.inte
 plafonnée plus bas ferait passer chaque page pour la dernière. Mesuré le 27/12/2026 : 788 livres pour le plus
 gros compte, 545 séries et 530 identifiants au référentiel.
 
+**Les longues listes se rendent par fenêtres de 50** (#333, item 5, 29/12/2026) — la Biblio « Tous » et la Pile.
+Toutes les lignes arrivent sur l'appareil (les pages ci-dessus) : la recherche (#382), le tri, la roulette (§4.16)
+et la sélection groupée (§4.6) travaillent sur la liste entière, sans aller-retour serveur. Seul le **rendu**
+s'arrête aux 50 premières lignes, avec « Afficher plus (N livres restants) », qui ajoute un pas sans rien
+charger (`useListWindow`, `lib/hooks/use-list-window.ts`). Une nouvelle recherche, un nouveau tri ou le filtre du
+mois repartent d'un pas ; un lien `?livre=` rend d'emblée assez de lignes pour défiler jusqu'au livre. Pourquoi
+pas une pagination serveur, comme le Journal : elle aurait renvoyé la recherche, le tri et la roulette au serveur
+(une requête par frappe), alors que la troncature qu'elle devait régler l'est déjà, et que le coût réel était
+l'hydratation de milliers de nœuds sur un téléphone (788 livres au plus gros compte).
+
 **Les images sont compressées côté client** (WebP, ~150 Ko) avant l'upload : pas de photo de 5 Mo qui plombe le
 Go gratuit et la bande passante mobile.
 
