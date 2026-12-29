@@ -592,7 +592,9 @@ invisibles ailleurs (l'angle mort qui a motivé le ticket).
   pages), si d'autres livres du **même `series_name`** (comparaison exacte) portent une autre catégorie, une feuille
   propose « Appliquer aux N tomes » — le lot est **implicite**, la série est la sélection ; refuser = la fiche
   seule (un hors-série peut différer). Le **compte vient du serveur** (la Biblio n'affiche que l'inventaire —
-  les emprunts lus de la même série lui échappent), et le toast annonce le compte **réel** de l'UPDATE. Les
+  les emprunts lus de la même série lui échappent) ; il n'est demandé **que si la catégorie a changé**, et part en
+  même temps que l'écriture (il exclut le livre édité) — une édition des pages ne paie plus de comptage (#333,
+  item 12-c). Le toast annonce le compte **réel** de l'UPDATE. Les
   mois clos se resynchronisent tout seuls (trigger `books_bump_fact_version` sur `category` → version des
   faits → bilans matérialisés rejoués à la prochaine visite du Bilan) — les bilans comparés du cercle restent
   justes sans job manuel. v1 au formulaire d'édition ; la correction inline du scan pourra suivre avec la

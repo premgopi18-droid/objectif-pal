@@ -136,10 +136,19 @@ export async function updateBookCategory(bookId: string, category: BookCategory)
  * la Biblio affichée : elle ne montre que l'inventaire, et les emprunts lus
  * de la même série lui échappent. Un échec de CE comptage ne fait jamais
  * échouer l'enregistrement (la fiche est sauvée, la proposition est un bonus).
+ *
+ * Le compte ne retarde plus la réponse (#333, item 12-c) : il n'est fait que
+ * si la catégorie a CHANGÉ (`categoryChanged`, que seul le formulaire sait —
+ * c'est la seule édition qui propose quelque chose, review #261), et il part
+ * EN MÊME TEMPS que l'écriture : il exclut le livre édité, donc ne dépend pas
+ * d'elle. Une édition des pages ne paie plus de comptage ; une correction de
+ * catégorie ne paie plus deux allers-retours en série. Le drapeau ne fait
+ * que décider d'une lecture bonus scopée à l'utilisateur, jamais d'une écriture.
  */
 export async function updateBookDetails(
   bookId: string,
   input: BookEditInput,
+  options: { categoryChanged: boolean },
 ): Promise<{ ok: true; seriesAlign: SeriesAlignProposal | null } | { ok: false; error: string }> {
   const session = await getSessionOrError();
   if (!session) return { ok: false, error: "Authentification requise." };
@@ -154,15 +163,13 @@ export async function updateBookDetails(
     seriesName: prepared.payload.series_name,
     category: prepared.payload.category,
   });
-  const written = await writeBookFields(
-    session,
-    bookId,
-    { ...prepared.payload, series_id: seriesId },
-    "updateBookDetails",
-  );
+  const [written, seriesAlign] = await Promise.all([
+    writeBookFields(session, bookId, { ...prepared.payload, series_id: seriesId }, "updateBookDetails"),
+    options?.categoryChanged === true ? findSeriesAlignProposal(session, bookId, prepared.payload, seriesId) : null,
+  ]);
   if (!written.ok) return written;
 
-  return { ok: true, seriesAlign: await findSeriesAlignProposal(session, bookId, prepared.payload, seriesId) };
+  return { ok: true, seriesAlign };
 }
 
 /**

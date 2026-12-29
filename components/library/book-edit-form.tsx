@@ -60,26 +60,22 @@ export function BookEditForm({
   const submit = () => {
     startTransition(async () => {
       try {
-        const result = await updateBookDetails(entry.bookId, {
-          title,
-          seriesName,
-          issueNumber,
-          authors,
-          publisher,
-          pageCount,
-          publishedDate,
-          category,
-        });
+        // La proposition ne part que si la catégorie a CHANGÉ (review #261,
+        // décision 1 du ticket) : une série volontairement mixte (hors-série
+        // gardé tel quel) ne doit pas la rouvrir à chaque édition des pages —
+        // le nagging apprendrait à ignorer une feuille qui touche aux points.
+        // Le serveur ne compte que dans ce cas (#333, item 12-c).
+        const result = await updateBookDetails(
+          entry.bookId,
+          { title, seriesName, issueNumber, authors, publisher, pageCount, publishedDate, category },
+          { categoryChanged: category !== entry.category },
+        );
         if (!result.ok) {
           onError(result.error);
           return;
         }
         onDone();
-        // La proposition ne part que si la catégorie a CHANGÉ (review #261,
-        // décision 1 du ticket) : une série volontairement mixte (hors-série
-        // gardé tel quel) ne doit pas la rouvrir à chaque édition des pages —
-        // le nagging apprendrait à ignorer une feuille qui touche aux points.
-        if (result.seriesAlign !== null && category !== entry.category) onSeriesAlign(result.seriesAlign);
+        if (result.seriesAlign !== null) onSeriesAlign(result.seriesAlign);
       } catch {
         // Serveur injoignable : la promesse de la Server Action rejette.
         onError(NETWORK_ERROR_MESSAGE);

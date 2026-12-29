@@ -5,8 +5,9 @@ import type { BookCategory } from "@/lib/scoring/types";
  * feuille de proposition affiche, et rien d'autre. Le ciblage du lot vit en
  * SQL (`applyCategoryToSeries` : même `series_id` du référentiel partagé
  * depuis #291 — plus une égalité de texte —, catégorie différente, scopé
- * user) ; le COMPTE vient du serveur (`updateBookDetails` le renvoie après
- * l'enregistrement) — la Biblio n'affiche que l'inventaire, un compte client
+ * user) ; le COMPTE vient du serveur (`updateBookDetails` le renvoie avec
+ * l'enregistrement, compté en même temps que lui, et seulement quand la
+ * catégorie a changé — #333, item 12-c) — la Biblio n'affiche que l'inventaire, un compte client
  * aurait raté les emprunts lus de la même série.
  */
 
