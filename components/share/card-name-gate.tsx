@@ -1,8 +1,9 @@
 "use client";
 
-import { type ReactNode, useState, useTransition } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { updateDisplayName } from "@/lib/profile/actions";
+import { NETWORK_ERROR_MESSAGE } from "@/lib/books/errors";
+import { confirmDisplayName } from "@/lib/profile/actions";
 import { type CardName, DISPLAY_NAME_MAX_LENGTH, normalizeDisplayName } from "@/lib/profile/display-name";
 import { SHARE_COPY } from "@/lib/share/copy";
 
@@ -11,11 +12,11 @@ import { SHARE_COPY } from "@/lib/share/copy";
  * circuler n'écrit qu'un pseudo CHOISI. Tant que le compte n'a pas confirmé le
  * sien (nom Google ou début d'email par défaut), la partie image de la feuille
  * est remplacée par ce petit formulaire — pré-rempli, modifiable. Le confirmer
- * enregistre le pseudo (`updateDisplayName`, le geste du Profil) ; la carte
- * apparaît aussitôt avec lui. Le texte d'antenne, sans pseudo, n'attend rien.
+ * l'enregistre (`confirmDisplayName`, qui n'écrase jamais un choix fait entre-
+ * temps ailleurs) ; la carte apparaît aussitôt, et le focus la suit.
  *
  * Confirmer son pseudo ne fait PAS entrer au cercle : le compte ne devient pas
- * cherchable (§4.14).
+ * cherchable (§4.14). Le texte d'antenne, sans pseudo, n'attend rien.
  */
 
 const COPY = SHARE_COPY.nameGate;
@@ -35,13 +36,28 @@ export function CardNameGate({ cardName, children }: CardNameGateProps) {
   const [input, setInput] = useState(cardName.confirmed ? cardName.name : cardName.suggestion);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const titleId = useId();
+  const errorId = useId();
+  // Après confirmation, le formulaire disparaît : sans ce relais, le focus
+  // tomberait sur <body>, hors du dialogue (review #404).
+  const cardRef = useRef<HTMLDivElement>(null);
+  const confirmedHere = useRef(false);
+  useEffect(() => {
+    if (confirmedName !== null && confirmedHere.current) cardRef.current?.focus();
+  }, [confirmedName]);
 
-  if (confirmedName !== null) return <>{children(confirmedName)}</>;
+  if (confirmedName !== null) {
+    return (
+      <div ref={cardRef} tabIndex={-1} className="outline-none">
+        {children(confirmedName)}
+      </div>
+    );
+  }
 
   return (
     <form
       className="rounded-xl border border-line bg-card2 p-3"
-      aria-labelledby="card-name-gate-title"
+      aria-labelledby={titleId}
       onSubmit={(event) => {
         event.preventDefault();
         const normalized = normalizeDisplayName(input);
@@ -51,13 +67,23 @@ export function CardNameGate({ cardName, children }: CardNameGateProps) {
         }
         setError(null);
         startTransition(async () => {
-          const result = await updateDisplayName(normalized.value);
-          if (result.ok) setConfirmedName(normalized.value);
-          else setError(result.error);
+          try {
+            const result = await confirmDisplayName(normalized.value);
+            if (!result.ok) {
+              setError(result.error);
+              return;
+            }
+            confirmedHere.current = true;
+            setConfirmedName(result.name);
+          } catch {
+            // Une action serveur injoignable rejette : sans ce filet, l'erreur
+            // remonterait jusqu'à l'écran d'erreur global (review #404).
+            setError(NETWORK_ERROR_MESSAGE);
+          }
         });
       }}
     >
-      <h3 id="card-name-gate-title" className="text-sm font-extrabold text-ink">
+      <h3 id={titleId} className="text-sm font-extrabold text-ink">
         {COPY.title}
       </h3>
       <p className="mt-1 text-sm text-ink2">{COPY.explanation}</p>
@@ -68,17 +94,17 @@ export function CardNameGate({ cardName, children }: CardNameGateProps) {
           maxLength={DISPLAY_NAME_MAX_LENGTH}
           aria-label={COPY.inputLabel}
           aria-invalid={error !== null}
-          aria-describedby={error === null ? undefined : "card-name-gate-error"}
+          aria-describedby={error === null ? undefined : errorId}
           placeholder={COPY.placeholder}
           autoComplete="nickname"
           className={INPUT_CLASS}
         />
-        <Button type="submit" disabled={isPending}>
-          {COPY.confirm}
+        <Button type="submit" disabled={isPending} aria-busy={isPending}>
+          {isPending ? COPY.pending : COPY.confirm}
         </Button>
       </div>
       {error !== null && (
-        <p id="card-name-gate-error" role="alert" className="mt-2 text-sm text-red">
+        <p id={errorId} role="alert" className="mt-2 text-sm text-red">
           {error}
         </p>
       )}

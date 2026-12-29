@@ -247,6 +247,8 @@ export default async function BilanPage({
   const inCircle = profileResult.data?.circle_joined_at != null;
   // La carte de partage (§4.15) dessine le pseudo et la photo — les mêmes que
   // le Profil et le cercle affichent. Le pseudo, seulement s'il est CHOISI (#403).
+  // Profil illisible : le nom neutre (« Paliste ») — l'échec se dit dans les logs.
+  if (profileResult.error) console.error("[bilan] profil:", profileResult.error);
   const cardName = cardNameOf(profileResult.data ?? null);
   const avatarUrl = profileResult.data?.avatar_url ?? null;
 

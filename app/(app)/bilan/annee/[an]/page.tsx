@@ -2,7 +2,7 @@ import { notFound, unstable_rethrow } from "next/navigation";
 import { PageLoadError } from "@/components/page-load-error";
 import { YearReviewStory } from "@/components/year-review/year-review-story";
 import { ownershipFactOf } from "@/lib/pal/derive-pal";
-import { ANONYMOUS_DISPLAY_NAME, cardNameOf } from "@/lib/profile/display-name";
+import { cardNameOf } from "@/lib/profile/display-name";
 import { fetchReadingEventFacts } from "@/lib/stats/reading-events";
 import { fetchAllRows } from "@/lib/supabase/pagination";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -163,7 +163,6 @@ export default async function YearReviewPage({
       year={year}
       facts={facts}
       arrivedAt={profileResult.data?.created_at ?? null}
-      displayName={profileResult.data?.display_name ?? ANONYMOUS_DISPLAY_NAME}
       cardName={cardNameOf(profileResult.data ?? null)}
       avatarUrl={profileResult.data?.avatar_url ?? null}
       returnHref={yearReviewReturnHref(parseYearReviewOrigin(depuis))}

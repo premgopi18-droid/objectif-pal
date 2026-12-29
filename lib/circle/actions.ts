@@ -69,6 +69,8 @@ export async function joinCircle(rawDisplayName: string): Promise<CircleActionRe
   }
 
   revalidatePath("/profil");
+  // Le pseudo confirmé s'écrit désormais sur les cartes du Bilan et de la rétrospective (#403).
+  revalidatePath("/bilan", "layout");
   return { ok: true };
 }
 

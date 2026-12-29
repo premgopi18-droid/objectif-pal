@@ -851,7 +851,8 @@ modifiable + photo, #224). La v1 construit le lien, la lecture croisée et la su
   seulement « ce nom, je l'ai choisi » : posé par l'entrée au cercle ET par tout enregistrement du pseudo
   (Profil, porte de la carte image), jamais remis à nul. Confirmer son pseudo ne rend pas cherchable.
   Rattrapage : les comptes du cercle (mesuré : 11 comptes sur 14 hors cercle avaient encore leur nom par
-  défaut, aucun hors cercle ne l'avait modifié).
+  défaut, aucun hors cercle ne l'avait modifié). Limite connue : le Profil n'enregistre qu'un pseudo
+  **modifié** — garder son nom par défaut tel quel se confirme par la porte de la carte.
 - **Demande par pseudo + acceptation.** Je cherche un pseudo, j'envoie une demande, l'autre accepte —
   l'amitié est symétrique, et **rien du bilan** n'est visible avant l'acceptation : seuls le pseudo et la
   photo, déjà publiés par l'entrée au cercle, s'échangent avec la demande (le destinataire doit voir qui
@@ -1034,12 +1035,16 @@ décisions tranchées en discussion (août 2026, protos `docs/protos/`) :
 - **Jamais un nom subi sur une image** (#403). Une carte faite pour circuler n'écrit qu'un pseudo
   **confirmé** (§4.14, `cardNameOf`). Sans confirmation, la partie image de la feuille (mois ET année)
   est remplacée par la **porte du nom** (`CardNameGate`) : le nom actuel pré-rempli, modifiable,
-  « Confirmer ce nom » l'enregistre (`updateDisplayName`) et la carte apparaît aussitôt. Le texte
+  « Confirmer ce nom » l'enregistre (`confirmDisplayName` — qui n'écrase JAMAIS un pseudo confirmé
+  entre-temps, dans un autre onglet : il rend alors le nom choisi) et la carte apparaît aussitôt. Le texte
   d'antenne, sans pseudo, n'attend rien ; la carte d'invité (nom saisi à la main) n'est pas concernée ;
   profil illisible = « Paliste », confirmé d'office (rien de personnel, rien à écraser).
-- **Les noms longs passent sur deux lignes** (#403, `drawNameText`) : sous ×0,6 sur une ligne, le nom se
-  coupe à l'espace la plus proche du milieu, deux lignes à ×0,46 au plus, interligne 1 — le bloc tient
-  dans la boîte d'une ligne. Le rétrécissement garde la ligne de base du corps plein : le bloc remonte
+  **La story plein écran de la rétrospective suit la même règle** (review #404 — elle se montre à
+  l'antenne, se capture) : son en-tête ne nomme qu'un pseudo confirmé, sinon seulement « Ton année 2026 ».
+- **Les noms longs passent sur deux lignes** (#403, `drawNameText`) — **seulement si elles l'écrivent plus
+  grand qu'une ligne** (review #404 : un nom de 18 caractères à ×0,5 ne rapetisse jamais en se coupant).
+  Deux lignes à ×0,46 au plus, interligne 1 — le bloc tient dans la boîte d'une ligne ; la coupe retenue
+  est celle dont la plus large ligne est la plus étroite, mesurée. Le rétrécissement garde la ligne de base du corps plein : le bloc remonte
   d'une demi-capitale × (1 − échelle) pour garder le centre visuel sur lequel les cartouches sont calés
   (vérifié au rendu sur les 11 thèmes du mois et les 3 de l'année, pseudo de 32 caractères). Un seul
   mot ne se coupe pas ; le texte cintré (Carte au trésor) reste sur une ligne.

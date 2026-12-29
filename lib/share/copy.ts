@@ -15,9 +15,10 @@ export const SHARE_COPY = {
   nameGate: {
     title: "Le nom sur ta carte",
     explanation:
-      "Ce nom a été repris de ton compte Google à l'inscription : confirme-le, ou choisis un pseudo. C'est lui qu'affichera ta carte — et l'app partout ailleurs.",
+      "Ce nom a été posé à ton inscription, tu ne l'as pas encore choisi : confirme-le, ou choisis un pseudo. C'est lui qu'affichera ta carte — et l'app partout ailleurs.",
     inputLabel: "Pseudo pour la carte",
     placeholder: "Ton pseudo",
     confirm: "Confirmer ce nom",
+    pending: "Enregistrement…",
   },
 } as const;
