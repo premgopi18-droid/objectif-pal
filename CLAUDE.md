@@ -212,12 +212,13 @@ une colonne renommée casse le build, pas la prod. **Après chaque migration app
 - **Pas de valeur magique** : le barème vit dans une constante unique, jamais recopié en dur.
 - Mobile-first, a11y, composants réutilisables.
 - **Prêt pour l'i18n (specs §4.18)** : aucune logique linguistique **nouvelle** dans le code — pas de
-  `n > 1 ? "s" : ""`, pas de `pt`/`pts` ni de virgule décimale à la main, pas de `localeCompare`/`toLocale*`
-  avec `"fr"` posé en dur : tout passe par `lib/locale.ts`. ⚠️ Il existe **en partie** depuis #370 : collation
-  (`compareText`, `compareNames`), nombres (`formatNumber`), pluriel (`pluralize`, `pluralNoun`) — tout code
-  nouveau s'en sert. Le reste du lot 0 #329 (casse, dates par `Intl`, catalogue SQL, migration de l'existant)
-  n'est pas fait : les points et la virgule passent par `formatPoints` / `formatPointsLabel`
-  (`lib/scoring/report-text.ts`), et on ne migre pas les anciens `localeCompare(…, "fr")` en passant. Les libellés d'un
+  `n > 1 ? "s" : ""`, pas de `pt`/`pts` ni de virgule décimale à la main, pas de `localeCompare`/`toLocale*` :
+  tout passe par `lib/locale.ts` — collation (`compareText`, `compareNames`), casse (`toUpperText`,
+  `toLowerText`), nombres (`formatNumber`), pluriel (`pluralize`, `pluralNoun`) ; une date ISO se compare par
+  `compareIsoDates` (`lib/dates.ts`). **ESLint refuse** `localeCompare`, `toLocale*`, `Intl.*` et un `lang`
+  littéral hors de `lib/locale.ts` (#329, PR 1). Le reste du
+  lot 0 #329 (pluriels existants, dates par `Intl`, catalogue SQL) n'est pas fait : les points et la virgule
+  passent par `formatPoints` / `formatPointsLabel` (`lib/scoring/report-text.ts`). Les libellés d'un
   domaine vivent dans son fichier de copy (`lib/series/copy.ts`, `lib/books/categories.ts`,
   `lib/goals/copy.ts`). Les refus SQL lèveront une **clé** (`UX: series_name_invalid`) **à partir du lot 0**
   (le catalogue de `userFacingSqlError` n'existe pas encore : une clé s'afficherait brute) ; on ne migre pas les

@@ -2,6 +2,7 @@
 
 import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
+import { APP_LANG } from "@/lib/locale";
 
 /**
  * Le filet des erreurs de rendu React (issue #181) : global-error REMPLACE le
@@ -15,7 +16,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
   }, [error]);
 
   return (
-    <html lang="fr">
+    <html lang={APP_LANG}>
       <body
         style={{
           margin: 0,

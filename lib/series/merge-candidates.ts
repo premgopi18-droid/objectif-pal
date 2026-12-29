@@ -1,4 +1,5 @@
 import { normalizeSeriesName } from "@/lib/series/normalize";
+import { compareText } from "@/lib/locale";
 
 /**
  * Les paires de graphies à proposer à la fusion (lot B de l'epic #289,
@@ -36,7 +37,7 @@ export const pairKey = (pair: MergeCandidatePair): string =>
 const preferToKeep = (left: MergeCandidateSeries, right: MergeCandidateSeries): number =>
   Number(right.hasGcdId) - Number(left.hasGcdId) ||
   right.volumeCount - left.volumeCount ||
-  left.name.localeCompare(right.name, "fr");
+  compareText(left.name, right.name);
 
 export function findMergeCandidates(
   seriesList: MergeCandidateSeries[],

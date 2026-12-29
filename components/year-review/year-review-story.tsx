@@ -32,6 +32,7 @@ import { useDeviceToday } from "@/lib/hooks/use-device-today";
 import { deriveYearShareCardData } from "@/lib/share/year-card-data";
 import { yearReviewToText } from "@/lib/year-review/share-text";
 import { buildYearReviewSlides, glowBackground } from "./year-review-slides";
+import { toUpperText } from "@/lib/locale";
 
 /**
  * La rétrospective plein écran (#370, specs §4.19). Le calcul se fait ICI,
@@ -332,7 +333,7 @@ function StoryPlayer({
               className="grid size-9 place-items-center rounded-full bg-grad text-sm font-black text-bg0"
             >
               {/* `Array.from` découpe en caractères : un emoji en tête de pseudo reste entier. */}
-              {(Array.from(cardName.name)[0] ?? "").toUpperCase()}
+              {toUpperText(Array.from(cardName.name)[0] ?? "")}
             </span>
           )}
           <span className="min-w-0 flex-1 leading-tight">

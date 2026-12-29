@@ -12,6 +12,8 @@
  */
 
 import type { BookCategory } from "@/lib/scoring/types";
+import { compareText } from "@/lib/locale";
+import { compareIsoDates } from "@/lib/dates";
 
 export const ANILIST_RUN_LIMIT = 120;
 export const ANILIST_POLITENESS_DELAY_MS = 700;
@@ -55,8 +57,8 @@ export function selectAniListTargets(targets: readonly AniListTarget[], now: Dat
       (left, right) =>
         Number(right.aniListId !== null) - Number(left.aniListId !== null) ||
         Number(left.lastSearchedAt !== null) - Number(right.lastSearchedAt !== null) ||
-        (left.lastSearchedAt ?? "").localeCompare(right.lastSearchedAt ?? "") ||
-        left.name.localeCompare(right.name, "fr"),
+        compareIsoDates(left.lastSearchedAt ?? "", right.lastSearchedAt ?? "") ||
+        compareText(left.name, right.name),
     )
     .slice(0, limit);
 }

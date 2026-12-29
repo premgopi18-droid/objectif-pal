@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { compareNames, compareText, formatNumber, formatShortMonth, pluralNoun, pluralize } from "./locale";
+import {
+  compareNames,
+  compareText,
+  formatNumber,
+  formatShortMonth,
+  pluralNoun,
+  pluralize,
+  toLowerText,
+  toUpperText,
+} from "./locale";
 
 describe("pluralize — la règle de la locale, jamais un `> 1` à la main", () => {
   it("0 et 1 sont au singulier en français", () => {
@@ -49,5 +58,26 @@ describe("formatShortMonth (#372) — l'abréviation vient de la locale", () => 
     expect(formatShortMonth("2026-05")).toBe("mai");
     expect(formatShortMonth("2026-12")).toBe("déc.");
     expect(formatShortMonth("2026-01")).toBe("janv.");
+  });
+});
+
+describe("toUpperText / toLowerText (#329) — la casse de la locale", () => {
+  // Tout le plan multilingue de base (hors demi-codets), puis les cas
+  // CONTEXTUELS qu'un caractère isolé ne montre pas : sigma final, İ, ligatures.
+  const basicPlane = Array.from({ length: 0x10000 }, (_, code) => code)
+    .filter((code) => code < 0xd800 || code > 0xdfff)
+    .map((code) => String.fromCharCode(code));
+  const contextual = ["ΟΔΟΣ ΚΑΙ ΟΔΟΣ", "İstanbul", "IĞDIR", "Straße", "ǅemal", "ﬁn", "Léna Décibel", "œuvre"];
+
+  it("en capitales comme « fr-FR », caractère par caractère : la parité pixel des cartes (§4.15) tient", () => {
+    const differing = [...basicPlane, ...contextual].filter((text) => toUpperText(text) !== text.toLocaleUpperCase("fr-FR"));
+    expect(differing).toEqual([]);
+    expect(toUpperText("décembre")).toBe("DÉCEMBRE");
+  });
+
+  it("en minuscules comme « fr-FR », caractère par caractère", () => {
+    const differing = [...basicPlane, ...contextual].filter((text) => toLowerText(text) !== text.toLocaleLowerCase("fr-FR"));
+    expect(differing).toEqual([]);
+    expect(toLowerText("LÉNA")).toBe("léna");
   });
 });

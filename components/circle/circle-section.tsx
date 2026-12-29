@@ -17,6 +17,7 @@ import {
   type CircleSearchResult,
 } from "@/lib/circle/actions";
 import { DISPLAY_NAME_MAX_LENGTH, normalizeDisplayName } from "@/lib/profile/display-name";
+import { toUpperText } from "@/lib/locale";
 
 /**
  * Le cercle sur la page Profil (specs §4.14, lot A) — la porte (confirmer son
@@ -57,7 +58,7 @@ function CircleAvatar({ profile }: { profile: CircleProfile }) {
   }
   return (
     <div aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-grad text-base font-black text-bg0">
-      {profile.displayName.charAt(0).toUpperCase()}
+      {toUpperText(profile.displayName.charAt(0))}
     </div>
   );
 }

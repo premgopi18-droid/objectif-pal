@@ -1,6 +1,7 @@
 import { addMonths } from "@/lib/dates";
 import { computeMonthlyReport } from "./monthly-report";
 import type { Month, MonthlyObjective, MonthlyReport, PurchaseFact, ReadingFact } from "./types";
+import { compareText } from "@/lib/locale";
 
 /**
  * Les mois clos matérialisables (epic #182 — le socle de §4.14 Amis).
@@ -139,6 +140,6 @@ export function buildStoredMonthlyReport(
   const finishedReadings = facts.readings
     .filter((reading) => reading.status === "finished" && reading.finishedAt !== null && reading.finishedAt.slice(0, 7) === month)
     .map((reading) => ({ readingId: reading.readingId, title: reading.title, category: reading.category, ...reading.book }))
-    .sort((left, right) => left.title.localeCompare(right.title));
+    .sort((left, right) => compareText(left.title, right.title));
   return { report, finishedReadings };
 }

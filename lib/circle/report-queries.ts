@@ -7,6 +7,7 @@ import type { StoredMonthlyReport } from "@/lib/scoring/closed-months";
 import type { Month } from "@/lib/scoring/types";
 import { fetchAllRowsOrError } from "@/lib/supabase/pagination";
 import type { createServerSupabaseClient } from "@/lib/supabase/server";
+import { compareNames } from "@/lib/locale";
 
 /**
  * Les bilans du cercle (specs §4.14, lot B) — la couche de lecture des
@@ -183,7 +184,7 @@ export async function getCircleReportsView(
   return {
     joined,
     participants: [...participants.values()].sort((left, right) =>
-      left.displayName.localeCompare(right.displayName, "fr", { sensitivity: "base" }),
+      compareNames(left.displayName, right.displayName),
     ),
     myManualReveals: (myReveals ?? []).map((row) => row.month.slice(0, 7)),
     meAsCircleSees,

@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { ServiceWorkerRegistration } from "@/components/service-worker-registration";
 import { SplashScreen } from "@/components/splash-screen";
 import "./globals.css";
+import { APP_LANG } from "@/lib/locale";
 
 // Capte beforeinstallprompt dès le parsing du <body>, avant que React n'attache
 // ses listeners : Chrome peut émettre l'event pendant le chargement, il serait
@@ -57,7 +58,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="fr"
+      lang={APP_LANG}
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">

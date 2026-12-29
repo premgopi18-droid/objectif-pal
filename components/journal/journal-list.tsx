@@ -28,7 +28,7 @@ import { FUTURE_DATE_MESSAGE } from "@/lib/books/errors";
 import { ALL_CATEGORIES, CATEGORY_LABELS } from "@/lib/books/categories";
 import { formatBookSubtitle } from "@/lib/books/format";
 import { formatDateFrench, formatMonthFrench, localToday } from "@/lib/dates";
-import { formatNumber } from "@/lib/locale";
+import { formatNumber, toUpperText } from "@/lib/locale";
 import { formatPointsLabel } from "@/lib/scoring/report-text";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
 import type { BookCategory, ReadingStatus } from "@/lib/scoring/types";
@@ -85,7 +85,7 @@ function readingDatesLabel(entry: JournalEntry): string {
   return finished === null ? started : `${started} · ${finished}`;
 }
 
-const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+const capitalize = (text: string): string => toUpperText(text.charAt(0)) + text.slice(1);
 
 export type JournalEntry = {
   id: string;

@@ -1,4 +1,4 @@
-import { daysBetween, monthsBetween } from "@/lib/dates";
+import { compareIsoDates, daysBetween, monthsBetween } from "@/lib/dates";
 import {
   activeOwnershipOf,
   activePurchasesOf,
@@ -11,6 +11,7 @@ import { ALL_CATEGORIES } from "@/lib/scoring/types";
 import type { BookCategory, IsoDate, Month } from "@/lib/scoring/types";
 import type { Database } from "@/lib/supabase/database.types";
 import { summarizeReadingEvents, type ReadingEventFact } from "@/lib/stats/reading-events";
+import { compareText } from "@/lib/locale";
 
 /**
  * Le moteur des stats essentielles — specs §4.5, découpage P0 du 17/07/2026.
@@ -256,7 +257,7 @@ const rankGroups = (sums: NamedRatingSums): RatedGroup[] =>
   [...sums.entries()]
     .filter(([, sum]) => sum.count >= MIN_RATED_READINGS_TO_RANK)
     .map(([name, sum]) => ({ name, average: sum.sum / sum.count, ratedCount: sum.count }))
-    .sort((left, right) => right.average - left.average || left.name.localeCompare(right.name));
+    .sort((left, right) => right.average - left.average || compareText(left.name, right.name));
 
 export function computeStats(
   books: StatBookRecord[],
@@ -489,7 +490,7 @@ export function computeStats(
   // — Lot A, la liste calme : la lecture la plus ancienne en tête (celle qui
   // traîne le plus), le titre départage pour un rendu stable.
   stalledReadings.sort(
-    (left, right) => right.daysSinceStart - left.daysSinceStart || left.title.localeCompare(right.title),
+    (left, right) => right.daysSinceStart - left.daysSinceStart || compareText(left.title, right.title),
   );
 
   // — Lot A, abandons & reprises : l'agrégation PARTAGÉE de l'étape 1, jamais
@@ -521,20 +522,20 @@ export function computeStats(
 
   const volumesRead = [...volumesReadBySeries.entries()]
     .map(([seriesName, count]) => ({ seriesName, count }))
-    .sort((left, right) => right.count - left.count || left.seriesName.localeCompare(right.seriesName));
+    .sort((left, right) => right.count - left.count || compareText(left.seriesName, right.seriesName));
 
   // — Lot C : note DESC, puis la fin la plus RÉCENTE, puis le titre (tri total,
   // donc rendu stable d'un calcul à l'autre).
   ranking.sort(
     (left, right) =>
       right.rating - left.rating ||
-      right.finishedAt.localeCompare(left.finishedAt) ||
-      left.title.localeCompare(right.title),
+      compareIsoDates(right.finishedAt, left.finishedAt) ||
+      compareText(left.title, right.title),
   );
 
   const byPublisher = [...countByPublisher.entries()]
     .map(([publisher, count]) => ({ publisher, count }))
-    .sort((left, right) => right.count - left.count || left.publisher.localeCompare(right.publisher));
+    .sort((left, right) => right.count - left.count || compareText(left.publisher, right.publisher));
 
   return {
     pal: {

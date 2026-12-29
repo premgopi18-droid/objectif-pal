@@ -1,3 +1,5 @@
+import { formatNumber } from "@/lib/locale";
+
 /**
  * La notation en étoiles (design-specs §4) : ambre, demi-étoiles.
  *
@@ -15,7 +17,7 @@ type StarsProps = {
 export function Stars({ rating, max = 5, className = "" }: StarsProps) {
   const ratio = Math.max(0, Math.min(1, rating / max));
   const glyphs = "★".repeat(max);
-  const label = `Noté ${rating.toLocaleString("fr-FR")} sur ${max}`;
+  const label = `Noté ${formatNumber(rating)} sur ${max}`;
 
   return (
     <span

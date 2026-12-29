@@ -31,6 +31,7 @@ import { parseVolumeNumber } from "@/lib/resolution/volume-number";
 import { pickGcdCandidate, type GcdSeriesCandidate } from "@/lib/series/gcd-link-candidates";
 import { fetchAllRows } from "@/lib/supabase/pagination";
 import { createAdminClientFromEnv } from "./lib/env.mjs";
+import { compareText } from "@/lib/locale";
 
 const apply = process.argv.includes("--apply");
 const onlyArgument = process.argv.find((argument) => argument.startsWith("--only="));
@@ -94,7 +95,7 @@ const escapeLike = (value: string): string => value.replace(/[\\%_]/g, (characte
 const counts = { unique: 0, ambiguous: 0, noFamily: 0, noMatch: 0, posed: 0, alreadyHeld: 0, errors: 0 };
 const toLink: { seriesId: string; name: string; candidate: GcdSeriesCandidate }[] = [];
 
-for (const series of orphans.sort((left, right) => left.name.localeCompare(right.name, "fr"))) {
+for (const series of orphans.sort((left, right) => compareText(left.name, right.name))) {
   const publisher = majorityPublisher(series.id);
   const { data, error } = await admin
     .from("gcd_series")

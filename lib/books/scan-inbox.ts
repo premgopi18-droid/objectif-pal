@@ -3,6 +3,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { isValidCategory } from "@/lib/books/book-edit";
 import { normalizePartialDate } from "@/lib/books/published-date";
 import type { BookCategory } from "@/lib/scoring/types";
+import { compareIsoDates } from "@/lib/dates";
 
 /**
  * La boîte de finition — la partie PURE (#101 lot C). Les server actions
@@ -120,7 +121,7 @@ export function sortByCompletionEffort(items: ScanInboxItem[]): ScanInboxItem[] 
     const rightHasTitle = toScanInboxDraft(right).title !== "";
     if (leftHasTitle !== rightHasTitle) return leftHasTitle ? -1 : 1;
     // À effort égal, le plus ancien d'abord : on finit ce qu'on a commencé.
-    return left.created_at.localeCompare(right.created_at);
+    return compareIsoDates(left.created_at, right.created_at);
   });
 }
 

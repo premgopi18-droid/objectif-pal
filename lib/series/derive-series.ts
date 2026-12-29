@@ -24,6 +24,7 @@ import {
 } from "@/lib/pal/derive-pal";
 import { appDateOfTimestamp } from "@/lib/dates";
 import { parseVolumeNumber } from "@/lib/resolution/volume-number";
+import { compareText } from "@/lib/locale";
 
 /** Priorité des sources (§4.17-4) : humain > AniList > GCD. */
 export type SeriesFactSource = "human" | "gcd" | "anilist";
@@ -422,7 +423,7 @@ export function summarizeSeries(list: readonly SeriesProgress[]): SeriesSummary 
     topDebt: list
       .filter((progress) => progress.pile > 0)
       .slice()
-      .sort((left, right) => right.pile - left.pile || left.name.localeCompare(right.name, "fr"))
+      .sort((left, right) => right.pile - left.pile || compareText(left.name, right.name))
       .slice(0, SERIES_SUMMARY_LIST_LIMIT)
       .map((progress) => ({ seriesId: progress.seriesId, name: progress.name, pile: progress.pile })),
     // Ceux qui sont dans la pile d'abord (on peut lire ce soir), puis les manquants.
@@ -473,6 +474,6 @@ export function deriveSeries(
         listRank(left) - listRank(right) ||
         right.pile - left.pile ||
         right.read - left.read ||
-        left.name.localeCompare(right.name, "fr"),
+        compareText(left.name, right.name),
     );
 }

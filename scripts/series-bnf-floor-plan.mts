@@ -13,6 +13,9 @@
  *    rend le run rouge ; un plancher introuvable n'est pas une erreur.
  */
 
+import { compareIsoDates } from "@/lib/dates";
+import { compareText } from "@/lib/locale";
+
 export const FLOOR_RUN_LIMIT = 150;
 export const FLOOR_MAX_PAGES = 5;
 /** Mesuré ~7 s par page pour One Piece : 30 s ne coûte que sur panne (review #300). */
@@ -47,8 +50,8 @@ export function selectFloorTargets(targets: readonly FloorTarget[], limit = FLOO
     .sort(
       (left, right) =>
         Number(left.oldestCheckedAt !== null) - Number(right.oldestCheckedAt !== null) ||
-        (left.oldestCheckedAt ?? "").localeCompare(right.oldestCheckedAt ?? "") ||
-        left.name.localeCompare(right.name, "fr"),
+        compareIsoDates(left.oldestCheckedAt ?? "", right.oldestCheckedAt ?? "") ||
+        compareText(left.name, right.name),
     )
     .slice(0, limit);
 }

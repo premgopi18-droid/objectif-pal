@@ -1,5 +1,5 @@
 import { ALL_PICK_KINDS, type PickKind } from "@/lib/books/pick-kinds";
-import { appDateOfTimestamp } from "@/lib/dates";
+import { appDateOfTimestamp, compareIsoDates } from "@/lib/dates";
 import { compareText } from "@/lib/locale";
 import { activeOwnershipOf, activePurchasesOf, bookToMovement, finishedReadingsOf } from "@/lib/pal/derive-pal";
 import { listClosedActivityMonths } from "@/lib/scoring/closed-months";
@@ -202,8 +202,6 @@ export type YearReview =
 
 const yearOf = (value: string): string => value.slice(0, 4);
 const monthOf = (date: IsoDate): Month => date.slice(0, 7);
-/** Dates et mois ISO : l'ordre lexicographique EST l'ordre chronologique — aucune locale en jeu. */
-const compareIso = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
 
 const zeroByCategory = (): Record<BookCategory, number> =>
   Object.fromEntries(ALL_CATEGORIES.map((category) => [category, 0])) as Record<BookCategory, number>;
@@ -447,7 +445,7 @@ export function deriveYearReview(year: string, currentMonth: Month, facts: YearR
     })
     .sort(
       (left, right) =>
-        compareIso(left.month, right.month) || ALL_PICK_KINDS.indexOf(left.kind) - ALL_PICK_KINDS.indexOf(right.kind),
+        compareIsoDates(left.month, right.month) || ALL_PICK_KINDS.indexOf(left.kind) - ALL_PICK_KINDS.indexOf(right.kind),
     );
 
   const seriesCounts = new Map([...seriesBooksThisYear].map(([name, books]) => [name, books.size]));
@@ -490,7 +488,7 @@ export function deriveYearReview(year: string, currentMonth: Month, facts: YearR
         : {
             rating: topRating,
             readings: topRatedReadings.sort(
-              (left, right) => compareIso(right.finishedAt, left.finishedAt) || compareText(left.title, right.title),
+              (left, right) => compareIsoDates(right.finishedAt, left.finishedAt) || compareText(left.title, right.title),
             ),
           },
     picks,

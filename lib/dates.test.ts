@@ -4,6 +4,7 @@ import {
   earliestCurrentMonth,
   appDateOfTimestamp,
   appToday,
+  compareIsoDates,
   daysBetween,
   formatDateFrench,
   formatMonthFrench,
@@ -231,5 +232,27 @@ describe("appToday (#408) — le jour du rendu serveur ET de l'hydratation", () 
   it("l'été aussi (UTC+2) : le 1ᵉʳ juillet à 01 h 30", () => {
     expect(appToday(new Date("2026-06-30T23:30:00Z"))).toBe("2026-07-01");
     expect(appToday(new Date("2026-06-30T21:30:00Z"))).toBe("2026-06-30");
+  });
+});
+
+describe("compareIsoDates (#329) — l'ordre des caractères, pas une question de langue", () => {
+  it("dates complètes, partielles et horodatages suivent le temps", () => {
+    const sorted = ["2026-07-19", "2026", "2025-12-31", "2026-07"].sort(compareIsoDates);
+    expect(sorted).toEqual(["2025-12-31", "2026", "2026-07", "2026-07-19"]);
+    expect(compareIsoDates("2026-07-19", "2026-07-19")).toBe(0);
+  });
+
+  it("au format PostgREST, la seconde ronde passe avant sa fraction (la collation les inversait)", () => {
+    expect(compareIsoDates("2026-07-19T12:00:00+00:00", "2026-07-19T12:00:00.5+00:00")).toBeLessThan(0);
+    expect("2026-07-19T12:00:00+00:00".localeCompare("2026-07-19T12:00:00.5+00:00")).toBeGreaterThan(0);
+  });
+
+  it("des fractions de précision variable (PostgREST coupe les zéros de fin) suivent aussi le temps", () => {
+    const stamps = ["2026-07-19T12:00:00.5+00:00", "2026-07-19T12:00:00.123+00:00", "2026-07-19T12:00:00.12+00:00"];
+    expect([...stamps].sort(compareIsoDates)).toEqual([
+      "2026-07-19T12:00:00.12+00:00",
+      "2026-07-19T12:00:00.123+00:00",
+      "2026-07-19T12:00:00.5+00:00",
+    ]);
   });
 });

@@ -3,6 +3,7 @@ import "server-only";
 import type { CircleProfile } from "@/lib/circle/actions";
 import { splitCircleLinks } from "@/lib/circle/friendship";
 import type { createServerSupabaseClient } from "@/lib/supabase/server";
+import { compareNames } from "@/lib/locale";
 
 /**
  * Les lectures du cercle (specs §4.14, lot A) — côté serveur, pour la page
@@ -54,7 +55,7 @@ export async function loadCircleLinks(supabase: SessionSupabaseClient, userId: s
 
   const { friendIds, receivedIds, sentIds } = splitCircleLinks(links ?? [], userId);
   const byName = (a: CircleProfile, b: CircleProfile) =>
-    a.displayName.localeCompare(b.displayName, "fr", { sensitivity: "base" });
+    compareNames(a.displayName, b.displayName);
 
   return {
     friends: resolve(friendIds).sort(byName),

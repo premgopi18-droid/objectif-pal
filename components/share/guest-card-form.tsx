@@ -12,6 +12,7 @@ import { ALL_CATEGORIES } from "@/lib/scoring/types";
 import type { BookCategory, MonthlyObjective } from "@/lib/scoring/types";
 import { deriveShareCardData } from "@/lib/share/card-data";
 import { buildGuestReport, type GuestCounts } from "@/lib/share/guest-report";
+import { toLowerText } from "@/lib/locale";
 
 /**
  * La carte d'invité (§4.15) — le formulaire du live : nom, photo, compteurs
@@ -48,9 +49,7 @@ const draftValue = (raw: string): number => (raw.trim() === "" ? 0 : Number(raw)
 
 /** « Léna Décibel » → `lena-decibel` — pour le nom du fichier partagé. */
 const fileSlug = (name: string): string =>
-  name
-    .trim()
-    .toLocaleLowerCase("fr-FR")
+  toLowerText(name.trim())
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
     .replace(/[^a-z0-9]+/g, "-")

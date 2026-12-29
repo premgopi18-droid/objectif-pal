@@ -19,6 +19,23 @@ export function isValidIsoDate(value: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
+/**
+ * Compare deux dates ISO (`2026`, `2026-07`, `2026-07-19`) ou deux horodatages :
+ * l'ordre des caractères EST l'ordre chronologique — ce n'est pas une question
+ * de langue (specs §4.18, décision 3 du lot 0 #329), donc ni collation à payer
+ * (#333, item 6 : `localeCompare` sur 788 dates coûtait 5 ms par tri sur un PC)
+ * ni ordre qui varie avec la langue du navigateur.
+ *
+ * PRÉCONDITION : un seul format et un seul fuseau par colonne, ce que la base
+ * garantit — les dates de parution sont contraintes (`^\d{4}(-\d{2}(-\d{2})?)?$`,
+ * partiel ≤ précis), les horodatages sortent de PostgREST en `+00:00`, où le
+ * `+` passe avant le `.` des fractions : `…12:00:00+00:00` avant
+ * `…12:00:00.5+00:00`, comme le temps (la collation, qui classe le `.` avant
+ * le `+`, les inversait). Faux pour `…00Z` contre `…00.5Z` ou entre deux
+ * fuseaux : jamais servis à un tri.
+ */
+export const compareIsoDates = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
+
 /** La date locale de l'APPAREIL — jamais celle du serveur (UTC). */
 export function localToday(): string {
   const now = new Date();
@@ -78,6 +95,7 @@ export const APP_TIME_ZONE = "Europe/Paris";
 
 // Créé UNE fois. `en-US` + `latn` : on n'extrait que des chiffres occidentaux
 // (formatToParts), aucun texte affiché — ce n'est pas une affaire de langue.
+// eslint-disable-next-line no-restricted-syntax -- extraction technique, aucun texte affiché (§4.18)
 const appDayFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: APP_TIME_ZONE,
   numberingSystem: "latn",

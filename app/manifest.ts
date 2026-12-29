@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { APP_LANG } from "@/lib/locale";
 
 /**
  * Le manifest PWA (specs §4.9) : sans lui, pas d'icône sur l'écran d'accueil
@@ -10,7 +11,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Objectif PAL",
     short_name: "PAL",
     description: "Scanne tes lectures, fais fondre ta pile à lire.",
-    lang: "fr",
+    lang: APP_LANG,
     start_url: "/",
     display: "standalone",
     // La splash d'installation (Android) reprend le fond de l'affiche ; la barre

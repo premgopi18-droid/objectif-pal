@@ -10,6 +10,7 @@ import {
 } from "@/lib/share/canvas-text";
 import { formatObjectiveCell, type ShareCardData } from "@/lib/share/card-data";
 import { CARD_HEIGHT, CARD_WIDTH, type ShareFontKey, type ShareTheme, versionedBackgroundUrl } from "@/lib/share/themes";
+import { toUpperText } from "@/lib/locale";
 
 /**
  * Le moteur de rendu de la carte du MOIS (§4.15, issue #263) — canvas, côté
@@ -103,7 +104,7 @@ export async function renderShareCard(
   if (ctx === null) throw new Error("canvas 2d indisponible");
 
   ctx.drawImage(background, 0, 0, CARD_WIDTH, CARD_HEIGHT);
-  drawAvatar(ctx, theme.avatar, avatar, (data.name[0] ?? "?").toLocaleUpperCase("fr-FR"));
+  drawAvatar(ctx, theme.avatar, avatar, toUpperText(data.name[0] ?? "?"));
   drawNameText(ctx, data.name, theme.name.x, theme.name.y, theme.name.style, { maxWidth: theme.name.maxWidth });
   drawText(ctx, data.monthLabel, theme.month.x, theme.month.y, theme.month.style, { maxWidth: theme.month.maxWidth });
   drawText(ctx, data.score, theme.score.x, theme.score.y, theme.score.style, { maxWidth: theme.score.maxWidth });

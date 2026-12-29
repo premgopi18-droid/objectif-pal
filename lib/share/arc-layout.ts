@@ -20,6 +20,7 @@
  */
 export function splitGraphemes(text: string): string[] {
   if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
+    // eslint-disable-next-line no-restricted-syntax -- graphèmes : découpage indépendant de la langue (§4.18)
     return [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)].map((part) => part.segment);
   }
   return [...text];

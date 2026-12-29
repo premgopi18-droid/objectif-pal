@@ -21,6 +21,7 @@ import {
   formatAuthorList,
   unavailableFromResponse,
 } from "@/lib/resolution/types";
+import { compareIsoDates } from "@/lib/dates";
 
 const OPEN_LIBRARY_COVER_ENDPOINT = "https://covers.openlibrary.org/b/isbn";
 const OPEN_LIBRARY_COVER_BY_ID_ENDPOINT = "https://covers.openlibrary.org/b/id";
@@ -243,7 +244,7 @@ export function createOpenLibraryProvider(fetchImplementation: typeof fetch = fe
             });
           }
           // Année décroissante, les sans-date en dernier — stable sinon.
-          covers.sort((a, b) => (b.year ?? "0").localeCompare(a.year ?? "0"));
+          covers.sort((a, b) => compareIsoDates(b.year ?? "0", a.year ?? "0"));
           if (work.cover_i && work.cover_i > 0 && !covers.some((cover) => cover.coverId === work.cover_i)) {
             covers.push({ coverId: work.cover_i, coverUrl: coverUrlForId(work.cover_i), workTitle: work.title ?? null, publisher: null, year: null, isbn13: null });
           }

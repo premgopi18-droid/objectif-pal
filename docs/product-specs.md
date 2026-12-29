@@ -1455,10 +1455,26 @@ par défaut, et ces tris ne départagent que des égalités), mais l'ordre dépe
 passe par `lib/locale.ts`. **Tant que le lot 0 #329 n'est pas livré** (c'est le cas au 27/12/2026), on ne crée
 pas de nouveau patron : on réutilise l'existant au même endroit, pour que le lot 0 n'ait qu'un site de plus à
 remplacer. Les points et la virgule passent par `formatPoints` / `formatPointsLabel`
-(`lib/scoring/report-text.ts`), le pluriel reste dans le fichier de copy du domaine, et un tri de noms fait
-comme le reste de l'app (`localeCompare(…, "fr")`). **`lib/locale.ts` existe depuis #370 (27/12/2026)** avec la collation (`compareText`, `compareNames`), les nombres
-(`formatNumber`) et le pluriel (`pluralize`, `pluralNoun`) : tout code NOUVEAU s'en sert ; le reste du lot 0 (casse,
-`lang`, dates par `Intl`, catalogue SQL, migration des appels existants) reste à faire. Les libellés d'un domaine vivent dans son fichier de copy
+(`lib/scoring/report-text.ts`), et le pluriel reste dans le fichier de copy du domaine. **`lib/locale.ts` existe depuis #370 (27/12/2026)** avec la collation (`compareText`, `compareNames`), les nombres
+(`formatNumber`) et le pluriel (`pluralize`, `pluralNoun`) : tout code NOUVEAU s'en sert.
+
+**Lot 0, PR 1 (#329, 30/12/2026) — collation, casse, `lang`.** Tous les tris de noms passent par `compareText`
+(pseudos : `compareNames`), Stats et segment Séries compris — l'incohérence ci-dessus est levée, un test croisé
+range les mêmes noms piégeux (accents, casse, ligature, Å) dans le même ordre des deux côtés, sous un `localeCompare`
+simulé en suédois (il rougit sur l'ancien `compute-stats.ts`). La casse **d'affichage** (cartes, initiales d'avatar,
+majuscule de phrase) passe par `toUpperText` / `toLowerText` : celle de `fr` est celle de `fr-FR` (seules tr, az
+et lt ont des règles propres), la parité pixel des cartes (§4.15) tient, testée sur tout le plan multilingue de base
+et les cas contextuels. La casse **technique** (codes, ISBN, normalisation) reste `toUpperCase()` : ce n'est pas du
+texte lu. Le `lang` du layout, de la page d'erreur
+et du manifeste vient de `APP_LANG`. Les tris de **dates ISO** ne sont pas une question de langue (décision 3 du
+ticket) : ils passent par `compareIsoDates` (`lib/dates.ts`, l'ordre des caractères), qui ne dépend plus de la
+langue du navigateur — et range enfin un horodatage PostgREST `…00+00:00` avant `…00.5+00:00`. **Une règle
+ESLint** (`no-restricted-syntax`, `eslint.config.mjs`) interdit désormais `localeCompare`, `toLocale*`, les
+formateurs `Intl` et un `lang` littéral hors de `lib/locale.ts` (tests exceptés ; deux exceptions justifiées sur
+place, purement techniques : l'extraction de date de `lib/dates.ts` et le découpage en graphèmes des cartes) : la
+convention ne tient plus à la vigilance. Hors
+champ : les scripts `.mjs` de mesure GCD (Node pur, journaux de console). Reste du lot 0 : pluriels et points
+(PR 2), dates par `Intl` et catalogue SQL (PR 3). Les libellés d'un domaine vivent dans son fichier de copy
 (`lib/series/copy.ts`, `lib/books/categories.ts`, `lib/books/pick-kinds.ts`). Ce sont des modèles de
 *placement*, pas de pluriel : `lib/series/copy.ts` fait encore ses pluriels à la main, ce que le lot 0 corrigera.
 

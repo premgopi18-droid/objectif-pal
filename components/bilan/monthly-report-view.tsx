@@ -29,6 +29,7 @@ import { yearReviewAnnouncement } from "@/lib/year-review/availability";
 import { countResisted, firstResistMonth, type ResistWish } from "@/lib/wishlist/derive-resisted";
 import { RESISTED_COPY, resistedLabel } from "@/lib/wishlist/resisted-copy";
 import type { CardName } from "@/lib/profile/display-name";
+import { compareText } from "@/lib/locale";
 
 /**
  * La vue du bilan — le décompte par catégorie, les achats non lus, l'objectif
@@ -187,7 +188,7 @@ export function MonthlyReportView({
       readings
         .filter((reading) => reading.finishedAt !== null && reading.finishedAt.slice(0, 7) === month)
         .map((reading) => ({ readingId: reading.readingId, title: reading.title }))
-        .sort((left, right) => left.title.localeCompare(right.title)),
+        .sort((left, right) => compareText(left.title, right.title)),
     [readings, month],
   );
   const monthPicks = useMemo(() => picks.filter((pick) => pick.month === month), [picks, month]);

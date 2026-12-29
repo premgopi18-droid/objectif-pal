@@ -12,6 +12,7 @@ import { TitleWithSearch } from "@/components/search/search-entry-link";
 import { escapeIlikePattern, normalizeForSearch } from "@/lib/search/entry-search";
 import { fetchAllRows, fetchAllRowsOrError, type PageResponse } from "@/lib/supabase/pagination";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { compareText } from "@/lib/locale";
 
 /**
  * La fenêtre du journal (les `rowCount` premières lignes), lue PAR PAGES
@@ -169,7 +170,7 @@ export default async function JournalPage({
 
   const seriesOptions = [
     ...new Set((optionsResult ?? []).map((row) => row.series_name).filter((name): name is string => name !== null)),
-  ].sort((left, right) => left.localeCompare(right));
+  ].sort(compareText);
   const monthOptions = [
     ...new Set((optionsResult ?? []).map((row) => row.journal_month).filter((month): month is string => month !== null)),
   ]

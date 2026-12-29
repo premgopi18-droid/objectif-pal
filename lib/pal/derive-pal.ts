@@ -1,5 +1,5 @@
 import type { Database } from "@/lib/supabase/database.types";
-import { appDateOfTimestamp } from "@/lib/dates";
+import { appDateOfTimestamp, compareIsoDates } from "@/lib/dates";
 import type { BookCategory, IsoDate } from "@/lib/scoring/types";
 
 /**
@@ -307,7 +307,7 @@ export function ownershipFactOf(row: OwnershipRow): OwnershipFact {
 export function activePurchasesOf<P extends PurchaseFact>(purchases: P[]): P[] {
   return purchases
     .filter((purchase) => purchase.deletedAt === null)
-    .sort((left, right) => left.purchasedAt.localeCompare(right.purchasedAt));
+    .sort((left, right) => compareIsoDates(left.purchasedAt, right.purchasedAt));
 }
 
 /**
@@ -566,7 +566,7 @@ export function derivePal(books: PalBookRecord[]): PalDerivation {
     if (left.isInProgress !== right.isInProgress) return left.isInProgress ? -1 : 1;
     if (left.enteredAt === null) return right.enteredAt === null ? 0 : -1;
     if (right.enteredAt === null) return 1;
-    return left.enteredAt.localeCompare(right.enteredAt);
+    return compareIsoDates(left.enteredAt, right.enteredAt);
   });
 
   return { entries, entryDates, exitDates, disposalExitDates, undatedEntryCount, undatedExitCount };
