@@ -69,10 +69,10 @@ const facts = (books: YearReviewBookRecord[], overrides: Partial<YearReviewFacts
   ...overrides,
 });
 
-/** Dix lectures de BD réparties sur trois mois : la story complète. */
-const fullYearBooks = () =>
-  ["2026-03-10", "2026-03-20", "2026-05-02", "2026-05-03", "2026-05-04", "2026-09-01", "2026-09-02", "2026-09-03", "2026-09-04", "2026-09-05"].map(
-    (finishedAt) => book({ readings: [{ finishedAt }] }),
+/** Dix lectures de BD réparties sur trois mois : la story complète (de 2026 par défaut). */
+const fullYearBooks = (year = "2026") =>
+  ["03-10", "03-20", "05-02", "05-03", "05-04", "09-01", "09-02", "09-03", "09-04", "09-05"].map((day) =>
+    book({ readings: [{ finishedAt: `${year}-${day}` }] }),
   );
 
 const ready = (review: ReturnType<typeof deriveYearReview>) => {
@@ -248,6 +248,42 @@ describe("deriveYearReview — le voyage de la pile", () => {
     const books = [...fullYearBooks(), book({ purchasedAt: ["2025-06-01"], readings: [{ finishedAt: "2026-02-01" }] })];
     const review = ready(deriveYearReview("2026", "2027-01", facts(books)));
     expect(review.pile).toMatchObject({ start: 1, entries: 0, exitsRead: 1, end: 0 });
+  });
+
+  it("l'étagère déclarée APRÈS l'année n'est pas dans son stock — elle l'est dans celui de l'année de sa déclaration (#388)", () => {
+    const declaredIn2027 = book({ ownedSince: null, declaredAt: "2027-03-10T12:00:00Z" });
+    const books = [...fullYearBooks(), declaredIn2027, book({ ownedSince: null })]; // + une étagère de 2025
+    // La story 2026, relue en avril 2027 : l'app ne connaissait pas ce livre en 2026.
+    expect(ready(deriveYearReview("2026", "2027-04", facts(books))).pile).toMatchObject({ start: 1, end: 1 });
+    // La story 2027 : il est sur l'étagère d'avant, sans date — dans le stock de départ.
+    expect(ready(deriveYearReview("2027", "2028-01", facts([...books, ...fullYearBooks("2027")]))).pile).toMatchObject({ start: 2, end: 2 });
+  });
+
+  it("déclarée après l'année puis lue ou cédée : ni départ, ni sortie de cette année-là (#388)", () => {
+    const books = [
+      ...fullYearBooks(),
+      book({ ownedSince: null, declaredAt: "2027-01-05T12:00:00Z", readings: [{ finishedAt: "2027-02-01" }] }),
+      book({ ownedSince: null, declaredAt: "2027-01-05T12:00:00Z", disposedAt: "2027-02-01" }),
+    ];
+    expect(ready(deriveYearReview("2026", "2027-03", facts(books))).pile).toMatchObject({
+      start: 0,
+      entries: 0,
+      exitsRead: 0,
+      disposals: 0,
+      end: 0,
+    });
+  });
+
+  it("le jour de déclaration se lit dans le fuseau de l'app : le 31 décembre à 23 h 30 UTC, c'est déjà 2027 à Paris (#388)", () => {
+    const lateNewYearsEve = book({ ownedSince: null, declaredAt: "2026-12-31T23:30:00Z" });
+    const lastDayOfYear = book({ ownedSince: null, declaredAt: "2026-12-31T20:00:00Z" });
+    expect(ready(deriveYearReview("2026", "2027-01", facts([...fullYearBooks(), lateNewYearsEve]))).pile.start).toBe(0);
+    expect(ready(deriveYearReview("2026", "2027-01", facts([...fullYearBooks(), lastDayOfYear]))).pile.start).toBe(1);
+  });
+
+  it("une possession DATÉE garde sa date, même déclarée plus tard : « je le possède depuis mai 2025 » (#388)", () => {
+    const books = [...fullYearBooks(), book({ ownedSince: "2025-05-01", declaredAt: "2027-03-10T12:00:00Z" })];
+    expect(ready(deriveYearReview("2026", "2027-04", facts(books))).pile).toMatchObject({ start: 1, end: 1 });
   });
 
   it("une lecture de livre jamais possédé est un emprunt : des points, pas de pile", () => {

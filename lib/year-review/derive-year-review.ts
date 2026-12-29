@@ -1,4 +1,5 @@
 import { ALL_PICK_KINDS, type PickKind } from "@/lib/books/pick-kinds";
+import { appDateOfTimestamp } from "@/lib/dates";
 import { compareText } from "@/lib/locale";
 import { activeOwnershipOf, activePurchasesOf, bookToMovement, finishedReadingsOf } from "@/lib/pal/derive-pal";
 import { listClosedActivityMonths } from "@/lib/scoring/closed-months";
@@ -204,6 +205,16 @@ const zeroByCategory = (): Record<BookCategory, number> =>
 export const monthsOfYear = (year: string): Month[] =>
   Array.from({ length: 12 }, (_, index) => `${year}-${String(index + 1).padStart(2, "0")}`);
 
+/**
+ * Une déclaration de possession est-elle postérieure à ce jour (#388) ? Le jour
+ * se lit dans le fuseau de l'app, comme la règle de pile. Une déclaration
+ * illisible ne retire rien : on garde le livre, comme avant.
+ */
+function isDeclaredAfter(declaredAt: string | null, day: IsoDate): boolean {
+  const declaredOn = appDateOfTimestamp(declaredAt);
+  return declaredOn !== null && declaredOn > day;
+}
+
 /** Le compteur maximal d'une table nom → nombre, au-dessus d'un seuil ; égalité → ordre de collation. */
 function topNamed(counts: Map<string, number>, threshold: number): { name: string; count: number } | null {
   let top: { name: string; count: number } | null = null;
@@ -321,6 +332,13 @@ export function deriveYearReview(year: string, currentMonth: Month, facts: YearR
     if (movement === null) continue;
     const { entryDate, exited, exitDate, exitVia } = movement;
     if (entryDate !== null && entryDate > yearEnd) continue;
+    // L'étagère d'avant n'existe pour une année que si l'app la connaissait (#388) :
+    // un livre déclaré « je possède » SANS date en mars 2027 n'était pas dans la
+    // pile 2026 — sinon la story d'une année close bougerait à chaque scan
+    // d'étagère. Borne propre à la rétrospective : la règle de pile partagée
+    // (`derivePileStatus`) et l'appartenance du jour ne changent pas.
+    const { entryVia } = movement;
+    if (entryDate === null && entryVia.kind === "ownership" && isDeclaredAfter(entryVia.ownership.declaredAt, yearEnd)) continue;
     const enteredThisYear = entryDate !== null && entryDate >= yearStart;
     if (enteredThisYear) pileEntries += 1;
     else pileStart += 1;
