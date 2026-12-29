@@ -28,7 +28,7 @@ import { FUTURE_DATE_MESSAGE } from "@/lib/books/errors";
 import { ALL_CATEGORIES, CATEGORY_LABELS } from "@/lib/books/categories";
 import { formatBookSubtitle } from "@/lib/books/format";
 import { formatDateFrench, formatMonthFrench, localToday } from "@/lib/dates";
-import { formatNumber, toUpperText } from "@/lib/locale";
+import { formatNumber, pluralize, toUpperText } from "@/lib/locale";
 import { formatPointsLabel } from "@/lib/scoring/report-text";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
 import type { BookCategory, ReadingStatus } from "@/lib/scoring/types";
@@ -394,7 +394,7 @@ export function JournalList({
         >
           {(hasActiveFilters || hasSearch) && (
             <p className="text-xs text-ink3">
-              {totalCount} lecture{totalCount > 1 ? "s" : ""} ·{" "}
+              {pluralize(totalCount, "lecture")} ·{" "}
               <button type="button" onClick={resetAll} className="underline underline-offset-2">
                 réinitialiser
               </button>
@@ -443,7 +443,7 @@ export function JournalList({
             >
               {isLoadingPage
                 ? "Chargement…"
-                : `Charger plus (${totalCount - visible.length} restante${totalCount - visible.length > 1 ? "s" : ""})`}
+                : `Charger plus (${pluralize(totalCount - visible.length, "restante")})`}
             </Button>
           )}
           {isCapped && (
@@ -669,7 +669,7 @@ function EditPanel({
             {RATING_CHOICES.map((choice) => (
               <option key={choice} value={choice}>
                 {"★".repeat(Math.floor(choice))}
-                {choice % 1 ? "½" : ""} ({String(choice).replace(".", ",")})
+                {choice % 1 ? "½" : ""} ({formatNumber(choice)})
               </option>
             ))}
           </select>

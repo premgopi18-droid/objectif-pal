@@ -25,6 +25,7 @@ import type { Json } from "@/lib/supabase/database.types";
 import { clearBurstSession, loadBurstSession, saveBurstSession } from "./burst-session";
 import { LOOKUP_RATE_LIMIT_MESSAGE } from "@/lib/resolution/lookup-rate-limit";
 import { vibrate } from "@/lib/scan/haptics";
+import { pluralNoun } from "@/lib/locale";
 
 /**
  * La persistance de la session est DÉBOUNCÉE (fluidité #332, item 10) : chaque
@@ -594,7 +595,7 @@ export function BurstMode({
       )}
 
       <p className="text-sm text-ink2" aria-live="polite">
-        <strong className="text-ink">{addedCount}</strong> ajouté{addedCount > 1 ? "s" : ""}
+        <strong className="text-ink">{addedCount}</strong> {pluralNoun(addedCount, "ajouté")}
         {toCompleteCount > 0 && ` · ${toCompleteCount} à compléter`}
       </p>
 

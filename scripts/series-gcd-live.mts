@@ -50,6 +50,7 @@ import {
   type LiveRunCounts,
   type LiveTarget,
 } from "./series-gcd-live-plan.mjs";
+import { pluralize } from "@/lib/locale";
 
 type IssueInsert = Database["public"]["Tables"]["gcd_issues"]["Insert"];
 
@@ -187,10 +188,10 @@ for (const target of targets) {
 
   const changes = Object.entries(patch).map(([key, value]) => `${key} → ${value}`);
   console.log(
-    `  ${label} : ${live.issueCount} fascicules, dernier ${live.lastNumber ?? "?"}, fin ${live.yearEnded ?? "—"}` +
+    `  ${label} : ${pluralize(live.issueCount, "fascicule")}, dernier ${live.lastNumber ?? "?"}, fin ${live.yearEnded ?? "—"}` +
       (changes.length > 0 ? ` | ${changes.join(", ")}` : "") +
-      (rows.length > 0 ? ` | +${rows.length} ligne${rows.length > 1 ? "s" : ""} (${rows.map((row) => row.number ?? "?").join(", ")})` : "") +
-      (missingIds.length > rows.length ? ` | ${missingIds.length - rows.length} fascicule(s) au prochain run` : ""),
+      (rows.length > 0 ? ` | +${pluralize(rows.length, "ligne")} (${rows.map((row) => row.number ?? "?").join(", ")})` : "") +
+      (missingIds.length > rows.length ? ` | ${pluralize(missingIds.length - rows.length, "fascicule")} au prochain run` : ""),
   );
   if (dryRun) continue;
 

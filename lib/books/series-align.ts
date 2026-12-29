@@ -1,4 +1,5 @@
 import type { BookCategory } from "@/lib/scoring/types";
+import { formatNumber, pluralSelect, pluralize } from "@/lib/locale";
 
 /**
  * L'alignement de catégorie par série (#257) — la partie PURE : ce que la
@@ -31,13 +32,17 @@ export function seriesAlignSheetCopy(
   categoryLabel: string,
 ): { title: string; body: string; cta: string } {
   const { seriesName, divergentCount } = proposal;
-  const plural = divergentCount > 1;
   return {
     title: `Toute la série en « ${categoryLabel} » ?`,
-    body: plural
-      ? `${divergentCount} autres tomes de « ${seriesName} » ont une autre catégorie. Les points de leurs lectures suivront la nouvelle.`
-      : `1 autre tome de « ${seriesName} » a une autre catégorie. Les points de ses lectures suivront la nouvelle.`,
-    cta: plural ? `Appliquer aux ${divergentCount} tomes` : "Appliquer à l'autre tome",
+    body: pluralSelect(divergentCount, {
+      one: `${formatNumber(divergentCount)} autre tome de « ${seriesName} » a une autre catégorie. Les points de ses lectures suivront la nouvelle.`,
+      other: `${formatNumber(divergentCount)} autres tomes de « ${seriesName} » ont une autre catégorie. Les points de leurs lectures suivront la nouvelle.`,
+    }),
+    cta: pluralSelect(divergentCount, {
+      exactlyOne: "Appliquer à l'autre tome",
+      one: `Appliquer à ${formatNumber(divergentCount)} tome`,
+      other: `Appliquer aux ${formatNumber(divergentCount)} tomes`,
+    }),
   };
 }
 
@@ -50,6 +55,5 @@ export function seriesAlignedToastMessage(updated: number, categoryLabel: string
   // 0 = un autre onglet a déjà aligné entre la proposition et le tap : un
   // fait à annoncer, pas un « 0 tome passé » qui sonnerait comme un échec.
   if (updated === 0) return "La série était déjà alignée.";
-  const plural = updated > 1 ? "s" : "";
-  return `${updated} tome${plural} passé${plural} en « ${categoryLabel} » ✓`;
+  return `${pluralize(updated, "tome passé", "tomes passés")} en « ${categoryLabel} » ✓`;
 }

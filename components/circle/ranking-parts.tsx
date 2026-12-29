@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { toUpperText } from "@/lib/locale";
+import { formatRank, toUpperText } from "@/lib/locale";
 
 /**
  * Les briques d'une ligne de classement du cercle (§4.14) — partagées par les
@@ -16,7 +16,7 @@ export function RankBadge({ rank, locked = false, pending = false }: { rank: num
     <span
       role="img"
       aria-label={
-        locked ? "Pas encore révélé" : pending ? "En cours de clôture" : rank === null ? "hors classement" : rank === 1 ? "1er" : `${rank}e`
+        locked ? "Pas encore révélé" : pending ? "En cours de clôture" : rank === null ? "hors classement" : formatRank(rank)
       }
       className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-black ${
         rank === 1 ? "bg-grad text-bg0" : "border border-line bg-card2 text-ink2"

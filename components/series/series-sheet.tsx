@@ -22,6 +22,7 @@ import {
   volumeCellLabel,
 } from "@/lib/series/copy";
 import { volumeByNumberOf, type SeriesProgress, type SeriesVolume } from "@/lib/series/derive-series";
+import { pluralize } from "@/lib/locale";
 
 /**
  * La fiche d'une série (lot B, maquette cadran A) — plein cadre comme la
@@ -191,7 +192,7 @@ export function SeriesSheet({
             </div>
           )}
           <p className="text-sm text-ink2">
-            {CATEGORY_LABELS[progress.category]} · {tomes} tome{tomes > 1 ? "s" : ""}
+            {CATEGORY_LABELS[progress.category]} · {pluralize(tomes, "tome")}
             {progress.knownMax.some((known) => known.source === "gcd") && " · numérotation : GCD"}
           </p>
           <div>
@@ -276,7 +277,7 @@ export function SeriesSheet({
           </div>
           {gridCells > MAX_GRID_CELLS && (
             <p className="text-xs text-ink3">
-              … et {gridCells - MAX_GRID_CELLS} tomes de plus — les compteurs et le tome suivant les comptent.
+              … et {pluralize(gridCells - MAX_GRID_CELLS, "tome")} de plus — les compteurs et le tome suivant les comptent.
             </p>
           )}
           <p className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ink3">

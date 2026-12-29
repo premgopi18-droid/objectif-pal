@@ -4,6 +4,7 @@ import { formatMonthFrench } from "@/lib/dates";
 import { resistedShareLine } from "@/lib/wishlist/resisted-copy";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
 import type { BookCategory, MonthlyReport } from "@/lib/scoring/types";
+import { formatNumber, pluralNoun } from "@/lib/locale";
 
 /**
  * Le bilan en TEXTE — ce que le bouton « Copier pour l'antenne » met dans le
@@ -18,22 +19,27 @@ export type PickLine = {
   comment: string | null;
 };
 
-/** +7,5 / −2 / 0 — les demi-points existent, la virgule est française. */
+/** +7,5 / −2 / 0 — les demi-points existent, la virgule vient de la locale ; le moins est U+2212. */
 export const formatPoints = (points: number): string => {
-  const text = String(Math.abs(points)).replace(".", ",");
+  const text = formatNumber(Math.abs(points));
   if (points > 0) return `+${text}`;
   if (points < 0) return `−${text}`;
   return "0";
 };
 
 /**
- * Le point signé + son unité accordée : « +3 pts », « +1 pt », « +0,5 pt »,
- * « −1 pt ». Le pluriel suit le français : « pt » sous 2, « pts » à partir de 2
- * (0, 0,5 et 1 restent singuliers). Sert au toast « Lecture terminée · +N pts »
- * (#73) — N vient toujours du barème réel, jamais recopié en dur.
+ * L'unité accordée au nombre de points : « pt » / « pts ». La règle vient de la
+ * locale — en `fr`, « pt » sous 2 (0, 0,5, 1 et 1,5 sont singuliers), « pts »
+ * à partir de 2 ; le signe ne compte pas.
  */
-export const formatPointsLabel = (points: number): string =>
-  `${formatPoints(points)} ${Math.abs(points) >= 2 ? "pts" : "pt"}`;
+export const pointsUnit = (points: number): string => pluralNoun(Math.abs(points), "pt", "pts");
+
+/**
+ * Le point signé + son unité accordée : « +3 pts », « +1 pt », « +0,5 pt »,
+ * « −1 pt ». Sert au toast « Lecture terminée · +N pts » (#73) — N vient
+ * toujours du barème réel, jamais recopié en dur.
+ */
+export const formatPointsLabel = (points: number): string => `${formatPoints(points)} ${pointsUnit(points)}`;
 
 /**
  * Le texte à lire à l'antenne — copiable en un tap. Les distinctions du mois

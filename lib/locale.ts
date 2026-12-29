@@ -22,6 +22,7 @@ const textCollator = new Intl.Collator(APP_LOCALE);
 const nameCollator = new Intl.Collator(APP_LOCALE, { sensitivity: "base" });
 const numberFormat = new Intl.NumberFormat(APP_LOCALE);
 const pluralRules = new Intl.PluralRules(APP_LOCALE);
+const ordinalRules = new Intl.PluralRules(APP_LOCALE, { type: "ordinal" });
 // UTC : un `YYYY-MM` n'a pas de fuseau, le 1ᵉʳ à minuit UTC reste dans son mois partout.
 const shortMonthFormat = new Intl.DateTimeFormat(APP_LOCALE, { month: "short", timeZone: "UTC" });
 
@@ -39,7 +40,29 @@ export const formatNumber = (value: number): string => numberFormat.format(value
  * chiffre, puis « lectures » dessous). Même règle que `pluralize`.
  */
 export const pluralNoun = (count: number, singular: string, plural = `${singular}s`): string =>
-  pluralRules.select(count) === "one" ? singular : plural;
+  pluralSelect(count, { one: singular, other: plural });
+
+/**
+ * La PHRASE accordée au nombre, quand le pluriel ne tient pas à un « s » : un
+ * verbe conjugué, un accord en chaîne. La forme d'un message ICU
+ * `{count, plural, =1 {…} one {…} other {…}}` :
+ *  - `one` / `other` sont des CATÉGORIES de la locale, pas des valeurs — en
+ *    `fr`, « one » couvre 0, 1 et 1,5 (en russe, il couvrirait 21) : leurs textes
+ *    portent le nombre, jamais un « 1 » écrit en dur ;
+ *  - `exactlyOne` (le `=1` d'ICU) est le texte qui ne vaut QUE pour un :
+ *    « ce livre », « l'autre tome ».
+ */
+export const pluralSelect = (count: number, forms: { exactlyOne?: string; one: string; other: string }): string => {
+  if (forms.exactlyOne !== undefined && count === 1) return forms.exactlyOne;
+  return pluralRules.select(Math.abs(count)) === "one" ? forms.one : forms.other;
+};
+
+// Les suffixes ordinaux de la locale : « 1er », « 2e » (règles ordinales d'`Intl`).
+const ORDINAL_SUFFIXES: { one: string; other: string } = { one: "er", other: "e" };
+
+/** Le rang en toutes lettres courtes : « 1er », « 2e », « 21e » — la règle ordinale vient de la locale. */
+export const formatRank = (rank: number): string =>
+  `${formatNumber(rank)}${ordinalRules.select(rank) === "one" ? ORDINAL_SUFFIXES.one : ORDINAL_SUFFIXES.other}`;
 
 /**
  * Le nombre et son nom accordé : « 1 lecture », « 3 lectures ». La règle vient

@@ -19,6 +19,7 @@ import {
   REEL_WINNER_INDEX,
 } from "@/lib/pal/roulette";
 import type { BookCategory } from "@/lib/scoring/types";
+import { pluralize } from "@/lib/locale";
 
 /**
  * La roulette de la PAL (#262, maquette validée — variante « la bande ») :
@@ -304,7 +305,7 @@ export function ReadingRoulette({
             <p className="mt-0.5 text-sm text-ink3">
               {pool.length === 0
                 ? "Aucun livre dans le tirage"
-                : `${pool.length} livre${pool.length > 1 ? "s" : ""} dans le tirage`}
+                : `${pluralize(pool.length, "livre")} dans le tirage`}
             </p>
 
             {seriesCandidateCount > 0 && (
@@ -320,7 +321,7 @@ export function ReadingRoulette({
                 </button>
                 {continueSeries && (
                   <p className="mt-1.5 text-xs text-ink3">
-                    {seriesCandidateCount} tome{seriesCandidateCount > 1 ? "s" : ""} suivant{seriesCandidateCount > 1 ? "s" : ""} dans ta
+                    {pluralize(seriesCandidateCount, "tome suivant", "tomes suivants")} dans ta
                     pile — le tirage ne pioche que là.
                   </p>
                 )}

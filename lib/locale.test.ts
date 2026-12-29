@@ -3,8 +3,10 @@ import {
   compareNames,
   compareText,
   formatNumber,
+  formatRank,
   formatShortMonth,
   pluralNoun,
+  pluralSelect,
   pluralize,
   toLowerText,
   toUpperText,
@@ -79,5 +81,31 @@ describe("toUpperText / toLowerText (#329) — la casse de la locale", () => {
     const differing = [...basicPlane, ...contextual].filter((text) => toLowerText(text) !== text.toLocaleLowerCase("fr-FR"));
     expect(differing).toEqual([]);
     expect(toLowerText("LÉNA")).toBe("léna");
+  });
+});
+
+describe("pluralSelect (#329) — la phrase entière accordée au nombre", () => {
+  const forms = { one: "ce livre", other: "ces livres" };
+
+  it("en fr, 0, 1 et 1,5 sont « one » ; le signe ne compte pas", () => {
+    expect([0, 1, 1.5, -1].map((count) => pluralSelect(count, forms))).toEqual(["ce livre", "ce livre", "ce livre", "ce livre"]);
+    expect([2, 3, -2, 1000].map((count) => pluralSelect(count, forms))).toEqual(["ces livres", "ces livres", "ces livres", "ces livres"]);
+  });
+
+  it("les catégories de fr, valeurs figées : 1e6 est « many » et retombe sur other", () => {
+    expect([0, 0.5, 1, 1.5, 1.99, 2, 2.5, 12, 1e6].map((count) => pluralNoun(count, "pt", "pts"))).toEqual([
+      "pt", "pt", "pt", "pt", "pt", "pts", "pts", "pts", "pts",
+    ]);
+  });
+
+  it("exactlyOne (le =1 d'ICU) ne vaut que pour 1 — 0 reste dans sa catégorie", () => {
+    const forms = { exactlyOne: "ce livre", one: "ces livres (one)", other: "ces livres" };
+    expect([1, 0, 2].map((count) => pluralSelect(count, forms))).toEqual(["ce livre", "ces livres (one)", "ces livres"]);
+  });
+});
+
+describe("formatRank (#329) — les ordinaux de la locale", () => {
+  it("« 1er », puis « e » partout ailleurs — y compris 21 et 101", () => {
+    expect([1, 2, 3, 10, 11, 21, 101].map(formatRank)).toEqual(["1er", "2e", "3e", "10e", "11e", "21e", "101e"]);
   });
 });

@@ -1,6 +1,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { getPendingRequestCount } from "@/lib/circle/queries";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { pluralize } from "@/lib/locale";
 
 /**
  * La pastille des demandes d'ami (§4.14 : une demande se VOIT, elle n'est pas
@@ -29,7 +30,7 @@ export async function PendingRequestBadge() {
   // Cyan sur liseré sombre pour se détacher de l'icône, plafonnée à 9+.
   return (
     <span
-      aria-label={`${count} demande${count > 1 ? "s" : ""} d'ami en attente`}
+      aria-label={`${pluralize(count, "demande")} d'ami en attente`}
       className="absolute -right-2 -top-1.5 grid min-w-4 place-items-center rounded-full border-2 border-bg0 bg-cyan px-0.5 text-[9px] font-black leading-4 text-bg0"
     >
       {count > 9 ? "9+" : count}

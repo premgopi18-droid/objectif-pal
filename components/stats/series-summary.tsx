@@ -3,6 +3,7 @@ import { BookCover } from "@/components/book-cover";
 import { Card } from "@/components/ui/card";
 import { StatTile } from "@/components/ui/stat-tile";
 import type { SeriesSummary } from "@/lib/series/derive-series";
+import { pluralize } from "@/lib/locale";
 
 /**
  * « Mes séries » dans les Stats (lot C de l'epic #289, maquette cadran B) —
@@ -56,7 +57,7 @@ export function SeriesSummarySection({ summary, seriesCount }: { summary: Series
                   <span className="block h-full rounded-full bg-amber" style={{ width: `${(entry.pile / maxDebt) * 100}%` }} />
                 </span>
                 <span className="w-16 shrink-0 text-right text-xs tabular-nums text-ink2">
-                  {entry.pile} tome{entry.pile > 1 ? "s" : ""}
+                  {pluralize(entry.pile, "tome")}
                 </span>
               </li>
             ))}
@@ -72,7 +73,7 @@ export function SeriesSummarySection({ summary, seriesCount }: { summary: Series
               const inPile = entry.next.kind === "read-next";
               // Le compte ET le suivant, sans prétendre à une position (review
               // #297 : « tu en es au tome N » mentait dès qu'un trou existait).
-              const readCount = `${entry.read} lu${entry.read > 1 ? "s" : ""}${entry.totalVolumes !== null ? ` sur ${entry.totalVolumes}` : ""}`;
+              const readCount = `${pluralize(entry.read, "lu")}${entry.totalVolumes !== null ? ` sur ${entry.totalVolumes}` : ""}`;
               const hint = inPile
                 ? `${readCount} — le tome ${entry.next.number} est dans ta pile`
                 : `${readCount} — il te manque le tome ${entry.next.number}`;

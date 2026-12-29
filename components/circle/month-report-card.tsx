@@ -8,6 +8,7 @@ import { formatPoints, formatPointsLabel } from "@/lib/scoring/report-text";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
 import type { BookCategory } from "@/lib/scoring/types";
 import { ALL_CATEGORIES } from "@/lib/scoring/types";
+import { pluralize } from "@/lib/locale";
 
 /**
  * Le bilan d'UN mois clos d'UN membre du cercle (§4.14, lot B) — purement
@@ -60,7 +61,7 @@ export function MonthReportCard({ stored, picks, ownerDisplayName }: MonthReport
         ))}
         {report.unreadPurchaseCount > 0 && (
           <DetailLine
-            label={`${report.unreadPurchaseCount} achat${report.unreadPurchaseCount > 1 ? "s" : ""} non lu${report.unreadPurchaseCount > 1 ? "s" : ""}`}
+            label={pluralize(report.unreadPurchaseCount, "achat non lu", "achats non lus")}
             points={formatPoints(report.purchasePenalty)}
             negative
           />

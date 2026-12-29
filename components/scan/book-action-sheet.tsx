@@ -21,6 +21,7 @@ import type { BookInput } from "@/lib/books/actions";
 import { bookInputOf, defaultTitleOf } from "./book-flow-state";
 import type { ResolvedBook } from "@/lib/resolution/types";
 import type { BookCategory } from "@/lib/scoring/types";
+import { pluralize } from "@/lib/locale";
 
 /**
  * La feuille d'actions — specs §4.1, refonte #165 : le scan a résolu un livre,
@@ -152,7 +153,7 @@ export function BookActionSheet({
           <p className="mt-1.5 truncate text-sm text-ink2">
             {formatBookSubtitle(book.seriesName, book.issueNumber, book.publisher)}
           </p>
-          {book.pageCount !== null && <p className="text-sm text-ink2">{book.pageCount} pages</p>}
+          {book.pageCount !== null && <p className="text-sm text-ink2">{pluralize(book.pageCount, "page")}</p>}
           {book.authors && <p className="truncate text-sm text-ink2">{book.authors}</p>}
           {(scannedCode ?? book.barcode) && (
             <p className="mt-1 font-mono text-xs text-ink3">

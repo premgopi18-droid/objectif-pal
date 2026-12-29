@@ -27,6 +27,7 @@
 import { findReplacementCover } from "@/lib/resolution/resolve";
 import { fetchAllRows } from "@/lib/supabase/pagination";
 import { createAdminClientFromEnv, isDryRun as readDryRun } from "./lib/env.mjs";
+import { pluralize } from "@/lib/locale";
 
 const isDryRun = readDryRun();
 const { admin } = createAdminClientFromEnv();
@@ -48,7 +49,7 @@ const books = await fetchAllRows(async (from, to) => {
   return data;
 });
 
-console.log(`${books.length} livre(s) avec une couverture Comic Vine${isDryRun ? " (dry-run)" : ""}`);
+console.log(`${pluralize(books.length, "livre")} avec une couverture Comic Vine${isDryRun ? " (dry-run)" : ""}`);
 
 let replaced = 0;
 let cleared = 0;
@@ -83,4 +84,4 @@ for (const book of books) {
   if (replacement) replaced += 1;
   else cleared += 1;
 }
-console.log(`${replaced} remplacée(s), ${cleared} vidée(s)${isDryRun ? " — rien n'a été écrit" : ""}.`);
+console.log(`${pluralize(replaced, "remplacée")}, ${pluralize(cleared, "vidée")}${isDryRun ? " — rien n'a été écrit" : ""}.`);

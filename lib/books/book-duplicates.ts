@@ -1,5 +1,5 @@
 import type { LibraryEntry } from "@/lib/library/derive-library";
-import { compareText } from "@/lib/locale";
+import { compareText, pluralize } from "@/lib/locale";
 
 /**
  * La fusion de doublons (issue #100) — la partie PURE : qui peut fusionner
@@ -85,13 +85,13 @@ const normalize = (text: string) =>
  */
 export function describeMergeConsequence(keep: LibraryEntry, candidate: LibraryEntry): string {
   const traces = [
-    candidate.activeReadingCount > 0 ? `${candidate.activeReadingCount} lecture(s)` : null,
-    candidate.activePurchaseCount > 0 ? `${candidate.activePurchaseCount} achat(s)` : null,
+    candidate.activeReadingCount > 0 ? pluralize(candidate.activeReadingCount, "lecture") : null,
+    candidate.activePurchaseCount > 0 ? pluralize(candidate.activePurchaseCount, "achat") : null,
   ].filter(Boolean);
 
   const moved =
     traces.length > 0
-      ? `Ses ${traces.join(" et ")} seront rattachés à « ${keep.title} ». `
+      ? `« ${keep.title} » récupérera ${traces.join(" et ")}. `
       : "Il n'a aucune trace active à déplacer. ";
   const barcode =
     !keep.hasBarcode && candidate.hasBarcode

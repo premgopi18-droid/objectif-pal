@@ -36,6 +36,7 @@ import { PublishedDateMeta } from "@/components/ui/published-date-meta";
 import { ShowMoreButton } from "@/components/ui/show-more-button";
 import { useListWindow } from "@/lib/hooks/use-list-window";
 import type { ComponentProps } from "react";
+import { pluralize } from "@/lib/locale";
 
 /** Les tris de l'inventaire (#217) — « Activité récente » = l'ancien « Récents » (#146). */
 const LIBRARY_SORT_OPTIONS = (["ajout", "ajout-ancien", "activite", "titre", "titre-inverse", "parution", "parution-ancienne"] as const).map(
@@ -210,7 +211,7 @@ export function LibraryView({ entries: serverEntries, focusBookId = null }: Libr
   return (
     <div className="mt-4 flex flex-col gap-4">
       <p className="text-sm text-ink2">
-        {entries.length} livre{entries.length > 1 ? "s" : ""} — l&apos;inventaire de ce que tu possèdes.
+        {pluralize(entries.length, "livre")} — l&apos;inventaire de ce que tu possèdes.
         Les emprunts lus vivent au Journal.
       </p>
 

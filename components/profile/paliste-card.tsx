@@ -2,6 +2,7 @@ import { ALL_PICK_KINDS, PICK_KIND_MEDALS, type PickKind } from "@/lib/books/pic
 import type { PalisteCard as PalisteCardData } from "@/lib/profile/paliste-card";
 import { formatMonthFrench } from "@/lib/dates";
 import { formatPointsLabel } from "@/lib/scoring/report-text";
+import { pluralNoun } from "@/lib/locale";
 
 /**
  * La carte de paliste en CARTE HÉROS (#234, maquette A validée le 15/08/2026)
@@ -20,11 +21,11 @@ import { formatPointsLabel } from "@/lib/scoring/report-text";
 const palmaresLabel = (kind: PickKind, count: number): string => {
   switch (kind) {
     case "favorite":
-      return count > 1 ? "œuvres préférées" : "œuvre préférée";
+      return pluralNoun(count, "œuvre préférée", "œuvres préférées");
     case "good_surprise":
-      return count > 1 ? "bonnes surprises" : "bonne surprise";
+      return pluralNoun(count, "bonne surprise", "bonnes surprises");
     case "bad_surprise":
-      return count > 1 ? "mauvaises surprises" : "mauvaise surprise";
+      return pluralNoun(count, "mauvaise surprise", "mauvaises surprises");
   }
 };
 

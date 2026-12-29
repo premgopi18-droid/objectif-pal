@@ -23,6 +23,7 @@ import type { SeriesSummary } from "@/lib/series/derive-series";
 import { finishedDatesOf } from "@/lib/pal/derive-pal";
 import { listReviewYears } from "@/lib/year-review/availability";
 import { YEAR_REVIEW_COPY } from "@/lib/year-review/copy";
+import { formatNumber, pluralize, pluralNoun } from "@/lib/locale";
 
 /**
  * La vue Stats — les quatre sections dans l'ordre de lecture antenne (specs
@@ -78,7 +79,7 @@ function seriesBarColor(seriesName: string): string {
 
 /** Moyenne → « 4,3 » : arrondi UI à une décimale, virgule française (le moteur n'arrondit pas). */
 function formatRating(value: number): string {
-  return String(Math.round(value * 10) / 10).replace(".", ",");
+  return formatNumber(Math.round(value * 10) / 10);
 }
 
 /** `12345` → `12 345` (espace fine insécable) — déterministe, même rendu serveur/client. */
@@ -223,15 +224,13 @@ export function StatsView({ records, readingEvents, seriesSummary = null, render
             label="Solde du mois"
             value={formatSignedBalance(pal.monthBalance)}
             tone={balanceTone}
-            hint={`${pal.monthEntries} entrée${pal.monthEntries > 1 ? "s" : ""} · ${pal.monthExits} sortie${
-              pal.monthExits > 1 ? "s" : ""
-            }`}
+            hint={`${pluralize(pal.monthEntries, "entrée")} · ${pluralize(pal.monthExits, "sortie")}`}
           />
         </div>
         {pal.readOutsidePalCount > 0 && (
           <p className="mt-2 text-sm text-ink2">
-            {pal.readOutsidePalCount} lecture{pal.readOutsidePalCount > 1 ? "s" : ""} hors PAL (emprunt
-            {pal.readOutsidePalCount > 1 ? "s" : ""} — livres jamais possédés).
+            {pluralize(pal.readOutsidePalCount, "lecture")} hors PAL ({pluralNoun(pal.readOutsidePalCount, "emprunt")} — livres
+            jamais possédés).
           </p>
         )}
       </section>
@@ -260,7 +259,7 @@ export function StatsView({ records, readingEvents, seriesSummary = null, render
                 {volume.booksWithoutPageCount > 0 && (
                   <span className="text-ink3">
                     {" "}
-                    — sur {knownPagesCount} lecture{knownPagesCount > 1 ? "s" : ""} où c&apos;est connu
+                    — sur {pluralize(knownPagesCount, "lecture")} où c&apos;est connu
                   </span>
                 )}
               </p>
@@ -300,9 +299,7 @@ export function StatsView({ records, readingEvents, seriesSummary = null, render
               <StatTile
                 label="Durée moyenne"
                 value={formatDays(rythme.averageDurationDays)}
-                hint={`sur ${datedReadingsCount} lecture${datedReadingsCount > 1 ? "s" : ""} datée${
-                  datedReadingsCount > 1 ? "s" : ""
-                }`}
+                hint={`sur ${pluralize(datedReadingsCount, "lecture datée", "lectures datées")}`}
               />
               <StatTile
                 label="En cours qui traînent"
@@ -407,9 +404,7 @@ export function StatsView({ records, readingEvents, seriesSummary = null, render
               <div
                 className="mt-1.5 flex flex-col gap-2.5 border-t border-line pt-3"
                 role="group"
-                aria-label={`Tomes lus par série, ${topSeries.length} série${topSeries.length > 1 ? "s" : ""} affichée${
-                  topSeries.length > 1 ? "s" : ""
-                }`}
+                aria-label={`Tomes lus par série, ${pluralize(topSeries.length, "série affichée", "séries affichées")}`}
               >
                 <h3 className="text-[11px] font-bold uppercase tracking-[0.08em] text-ink3">Par série</h3>
                 {topSeries.map(({ seriesName, count }) => (

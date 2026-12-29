@@ -31,7 +31,7 @@ import { parseVolumeNumber } from "@/lib/resolution/volume-number";
 import { pickGcdCandidate, type GcdSeriesCandidate } from "@/lib/series/gcd-link-candidates";
 import { fetchAllRows } from "@/lib/supabase/pagination";
 import { createAdminClientFromEnv } from "./lib/env.mjs";
-import { compareText } from "@/lib/locale";
+import { compareText, pluralize, pluralNoun } from "@/lib/locale";
 
 const apply = process.argv.includes("--apply");
 const onlyArgument = process.argv.find((argument) => argument.startsWith("--only="));
@@ -131,7 +131,7 @@ for (const series of orphans.sort((left, right) => compareText(left.name, right.
     console.log(`${head} → AMBIGU : ${verdict.candidates.map(describe).join(" ; ")}`);
   } else if (verdict.reason === "no-family") {
     counts.noFamily += 1;
-    console.log(`${head} → éditeur hors table (${candidates.length} homonyme${candidates.length > 1 ? "s" : ""} GCD, non départagé${candidates.length > 1 ? "s" : ""})`);
+    console.log(`${head} → éditeur hors table (${pluralize(candidates.length, "homonyme")} GCD, ${pluralNoun(candidates.length, "non départagé")})`);
   } else {
     counts.noMatch += 1;
     console.log(`${head} → aucune série GCD française du même nom chez cet éditeur`);

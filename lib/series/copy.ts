@@ -1,5 +1,5 @@
 import { formatDateFrench } from "@/lib/dates";
-import { formatNumber } from "@/lib/locale";
+import { formatNumber, pluralize, pluralSelect } from "@/lib/locale";
 import type { BookCategory } from "@/lib/scoring/types";
 import type {
   KnownMax,
@@ -61,19 +61,19 @@ export const matchesSeriesFilter = (progress: Pick<SeriesProgress, "status" | "i
 export const seriesBadge = (progress: Pick<SeriesProgress, "status" | "isNotStarted">): { label: string; badge: SeriesStatusBadge } =>
   progress.isNotStarted && progress.status !== "approximate" ? NOT_STARTED_BADGE : SERIES_STATUS_LABELS[progress.status];
 
-const plural = (count: number, singular: string, pluralForm = `${singular}s`) =>
-  `${count} ${count > 1 ? pluralForm : singular}`;
+/** « 12 tomes », « 1 volume » — un total inconnu se dit « ? tomes », comme avant. */
+const volumesText = (total: number | null, unit: string): string => (total === null ? `? ${unit}s` : pluralize(total, unit));
 
 /** « 8 lus · 2 dans la pile · sur 12 » / « parution en cours » / « total ? ». */
 export function seriesCountsText(
   progress: Pick<SeriesProgress, "read" | "pile" | "wished" | "totalVolumes" | "isOngoing" | "missing">,
 ): string {
-  const parts = [plural(progress.read, "lu")];
+  const parts = [pluralize(progress.read, "lu")];
   if (progress.pile > 0) parts.push(`${progress.pile} dans la pile`);
   // L'envie a sa place dans le décompte (review #395, M2) : ni lue, ni dans la pile, ni « pas possédée ».
   if (progress.wished > 0) parts.push(`${formatNumber(progress.wished)} en envie`);
   // Le troisième état (lu · dans la pile · pas possédé) dès qu'un total OU un plancher dit ce qui existe (#307).
-  if (progress.missing !== null && progress.missing > 0) parts.push(`${progress.missing} pas possédé${progress.missing > 1 ? "s" : ""}`);
+  if (progress.missing !== null && progress.missing > 0) parts.push(pluralize(progress.missing, "pas possédé", "pas possédés"));
   if (progress.totalVolumes !== null) parts.push(`sur ${progress.totalVolumes}`);
   else if (progress.isOngoing) parts.push("parution en cours");
   else parts.push("total ?");
@@ -97,9 +97,9 @@ export const VOLUME_LEGEND = { wish: "en envie" } as const;
 
 /** Le bandeau de synthèse du segment. */
 export function seriesHeadline(seriesCount: number, debt: number): string {
-  const series = plural(seriesCount, "série");
+  const series = pluralize(seriesCount, "série");
   if (debt === 0) return `${series} · rien à lire dans la pile`;
-  return `${series} · dette totale : ${plural(debt, "tome")} à lire`;
+  return `${series} · dette totale : ${pluralize(debt, "tome")} à lire`;
 }
 
 export type NextCardCopy = { tone: "read" | "buy" | "calm"; icon: string; title: string; body: string };
@@ -130,14 +130,21 @@ export function nextCardCopy(next: SeriesNext, totalVolumes: number | null): Nex
         tone: "calm",
         icon: "🏁",
         title: "Série complète",
-        body: totalVolumes === null ? "Tous les tomes sont lus. Chapeau." : `Les ${totalVolumes} tomes sont lus. Chapeau.`,
+        body:
+          totalVolumes === null
+            ? "Tous les tomes sont lus. Chapeau."
+            : pluralSelect(totalVolumes, {
+                exactlyOne: "Le tome est lu. Chapeau.",
+                one: `${pluralize(totalVolumes, "tome lu")}. Chapeau.`,
+                other: `Les ${pluralize(totalVolumes, "tome")} sont lus. Chapeau.`,
+              }),
       };
   }
 }
 
 /** L'avertissement quand un tome lu n'a pas de numéro : muet plutôt que faux. */
 export function approximateWarning(unnumberedRead: number): string {
-  return `≈ ${plural(unnumberedRead, "tome lu sans numéro", "tomes lus sans numéro")} — la jauge et le tome suivant restent muets plutôt que faux. Un tap sur la case « ? » règle ça.`;
+  return `≈ ${pluralize(unnumberedRead, "tome lu sans numéro", "tomes lus sans numéro")} — la jauge et le tome suivant restent muets plutôt que faux. Un tap sur la case « ? » règle ça.`;
 }
 
 /**
@@ -155,13 +162,13 @@ export function declaredByLabel(
   // Le fait posé par la synchronisation GCD (série close / en cours chez GCD, décision du 14/09/2026) :
   // on dit d'où il vient, et il se corrige d'un tap comme les autres.
   if (progress.factSource === "gcd") {
-    return progress.isOngoing ? "parution en cours d'après GCD" : `${progress.totalVolumes} numéros, série close d'après GCD`;
+    return progress.isOngoing ? "parution en cours d'après GCD" : `${volumesText(progress.totalVolumes, "numéro")}, série close d'après GCD`;
   }
   // AniList (#304) : l'œuvre japonaise — une édition française normale partage son découpage.
   if (progress.factSource === "anilist") {
-    return progress.isOngoing ? "parution en cours d'après AniList" : `${progress.totalVolumes} volumes, série terminée d'après AniList`;
+    return progress.isOngoing ? "parution en cours d'après AniList" : `${volumesText(progress.totalVolumes, "volume")}, série terminée d'après AniList`;
   }
-  const what = progress.isOngoing ? "parution en cours" : `${progress.totalVolumes} tomes`;
+  const what = progress.isOngoing ? "parution en cours" : volumesText(progress.totalVolumes, "tome");
   const who = declarerLabel ?? "un membre";
   // Découpage pur de l'ISO (jour UTC) : le même rendu serveur et client, pas
   // de décalage d'hydratation autour de minuit (review #296).
@@ -183,7 +190,7 @@ export function overriddenByLabel(
   if (progress.factSource === "human" || progress.humanDeclaredAt === null) return null;
   const humanOngoing = progress.humanIsOngoing === true;
   if (humanOngoing === progress.isOngoing && progress.humanTotalVolumes === progress.totalVolumes) return null;
-  const said = humanOngoing ? "parution en cours" : `${progress.humanTotalVolumes ?? "?"} tomes`;
+  const said = humanOngoing ? "parution en cours" : volumesText(progress.humanTotalVolumes, "tome");
   const who = humanLabel === "toi" ? "tu avais dit" : `${humanLabel ?? "un membre"} avait dit`;
   return `${who} ${said}`;
 }
@@ -202,8 +209,8 @@ export function suggestedTotal(progress: Pick<SeriesProgress, "knownMax" | "grid
 
 /** Une ligne par plancher — GCD (VO) ou une édition déposée à la BnF (VF, #299). */
 export function knownMaxLine(known: KnownMax): string {
-  if (known.source === "gcd") return `${known.value} numéros parus d'après GCD (au moins)`;
-  return `${known.value} tomes déposés à la BnF pour l'édition ${known.label ?? "française"}`;
+  if (known.source === "gcd") return `${pluralize(known.value, "numéro paru", "numéros parus")} d'après GCD (au moins)`;
+  return `${pluralize(known.value, "tome déposé", "tomes déposés")} à la BnF pour l'édition ${known.label ?? "française"}`;
 }
 
 /**
@@ -240,10 +247,10 @@ export function knownMaxExceedsLabel(known: KnownMax): string {
 
 /** Les toasts des trois gestes — accordés au fait réel. */
 export const seriesToasts = {
-  totalDeclared: (name: string, total: number) => `✓ ${name} : ${plural(total, "tome")} — jauge à jour`,
+  totalDeclared: (name: string, total: number) => `✓ ${name} : ${pluralize(total, "tome")} — jauge à jour`,
   ongoingDeclared: (name: string) => `✓ ${name} : parution en cours`,
   volumeNumbered: (number: string) => `✓ Tome ${number} — progression recalculée`,
   /** `tomes` = lus + dans la pile, ce que la carte compte (review #296 : pas « lus »). */
-  merged: (name: string, tomes: number) => `✓ Séries fusionnées — ${name} : ${plural(tomes, "tome")}`,
+  merged: (name: string, tomes: number) => `✓ Séries fusionnées — ${name} : ${pluralize(tomes, "tome")}`,
   renamed: (name: string) => `✓ Série renommée : ${name}`,
 };
