@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { StoredMonthlyReport } from "@/lib/scoring/closed-months";
 import { ALL_CATEGORIES, type BookCategory, type Month } from "@/lib/scoring/types";
 import { deriveYearPalmares, hasCircleContent, type PalmaresParticipant } from "./year-palmares";
+import { yearPalmaresClock } from "./year-palmares-clock";
 
 function stored(month: Month, total: number, finished: Partial<Record<BookCategory, number>> = {}): StoredMonthlyReport {
   return {
@@ -232,5 +233,57 @@ describe("deriveYearPalmares — la nuit du 1ᵉʳ, avant le job des agrégats (
     const me = participant("moi", [], { isMe: true });
     const sleepy = participant("sleepy", [stored("2026-03", 1)]);
     expect(hasCircleContent(deriveYearPalmares([me, sleepy], "2026", "2027-01", [], closing))).toBe(true);
+  });
+});
+
+describe("deriveYearPalmares — le trou du 1ᵉʳ, Paris déjà dans le mois suivant (#410)", () => {
+  // Ce que le serveur sert le 31/12 à 23 h 30 UTC : pas de ligne de décembre
+  // (le mois n'est pas clos en UTC, et la policy refuse son reveal manuel) ;
+  // novembre, dernier mois clos, 🔒 sauf reveal.
+  const deriveAt = (instant: string, participants: PalmaresParticipant[], myManualReveals: Month[] = []) => {
+    const clock = yearPalmaresClock(new Date(instant));
+    return deriveYearPalmares(participants, "2026", clock.currentMonth, myManualReveals, {
+      closingWindow: clock.closingWindow,
+      revealCurrentMonth: clock.revealCurrentMonth,
+    });
+  };
+  const GAP = "2026-12-31T23:30:00Z";
+
+  it("l'ami qui a révélé novembre n'est pas classé sur onze mois : décembre « en cours »", () => {
+    const lena = participant("lena", fullYear("2026", 10).slice(0, 11));
+    const palmares = deriveAt(GAP, [lena]);
+    expect(summary(palmares.rows)).toEqual([["lena", "pending", null, null]]);
+    expect(palmares.rows[0].waitingMonth).toBe("2026-12");
+    expect(hasCircleContent(palmares)).toBe(true);
+  });
+
+  it("l'ami dont novembre est 🔒 côté serveur attend novembre, puis décembre une fois novembre basculé (1 h)", () => {
+    const tomInGap = participant("tom", fullYear("2026", 2).slice(0, 10), { lockedMonths: ["2026-11"] });
+    const [inGap] = deriveAt(GAP, [tomInGap]).rows;
+    expect([inGap.state, inGap.waitingMonth]).toEqual(["locked", "2026-11"]);
+    // À minuit UTC, le SQL sert novembre ; décembre n'est pas encore écrit.
+    const tomAfter = participant("tom", fullYear("2026", 2).slice(0, 11));
+    const [after] = deriveAt("2027-01-01T00:30:00Z", [tomAfter]).rows;
+    expect([after.state, after.waitingMonth]).toEqual(["pending", "2026-12"]);
+  });
+
+  it("mon novembre n'est pas encore révélé au cercle (SQL en UTC) : le raccourci le vise toujours", () => {
+    const me = participant("moi", fullYear("2026", 3).slice(0, 11), { isMe: true });
+    expect(deriveAt(GAP, [me]).rows[0].pendingRevealMonth).toBe("2026-11");
+    // Au mois de Paris seul, novembre passerait pour auto-révélé : le raccourci disparaîtrait à tort.
+    expect(deriveYearPalmares([me], "2026", "2027-01", []).rows[0].pendingRevealMonth).toBeNull();
+  });
+
+  it("révélé à la main, plus de raccourci", () => {
+    const me = participant("moi", fullYear("2026", 3).slice(0, 11), { isMe: true });
+    expect(deriveAt(GAP, [me], ["2026-11"]).rows[0].pendingRevealMonth).toBeNull();
+  });
+
+  it("le 1ᵉʳ février à 00 h 30 à Paris, l'année n'est pas encore « complète » : décembre bascule à minuit UTC", () => {
+    const lena = participant("lena", fullYear("2026", 10).slice(0, 11), { lockedMonths: ["2026-12"] });
+    expect(deriveAt("2027-01-31T23:30:00Z", [lena]).isComplete).toBe(false);
+    // Au mois de Paris seul, l'année passerait pour complète alors que décembre est encore 🔒.
+    expect(deriveYearPalmares([lena], "2026", "2027-02", []).isComplete).toBe(true);
+    expect(deriveAt("2027-02-01T00:30:00Z", [participant("lena", fullYear("2026", 10))]).isComplete).toBe(true);
   });
 });

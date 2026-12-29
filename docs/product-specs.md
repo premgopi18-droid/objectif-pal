@@ -1587,7 +1587,18 @@ abandons et reprises de `summarizeReadingEvents` — le module ne fait que filtr
     - **la nuit du 1ᵉʳ janvier, « décembre en cours de clôture »** (review #405) : la ligne de décembre ne s'écrit
       qu'à la visite du Bilan ou au job du 1ᵉʳ à 04:00 UTC (`monthly-reports.yml`). Jusqu'à 06:00 UTC
       (`CLOSED_MONTH_SETTLED_UTC_HOUR`, `isInMonthClosingWindow`), une ligne absente du dernier mois clos n'est pas
-      encore un « pas de bilan » : hors classement aussi, rangé avec les 🔒 ;
+      encore un « pas de bilan » : hors classement aussi, rangé avec les 🔒. **Dans la rétrospective, la nuit commence
+      à minuit à Paris** (#410) : la bannière de janvier et « Mes années » suivent l'appareil (#408), et entre 0 h et
+      1 h le serveur (UTC) est encore le 31 décembre. La page de l'année juge donc l'année écoulée au jour de Paris
+      et dérive son palmarès dans l'état de clôture (`yearPalmaresClock`, `lib/circle/year-palmares-clock.ts`), mais
+      le **reveal reste jugé au mois UTC** du SQL (option `revealCurrentMonth`) : aucun mois n'est montré révélé
+      avant que le serveur le serve, « Révéler mon novembre » ne disparaît pas à tort, et l'année n'est « complète »
+      qu'à la bascule serveur de décembre. Conséquence voulue : pendant cette heure, l'ami dont novembre est encore 🔒
+      reste « novembre à révéler » (c'est ce que le serveur sert), puis passe « décembre en cours de clôture » à 1 h.
+      Paris, pas l'appareil : un appareil plus à l'est (La Réunion, Nouméa) voit la bannière quelques heures plus tôt
+      et l'écran « cercle » le rejoint à minuit à Paris — juger au fuseau le plus avancé (UTC+14) déclarerait l'année
+      écoulée dès le 31 à 11 h à Paris, pour tout le monde. La page du cercle, le job et la synchro restent en UTC
+      (#214) ;
     - **une ligne illisible** dans l'année sort aussi du classement (« indisponible ») : jamais un total partiel — ma
       ligne comprise (on n'a pas mes chiffres, la prochaine visite du Bilan la réécrit) ;
     - **« depuis oct. »** : le premier bilan d'un participant tombe dans l'année après janvier. On ne voit d'un ami

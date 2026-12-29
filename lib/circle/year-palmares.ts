@@ -79,13 +79,27 @@ export type YearPalmares = {
 const earliest = (months: readonly Month[]): Month | null => [...months].sort()[0] ?? null;
 const latest = (months: readonly Month[]): Month | null => [...months].sort().at(-1) ?? null;
 
+export type PalmaresOptions = {
+  /**
+   * Sommes-nous dans la fenêtre de clôture ? Calculé par l'appelant : la fenêtre
+   * du serveur (`isInMonthClosingWindow`), plus, pour la rétrospective, l'heure
+   * où Paris a déjà changé de mois (`yearPalmaresClock`, #410).
+   */
+  closingWindow?: boolean;
+  /**
+   * Le mois courant du REVEAL — celui du prédicat SQL `is_month_revealed`
+   * (UTC, #214), seul juge de ce que le cercle voit. `currentMonth` par défaut ;
+   * il en diffère la nuit du 1ᵉʳ, quand Paris a déjà changé de mois (#410).
+   */
+  revealCurrentMonth?: Month;
+};
+
 export function deriveYearPalmares(
   participants: readonly PalmaresParticipant[],
   year: string,
   currentMonth: Month,
   myManualReveals: readonly Month[],
-  /** Sommes-nous dans la fenêtre de clôture (`isInMonthClosingWindow`) ? Calculé par l'appelant, à l'heure du serveur. */
-  { closingWindow = false }: { closingWindow?: boolean } = {},
+  { closingWindow = false, revealCurrentMonth = currentMonth }: PalmaresOptions = {},
 ): YearPalmares {
   const inYear = (month: Month) => month.slice(0, 4) === year;
   // Le dernier mois clos, s'il est de l'année : celui dont la ligne peut manquer la nuit du 1ᵉʳ.
@@ -109,7 +123,7 @@ export function deriveYearPalmares(
     const pendingRevealMonth = participant.isMe
       ? latest(
           [...reports.map(([month]) => month), ...participant.unreadableMonths.filter(inYear)].filter(
-            (month) => !isRevealedToCircle(month, myManualReveals, currentMonth),
+            (month) => !isRevealedToCircle(month, myManualReveals, revealCurrentMonth),
           ),
         )
       : null;
@@ -180,7 +194,7 @@ export function deriveYearPalmares(
       ...baseRows.filter(isWaiting),
       ...ranked.filter((entry) => entry.rank === null).map((entry) => withRank(entry.participantId, null)),
     ],
-    isComplete: isYearFullyRevealed(year, currentMonth),
+    isComplete: isYearFullyRevealed(year, revealCurrentMonth),
     isFilling: baseRows.some((row) => isWaiting(row) || row.pendingRevealMonth !== null),
     autoRevealMonth: autoRevealMonth(`${year}-12`),
   };
