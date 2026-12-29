@@ -7,6 +7,7 @@ import { loadCircleLinks, type CircleView } from "@/lib/circle/queries";
 import { parseStoredMonthlyReport } from "@/lib/circle/stored-report";
 import { derivePalisteCard } from "@/lib/profile/paliste-card";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { toUpperText } from "@/lib/locale";
 
 /**
  * Le Profil — l'ESPACE PERSONNEL (§4.14, lot C) : le moi public (photo,
@@ -45,7 +46,7 @@ export default async function ProfilPage() {
   const circle: CircleView = { joined: profile?.circle_joined_at != null, ...links };
 
   const displayName = profile?.display_name ?? email ?? "lecteur";
-  const initial = displayName.charAt(0).toUpperCase();
+  const initial = toUpperText(displayName.charAt(0));
   const avatarUrl = profile?.avatar_url ?? null;
 
   // La carte : les lignes illisibles s'écartent (parseur défensif du lot B),

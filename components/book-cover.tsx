@@ -5,6 +5,7 @@ import { useState } from "react";
 import { repairBrokenCover } from "@/lib/books/cover-repair-actions";
 import { isHouseCoverPhotoUrl } from "@/lib/books/cover-photo";
 import { createTaskQueue } from "@/lib/books/repair-queue";
+import { toUpperText } from "@/lib/locale";
 
 /**
  * La vignette de couverture — l'image distante, ou un emoji de secours.
@@ -164,7 +165,7 @@ export function BookCover({ coverUrl, size, placeholderEmoji = "📚", title = n
         className={variant.initialClassName}
         style={{ backgroundImage: PLACEHOLDER_GRADIENTS[gradientIndexForTitle(trimmedTitle)] }}
       >
-        {trimmedTitle.charAt(0).toUpperCase()}
+        {toUpperText(trimmedTitle.charAt(0))}
       </div>
     );
   }

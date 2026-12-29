@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { toUpperText } from "@/lib/locale";
 
 /**
  * Les briques d'une ligne de classement du cercle (§4.14) — partagées par les
@@ -34,7 +35,7 @@ export function ParticipantAvatar({ displayName, avatarUrl }: { displayName: str
   }
   return (
     <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-grad text-sm font-black text-bg0">
-      {displayName.charAt(0).toUpperCase()}
+      {toUpperText(displayName.charAt(0))}
     </span>
   );
 }

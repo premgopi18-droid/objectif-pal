@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { compareText } from "@/lib/locale";
 import { derivePal, type PalBookRecord } from "@/lib/pal/derive-pal";
 import { deriveSeries, type SeriesBookFact, type SeriesFact } from "@/lib/series/derive-series";
@@ -839,7 +839,25 @@ describe("les Stats et le segment Séries rangent les mêmes noms dans le même 
     isWished: false,
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("à égalité, le même ordre des deux côtés — celui de la collation de l'app", () => {
+    // Un navigateur réglé en suédois (review #417) : un `localeCompare` SANS
+    // locale prendrait sa collation — Å après Z. L'environnement de test est
+    // en anglais, qui range comme le français : sans ce simulacre, revenir à
+    // l'ancien code ne ferait rien rougir.
+    const nativeLocaleCompare = String.prototype.localeCompare;
+    vi.spyOn(String.prototype, "localeCompare").mockImplementation(function (
+      this: string,
+      that: string,
+      locales?: Intl.LocalesArgument,
+      options?: Intl.CollatorOptions,
+    ) {
+      return nativeLocaleCompare.call(this, that, locales ?? "sv", options);
+    } as typeof String.prototype.localeCompare);
+
     // Deux tomes lus par série, partout : rien ne départage que le nom.
     const stats = computeStats(
       names.flatMap((seriesName) => [1, 2].map(() => book({ seriesName, readings: [finished("2026-07-01")] }))),

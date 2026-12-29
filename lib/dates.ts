@@ -95,6 +95,7 @@ export const APP_TIME_ZONE = "Europe/Paris";
 
 // Créé UNE fois. `en-US` + `latn` : on n'extrait que des chiffres occidentaux
 // (formatToParts), aucun texte affiché — ce n'est pas une affaire de langue.
+// eslint-disable-next-line no-restricted-syntax -- extraction technique, aucun texte affiché (§4.18)
 const appDayFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: APP_TIME_ZONE,
   numberingSystem: "latn",

@@ -62,16 +62,22 @@ describe("formatShortMonth (#372) — l'abréviation vient de la locale", () => 
 });
 
 describe("toUpperText / toLowerText (#329) — la casse de la locale", () => {
-  // Les pièges de casse : ligatures, ß, i pointé/non pointé, accents, ÿ.
-  const samples = ["Léna Décibel", "œuvre", "Straße", "ÿ", "istanbul", "IĞDIR", "éÉàÀçÇ", "ǆ", "ﬁn"];
+  // Tout le plan multilingue de base (hors demi-codets), puis les cas
+  // CONTEXTUELS qu'un caractère isolé ne montre pas : sigma final, İ, ligatures.
+  const basicPlane = Array.from({ length: 0x10000 }, (_, code) => code)
+    .filter((code) => code < 0xd800 || code > 0xdfff)
+    .map((code) => String.fromCharCode(code));
+  const contextual = ["ΟΔΟΣ ΚΑΙ ΟΔΟΣ", "İstanbul", "IĞDIR", "Straße", "ǅemal", "ﬁn", "Léna Décibel", "œuvre"];
 
-  it("en capitales comme « fr-FR » au caractère près : la parité pixel des cartes (§4.15) tient", () => {
-    for (const sample of samples) expect(toUpperText(sample)).toBe(sample.toLocaleUpperCase("fr-FR"));
+  it("en capitales comme « fr-FR », caractère par caractère : la parité pixel des cartes (§4.15) tient", () => {
+    const differing = [...basicPlane, ...contextual].filter((text) => toUpperText(text) !== text.toLocaleUpperCase("fr-FR"));
+    expect(differing).toEqual([]);
     expect(toUpperText("décembre")).toBe("DÉCEMBRE");
   });
 
-  it("en minuscules comme « fr-FR » au caractère près", () => {
-    for (const sample of samples) expect(toLowerText(sample)).toBe(sample.toLocaleLowerCase("fr-FR"));
+  it("en minuscules comme « fr-FR », caractère par caractère", () => {
+    const differing = [...basicPlane, ...contextual].filter((text) => toLowerText(text) !== text.toLocaleLowerCase("fr-FR"));
+    expect(differing).toEqual([]);
     expect(toLowerText("LÉNA")).toBe("léna");
   });
 });

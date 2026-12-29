@@ -5,6 +5,7 @@ import { CircleMonthsList } from "@/components/circle/circle-months-list";
 import { PageLoadError } from "@/components/page-load-error";
 import { getCircleReportsView } from "@/lib/circle/report-queries";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { toUpperText } from "@/lib/locale";
 
 /**
  * La fiche d'un ami (§4.14, lot B) : pseudo + photo + ses mois clos, du plus
@@ -52,7 +53,7 @@ export default async function FriendPage({ params }: { params: Promise<{ id: str
               aria-hidden
               className="grid size-14 shrink-0 place-items-center rounded-full bg-grad text-[22px] font-black text-bg0"
             >
-              {friend.displayName.charAt(0).toUpperCase()}
+              {toUpperText(friend.displayName.charAt(0))}
             </div>
           )}
           <h1 className="min-w-0 truncate text-[22px] font-black uppercase italic tracking-tight">

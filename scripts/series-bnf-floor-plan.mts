@@ -1,6 +1,3 @@
-import { compareText } from "@/lib/locale";
-import { compareIsoDates } from "@/lib/dates";
-
 /**
  * Le plan et le verdict du job « plancher VF » (#299) — purs, testés, partagés
  * par scripts/series-bnf-floor.mts.
@@ -15,6 +12,9 @@ import { compareIsoDates } from "@/lib/dates";
  *  - le VERDICT : une panne réseau généralisée ou une erreur de notre côté
  *    rend le run rouge ; un plancher introuvable n'est pas une erreur.
  */
+
+import { compareIsoDates } from "@/lib/dates";
+import { compareText } from "@/lib/locale";
 
 export const FLOOR_RUN_LIMIT = 150;
 export const FLOOR_MAX_PAGES = 5;

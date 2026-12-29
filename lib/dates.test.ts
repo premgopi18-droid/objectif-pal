@@ -246,4 +246,13 @@ describe("compareIsoDates (#329) — l'ordre des caractères, pas une question d
     expect(compareIsoDates("2026-07-19T12:00:00+00:00", "2026-07-19T12:00:00.5+00:00")).toBeLessThan(0);
     expect("2026-07-19T12:00:00+00:00".localeCompare("2026-07-19T12:00:00.5+00:00")).toBeGreaterThan(0);
   });
+
+  it("des fractions de précision variable (PostgREST coupe les zéros de fin) suivent aussi le temps", () => {
+    const stamps = ["2026-07-19T12:00:00.5+00:00", "2026-07-19T12:00:00.123+00:00", "2026-07-19T12:00:00.12+00:00"];
+    expect([...stamps].sort(compareIsoDates)).toEqual([
+      "2026-07-19T12:00:00.12+00:00",
+      "2026-07-19T12:00:00.123+00:00",
+      "2026-07-19T12:00:00.5+00:00",
+    ]);
+  });
 });

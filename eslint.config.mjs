@@ -24,7 +24,15 @@ const eslintConfig = defineConfig([
             "La langue passe par lib/locale.ts (compareText, compareNames, toUpperText, toLowerText, formatNumber) — une date ISO par compareIsoDates (specs §4.18).",
         },
         {
-          selector: "JSXAttribute[name.name='lang'] > Literal",
+          // `new Intl.Collator("fr")`, `Intl.NumberFormat("fr-FR")`… — la forme la plus
+          // probable d'un retour en arrière (review #417). Exception justifiée sur place.
+          selector:
+            "NewExpression[callee.object.name='Intl'], CallExpression[callee.object.name='Intl'][callee.property.name!='getCanonicalLocales']",
+          message: "Un formateur Intl se crée dans lib/locale.ts, sur APP_LOCALE (specs §4.18).",
+        },
+        {
+          // `lang="fr"`, `lang={"fr"}`, `lang={\`fr\`}` (review #417).
+          selector: "JSXAttribute[name.name='lang'] Literal, JSXAttribute[name.name='lang'] TemplateLiteral",
           message: "La langue du document vient de APP_LANG (lib/locale.ts, specs §4.18).",
         },
       ],

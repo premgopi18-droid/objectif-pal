@@ -800,6 +800,10 @@ const sortIssueCandidates = (issues: GcdIssue[]) =>
       const leftNumber = Number(left.number);
       const rightNumber = Number(right.number);
       if (Number.isFinite(leftNumber) && Number.isFinite(rightNumber)) return leftNumber - rightNumber;
+      // Des NUMÉROS non numériques (« 1A », « Annual 1 ») rangés comme des
+      // libellés, par la collation de l'app — l'ordre de toujours (review #417).
+      // Préexistant : le mélange numérique/texte n'est pas transitif (2 < 10,
+      // 10 < 1A, 1A < 2) ; sans effet tant que la liste reste courte et lue d'un œil.
       return compareText(left.number, right.number);
     });
 

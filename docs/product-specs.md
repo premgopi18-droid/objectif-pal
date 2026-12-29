@@ -1460,14 +1460,19 @@ remplacer. Les points et la virgule passent par `formatPoints` / `formatPointsLa
 
 **Lot 0, PR 1 (#329, 30/12/2026) — collation, casse, `lang`.** Tous les tris de noms passent par `compareText`
 (pseudos : `compareNames`), Stats et segment Séries compris — l'incohérence ci-dessus est levée, un test croisé
-range les mêmes noms piégeux (accents, casse, ligature, Å) dans le même ordre des deux côtés. La casse passe par
-`toUpperText` / `toLowerText` : celle de `fr` est celle de `fr-FR` (seules tr, az et lt ont des règles propres),
-la parité pixel des cartes (§4.15) tient, testée caractère par caractère. Le `lang` du layout, de la page d'erreur
+range les mêmes noms piégeux (accents, casse, ligature, Å) dans le même ordre des deux côtés, sous un `localeCompare`
+simulé en suédois (il rougit sur l'ancien `compute-stats.ts`). La casse **d'affichage** (cartes, initiales d'avatar,
+majuscule de phrase) passe par `toUpperText` / `toLowerText` : celle de `fr` est celle de `fr-FR` (seules tr, az
+et lt ont des règles propres), la parité pixel des cartes (§4.15) tient, testée sur tout le plan multilingue de base
+et les cas contextuels. La casse **technique** (codes, ISBN, normalisation) reste `toUpperCase()` : ce n'est pas du
+texte lu. Le `lang` du layout, de la page d'erreur
 et du manifeste vient de `APP_LANG`. Les tris de **dates ISO** ne sont pas une question de langue (décision 3 du
 ticket) : ils passent par `compareIsoDates` (`lib/dates.ts`, l'ordre des caractères), qui ne dépend plus de la
 langue du navigateur — et range enfin un horodatage PostgREST `…00+00:00` avant `…00.5+00:00`. **Une règle
-ESLint** (`no-restricted-syntax`, `eslint.config.mjs`) interdit désormais `localeCompare`, `toLocale*` et un
-`lang` littéral hors de `lib/locale.ts` (tests exceptés) : la convention ne tient plus à la vigilance. Hors
+ESLint** (`no-restricted-syntax`, `eslint.config.mjs`) interdit désormais `localeCompare`, `toLocale*`, les
+formateurs `Intl` et un `lang` littéral hors de `lib/locale.ts` (tests exceptés ; deux exceptions justifiées sur
+place, purement techniques : l'extraction de date de `lib/dates.ts` et le découpage en graphèmes des cartes) : la
+convention ne tient plus à la vigilance. Hors
 champ : les scripts `.mjs` de mesure GCD (Node pur, journaux de console). Reste du lot 0 : pluriels et points
 (PR 2), dates par `Intl` et catalogue SQL (PR 3). Les libellés d'un domaine vivent dans son fichier de copy
 (`lib/series/copy.ts`, `lib/books/categories.ts`, `lib/books/pick-kinds.ts`). Ce sont des modèles de

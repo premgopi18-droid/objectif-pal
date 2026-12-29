@@ -4,6 +4,7 @@ import { CircleMonthsList } from "@/components/circle/circle-months-list";
 import { PageLoadError } from "@/components/page-load-error";
 import { getCircleReportsView } from "@/lib/circle/report-queries";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { toUpperText } from "@/lib/locale";
 
 /**
  * Le mode spectateur (#252) : MON profil avec les yeux de mon cercle.
@@ -50,7 +51,7 @@ export default async function SpectatorPage() {
               aria-hidden
               className="grid size-14 shrink-0 place-items-center rounded-full bg-grad text-[22px] font-black text-bg0"
             >
-              {me.displayName.charAt(0).toUpperCase()}
+              {toUpperText(me.displayName.charAt(0))}
             </div>
           )}
           <h1 className="min-w-0 truncate text-[22px] font-black uppercase italic tracking-tight">{me.displayName}</h1>

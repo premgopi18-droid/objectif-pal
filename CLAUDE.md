@@ -215,7 +215,8 @@ une colonne renommée casse le build, pas la prod. **Après chaque migration app
   `n > 1 ? "s" : ""`, pas de `pt`/`pts` ni de virgule décimale à la main, pas de `localeCompare`/`toLocale*` :
   tout passe par `lib/locale.ts` — collation (`compareText`, `compareNames`), casse (`toUpperText`,
   `toLowerText`), nombres (`formatNumber`), pluriel (`pluralize`, `pluralNoun`) ; une date ISO se compare par
-  `compareIsoDates` (`lib/dates.ts`). **ESLint le refuse** hors de `lib/locale.ts` (#329, PR 1). Le reste du
+  `compareIsoDates` (`lib/dates.ts`). **ESLint refuse** `localeCompare`, `toLocale*`, `Intl.*` et un `lang`
+  littéral hors de `lib/locale.ts` (#329, PR 1). Le reste du
   lot 0 #329 (pluriels existants, dates par `Intl`, catalogue SQL) n'est pas fait : les points et la virgule
   passent par `formatPoints` / `formatPointsLabel` (`lib/scoring/report-text.ts`). Les libellés d'un
   domaine vivent dans son fichier de copy (`lib/series/copy.ts`, `lib/books/categories.ts`,
