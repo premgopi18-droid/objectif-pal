@@ -569,8 +569,7 @@ invisibles ailleurs (l'angle mort qui a motivé le ticket).
   centre · Bilan · Profil), la PAL devient un segment de la Biblio, les Stats un segment du Bilan —
   voir `docs/design-specs.md`.
 - **v1** : liste (vignette, titre, sous-titre, badge d'état), **recherche en mémoire** titre/série
-  (insensible casse et accents — même réserve que les filtres du journal : client tant que pas de
-  pagination #32), tri « récents / A→Z », et les **gestes existants** : « je commence », photo de
+  (insensible casse et accents — sur l'appareil, sur toute la liste, rendue par fenêtres de 50 : §8, #333), tri « récents / A→Z », et les **gestes existants** : « je commence », photo de
   couverture (#33/#47). L'édition des métadonnées reste au rescan **(v1 livrée — voir la puce « à
   construire » ci-dessous, qui la remplace)**.
 - **Badge d'état** (priorité) : En cours > Lu > Dans la PAL (possédé non lu — l'abandon n'en sort pas,
@@ -2821,6 +2820,22 @@ le même fichier — le contrat attrape la dérive ordinaire, pas la malveillanc
 vérifié le 27/12/2026) est mesuré chaque jour par `lib/supabase/max-rows.integration.test.ts`. Une prod
 plafonnée plus bas ferait passer chaque page pour la dernière. Mesuré le 27/12/2026 : 788 livres pour le plus
 gros compte, 545 séries et 530 identifiants au référentiel.
+
+**Les longues listes se rendent par fenêtres de 50** (#333, item 5, 29/12/2026) — la Biblio « Tous » et la Pile.
+Toutes les lignes arrivent sur l'appareil (les pages ci-dessus) : la recherche (#382), le tri, la roulette (§4.16)
+et la sélection groupée (§4.6) travaillent sur la liste entière, sans aller-retour serveur. Seul le **rendu**
+s'arrête aux 50 premières lignes, avec « Voir plus (N livres restants) » — le libellé de la loupe : les lignes
+sont déjà là, « Charger plus » reste au Journal, qui va les chercher — qui ajoute un pas sans rien charger
+(`useListWindow`, `lib/hooks/use-list-window.ts`). Une nouvelle recherche, un nouveau tri ou le filtre du mois
+repartent d'un pas. La fiche **ouverte** (édition, fusion — dont celle d'un lien `?livre=`) reste toujours rendue,
+sinon un tri ou une frappe démonterait son formulaire. Un livre sélectionné hors de la fenêtre reste sélectionné
+(la confirmation annonce le compte). Un lecteur d'écran entend le nouveau compte après « Voir plus », et le focus
+reste en bas de la liste quand le dernier lot s'affiche. Pourquoi pas une pagination serveur, comme le Journal :
+elle aurait renvoyé la recherche, le tri et la roulette au serveur (une requête par frappe), alors que la
+troncature qu'elle devait régler l'est déjà, et que le coût mesuré était le rendu : 11 833 éléments (1,43 Mo de
+HTML) pour 788 livres, 764 (92 Ko) avec la fenêtre. Les **props** des 788 livres, elles, voyagent toujours : elles
+portent la recherche sur l'appareil. Retirer les champs d'édition de la liste (#333, item 4) est **abandonné** :
+depuis #382, la recherche fouille l'auteur et l'éditeur, il n'en resterait que le nombre de pages.
 
 **Les images sont compressées côté client** (WebP, ~150 Ko) avant l'upload : pas de photo de 5 Mo qui plombe le
 Go gratuit et la bande passante mobile.

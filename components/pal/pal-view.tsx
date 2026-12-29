@@ -24,6 +24,8 @@ import { buildSearchIndex, OWN_BOOK_SEARCH_FIELDS, searchIndex } from "@/lib/sea
 import { OWN_BOOKS_SEARCH_PLACEHOLDER } from "@/lib/search/copy";
 import { ENTRY_SORT_LABELS, isPublicationSort, sortEntriesBy, type EntrySortOption } from "@/lib/sort/entry-sort";
 import { PublishedDateMeta } from "@/components/ui/published-date-meta";
+import { ShowMoreButton } from "@/components/ui/show-more-button";
+import { useListWindow } from "@/lib/hooks/use-list-window";
 
 /** Les tris de la pile (#217) — pas d'« activité » ici : une pile n'a que des non-lus. */
 type PalSortOption = Exclude<EntrySortOption, "activite">;
@@ -148,6 +150,12 @@ export function PalView({
       ),
     [searchableEntries, searchText, sortOption, isMonthFilterActive, currentMonth],
   );
+  // Le rendu par fenêtres (#333, item 5) : la recherche, le tri, la roulette et
+  // la sélection travaillent sur toute la pile, seules les premières lignes
+  // sont rendues. Un livre sélectionné hors fenêtre le reste.
+  const { shown: shownEntries, totalCount, showMore } = useListWindow(sortedEntries, {
+    resetKey: `${searchText}\u0000${sortOption}\u0000${isMonthFilterActive ? currentMonth : ""}`,
+  });
 
   /** bookId → titre, pour retraduire les échecs partiels du serveur. */
   const titleById = useMemo(() => new Map(entries.map((entry) => [entry.bookId, entry.title])), [entries]);
@@ -317,8 +325,12 @@ export function PalView({
                 : "Aucun livre de la pile ne correspond à la recherche."}
             </p>
           ) : (
-          <ul className={`flex flex-col gap-3 ${isSelecting ? "pb-36" : ""}`}>
-            {sortedEntries.map((entry) => {
+          // Le dégagement de la barre d'actions englobe la liste ET « Voir plus » :
+          // posé sur la liste seule, il laissait le bouton sous la barre fixe,
+          // et la sélection s'arrêtait au 50ᵉ livre (review #414).
+          <div className={isSelecting ? "pb-36" : undefined}>
+          <ul className="flex flex-col gap-3">
+            {shownEntries.map((entry) => {
               const isSelected = selectedIds.has(entry.bookId);
               const subtitle = (
                 <>
@@ -422,6 +434,8 @@ export function PalView({
               );
             })}
           </ul>
+          <ShowMoreButton shownCount={shownEntries.length} totalCount={totalCount} onShowMore={showMore} />
+          </div>
           )}
         </>
       )}

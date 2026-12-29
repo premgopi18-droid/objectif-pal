@@ -33,6 +33,8 @@ import {
 import { SortSelect } from "@/components/ui/sort-select";
 import { ENTRY_SORT_LABELS, isPublicationSort } from "@/lib/sort/entry-sort";
 import { PublishedDateMeta } from "@/components/ui/published-date-meta";
+import { ShowMoreButton } from "@/components/ui/show-more-button";
+import { useListWindow } from "@/lib/hooks/use-list-window";
 import type { ComponentProps } from "react";
 
 /** Les tris de l'inventaire (#217) — « Activité récente » = l'ancien « Récents » (#146). */
@@ -41,9 +43,8 @@ const LIBRARY_SORT_OPTIONS = (["ajout", "ajout-ancien", "activite", "titre", "ti
 );
 
 /**
- * La vue Bibliothèque (issue #49, #152) — l'INVENTAIRE du possédé, recherche en
- * mémoire (même réserve que les filtres du journal #34 : client tant que pas
- * de pagination #32), et les gestes : commencer une lecture, changer la
+ * La vue Bibliothèque (issue #49, #152) — l'INVENTAIRE du possédé, recherche sur
+ * l'appareil (#382) et rendu par fenêtres de 50 (#333), et les gestes : commencer une lecture, changer la
  * couverture (#275 — au tap sur la vignette, LE lieu unique du choix),
  * éditer/fusionner (#100), et « Retirer de ma bibliothèque » (#114) — LE
  * geste de sortie unique, qui ne touche jamais ni lectures ni points.
@@ -145,6 +146,15 @@ export function LibraryView({ entries: serverEntries, focusBookId = null }: Libr
   // L'index normalise une fois par chargement ; la frappe ne fait que filtrer (#382).
   const index = useMemo(() => buildSearchIndex(entries, OWN_BOOK_SEARCH_FIELDS), [entries]);
   const visible = useMemo(() => sortLibraryEntries(searchIndex(index, searchText), sortOrder), [index, searchText, sortOrder]);
+  // Le rendu par fenêtres (#333, item 5) : toute la liste reste filtrable et
+  // triable sur l'appareil, seules les premières lignes sont rendues. La fiche
+  // OUVERTE (édition ou fusion) reste rendue quoi qu'il arrive — y compris celle
+  // d'un lien `?livre=`, ouverte au montage, pour que l'effet y défile.
+  const openBookId = editingId ?? mergingId;
+  const { shown, totalCount, showMore } = useListWindow(visible, {
+    resetKey: `${searchText}\u0000${sortOrder}`,
+    pinnedIndex: openBookId === null ? -1 : visible.findIndex((entry) => entry.bookId === openBookId),
+  });
 
   /**
    * UN seul geste de sortie (#114) : « Retirer de ma bibliothèque » = ne plus
@@ -227,7 +237,7 @@ export function LibraryView({ entries: serverEntries, focusBookId = null }: Libr
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
-          {visible.map((entry) => {
+          {shown.map((entry) => {
             const badge = STATUS_BADGES[entry.status];
             // Un SEUL appel (review #116) : action et confirmation viennent de
             // la même décision — pas deux calculs qui pourraient diverger.
@@ -328,6 +338,7 @@ export function LibraryView({ entries: serverEntries, focusBookId = null }: Libr
           })}
         </ul>
       )}
+      <ShowMoreButton shownCount={shown.length} totalCount={totalCount} onShowMore={showMore} />
 
       {alignProposal !== null && (
         <SeriesAlignSheet

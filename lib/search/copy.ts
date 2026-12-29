@@ -1,4 +1,4 @@
-import { pluralize } from "@/lib/locale";
+import { formatNumber, pluralize } from "@/lib/locale";
 import type { OwnBookState, SeriesSummary } from "@/lib/search/library-search";
 
 /**
@@ -82,3 +82,15 @@ export const matchingVolumesLabel = (count: number): string =>
 
 /** Le libellé accessible d'une ligne de série. */
 export const seriesRowLabel = (name: string): string => `Série · ${name}`;
+
+/**
+ * Les listes de ses livres rendues par fenêtres (#333, item 5 — Biblio, Pile) :
+ * « Voir plus », comme la loupe, puisque les lignes sont déjà sur l'appareil
+ * (« Charger plus » reste au Journal, qui va réellement les chercher).
+ */
+export const OWN_BOOKS_LIST_COPY = {
+  showMore: (hiddenCount: number) => `Voir plus (${pluralize(hiddenCount, "livre restant", "livres restants")})`,
+  /** Annoncé aux lecteurs d'écran après « Voir plus » : la liste a grandi sous le bouton. */
+  shown: (shownCount: number, totalCount: number) =>
+    `${pluralize(shownCount, "livre affiché", "livres affichés")} sur ${formatNumber(totalCount)}`,
+};
