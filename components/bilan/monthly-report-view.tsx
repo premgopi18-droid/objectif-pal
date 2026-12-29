@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import { Toast } from "@/components/ui/toast";
 import { useDeviceToday } from "@/components/year-review/use-device-today";
 import { YearReviewAnnouncementCard } from "@/components/year-review/year-review-entry";
+import { YEAR_TO_DATE_COPY } from "@/lib/bilan/copy";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { ALL_PICK_KINDS, type PickKind } from "@/lib/books/pick-kinds";
 import { addMonths, formatMonthFrench, localCurrentMonth } from "@/lib/dates";
@@ -20,6 +21,7 @@ import { applyObjectiveUpdate, findLatestObjectiveBefore } from "@/lib/goals/pre
 import { computeMonthlyReport } from "@/lib/scoring/monthly-report";
 import { formatPoints, reportToText, type PickLine } from "@/lib/scoring/report-text";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
+import { computeYearToDate } from "@/lib/scoring/year-to-date";
 import type { BilanReadingFact } from "@/lib/scoring/closed-months";
 import type { BookCategory, MonthlyObjective, PurchaseFact } from "@/lib/scoring/types";
 import { yearReviewAnnouncement } from "@/lib/year-review/availability";
@@ -148,6 +150,12 @@ export function MonthlyReportView({
     () => computeMonthlyReport(month, { readings, purchases, objective }),
     [month, readings, purchases, objective],
   );
+  // « Ton année en direct » (#368) : sur le mois en cours seulement, et sur les
+  // objectifs OPTIMISTES — la ligne bouge avec le score du mois, au même instant.
+  const yearToDate = useMemo(
+    () => (month === currentMonth ? computeYearToDate(currentMonth, { readings, purchases }, shownObjectives) : null),
+    [month, currentMonth, readings, purchases, shownObjectives],
+  );
 
   // Hors barème (#384) : à côté du bilan, jamais dedans — le moteur ne voit pas les envies.
   const resistedCount = useMemo(() => countResisted(wishes, purchases, month), [wishes, purchases, month]);
@@ -230,6 +238,14 @@ export function MonthlyReportView({
           {formatPoints(report.total)} {heroUnit}
         </div>
         <div className="mt-2 text-xs font-bold uppercase tracking-[0.12em] text-ink3">Score du mois</div>
+        {/* Pour moi seul (#368) : absente du texte copiable, de la carte image et du cercle. */}
+        {yearToDate !== null && (
+          <p className="mt-3 text-sm text-ink2">
+            <span className="font-bold text-ink">{YEAR_TO_DATE_COPY.total(yearToDate)}</span>
+            {" — "}
+            {YEAR_TO_DATE_COPY.provisional(yearToDate)}
+          </p>
+        )}
       </Card>
 
       <div>
