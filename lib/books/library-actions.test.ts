@@ -26,7 +26,7 @@ const input = (overrides: Partial<BookEditInput> = {}): BookEditInput => ({
 /** Le comptage de la divergence : un select sur `books` (l'écriture, elle, est un update). */
 const divergenceCounts = () => fake.callsTo("books", "select");
 
-describe("updateBookDetails — le compte de la série ne retarde plus la réponse (#333, item 12-c)", () => {
+describe("updateBookDetails — le comptage de la série ne s'ajoute plus à l'écriture (#333, item 12-c)", () => {
   beforeEach(() => {
     fake = createFakeSupabase();
     // Les échecs simulés sont journalisés par l'action : attendus, pas du bruit.
@@ -58,8 +58,41 @@ describe("updateBookDetails — le compte de la série ne retarde plus la répon
         ["eq", "series_id", "series-1"],
         ["neq", "id", "book-1"],
         ["neq", "category", "manga"],
+        ["is", "deleted_at", null],
       ]),
     );
+  });
+
+  it("le comptage est lancé APRÈS l'écriture mais SANS l'attendre (ordre de lancement)", async () => {
+    fake.queue("books", "update", { count: 1 });
+    await updateBookDetails("book-1", input(), { categoryChanged: true });
+    // Compté avant l'écriture, l'ordre serait inversé ; compté après son
+    // résultat, l'écriture ratée du test suivant ne l'aurait jamais lancé.
+    expect(fake.calls.map((call) => `${call.table}:${call.operation}`)).toEqual(["books:update", "books:select"]);
+  });
+
+  it("sans options (endpoint public appelé sans le 3ᵉ argument) : aucun comptage", async () => {
+    fake.queue("books", "update", { count: 1 });
+    const result = await updateBookDetails("book-1", input());
+    expect(result).toEqual({ ok: true, seriesAlign: null });
+    expect(divergenceCounts()).toHaveLength(0);
+  });
+
+  it("un comptage qui REJETTE (pas seulement `{ error }`) laisse la fiche sauvée, et l'erreur d'écriture intacte", async () => {
+    const from = fake.client.from;
+    fake.client.from = (table: string) => {
+      const query = from(table);
+      return {
+        ...query,
+        select: () => {
+          throw new Error("rejet inattendu");
+        },
+      };
+    };
+    fake.queue("books", "update", { count: 1 });
+    expect(await updateBookDetails("book-1", input(), { categoryChanged: true })).toEqual({ ok: true, seriesAlign: null });
+    fake.queue("books", "update", { count: 0 });
+    expect(await updateBookDetails("book-1", input(), { categoryChanged: true })).toEqual({ ok: false, error: "Livre introuvable." });
   });
 
   it("le compte part EN MÊME TEMPS que l'écriture : un échec d'écriture l'a déjà lancé, et l'emporte", async () => {

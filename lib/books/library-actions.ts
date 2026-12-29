@@ -137,18 +137,19 @@ export async function updateBookCategory(bookId: string, category: BookCategory)
  * de la même série lui échappent. Un échec de CE comptage ne fait jamais
  * échouer l'enregistrement (la fiche est sauvée, la proposition est un bonus).
  *
- * Le compte ne retarde plus la réponse (#333, item 12-c) : il n'est fait que
+ * Le comptage ne s'ajoute plus à l'écriture (#333, item 12-c) : il n'est fait que
  * si la catégorie a CHANGÉ (`categoryChanged`, que seul le formulaire sait —
  * c'est la seule édition qui propose quelque chose, review #261), et il part
  * EN MÊME TEMPS que l'écriture : il exclut le livre édité, donc ne dépend pas
  * d'elle. Une édition des pages ne paie plus de comptage ; une correction de
- * catégorie ne paie plus deux allers-retours en série. Le drapeau ne fait
- * que décider d'une lecture bonus scopée à l'utilisateur, jamais d'une écriture.
+ * catégorie attend le plus lent des deux au lieu de leur somme. Le drapeau ne fait
+ * que décider d'une lecture bonus scopée à l'utilisateur, jamais d'une écriture ;
+ * absent (une Server Action est un endpoint public), il vaut « pas de comptage ».
  */
 export async function updateBookDetails(
   bookId: string,
   input: BookEditInput,
-  options: { categoryChanged: boolean },
+  options?: { categoryChanged?: boolean },
 ): Promise<{ ok: true; seriesAlign: SeriesAlignProposal | null } | { ok: false; error: string }> {
   const session = await getSessionOrError();
   if (!session) return { ok: false, error: "Authentification requise." };
@@ -165,7 +166,15 @@ export async function updateBookDetails(
   });
   const [written, seriesAlign] = await Promise.all([
     writeBookFields(session, bookId, { ...prepared.payload, series_id: seriesId }, "updateBookDetails"),
-    options?.categoryChanged === true ? findSeriesAlignProposal(session, bookId, prepared.payload, seriesId) : null,
+    // Le bonus ne rejette jamais : un rejet ferait échouer `Promise.all` —
+    // « serveur injoignable » sur une fiche pourtant sauvée, et l'erreur propre
+    // de l'écriture masquée (review #416).
+    options?.categoryChanged === true
+      ? findSeriesAlignProposal(session, bookId, prepared.payload, seriesId).catch((error: unknown) => {
+          console.error("[library] findSeriesAlignProposal:", error);
+          return null;
+        })
+      : null,
   ]);
   if (!written.ok) return written;
 

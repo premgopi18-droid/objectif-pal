@@ -64,18 +64,20 @@ export function BookEditForm({
         // décision 1 du ticket) : une série volontairement mixte (hors-série
         // gardé tel quel) ne doit pas la rouvrir à chaque édition des pages —
         // le nagging apprendrait à ignorer une feuille qui touche aux points.
-        // Le serveur ne compte que dans ce cas (#333, item 12-c).
+        // Le serveur ne compte que dans ce cas (#333, item 12-c), et la garde
+        // reste ici aussi : la règle ne repose pas sur un seul côté (review #416).
+        const categoryChanged = category !== entry.category;
         const result = await updateBookDetails(
           entry.bookId,
           { title, seriesName, issueNumber, authors, publisher, pageCount, publishedDate, category },
-          { categoryChanged: category !== entry.category },
+          { categoryChanged },
         );
         if (!result.ok) {
           onError(result.error);
           return;
         }
         onDone();
-        if (result.seriesAlign !== null) onSeriesAlign(result.seriesAlign);
+        if (result.seriesAlign !== null && categoryChanged) onSeriesAlign(result.seriesAlign);
       } catch {
         // Serveur injoignable : la promesse de la Server Action rejette.
         onError(NETWORK_ERROR_MESSAGE);

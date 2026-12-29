@@ -589,11 +589,12 @@ invisibles ailleurs (l'angle mort qui a motivé le ticket).
 - **Alignement de catégorie par série** (#257, décisions du 31/08/2026) : quand l'app se trompe de catégorie
   sur un tome, elle s'est presque sûrement trompée sur **toute la série**. Après l'enregistrement d'une fiche
   **dont la catégorie a changé** (une série volontairement mixte ne re-propose rien à chaque édition des
-  pages), si d'autres livres du **même `series_name`** (comparaison exacte) portent une autre catégorie, une feuille
+  pages), si d'autres livres de la **même série du référentiel** (`series_id`, #291) portent une autre catégorie, une feuille
   propose « Appliquer aux N tomes » — le lot est **implicite**, la série est la sélection ; refuser = la fiche
   seule (un hors-série peut différer). Le **compte vient du serveur** (la Biblio n'affiche que l'inventaire —
   les emprunts lus de la même série lui échappent) ; il n'est demandé **que si la catégorie a changé**, et part en
-  même temps que l'écriture (il exclut le livre édité) — une édition des pages ne paie plus de comptage (#333,
+  même temps que l'écriture (il exclut le livre édité), sans jamais la faire échouer — une édition des pages ne paie
+  plus de comptage, une correction de catégorie ne l'ajoute plus à l'écriture (#333,
   item 12-c). Le toast annonce le compte **réel** de l'UPDATE. Les
   mois clos se resynchronisent tout seuls (trigger `books_bump_fact_version` sur `category` → version des
   faits → bilans matérialisés rejoués à la prochaine visite du Bilan) — les bilans comparés du cercle restent
