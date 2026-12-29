@@ -2,8 +2,7 @@ import { notFound, unstable_rethrow } from "next/navigation";
 import { PageLoadError } from "@/components/page-load-error";
 import { YearReviewStory } from "@/components/year-review/year-review-story";
 import { getCircleReportsView } from "@/lib/circle/report-queries";
-import { deriveYearPalmares, hasCircleContent } from "@/lib/circle/year-palmares";
-import { isInMonthClosingWindow } from "@/lib/scoring/closed-months";
+import { deriveYearPalmares, hasCircleContent, yearPalmaresClock } from "@/lib/circle/year-palmares";
 import { ownershipFactOf } from "@/lib/pal/derive-pal";
 import { cardNameOf } from "@/lib/profile/display-name";
 import { fetchReadingEventFacts } from "@/lib/stats/reading-events";
@@ -59,11 +58,12 @@ export default async function YearReviewPage({
   let readingEvents;
   let profileResult;
   let circleView;
-  // Le mois courant AVANT les requêtes (review #367) : l'heure JS reste ≤ l'heure
-  // SQL du reveal. UTC, la convention des agrégats du cercle (#214).
+  // L'horloge AVANT les requêtes (review #367) : l'heure JS reste ≤ l'heure SQL
+  // du reveal. L'année est écoulée au jour de Paris, comme la bannière qui y
+  // mène (#410) ; le reveal, lui, reste au mois UTC du SQL (#214).
   const now = new Date();
-  const currentMonth = now.toISOString().slice(0, 7);
-  const isPastYear = year < currentMonth.slice(0, 4);
+  const palmaresClock = yearPalmaresClock(now);
+  const isPastYear = year < palmaresClock.currentMonth.slice(0, 4);
   // `Promise.resolve` : un builder PostgREST est un thenable PARESSEUX — chaque
   // `then` relancerait la requête ; la promesse, elle, ne s'exécute qu'une fois.
   const profilePromise = Promise.resolve(
@@ -196,8 +196,9 @@ export default async function YearReviewPage({
   // qu'un cercle affiché « pas de bilan » à tort (review #405).
   const palmares =
     circleView?.joined && !circleView.friendReportsFailed
-      ? deriveYearPalmares(circleView.participants, year, currentMonth, circleView.myManualReveals, {
-          closingWindow: isInMonthClosingWindow(now),
+      ? deriveYearPalmares(circleView.participants, year, palmaresClock.currentMonth, circleView.myManualReveals, {
+          closingWindow: palmaresClock.closingWindow,
+          revealMonth: palmaresClock.revealMonth,
         })
       : null;
 

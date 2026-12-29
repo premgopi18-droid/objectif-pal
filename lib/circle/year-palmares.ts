@@ -1,7 +1,8 @@
 import { rankParticipants, yearTotal } from "@/lib/circle/ranking";
 import type { CircleParticipant } from "@/lib/circle/report-queries";
 import { autoRevealMonth, isRevealedToCircle, isYearFullyRevealed } from "@/lib/circle/reveal";
-import { addMonths } from "@/lib/dates";
+import { addMonths, appToday } from "@/lib/dates";
+import { isInMonthClosingWindow } from "@/lib/scoring/closed-months";
 import { topCategoryOf } from "@/lib/scoring/top-category";
 import { ALL_CATEGORIES, type BookCategory, type Month } from "@/lib/scoring/types";
 
@@ -79,13 +80,23 @@ export type YearPalmares = {
 const earliest = (months: readonly Month[]): Month | null => [...months].sort()[0] ?? null;
 const latest = (months: readonly Month[]): Month | null => [...months].sort().at(-1) ?? null;
 
+export type PalmaresOptions = {
+  /** Sommes-nous dans la fenêtre de clôture (`isInMonthClosingWindow`) ? Calculé par l'appelant, à l'heure du serveur. */
+  closingWindow?: boolean;
+  /**
+   * Le mois courant du REVEAL — celui du prédicat SQL `is_month_revealed`
+   * (UTC, #214), seul juge de ce que le cercle voit. `currentMonth` par défaut ;
+   * il en diffère la nuit du 1ᵉʳ, quand Paris a déjà changé de mois (#410).
+   */
+  revealMonth?: Month;
+};
+
 export function deriveYearPalmares(
   participants: readonly PalmaresParticipant[],
   year: string,
   currentMonth: Month,
   myManualReveals: readonly Month[],
-  /** Sommes-nous dans la fenêtre de clôture (`isInMonthClosingWindow`) ? Calculé par l'appelant, à l'heure du serveur. */
-  { closingWindow = false }: { closingWindow?: boolean } = {},
+  { closingWindow = false, revealMonth = currentMonth }: PalmaresOptions = {},
 ): YearPalmares {
   const inYear = (month: Month) => month.slice(0, 4) === year;
   // Le dernier mois clos, s'il est de l'année : celui dont la ligne peut manquer la nuit du 1ᵉʳ.
@@ -109,7 +120,7 @@ export function deriveYearPalmares(
     const pendingRevealMonth = participant.isMe
       ? latest(
           [...reports.map(([month]) => month), ...participant.unreadableMonths.filter(inYear)].filter(
-            (month) => !isRevealedToCircle(month, myManualReveals, currentMonth),
+            (month) => !isRevealedToCircle(month, myManualReveals, revealMonth),
           ),
         )
       : null;
@@ -180,10 +191,28 @@ export function deriveYearPalmares(
       ...baseRows.filter(isWaiting),
       ...ranked.filter((entry) => entry.rank === null).map((entry) => withRank(entry.participantId, null)),
     ],
-    isComplete: isYearFullyRevealed(year, currentMonth),
+    isComplete: isYearFullyRevealed(year, revealMonth),
     isFilling: baseRows.some((row) => isWaiting(row) || row.pendingRevealMonth !== null),
     autoRevealMonth: autoRevealMonth(`${year}-12`),
   };
+}
+
+/**
+ * L'horloge du palmarès de la RÉTROSPECTIVE (#410). La story s'ouvre au jour
+ * de l'appareil (bannière de janvier, « Mes années », #408) : le 1ᵉʳ janvier à
+ * 00 h 30 à Paris, l'année est écoulée, alors que le serveur (UTC) est encore
+ * le 31 décembre. Pendant ce trou, le palmarès se dérive au mois de PARIS dans
+ * l'état de la fenêtre de clôture — décembre « en cours » pour chacun, jamais
+ * un classement sur onze mois ni un écran absent — mais le reveal reste jugé au
+ * mois UTC du SQL : on n'affiche révélé aucun mois que le serveur ne sert pas.
+ * Hors du trou, les deux mois coïncident et la fenêtre est celle du serveur.
+ * La page du cercle, elle, reste toute en UTC (#214).
+ */
+export function yearPalmaresClock(now: Date): { currentMonth: Month } & Required<PalmaresOptions> {
+  const currentMonth = appToday(now).slice(0, 7);
+  const revealMonth = now.toISOString().slice(0, 7);
+  // Paris n'est jamais en retard sur UTC : un écart, c'est le trou du 1ᵉʳ.
+  return { currentMonth, revealMonth, closingWindow: currentMonth !== revealMonth || isInMonthClosingWindow(now) };
 }
 
 /** Une ligne qui a quelque chose à montrer : classée, ou attendue (🔒, en cours de clôture). */

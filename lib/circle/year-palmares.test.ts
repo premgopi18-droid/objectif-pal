@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { StoredMonthlyReport } from "@/lib/scoring/closed-months";
 import { ALL_CATEGORIES, type BookCategory, type Month } from "@/lib/scoring/types";
-import { deriveYearPalmares, hasCircleContent, type PalmaresParticipant } from "./year-palmares";
+import { deriveYearPalmares, hasCircleContent, yearPalmaresClock, type PalmaresParticipant } from "./year-palmares";
 
 function stored(month: Month, total: number, finished: Partial<Record<BookCategory, number>> = {}): StoredMonthlyReport {
   return {
@@ -232,5 +232,74 @@ describe("deriveYearPalmares — la nuit du 1ᵉʳ, avant le job des agrégats (
     const me = participant("moi", [], { isMe: true });
     const sleepy = participant("sleepy", [stored("2026-03", 1)]);
     expect(hasCircleContent(deriveYearPalmares([me, sleepy], "2026", "2027-01", [], closing))).toBe(true);
+  });
+});
+
+describe("yearPalmaresClock (#410) — l'année au jour de Paris, le reveal au mois UTC", () => {
+  it("le 1ᵉʳ janvier à 00 h 30 à Paris (31/12, 23 h 30 UTC) : janvier, en clôture, reveal encore de décembre", () => {
+    expect(yearPalmaresClock(new Date("2026-12-31T23:30:00Z"))).toEqual({
+      currentMonth: "2027-01",
+      revealMonth: "2026-12",
+      closingWindow: true,
+    });
+  });
+
+  it("à 01 h 30 à Paris (00 h 30 UTC) : les deux mois coïncident, la fenêtre du serveur continue", () => {
+    expect(yearPalmaresClock(new Date("2027-01-01T00:30:00Z"))).toEqual({
+      currentMonth: "2027-01",
+      revealMonth: "2027-01",
+      closingWindow: true,
+    });
+  });
+
+  it("une fois les agrégats écrits (07:00 UTC), plus de fenêtre", () => {
+    expect(yearPalmaresClock(new Date("2027-01-01T07:00:00Z")).closingWindow).toBe(false);
+  });
+
+  it("l'été aussi (UTC+2) : le 1ᵉʳ août à 01 h 30 à Paris, le trou dure deux heures", () => {
+    expect(yearPalmaresClock(new Date("2026-07-31T23:30:00Z"))).toEqual({
+      currentMonth: "2026-08",
+      revealMonth: "2026-07",
+      closingWindow: true,
+    });
+  });
+});
+
+describe("deriveYearPalmares — le trou du 1ᵉʳ janvier, Paris déjà en 2027 (#410)", () => {
+  // Ce que le serveur sert le 31/12 à 23 h 30 UTC : pas de ligne de décembre
+  // (le mois n'est pas clos en UTC) ; novembre, dernier mois clos, 🔒 sauf reveal.
+  const gap = yearPalmaresClock(new Date("2026-12-31T23:30:00Z"));
+  const derive = (participants: PalmaresParticipant[], myManualReveals: Month[] = []) =>
+    deriveYearPalmares(participants, "2026", gap.currentMonth, myManualReveals, {
+      closingWindow: gap.closingWindow,
+      revealMonth: gap.revealMonth,
+    });
+
+  it("l'ami qui a révélé novembre n'est pas classé sur onze mois : décembre « en cours » ", () => {
+    const lena = participant("lena", fullYear("2026", 10).slice(0, 11));
+    const palmares = derive([lena]);
+    expect(summary(palmares.rows)).toEqual([["lena", "pending", null, null]]);
+    expect(palmares.rows[0].waitingMonth).toBe("2026-12");
+    expect(hasCircleContent(palmares)).toBe(true);
+  });
+
+  it("l'ami dont novembre est encore 🔒 côté serveur attend novembre", () => {
+    const tom = participant("tom", fullYear("2026", 2).slice(0, 10), { lockedMonths: ["2026-11"] });
+    const [row] = derive([tom]).rows;
+    expect([row.state, row.waitingMonth]).toEqual(["locked", "2026-11"]);
+  });
+
+  it("mon novembre n'est pas encore révélé au cercle (SQL en UTC) : le raccourci le vise toujours", () => {
+    const me = participant("moi", fullYear("2026", 3).slice(0, 11), { isMe: true });
+    expect(derive([me]).rows[0].pendingRevealMonth).toBe("2026-11");
+    // Au mois de Paris seul, novembre passerait pour auto-révélé : le raccourci disparaîtrait à tort.
+    expect(deriveYearPalmares([me], "2026", gap.currentMonth, []).rows[0].pendingRevealMonth).toBeNull();
+  });
+
+  it("révélé à la main, plus de raccourci ; l'année n'est jamais « complète » avant février", () => {
+    const me = participant("moi", fullYear("2026", 3).slice(0, 11), { isMe: true });
+    const palmares = derive([me], ["2026-11"]);
+    expect(palmares.rows[0].pendingRevealMonth).toBeNull();
+    expect(palmares.isComplete).toBe(false);
   });
 });
