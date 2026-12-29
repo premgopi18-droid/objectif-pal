@@ -23,6 +23,8 @@ function book(options: {
   disposedAt?: string | null;
   /** Le jour de la déclaration (#378) — par défaut bien avant 2026, l'étagère d'avant. */
   declaredAt?: string;
+  /** La création de la ligne (#388) — par défaut, celle de la déclaration. */
+  createdAt?: string;
   readings?: { finishedAt: string | null; rating?: number | null; status?: "finished" | "reading" | "abandoned" }[];
   deletedAt?: string | null;
 }): YearReviewBookRecord {
@@ -55,6 +57,7 @@ function book(options: {
               disposedAt: options.disposedAt ?? null,
               deletedAt: null,
               declaredAt: options.declaredAt ?? "2025-01-01T12:00:00Z",
+              createdAt: options.createdAt ?? options.declaredAt ?? "2025-01-01T12:00:00Z",
             },
           ],
   };
@@ -259,19 +262,48 @@ describe("deriveYearReview — le voyage de la pile", () => {
     expect(ready(deriveYearReview("2027", "2028-01", facts([...books, ...fullYearBooks("2027")]))).pile).toMatchObject({ start: 2, end: 2 });
   });
 
-  it("déclarée après l'année puis lue ou cédée : ni départ, ni sortie de cette année-là (#388)", () => {
+  it("déclarée après l'année puis lue ou cédée : absente de cette année-là, ses sorties comptent dans la suivante (#388)", () => {
     const books = [
       ...fullYearBooks(),
+      ...fullYearBooks("2027"),
       book({ ownedSince: null, declaredAt: "2027-01-05T12:00:00Z", readings: [{ finishedAt: "2027-02-01" }] }),
       book({ ownedSince: null, declaredAt: "2027-01-05T12:00:00Z", disposedAt: "2027-02-01" }),
     ];
-    expect(ready(deriveYearReview("2026", "2027-03", facts(books))).pile).toMatchObject({
-      start: 0,
-      entries: 0,
-      exitsRead: 0,
-      disposals: 0,
+    // Sans la borne, 2026 partirait de 2 et arriverait à 2.
+    expect(ready(deriveYearReview("2026", "2028-01", facts(books))).pile).toMatchObject({ start: 0, end: 0 });
+    expect(ready(deriveYearReview("2027", "2028-01", facts(books))).pile).toMatchObject({
+      start: 2,
+      exitsRead: 1,
+      disposals: 1,
       end: 0,
     });
+  });
+
+  it("rouvrir une possession close ne la rajeunit pas : la première trace borne le stock (review #406)", () => {
+    // Déclarée en août 2026, donnée en février 2027, redéclarée en juin 2027 : même ligne,
+    // `declared_at` remis à juin, `created_at` intact — 2026 la garde.
+    const reopened = book({ ownedSince: null, createdAt: "2026-08-01T12:00:00Z", declaredAt: "2027-06-10T12:00:00Z" });
+    expect(ready(deriveYearReview("2026", "2027-08", facts([...fullYearBooks(), reopened]))).pile).toMatchObject({ start: 1, end: 1 });
+  });
+
+  it("une fusion garde le plus ancien declared_at sur la ligne conservée : 2026 garde le livre (review #406)", () => {
+    // merge_books : la ligne conservée (créée en 2027) prend least(declared_at) des deux.
+    const merged = book({ ownedSince: null, createdAt: "2027-02-01T12:00:00Z", declaredAt: "2026-08-01T12:00:00Z" });
+    expect(ready(deriveYearReview("2026", "2027-03", facts([...fullYearBooks(), merged]))).pile).toMatchObject({ start: 1, end: 1 });
+  });
+
+  it("des traces illisibles ne retirent rien : le livre reste au stock, comme avant la borne", () => {
+    const unreadable = book({ ownedSince: null, createdAt: "garbage", declaredAt: "garbage" });
+    expect(ready(deriveYearReview("2026", "2027-01", facts([...fullYearBooks(), unreadable]))).pile.start).toBe(1);
+  });
+
+  it("une lecture d'emprunt de l'année le reste quand le livre est déclaré possédé l'année suivante (review #406)", () => {
+    const borrowedThenOwned = book({ ownedSince: null, declaredAt: "2027-01-10T12:00:00Z", readings: [{ finishedAt: "2026-06-01" }] });
+    const boughtLater = book({ purchasedAt: ["2027-01-10"], readings: [{ finishedAt: "2026-07-01" }] });
+    const ownedBefore = book({ purchasedAt: ["2026-02-01"], readings: [{ finishedAt: "2026-08-01" }] });
+    const review = ready(deriveYearReview("2026", "2027-02", facts([...fullYearBooks(), borrowedThenOwned, boughtLater, ownedBefore])));
+    // fullYearBooks : 10 emprunts ; + les deux possédés seulement en 2027 ; pas celui acheté en février 2026.
+    expect(review.pile.borrowedRead).toBe(12);
   });
 
   it("le jour de déclaration se lit dans le fuseau de l'app : le 31 décembre à 23 h 30 UTC, c'est déjà 2027 à Paris (#388)", () => {

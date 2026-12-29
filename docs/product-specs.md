@@ -1477,12 +1477,22 @@ abandons et reprises de `summarizeReadingEvents` — le module ne fait que filtr
    sorties lues, comme tout autre livre (règle partagée `derivePileStatus`, §4.13, #378). Le paragraphe qui le
    disait à part (`shelfRead`, #375) est retiré : le cas n'existe plus. En story complète,
    une pile qui n'a jamais rien porté (lecteur 100 % emprunts) masque son écran.
-   **L'étagère d'avant n'entre dans le stock d'une année que si elle était déclarée au 31/12** (#388, 29/12/2026) :
-   un livre possédé **sans date** dont `ownerships.declared_at` (jour dans `APP_TIME_ZONE` — le 31/12 à 23 h 30 UTC
-   est déjà le 1ᵉʳ janvier à Paris) tombe après l'année n'existe pas pour elle — ni au départ, ni à l'arrivée, ni
-   dans ses sorties s'il est lu ou cédé ensuite. Il rejoint le stock de départ de l'année de sa déclaration. Sans
+   **L'étagère d'avant n'entre dans le stock d'une année que si l'app la connaissait au 31/12** (#388, 29/12/2026) :
+   un livre possédé **sans date** dont la **première trace** de possession — la plus ancienne de
+   `ownerships.created_at` et `declared_at`, jour dans `APP_TIME_ZONE` (le 31/12 à 23 h 30 UTC est déjà le
+   1ᵉʳ janvier à Paris) — tombe après l'année n'existe pas pour elle : ni au départ, ni à l'arrivée, ni dans ses
+   sorties s'il est lu ou cédé ensuite. Il rejoint le stock de départ de l'année de sa déclaration. Pourquoi la
+   première trace et pas `declared_at` seul (review #406) : **rouvrir** un épisode clos remet `declared_at` à
+   maintenant sur la même ligne (la règle #378 en a besoin), et une **fusion** garde le `created_at` du livre
+   conservé avec le plus ancien `declared_at` — ni l'une ni l'autre ne doit réécrire une année close. Une trace
+   illisible ne retire rien. **Les années d'avant l'arrivée** n'ont donc pas d'étagère au départ (tout y a été
+   déclaré après coup) : seuls leurs mouvements datés — l'app ne connaissait pas l'étagère, elle ne l'invente pas.
+   **Même borne pour les lectures d'emprunt** : « possédé » se juge à la fin de l'année (achat daté avant le
+   31/12, possession datée avant, ou connue avant), pas au jour d'aujourd'hui — un emprunt lu en 2026 le reste
+   quand le livre est déclaré possédé en janvier 2027. Sans
    cette borne, la story d'une année close bougerait à chaque scan d'étagère de janvier (mesure du 29/12 : 32
-   étagères déclarées en décembre sur le compte de Prem, 0 après le 31/12 — la rétrospective 2026 est inchangée).
+   étagères déclarées en décembre sur le compte de Prem, 0 après le 31/12 — la rétrospective 2026 est inchangée ;
+   aucune lecture en 2025, donc pas de story d'avant l'arrivée touchée).
    Une possession **datée** (« je le possède depuis mai 2025 ») garde sa date, même déclarée plus tard. La borne
    est propre à la rétrospective : la règle de pile partagée (`derivePileStatus`) et l'appartenance du jour ne
    bougent pas.

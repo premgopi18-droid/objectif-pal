@@ -67,6 +67,13 @@ export type YearReviewBookRecord = {
     deletedAt: OwnershipRow["deleted_at"];
     /** L'horodatage de la déclaration (#378) — ramené au jour de l'APPAREIL par la règle de pile. */
     declaredAt: string;
+    /**
+     * La création de la ligne (#388, review #406). Avec `declaredAt`, elle date la
+     * PREMIÈRE trace de la possession : rouvrir un épisode clos remet
+     * `declaredAt` à maintenant sur la même ligne, et la fusion garde le
+     * `created_at` du livre conservé avec le plus ancien `declaredAt`.
+     */
+    createdAt: OwnershipRow["created_at"];
   }[];
 };
 
@@ -206,14 +213,22 @@ export const monthsOfYear = (year: string): Month[] =>
   Array.from({ length: 12 }, (_, index) => `${year}-${String(index + 1).padStart(2, "0")}`);
 
 /**
- * Une déclaration de possession est-elle postérieure à ce jour (#388) ? Le jour
- * se lit dans le fuseau de l'app, comme la règle de pile. Une déclaration
- * illisible ne retire rien : on garde le livre, comme avant.
+ * Le jour où l'app a CONNU une possession (#388) : la plus ancienne de ses deux
+ * traces, création de la ligne et déclaration (review #406 — ni la réouverture
+ * d'un épisode clos ni une fusion ne la rajeunissent). Jour du fuseau de l'app,
+ * comme la règle de pile ; `null` si aucune n'est lisible.
  */
-function isDeclaredAfter(declaredAt: string | null, day: IsoDate): boolean {
-  const declaredOn = appDateOfTimestamp(declaredAt);
-  return declaredOn !== null && declaredOn > day;
+function knownSinceDay(ownership: { createdAt: string; declaredAt: string }): IsoDate | null {
+  const days = [ownership.createdAt, ownership.declaredAt]
+    .map(appDateOfTimestamp)
+    .filter((day): day is IsoDate => day !== null)
+    .sort();
+  return days[0] ?? null;
 }
+
+/** L'app connaissait-elle cette possession à ce jour ? Une trace illisible ne retire rien : comme avant. */
+const isKnownBy = (ownership: { createdAt: string; declaredAt: string }, day: IsoDate): boolean =>
+  (knownSinceDay(ownership) ?? day) <= day;
 
 /** Le compteur maximal d'une table nom → nombre, au-dessus d'un seuil ; égalité → ordre de collation. */
 function topNamed(counts: Map<string, number>, threshold: number): { name: string; count: number } | null {
@@ -278,7 +293,14 @@ export function deriveYearReview(year: string, currentMonth: Month, facts: YearR
     if (book.deletedAt !== null) continue;
 
     const activePurchases = activePurchasesOf(book.purchases);
-    const isOwned = activePurchases.length > 0 || activeOwnershipOf(book.ownerships) !== null;
+    // Possédé À LA FIN DE L'ANNÉE (#388, review #406) — pas au jour d'aujourd'hui :
+    // une lecture d'emprunt de 2026 ne cesse pas de l'être parce que le livre est
+    // déclaré possédé en janvier 2027. Même borne que le stock de la pile.
+    const ownership = activeOwnershipOf(book.ownerships);
+    const isOwnedAtYearEnd =
+      activePurchases.some((purchase) => purchase.purchasedAt <= yearEnd) ||
+      (ownership !== null &&
+        (ownership.ownedSince !== null ? ownership.ownedSince <= yearEnd : isKnownBy(ownership, yearEnd)));
     for (const purchase of activePurchases) {
       enginePurchases.push({ bookId: book.id, purchasedAt: purchase.purchasedAt });
     }
@@ -310,7 +332,7 @@ export function deriveYearReview(year: string, currentMonth: Month, facts: YearR
       else pages += book.pageCount;
       if (book.publisher !== null) publisherCounts.set(book.publisher, (publisherCounts.get(book.publisher) ?? 0) + 1);
       if (book.seriesName !== null) addToSet(seriesBooksThisYear, book.seriesName, book.id);
-      if (!isOwned) borrowedRead += 1;
+      if (!isOwnedAtYearEnd) borrowedRead += 1;
 
       if (reading.rating !== null) {
         const entry = { readingId: reading.id, title: book.title, coverUrl: book.coverUrl, finishedAt };
@@ -330,15 +352,15 @@ export function deriveYearReview(year: string, currentMonth: Month, facts: YearR
     // les autres (#378) : plus rien à dire à part.
     const movement = bookToMovement(book);
     if (movement === null) continue;
-    const { entryDate, exited, exitDate, exitVia } = movement;
+    const { entryDate, exited, exitDate, exitVia, entryVia } = movement;
     if (entryDate !== null && entryDate > yearEnd) continue;
     // L'étagère d'avant n'existe pour une année que si l'app la connaissait (#388) :
     // un livre déclaré « je possède » SANS date en mars 2027 n'était pas dans la
     // pile 2026 — sinon la story d'une année close bougerait à chaque scan
     // d'étagère. Borne propre à la rétrospective : la règle de pile partagée
-    // (`derivePileStatus`) et l'appartenance du jour ne changent pas.
-    const { entryVia } = movement;
-    if (entryDate === null && entryVia.kind === "ownership" && isDeclaredAfter(entryVia.ownership.declaredAt, yearEnd)) continue;
+    // (`derivePileStatus`) et l'appartenance du jour ne changent pas. La garde
+    // `kind` est défensive : une entrée sans date ne vient que d'une possession.
+    if (entryDate === null && entryVia.kind === "ownership" && !isKnownBy(entryVia.ownership, yearEnd)) continue;
     const enteredThisYear = entryDate !== null && entryDate >= yearStart;
     if (enteredThisYear) pileEntries += 1;
     else pileStart += 1;

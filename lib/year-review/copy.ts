@@ -104,7 +104,7 @@ export const YEAR_REVIEW_COPY = {
     disposals: "données, revendues",
     honestTitle: "« Au départ »,",
     honest: (year: string) =>
-      `pas « au 1ᵉʳ janvier » : ton étagère d'avant, déclarée sans date, et ce qui est entré avant ${year} avec une date. L'app ne sait pas quelle était ta pile au réveillon — elle ne l'invente pas.`,
+      `pas « au 1ᵉʳ janvier » : ton étagère d'avant, déclarée sans date avant la fin de ${year}, et ce qui est entré avant ${year} avec une date. L'app ne sait pas quelle était ta pile au réveillon — elle ne l'invente pas.`,
     borrowed: (count: number) =>
       `Et ${pluralize(count, "lecture d'emprunt", "lectures d'emprunt")} : des points, mais jamais une sortie de pile.`,
     undatedExits: (count: number) =>
