@@ -1,5 +1,13 @@
 import { formatPoints } from "@/lib/scoring/report-text";
-import { cssGradient, drawAvatar, drawText, loadCardImage, loadShareFonts, type Ctx } from "@/lib/share/canvas-text";
+import {
+  cssGradient,
+  drawAvatar,
+  drawNameText,
+  drawText,
+  loadCardImage,
+  loadShareFonts,
+  type Ctx,
+} from "@/lib/share/canvas-text";
 import { formatObjectiveCell, type ShareCardData } from "@/lib/share/card-data";
 import { CARD_HEIGHT, CARD_WIDTH, type ShareFontKey, type ShareTheme, versionedBackgroundUrl } from "@/lib/share/themes";
 
@@ -96,7 +104,7 @@ export async function renderShareCard(
 
   ctx.drawImage(background, 0, 0, CARD_WIDTH, CARD_HEIGHT);
   drawAvatar(ctx, theme.avatar, avatar, (data.name[0] ?? "?").toLocaleUpperCase("fr-FR"));
-  drawText(ctx, data.name, theme.name.x, theme.name.y, theme.name.style, { maxWidth: theme.name.maxWidth });
+  drawNameText(ctx, data.name, theme.name.x, theme.name.y, theme.name.style, { maxWidth: theme.name.maxWidth });
   drawText(ctx, data.monthLabel, theme.month.x, theme.month.y, theme.month.style, { maxWidth: theme.month.maxWidth });
   drawText(ctx, data.score, theme.score.x, theme.score.y, theme.score.style, { maxWidth: theme.score.maxWidth });
   drawObjectives(ctx, theme, data);

@@ -55,9 +55,11 @@ export async function joinCircle(rawDisplayName: string): Promise<CircleActionRe
   const normalized = normalizeDisplayName(rawDisplayName);
   if (!normalized.ok) return normalized;
 
+  const now = new Date().toISOString();
   const { error } = await session.supabase
     .from("profiles")
-    .update({ display_name: normalized.value, circle_joined_at: new Date().toISOString() })
+    // Entrer au cercle, c'est aussi CHOISIR son pseudo (#403) : la carte image pourra l'écrire.
+    .update({ display_name: normalized.value, circle_joined_at: now, display_name_confirmed_at: now })
     .eq("id", session.user.id)
     .is("circle_joined_at", null);
   if (error) {
@@ -67,6 +69,8 @@ export async function joinCircle(rawDisplayName: string): Promise<CircleActionRe
   }
 
   revalidatePath("/profil");
+  // Le pseudo confirmé s'écrit désormais sur les cartes du Bilan et de la rétrospective (#403).
+  revalidatePath("/bilan", "layout");
   return { ok: true };
 }
 

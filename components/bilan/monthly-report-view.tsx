@@ -25,6 +25,7 @@ import type { BookCategory, MonthlyObjective, PurchaseFact } from "@/lib/scoring
 import { yearReviewAnnouncement } from "@/lib/year-review/availability";
 import { countResisted, firstResistMonth, type ResistWish } from "@/lib/wishlist/derive-resisted";
 import { RESISTED_COPY, resistedLabel } from "@/lib/wishlist/resisted-copy";
+import type { CardName } from "@/lib/profile/display-name";
 
 /**
  * La vue du bilan — le décompte par catégorie, les achats non lus, l'objectif
@@ -62,8 +63,8 @@ type MonthlyReportViewProps = {
   revealedMonths: string[];
   /** Entré au cercle ? Sans cercle, la section reveal n'a rien à raconter. */
   inCircle: boolean;
-  /** Le pseudo et la photo — la carte de partage en image (§4.15) les dessine. */
-  displayName: string;
+  /** Le pseudo (confirmé ou à confirmer, #403) et la photo — la carte de partage en image (§4.15) les dessine. */
+  cardName: CardName;
   avatarUrl: string | null;
 };
 
@@ -116,7 +117,7 @@ export function MonthlyReportView({
   picks,
   revealedMonths,
   inCircle,
-  displayName,
+  cardName,
   avatarUrl,
 }: MonthlyReportViewProps) {
   const currentMonth = localCurrentMonth();
@@ -296,7 +297,7 @@ export function MonthlyReportView({
       {isShareSheetOpen && (
         <ShareSheet
           report={report}
-          displayName={displayName}
+          cardName={cardName}
           avatarUrl={avatarUrl}
           onShareText={shareReport}
           onClose={() => setIsShareSheetOpen(false)}

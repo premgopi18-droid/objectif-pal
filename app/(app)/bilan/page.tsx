@@ -14,6 +14,7 @@ import { loadSeriesProgress } from "@/lib/series/queries";
 import type { StatBookRecord } from "@/lib/stats/compute-stats";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { MonthlyObjective, PurchaseFact } from "@/lib/scoring/types";
+import { cardNameOf } from "@/lib/profile/display-name";
 
 /**
  * Le Bilan — deux volets portés par `?vue=` (design-specs §3) :
@@ -226,7 +227,11 @@ export default async function BilanPage({
       // cercle (sans cercle, la section reveal n'a rien à raconter).
       supabase.from("monthly_reveals").select("month"),
       userId
-        ? supabase.from("profiles").select("circle_joined_at, display_name, avatar_url").eq("id", userId).single()
+        ? supabase
+            .from("profiles")
+            .select("circle_joined_at, display_name, display_name_confirmed_at, avatar_url")
+            .eq("id", userId)
+            .single()
         : Promise.resolve({ data: null, error: null }),
     ]);
   } catch {
@@ -241,8 +246,10 @@ export default async function BilanPage({
   const revealedMonths = (revealsResult.data ?? []).map((row) => row.month.slice(0, 7));
   const inCircle = profileResult.data?.circle_joined_at != null;
   // La carte de partage (§4.15) dessine le pseudo et la photo — les mêmes que
-  // le Profil et le cercle affichent.
-  const displayName = profileResult.data?.display_name ?? "Paliste";
+  // le Profil et le cercle affichent. Le pseudo, seulement s'il est CHOISI (#403).
+  // Profil illisible : le nom neutre (« Paliste ») — l'échec se dit dans les logs.
+  if (profileResult.error) console.error("[bilan] profil:", profileResult.error);
+  const cardName = cardNameOf(profileResult.data ?? null);
   const avatarUrl = profileResult.data?.avatar_url ?? null;
 
   // L'embed `book` est inféré objet (FK many-to-one) : plus de tableau à déplier.
@@ -318,7 +325,7 @@ export default async function BilanPage({
           picks={picks}
           revealedMonths={revealedMonths}
           inCircle={inCircle}
-          displayName={displayName}
+          cardName={cardName}
           avatarUrl={avatarUrl}
         />,
       )}

@@ -235,6 +235,94 @@ export function drawText(
   ctx.restore();
 }
 
+// --- Le nom sur deux lignes (#403) ---------------------------------------------
+
+/**
+ * L'échelle maximale des deux lignes : leur bloc (2 × 0,46 × 1 ≈ 0,92 corps)
+ * tient dans la boîte d'UNE ligne — les cartouches du mois, calés au labo pour
+ * une ligne au pixel près, la contiennent (vérifié au rendu sur les 11 thèmes).
+ */
+export const TWO_LINE_MAX_SCALE = 0.46;
+/** L'interligne des deux lignes, en corps rétréci. */
+export const TWO_LINE_SPACING = 1;
+
+/**
+ * Toutes les façons de couper un nom en deux lignes, à chaque espace (les
+ * espaces multiples comptent pour une). Un seul mot : aucune coupe.
+ */
+export function twoLineSplits(text: string): [string, string][] {
+  const words = text.split(/\s+/).filter((word) => word.length > 0);
+  return words.slice(1).map((_, index) => [words.slice(0, index + 1).join(" "), words.slice(index + 1).join(" ")]);
+}
+
+function measureTextWidth(ctx: Ctx, text: string, style: ShareTextStyle): number {
+  ctx.save();
+  ctx.font = cssFont(style);
+  applyLetterSpacing(ctx, style);
+  const width = usefulWidth(ctx, text, style);
+  ctx.restore();
+  return width;
+}
+
+/**
+ * La demi-hauteur des capitales au corps plein, étirement vertical compris, en
+ * px. \`drawText\` rétrécit autour de la ligne de base du corps plein (le pied
+ * des glyphes reste en place) : une ligne à l'échelle \`s\` voit le centre de
+ * ses capitales descendre de cette demi-hauteur × (1 − s). Les cartouches du
+ * labo sont calés sur le centre des capitales d'une ligne pleine.
+ */
+function capitalHalfHeight(ctx: Ctx, style: ShareTextStyle): number {
+  ctx.save();
+  ctx.font = cssFont(style);
+  const capitalHeight = ctx.measureText("H").actualBoundingBoxAscent;
+  ctx.restore();
+  return (capitalHeight * (style.scaleY ?? 1)) / 2;
+}
+
+/**
+ * Un nom : sur une ligne, sauf si deux lignes l'écrivent PLUS GRAND (review
+ * #404 : un nom qui tenait à ×0,5 ne doit jamais rapetisser en se coupant).
+ * La coupe retenue est celle dont la plus large ligne est la plus étroite
+ * (mesurée, pas comptée en caractères). Les deux lignes passent par le
+ * rétrécissement de \`drawText\` (contour et ombres suivent) et gardent le
+ * centre visuel du nom sur une ligne. Le texte cintré reste sur une ligne :
+ * l'arc ne se dédouble pas.
+ */
+export function drawNameText(
+  ctx: Ctx,
+  text: string,
+  x: number,
+  y: number,
+  style: ShareTextStyle,
+  options: { maxWidth: number; align?: TextAlign },
+): void {
+  const singleScale = Math.min(1, options.maxWidth / measureTextWidth(ctx, text, style));
+  const best =
+    singleScale < TWO_LINE_MAX_SCALE && style.arcRadius === undefined
+      ? twoLineSplits(text)
+          .map((lines) => ({ lines, widths: lines.map((line) => measureTextWidth(ctx, line, style)) }))
+          .reduce<{ lines: [string, string]; widths: number[] } | null>(
+            (current, candidate) =>
+              current === null || Math.max(...candidate.widths) < Math.max(...current.widths) ? candidate : current,
+            null,
+          )
+      : null;
+  const scale = best === null ? 0 : Math.min(TWO_LINE_MAX_SCALE, options.maxWidth / Math.max(...best.widths));
+  if (best === null || scale <= singleScale) {
+    drawText(ctx, text, x, y, style, options);
+    return;
+  }
+  const offset = (style.size * scale * TWO_LINE_SPACING) / 2;
+  // On remonte de ce que le rétrécissement fait descendre : le bloc garde le centre visuel d'une ligne pleine.
+  const center = y - capitalHalfHeight(ctx, style) * (1 - scale);
+  best.lines.forEach((line, index) => {
+    drawText(ctx, line, x, index === 0 ? center - offset : center + offset, style, {
+      align: options.align,
+      maxWidth: best.widths[index] * scale,
+    });
+  });
+}
+
 // --- L'avatar -----------------------------------------------------------------
 
 /** Le masque photo : une ellipse — `ry` omis = cercle. */

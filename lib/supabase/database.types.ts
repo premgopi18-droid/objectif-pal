@@ -671,6 +671,7 @@ export type Database = {
           circle_joined_at: string | null
           created_at: string
           display_name: string
+          display_name_confirmed_at: string | null
           id: string
         }
         ComputedFields: never
@@ -679,6 +680,7 @@ export type Database = {
           circle_joined_at?: string | null
           created_at?: string
           display_name: string
+          display_name_confirmed_at?: string | null
           id: string
         }
         Update: {
@@ -686,6 +688,7 @@ export type Database = {
           circle_joined_at?: string | null
           created_at?: string
           display_name?: string
+          display_name_confirmed_at?: string | null
           id?: string
         }
         Relationships: []

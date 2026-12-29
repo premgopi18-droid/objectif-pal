@@ -46,13 +46,18 @@ export function ProfileEditor({ displayName, hasAvatar }: ProfileEditorProps) {
     setError(null);
     setSavedMessage(null);
     startTransition(async () => {
-      const result = await action();
-      if (!result.ok) {
-        setError(result.error);
-        return;
+      try {
+        const result = await action();
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+        setSavedMessage(doneMessage);
+        onSuccess?.();
+      } catch {
+        // Action injoignable : un message, pas l'écran d'erreur global (review #404).
+        setError(NETWORK_ERROR_MESSAGE);
       }
-      setSavedMessage(doneMessage);
-      onSuccess?.();
     });
   };
 

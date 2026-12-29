@@ -1,5 +1,13 @@
 import { formatPoints } from "@/lib/scoring/report-text";
-import { cssGradient, drawAvatar, drawText, loadCardImage, loadShareFonts, type Ctx } from "@/lib/share/canvas-text";
+import {
+  cssGradient,
+  drawAvatar,
+  drawNameText,
+  drawText,
+  loadCardImage,
+  loadShareFonts,
+  type Ctx,
+} from "@/lib/share/canvas-text";
 import { CARD_HEIGHT, CARD_WIDTH, type ShareFontKey } from "@/lib/share/themes";
 import type { YearShareCardData } from "@/lib/share/year-card-data";
 import {
@@ -25,7 +33,7 @@ function drawHeader(ctx: Ctx, theme: YearShareTheme, data: YearShareCardData): v
   const { identity } = L;
   drawText(ctx, data.brand, L.brand.x, L.brand.y, theme.text.brand, { maxWidth: L.brand.maxWidth });
   const rows = data.dateNote === null ? identity.single : identity.withNote;
-  drawText(ctx, data.name, identity.x, rows.nameY, theme.text.name, { maxWidth: identity.maxWidth });
+  drawNameText(ctx, data.name, identity.x, rows.nameY, theme.text.name, { maxWidth: identity.maxWidth });
   drawText(ctx, data.dateLabel, identity.x, rows.dateY, theme.text.date, { maxWidth: identity.maxWidth });
   if (data.dateNote !== null) {
     drawText(ctx, data.dateNote, identity.x, identity.withNote.noteY, theme.text.dateNote, { maxWidth: identity.maxWidth });
