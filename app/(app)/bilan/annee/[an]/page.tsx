@@ -82,7 +82,7 @@ export default async function YearReviewPage({
             `id, title, category, publisher, series_name, page_count, cover_url, deleted_at,
              purchases (purchased_at, deleted_at),
              readings (id, status, started_at, finished_at, rating, deleted_at),
-             ownerships (owned_since, disposed_at, deleted_at, declared_at)`,
+             ownerships (owned_since, disposed_at, deleted_at, declared_at, created_at)`,
           )
           .eq("user_id", userId)
           .is("deleted_at", null)
@@ -160,7 +160,8 @@ export default async function YearReviewPage({
       rating: reading.rating,
       deletedAt: reading.deleted_at,
     })),
-    ownerships: (row.ownerships ?? []).map(ownershipFactOf),
+    // `createdAt` en plus : la première trace de la possession borne le stock (#388).
+    ownerships: (row.ownerships ?? []).map((ownership) => ({ ...ownershipFactOf(ownership), createdAt: ownership.created_at })),
   }));
 
   // En base un mois est un `date` au 1ᵉʳ — le moteur parle en `YYYY-MM`.
