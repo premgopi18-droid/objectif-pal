@@ -293,6 +293,13 @@ describe("deriveYearReview — le voyage de la pile", () => {
     expect(ready(deriveYearReview("2026", "2027-03", facts([...fullYearBooks(), merged]))).pile).toMatchObject({ start: 1, end: 1 });
   });
 
+  it("une fusion close + ouverte garde la première trace : 2026 garde le livre, quelle que soit la fiche gardée (#387)", () => {
+    // Déclarée en mars 2026 sur une fiche, donnée en janvier 2027, redéclarée en février 2027 sur
+    // l'autre, puis fusion : l'épisode courant (février 2027), la création la plus ancienne (mars 2026).
+    const merged = book({ ownedSince: null, createdAt: "2026-03-01T12:00:00Z", declaredAt: "2027-02-01T12:00:00Z" });
+    expect(ready(deriveYearReview("2026", "2027-03", facts([...fullYearBooks(), merged]))).pile).toMatchObject({ start: 1, end: 1 });
+  });
+
   it("des traces illisibles ne retirent rien : le livre reste au stock, comme avant la borne", () => {
     const unreadable = book({ ownedSince: null, createdAt: "garbage", declaredAt: "garbage" });
     expect(ready(deriveYearReview("2026", "2027-01", facts([...fullYearBooks(), unreadable]))).pile.start).toBe(1);

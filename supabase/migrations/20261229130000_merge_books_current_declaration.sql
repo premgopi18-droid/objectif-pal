@@ -8,11 +8,21 @@
 -- n'était pas à soi. L'appartenance du jour ne bougeait pas : seul
 -- l'historique d'une sortie se déplaçait.
 --
--- Corps identique à 20261228130000_wishlist_items.sql, au seul `declared_at`
--- près : une seule possession ouverte → son `declared_at` ; sinon, la plus
--- ancienne (comportement inchangé). Aucun score ne lit la règle de pile
--- (lib/scoring n'importe pas lib/pal) : pas de rematérialisation.
--- `create or replace` garde le propriétaire et les droits existants.
+-- Corps identique à 20261228130000_wishlist_items.sql, à la fusion des
+-- possessions près :
+--   - une seule possession ouverte → SON `owned_since` et SON `declared_at`
+--     (l'épisode courant) ; sinon, la plus ancienne (comportement inchangé) ;
+--   - `created_at` → la plus ancienne des deux : la première trace, qui borne
+--     le stock de la rétrospective (#388), ne dépend plus de la fiche gardée.
+-- Aucun score ne lit la règle de pile (lib/scoring n'importe pas lib/pal) :
+-- pas de rematérialisation. `create or replace` garde le propriétaire et les
+-- droits existants (revoke public/anon, grant authenticated — 20260720180000).
+--
+-- Les fusions DÉJÀ faites ne sont pas reprises : la ligne absorbée est
+-- supprimée en douceur mais la conservée a perdu ses valeurs d'avant (son
+-- `disposed_at` est écrasé), l'épisode d'origine ne se reconstruit pas.
+-- Assumé, comme le rattrapage de 20261227120000 (cas rare, appartenance du
+-- jour intacte — seul l'historique d'une sortie pouvait se déplacer).
 
 create or replace function public.merge_books(keep_book_id uuid, merge_book_id uuid)
 returns void
@@ -71,17 +81,30 @@ begin
     );
 
   update public.ownerships k
-  set owned_since = least(k.owned_since, m.owned_since),
-      -- #387 : la déclaration de l'ÉPISODE COURANT, comme les trois portes de
-      -- réouverture (#378) — une possession close ne prête pas son vieux jour
-      -- de déclaration à l'ouverte (une lecture faite entre les deux, quand le
-      -- livre n'était pas à soi, deviendrait une sortie de pile). Deux ouvertes
-      -- (ou deux closes) : la plus ancienne fait foi.
+  -- #387 : l'acquisition et la déclaration de l'ÉPISODE COURANT, comme les
+  -- portes de réouverture (#378) — une possession close ne prête ni sa vieille
+  -- date d'acquisition ni son vieux jour de déclaration à l'ouverte : une
+  -- lecture faite entre les deux, quand le livre n'était pas à soi, deviendrait
+  -- une sortie de pile. `least` ignorant les NULL, une ouverte SANS date
+  -- héritait aussi de la date de la close. Deux ouvertes (ou deux closes) : la
+  -- plus ancienne fait foi. `disposed_at` est null dans les deux premières
+  -- branches : la contrainte `ownerships_disposed_after_owned` tient.
+  set owned_since = case
+        when k.disposed_at is null and m.disposed_at is not null then k.owned_since
+        when m.disposed_at is null and k.disposed_at is not null then m.owned_since
+        else least(k.owned_since, m.owned_since)
+      end,
       declared_at = case
         when k.disposed_at is null and m.disposed_at is not null then k.declared_at
         when m.disposed_at is null and k.disposed_at is not null then m.declared_at
         else least(k.declared_at, m.declared_at)
       end,
+      -- La PREMIÈRE trace de la possession (review #412) : la rétrospective
+      -- borne son stock à min(created_at, declared_at) (#388, review #406). La
+      -- ligne conservée prend la création la plus ancienne des deux, sinon le
+      -- résultat dépendrait de la fiche gardée — comme une réouverture ordinaire,
+      -- qui garde la ligne (et son created_at) en remettant la déclaration à neuf.
+      created_at = least(k.created_at, m.created_at),
       disposed_at = case
         when k.disposed_at is null or m.disposed_at is null then null
         else greatest(k.disposed_at, m.disposed_at)

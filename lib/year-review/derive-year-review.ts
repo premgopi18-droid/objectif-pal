@@ -70,8 +70,8 @@ export type YearReviewBookRecord = {
     /**
      * La création de la ligne (#388, review #406). Avec `declaredAt`, elle date la
      * PREMIÈRE trace de la possession : rouvrir un épisode clos remet
-     * `declaredAt` à maintenant sur la même ligne, et la fusion garde le
-     * `created_at` du livre conservé avec le plus ancien `declaredAt`.
+     * `declaredAt` à maintenant sur la même ligne, et la fusion garde le plus
+     * ancien `created_at` des deux avec le `declaredAt` de l'épisode courant (#387).
      */
     createdAt: OwnershipRow["created_at"];
   }[];
