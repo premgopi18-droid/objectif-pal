@@ -706,6 +706,128 @@ describe.runIf(shouldRun)("les envies en base (#384)", () => {
   }, INTEGRATION_TIMEOUT_MS);
 });
 
+/**
+ * La fusion garde la déclaration de l'épisode COURANT (#387) — une règle de
+ * `merge_books` que seule la base prouve. Quatre combinaisons sur LES MÊMES
+ * deux fiches et LES MÊMES deux lignes de possession, remises en place à chaque
+ * tour (la fusion déplace la ligne absorbée sur la fiche conservée, en douceur) :
+ * rien ne s'accumule d'une exécution à l'autre.
+ */
+describe.runIf(shouldRun)("merge_books et le jour de déclaration (#387)", () => {
+  const KEEP_TITLE = "Témoin de déclaration (conservé)";
+  const MERGED_TITLE = "Témoin de déclaration (absorbé)";
+  const OLD_DECLARATION = "2025-01-10T12:00:00+00:00";
+  const RECENT_DECLARATION = "2026-09-10T12:00:00+00:00";
+  const DISPOSAL = "2025-06-10T12:00:00+00:00";
+
+  it("une seule possession ouverte donne son jour ; deux ouvertes ou deux closes, la plus ancienne", async () => {
+    const a = await signIn(
+      process.env.ISOLATION_TEST_USER_A_EMAIL as string,
+      process.env.ISOLATION_TEST_USER_A_PASSWORD as string,
+    );
+
+    // Les deux fiches, sans code-barres (merge_books refuse deux codes différents), retrouvées par leur titre.
+    const bookByTitle = async (title: string): Promise<string> => {
+      const { data: found } = await a.client.from("books").select("id").eq("user_id", a.userId).eq("title", title).limit(1);
+      const existingId = found?.[0]?.id;
+      if (existingId) return existingId;
+      const { data: inserted, error } = await a.client
+        .from("books")
+        .insert({ user_id: a.userId, title, category: "roman" })
+        .select("id")
+        .single();
+      expect(error).toBeNull();
+      if (!inserted) throw new Error(`fiche « ${title} » non créée`);
+      return inserted.id;
+    };
+    const keepId = await bookByTitle(KEEP_TITLE);
+    const mergedId = await bookByTitle(MERGED_TITLE);
+
+    // Les deux lignes de possession-témoins : les deux plus anciennes des deux fiches, créées au besoin.
+    const witnessOwnerships = async (): Promise<[string, string]> => {
+      const { data } = await a.client
+        .from("ownerships")
+        .select("id")
+        .eq("user_id", a.userId)
+        .in("book_id", [keepId, mergedId])
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .limit(2);
+      const ids = (data ?? []).map((row) => row.id);
+      while (ids.length < 2) {
+        // Créée supprimée : l'index d'unicité ne vise que les lignes actives.
+        const { data: inserted, error } = await a.client
+          .from("ownerships")
+          .insert({ user_id: a.userId, book_id: keepId, owned_since: null, deleted_at: new Date().toISOString() })
+          .select("id")
+          .single();
+        expect(error).toBeNull();
+        if (!inserted) throw new Error("possession-témoin non créée");
+        ids.push(inserted.id);
+      }
+      return [ids[0], ids[1]];
+    };
+    const [keepOwnershipId, mergedOwnershipId] = await witnessOwnerships();
+
+    type Episode = { declaredAt: string; disposedAt: string | null };
+    const mergeWith = async (keep: Episode, merged: Episode) => {
+      // Remise en place : les fiches revivent, les deux lignes s'éteignent d'abord
+      // (une seule possession active par livre), puis renaissent chacune sur sa fiche.
+      await a.client.from("books").update({ deleted_at: null }).in("id", [keepId, mergedId]);
+      const { error: offError } = await a.client
+        .from("ownerships")
+        .update({ deleted_at: new Date().toISOString() })
+        .in("id", [keepOwnershipId, mergedOwnershipId]);
+      expect(offError).toBeNull();
+      for (const [id, bookId, episode] of [
+        [keepOwnershipId, keepId, keep],
+        [mergedOwnershipId, mergedId, merged],
+      ] as const) {
+        const { error } = await a.client
+          .from("ownerships")
+          .update({ book_id: bookId, owned_since: null, declared_at: episode.declaredAt, disposed_at: episode.disposedAt, deleted_at: null })
+          .eq("id", id);
+        expect(error).toBeNull();
+      }
+
+      const { error: mergeError } = await a.client.rpc("merge_books", { keep_book_id: keepId, merge_book_id: mergedId });
+      expect(mergeError).toBeNull();
+
+      const { data: survivor } = await a.client
+        .from("ownerships")
+        .select("id, declared_at, disposed_at")
+        .eq("user_id", a.userId)
+        .eq("book_id", keepId)
+        .is("deleted_at", null)
+        .single();
+      expect(survivor?.id).toBe(keepOwnershipId);
+      return { declaredAt: new Date(survivor?.declared_at ?? "").toISOString(), disposedAt: survivor?.disposed_at ?? null };
+    };
+    const iso = (timestamp: string) => new Date(timestamp).toISOString();
+
+    // Close sur la fiche conservée (donné), ouverte sur l'absorbée (repris) : le jour de la reprise.
+    expect(await mergeWith({ declaredAt: OLD_DECLARATION, disposedAt: DISPOSAL }, { declaredAt: RECENT_DECLARATION, disposedAt: null })).toEqual({
+      declaredAt: iso(RECENT_DECLARATION),
+      disposedAt: null,
+    });
+    // Le symétrique : ouverte sur la conservée, close sur l'absorbée.
+    expect((await mergeWith({ declaredAt: RECENT_DECLARATION, disposedAt: null }, { declaredAt: OLD_DECLARATION, disposedAt: DISPOSAL })).declaredAt).toBe(
+      iso(RECENT_DECLARATION),
+    );
+    // Deux ouvertes : la plus ancienne (inchangé).
+    expect((await mergeWith({ declaredAt: RECENT_DECLARATION, disposedAt: null }, { declaredAt: OLD_DECLARATION, disposedAt: null })).declaredAt).toBe(
+      iso(OLD_DECLARATION),
+    );
+    // Deux closes : la plus ancienne, et la cession la plus tardive (inchangé).
+    const bothClosed = await mergeWith(
+      { declaredAt: RECENT_DECLARATION, disposedAt: "2026-10-10T12:00:00+00:00" },
+      { declaredAt: OLD_DECLARATION, disposedAt: DISPOSAL },
+    );
+    expect(bothClosed.declaredAt).toBe(iso(OLD_DECLARATION));
+    expect(bothClosed.disposedAt && iso(bothClosed.disposedAt)).toBe(iso("2026-10-10T12:00:00+00:00"));
+  }, INTEGRATION_TIMEOUT_MS);
+});
+
 describe.runIf(!shouldRun)("cloisonnement inter-utilisateurs (RLS)", () => {
   it.skip("désactivé — INTEGRATION_ISOLATION=1 + identifiants de test requis", () => {});
 });

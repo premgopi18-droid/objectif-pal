@@ -287,7 +287,8 @@ describe("deriveYearReview — le voyage de la pile", () => {
   });
 
   it("une fusion garde le plus ancien declared_at sur la ligne conservée : 2026 garde le livre (review #406)", () => {
-    // merge_books : la ligne conservée (créée en 2027) prend least(declared_at) des deux.
+    // merge_books, deux possessions ouvertes : la ligne conservée (créée en 2027) prend la plus
+    // ancienne déclaration (#387 : une possession close, elle, ne prête pas la sienne).
     const merged = book({ ownedSince: null, createdAt: "2027-02-01T12:00:00Z", declaredAt: "2026-08-01T12:00:00Z" });
     expect(ready(deriveYearReview("2026", "2027-03", facts([...fullYearBooks(), merged]))).pile).toMatchObject({ start: 1, end: 1 });
   });

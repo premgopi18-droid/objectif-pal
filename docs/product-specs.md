@@ -613,7 +613,11 @@ invisibles ailleurs (l'angle mort qui a motivé le ticket).
   - **Manuel × scanné** : le livre conservé **hérite du code-barres** du doublon s'il n'en avait pas — sans
     quoi le survivant resterait non-rescannable.
   - **Les possessions se fusionnent, ne s'additionnent pas** : la plus ancienne acquisition connue l'emporte,
-    et le livre reste possédé si l'une des deux déclarations ne l'a pas vendu.
+    et le livre reste possédé si l'une des deux déclarations ne l'a pas vendu. Le **jour de déclaration**
+    (`declared_at`, #378) est celui de l'**épisode courant** (#387) : si une seule des deux possessions est
+    ouverte, c'est le sien — une possession close (le livre donné sur une fiche, repris sur l'autre) ne prête
+    pas son vieux jour, sinon une lecture faite entre les deux, quand le livre n'était pas à soi, deviendrait
+    une sortie de pile. Deux ouvertes, ou deux closes : la plus ancienne fait foi.
   - **Les lectures terminées identiques sont dédoublonnées** (même date de fin, les deux sans date comprises) :
     deux saisies « déjà lu » du même livre ne sont pas deux lectures, et compteraient double au bilan — on
     garde la plus ancienne, on marque les autres (jamais d'effacement, §7). Les **achats**, eux, restent tels
