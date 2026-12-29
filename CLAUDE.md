@@ -214,11 +214,11 @@ une colonne renommée casse le build, pas la prod. **Après chaque migration app
 - **Prêt pour l'i18n (specs §4.18)** : aucune logique linguistique **nouvelle** dans le code — pas de
   `n > 1 ? "s" : ""`, pas de `pt`/`pts` ni de virgule décimale à la main, pas de `localeCompare`/`toLocale*` :
   tout passe par `lib/locale.ts` — collation (`compareText`, `compareNames`), casse (`toUpperText`,
-  `toLowerText`), nombres (`formatNumber`), pluriel (`pluralize`, `pluralNoun`) ; une date ISO se compare par
-  `compareIsoDates` (`lib/dates.ts`). **ESLint refuse** `localeCompare`, `toLocale*`, `Intl.*` et un `lang`
-  littéral hors de `lib/locale.ts` (#329, PR 1). Le reste du
-  lot 0 #329 (pluriels existants, dates par `Intl`, catalogue SQL) n'est pas fait : les points et la virgule
-  passent par `formatPoints` / `formatPointsLabel` (`lib/scoring/report-text.ts`). Les libellés d'un
+  `toLowerText`), nombres (`formatNumber`), pluriel (`pluralize`, `pluralNoun`, et `pluralSelect` pour une phrase
+  entière), rangs (`formatRank`) ; une date ISO se compare par `compareIsoDates` (`lib/dates.ts`) ; les points
+  passent par `formatPoints` / `formatPointsLabel` / `pointsUnit` (`lib/scoring/report-text.ts`). **ESLint
+  refuse** `localeCompare`, `toLocale*`, `Intl.*`, un `lang` littéral et un `? "s" : ""` hors de `lib/locale.ts`
+  (#329, PR 1 et 2). Le reste du lot 0 #329 (dates par `Intl`, catalogue SQL) n'est pas fait. Les libellés d'un
   domaine vivent dans son fichier de copy (`lib/series/copy.ts`, `lib/books/categories.ts`,
   `lib/goals/copy.ts`). Les refus SQL lèveront une **clé** (`UX: series_name_invalid`) **à partir du lot 0**
   (le catalogue de `userFacingSqlError` n'existe pas encore : une clé s'afficherait brute) ; on ne migre pas les

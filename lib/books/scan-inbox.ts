@@ -4,6 +4,7 @@ import { isValidCategory } from "@/lib/books/book-edit";
 import { normalizePartialDate } from "@/lib/books/published-date";
 import type { BookCategory } from "@/lib/scoring/types";
 import { compareIsoDates } from "@/lib/dates";
+import { formatNumber, pluralNoun, pluralize } from "@/lib/locale";
 
 /**
  * La boîte de finition — la partie PURE (#101 lot C). Les server actions
@@ -139,12 +140,11 @@ export function formatDismissOutcome(
   if (dismissed === 0) {
     return { kind: "none", message: "Rien à écarter — ces éléments étaient déjà traités." };
   }
-  const plural = dismissed > 1 ? "s" : "";
   if (dismissed < requested) {
     return {
       kind: "partial",
-      message: `${dismissed} sur ${requested} écarté${plural} — les autres étaient déjà traités.`,
+      message: `${formatNumber(dismissed)} sur ${formatNumber(requested)} ${pluralNoun(dismissed, "écarté")} — les autres étaient déjà traités.`,
     };
   }
-  return { kind: "all", message: `${dismissed} scan${plural} écarté${plural}` };
+  return { kind: "all", message: pluralize(dismissed, "scan écarté", "scans écartés") };
 }

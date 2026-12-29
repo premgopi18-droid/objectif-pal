@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { use } from "react";
+import { pluralize } from "@/lib/locale";
 
 /**
  * La pastille de la boîte de finition (#101 lot C) — « N livres à compléter »,
@@ -39,7 +40,7 @@ export function PendingInboxLink({
       href="/finition"
       className={`rounded-card border border-amber/40 bg-amber/10 p-3 text-sm text-ink underline underline-offset-2 ${className}`}
     >
-      {`${total} livre${total > 1 ? "s" : ""} à compléter${sessionNote}${tail}`}
+      {`${pluralize(total, "livre")} à compléter${sessionNote}${tail}`}
     </Link>
   );
 }

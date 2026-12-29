@@ -22,6 +22,7 @@ import { findMergeCandidates, pairKey } from "@/lib/series/merge-candidates";
 import { SERIES_SEARCH_PLACEHOLDER } from "@/lib/search/copy";
 import { categoryChips, filterSeriesByQueryAndCategory, type SeriesCategoryFilter } from "@/lib/series/filter";
 import type { SeriesSegmentData } from "@/lib/series/queries";
+import { pluralize } from "@/lib/locale";
 
 /**
  * Le segment « Séries » de la Bibliothèque (lot B de l'epic #289, §4.17) :
@@ -244,7 +245,7 @@ export function SeriesView({ data, focusSeriesId = null }: { data: SeriesSegment
       {hidden.length > 0 && (
         <details className="rounded-card border border-line bg-card p-3">
           <summary className="cursor-pointer text-sm font-semibold text-ink2">
-            {hidden.length} série{hidden.length > 1 ? "s" : ""} d&apos;un seul tome, dont aucune source ne sait rien — ouvrir pour déclarer
+            {pluralize(hidden.length, "série")} d&apos;un seul tome, dont aucune source ne sait rien — ouvrir pour déclarer
           </summary>
           <ul className="mt-3 flex flex-col gap-3">
             {hidden.map((progress) => (

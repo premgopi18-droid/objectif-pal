@@ -1,4 +1,5 @@
 import type { IsoDate } from "@/lib/scoring/types";
+import { pluralize } from "@/lib/locale";
 
 /**
  * Le plan du « Marquer comme lus » groupé (#256) — fonction PURE, sœur des
@@ -85,6 +86,6 @@ export function formatBulkFailures(
     (failure) => `${titleOf(failure.bookId) ?? "Un livre"} : ${failure.error}`,
   );
   const heading =
-    failures.length === 1 ? "1 livre n'a pas suivi" : `${failures.length} livres n'ont pas suivi`;
+    pluralize(failures.length, "livre n'a pas suivi", "livres n'ont pas suivi");
   return `${heading} — ${lines.join(" · ")}`;
 }

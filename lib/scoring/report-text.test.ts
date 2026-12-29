@@ -41,8 +41,15 @@ describe("formatPointsLabel — le point signé + l'unité accordée (toast #73)
     [3, "+3 pts"], // un comics
     [5, "+5 pts"], // un roman / omnibus
     [-1, "−1 pt"], // un achat non lu
+    [1.5, "+1,5 pt"], // sous 2 : singulier, la locale le dit (#329)
+    [-2, "−2 pts"], // le signe ne compte pas pour l'accord
+    [0, "0 pt"],
   ])("%s → %s", (points, expected) => {
     expect(formatPointsLabel(points)).toBe(expected);
+  });
+
+  it("les nombres viennent de la locale : un total d'année à 4 chiffres est groupé (#329)", () => {
+    expect(formatPoints(1234.5)).toBe(`+1\u202f234,5`);
   });
 });
 

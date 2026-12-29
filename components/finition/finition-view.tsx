@@ -17,6 +17,7 @@ import {
   type ScanIntent,
 } from "@/lib/books/scan-inbox";
 import type { BookInput } from "@/lib/books/actions";
+import { pluralNoun, pluralize } from "@/lib/locale";
 
 /**
  * Le bouton de finalisation, par intention — exhaustif par construction
@@ -137,7 +138,7 @@ export function FinitionView({ items }: { items: ScanInboxItem[] }) {
   return (
     <div className="mt-4 flex flex-col gap-4">
       <p className="text-sm text-ink2">
-        {visible.length} livre{visible.length > 1 ? "s" : ""} scanné{visible.length > 1 ? "s" : ""} que
+        {pluralize(visible.length, "livre scanné", "livres scannés")} que
         l&apos;app n&apos;a pas su identifier. Complète ce qu&apos;il manque — l&apos;intention que tu avais
         choisie au scan est conservée.
       </p>
@@ -260,8 +261,8 @@ export function FinitionView({ items }: { items: ScanInboxItem[] }) {
           <div className="shadow-float mx-auto flex max-w-md flex-col gap-2.5 rounded-card border border-line bg-card2 p-3">
             <div className="flex items-center justify-between">
               <p className="text-sm font-bold text-ink">
-                <span className="tabular-nums text-cyan">{selectedIds.size}</span> élément
-                {selectedIds.size > 1 ? "s" : ""} sélectionné{selectedIds.size > 1 ? "s" : ""}
+                <span className="tabular-nums text-cyan">{selectedIds.size}</span>{" "}
+                {pluralNoun(selectedIds.size, "élément sélectionné", "éléments sélectionnés")}
               </p>
               <button
                 type="button"

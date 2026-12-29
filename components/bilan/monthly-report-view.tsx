@@ -20,7 +20,7 @@ import { addMonths, formatMonthFrench } from "@/lib/dates";
 import { applyObjectiveUpdate, findLatestObjectiveBefore } from "@/lib/goals/previous-objective";
 import { useDeviceToday } from "@/lib/hooks/use-device-today";
 import { computeMonthlyReport } from "@/lib/scoring/monthly-report";
-import { formatPoints, reportToText, type PickLine } from "@/lib/scoring/report-text";
+import { formatPoints, pointsUnit, reportToText, type PickLine } from "@/lib/scoring/report-text";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
 import { computeYearToDate } from "@/lib/scoring/year-to-date";
 import type { BilanReadingFact } from "@/lib/scoring/closed-months";
@@ -29,7 +29,7 @@ import { yearReviewAnnouncement } from "@/lib/year-review/availability";
 import { countResisted, firstResistMonth, type ResistWish } from "@/lib/wishlist/derive-resisted";
 import { RESISTED_COPY, resistedLabel } from "@/lib/wishlist/resisted-copy";
 import type { CardName } from "@/lib/profile/display-name";
-import { compareText } from "@/lib/locale";
+import { compareText, formatNumber, pluralize } from "@/lib/locale";
 
 /**
  * La vue du bilan — le décompte par catégorie, les achats non lus, l'objectif
@@ -79,12 +79,10 @@ type MonthlyReportViewProps = {
   renderedToday: string;
 };
 
-/** « × 3 pts », « × 0,5 pt », « × −1 pt » — le barème par unité, virgule française. */
+/** « × 3 pts », « × 0,5 pt », « × −1 pt » — le barème par unité, nombre et accord de la locale. */
 function formatUnitPoints(value: number): string {
-  const absolute = Math.abs(value);
-  const text = String(absolute).replace(".", ",");
   const sign = value < 0 ? "−" : "";
-  return `× ${sign}${text} ${absolute >= 2 ? "pts" : "pt"}`;
+  return `× ${sign}${formatNumber(Math.abs(value))} ${pointsUnit(value)}`;
 }
 
 /** Le libellé de section (design-specs §2 « Typographie ») : 12px 800 majuscule, `--ink3`. */
@@ -221,8 +219,7 @@ export function MonthlyReportView({
   );
 
   const unreadCount = report.unreadPurchaseCount;
-  // « pt » sous 2, « pts » à partir de 2 — 0 et 1 restent singuliers en français.
-  const heroUnit = Math.abs(report.total) >= 2 ? "pts" : "pt";
+  const heroUnit = pointsUnit(report.total);
 
   return (
     <div className="mt-4 flex flex-col gap-5">
@@ -281,7 +278,7 @@ export function MonthlyReportView({
           ))}
           <DetailRow
             isFirst={categoryLines.length === 0}
-            label={`${unreadCount} achat${unreadCount > 1 ? "s" : ""} non lu${unreadCount > 1 ? "s" : ""}`}
+            label={pluralize(unreadCount, "achat non lu", "achats non lus")}
             unit={formatUnitPoints(SCORING_SCALE.unreadPurchasePenalty)}
             points={report.purchasePenalty}
           />

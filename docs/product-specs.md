@@ -1473,8 +1473,19 @@ ESLint** (`no-restricted-syntax`, `eslint.config.mjs`) interdit désormais `loca
 formateurs `Intl` et un `lang` littéral hors de `lib/locale.ts` (tests exceptés ; deux exceptions justifiées sur
 place, purement techniques : l'extraction de date de `lib/dates.ts` et le découpage en graphèmes des cartes) : la
 convention ne tient plus à la vigilance. Hors
-champ : les scripts `.mjs` de mesure GCD (Node pur, journaux de console). Reste du lot 0 : pluriels et points
-(PR 2), dates par `Intl` et catalogue SQL (PR 3). Les libellés d'un domaine vivent dans son fichier de copy
+champ : les scripts `.mjs` de mesure GCD (Node pur, journaux de console).
+
+**Lot 0, PR 2 (#329, 30/12/2026) — pluriels, points, rangs.** Plus aucun accord à la main : le nombre et son nom
+passent par `pluralize` (« 3 lectures »), le nom seul par `pluralNoun` (le chiffre stylé à part), et une
+**phrase entière** qui change avec le nombre (« ce livre » / « ces 3 livres », un verbe conjugué, « l'autre
+tome ») par `pluralSelect(count, { one, other })` — la forme d'un message ICU. Les points : la virgule vient de
+`formatNumber` (le moins reste U+2212), l'unité de `pointsUnit` (« pt » sous 2, « pts » à partir de 2 : la
+règle `fr` des `Intl.PluralRules`, 0, 0,5, 1 et 1,5 singuliers) — dans le texte d'antenne, le toast et le Bilan.
+Le rang du cercle (« 1er », « 2e ») vient des règles **ordinales** (`formatRank`). Deux changements visibles,
+voulus : la confirmation de fusion dit « 2 lectures et 1 achat » au lieu de « 2 lecture(s) et 1 achat(s) », et
+un nombre à 4 chiffres est groupé à la française (« 1 234 », espace fine insécable U+202F, couverte par le
+sous-ensemble latin des polices des cartes). La règle ESLint refuse aussi `n > 1 ? "s" : ""` et `… ? "pts" : "pt"`.
+Reste du lot 0 : dates par `Intl` et catalogue SQL (PR 3). Les libellés d'un domaine vivent dans son fichier de copy
 (`lib/series/copy.ts`, `lib/books/categories.ts`, `lib/books/pick-kinds.ts`). Ce sont des modèles de
 *placement*, pas de pluriel : `lib/series/copy.ts` fait encore ses pluriels à la main, ce que le lot 0 corrigera.
 

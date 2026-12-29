@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { seriesBadge, seriesCountsText } from "@/lib/series/copy";
 import type { SeriesProgress } from "@/lib/series/derive-series";
+import { pluralize } from "@/lib/locale";
 
 /**
  * La carte d'une série dans le segment (lot B, maquette cadran A) : pile de
@@ -61,7 +62,7 @@ export function SeriesCard({ progress, onOpen }: { progress: SeriesProgress; onO
         <span className="block min-w-0 flex-1">
           <span className="block truncate text-[15px] font-semibold text-ink">{progress.name}</span>
           <span className="mt-0.5 block text-[12.5px] text-ink2">
-            {CATEGORY_LABELS[progress.category]} · {tomes} tome{tomes > 1 ? "s" : ""}
+            {CATEGORY_LABELS[progress.category]} · {pluralize(tomes, "tome")}
           </span>
         </span>
         <Badge state={status.badge}>{status.label}</Badge>

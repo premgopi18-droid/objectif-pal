@@ -114,7 +114,8 @@ describe("describeMergeConsequence — dire ce qu'on fait avant de le faire", ()
       entry({ title: "Akira" }),
       entry({ title: "Akira (doublon)", activeReadingCount: 2, activePurchaseCount: 1 }),
     );
-    expect(message).toContain("2 lecture(s) et 1 achat(s)");
+    // Accordé par la locale (#329) — plus de « lecture(s) ».
+    expect(message).toContain("2 lectures et 1 achat");
     expect(message).toContain("« Akira »");
   });
 

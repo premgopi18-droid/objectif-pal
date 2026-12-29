@@ -32,6 +32,7 @@ import {
 import { PublishedDateMeta } from "@/components/ui/published-date-meta";
 import { ShowMoreButton } from "@/components/ui/show-more-button";
 import { useListWindow } from "@/lib/hooks/use-list-window";
+import { formatNumber, pluralNoun, pluralSelect, pluralize } from "@/lib/locale";
 
 /** Les tris de la pile (#217) — pas d'« activité » ici : une pile n'a que des non-lus. */
 type PalSortOption = Exclude<EntrySortOption, "activite">;
@@ -83,9 +84,10 @@ const endOwnershipAction = (bookId: string) => () => endOwnership(bookId, localT
 
 /** L'accord du message avec la taille du lot — window.confirm, l'idiome Biblio. */
 function bulkDisposeConfirmMessage(count: number): string {
-  return count === 1
-    ? "Ne plus posséder ce livre ? Il quittera la pile — lectures, achats et points restent au bilan."
-    : `Ne plus posséder ces ${count} livres ? Ils quitteront la pile — lectures, achats et points restent au bilan.`;
+  return pluralSelect(count, {
+    one: "Ne plus posséder ce livre ? Il quittera la pile — lectures, achats et points restent au bilan.",
+    other: `Ne plus posséder ces ${formatNumber(count)} livres ? Ils quitteront la pile — lectures, achats et points restent au bilan.`,
+  });
 }
 
 type PalViewProps = {
@@ -217,12 +219,11 @@ export function PalView({
     runBulk(
       () => markBooksAsRead([...selectedIds], finishedAt),
       (count) => {
-        const plural = count > 1 ? "s" : "";
         if (finishedAt !== null) {
-          setToastMessage(`${count} lecture${plural} enregistrée${plural} ✓`);
+          setToastMessage(`${pluralize(count, "lecture enregistrée", "lectures enregistrées")} ✓`);
           burstConfetti(confettiOrigin);
         } else {
-          setToastMessage(`${count} lecture${plural} passée${plural} — 0 point`);
+          setToastMessage(`${pluralize(count, "lecture passée", "lectures passées")} — 0 point`);
         }
       },
     );
@@ -236,7 +237,7 @@ export function PalView({
     runBulk(
       () => endOwnershipsForBooks([...selectedIds], localToday()),
       (count) =>
-        setToastMessage(count > 1 ? `${count} livres ne sont plus possédés` : "1 livre n'est plus possédé"),
+        setToastMessage(pluralize(count, "livre n'est plus possédé", "livres ne sont plus possédés")),
     );
   }
 
@@ -254,7 +255,7 @@ export function PalView({
             Cette tuile-ci reste INERTE (#241, décision) : sur ce segment, la
             liste EST déjà « Dans la pile » — un filtre qui ne change rien
             apprendrait que les tuiles sont parfois mortes. */}
-        <StatTile label="Dans la pile" value={pileSize} hint={`livre${pileSize > 1 ? "s" : ""} non lu${pileSize > 1 ? "s" : ""}`} />
+        <StatTile label="Dans la pile" value={pileSize} hint={pluralNoun(pileSize, "livre non lu", "livres non lus")} />
         {/* La tuile parle de LIVRES, jamais d'un nombre signé nu (#133,
             found-in-prod) : « −8 » se lisait comme un score de −8 points,
             alors que c'est le flux de la pile — le score vit au Bilan.
@@ -273,7 +274,7 @@ export function PalView({
         >
           <StatTile
             label="Pile ce mois-ci"
-            value={`${monthBalance > 0 ? `+${monthBalance}` : monthBalance} livre${Math.abs(monthBalance) > 1 ? "s" : ""}`}
+            value={`${monthBalance > 0 ? `+${monthBalance}` : monthBalance} ${pluralNoun(Math.abs(monthBalance), "livre")}`}
             tone={monthBalance > 0 ? "bad" : "good"}
             hint={
               // Court exprès (retour preview #242) : le hint doit tenir sur UNE
@@ -281,7 +282,7 @@ export function PalView({
               // complète vit dans l'aria-label du bouton.
               isMonthFilterActive
                 ? "filtre actif"
-                : `${monthEntries} entrée${monthEntries > 1 ? "s" : ""} · ${monthExits} sortie${monthExits > 1 ? "s" : ""}`
+                : `${pluralize(monthEntries, "entrée")} · ${pluralize(monthExits, "sortie")}`
             }
             // `ring`, PAS `border-cyan` (retour preview #242) : la couleur de
             // bordure perdait contre le `border-line` de la tuile selon l'ordre
@@ -456,8 +457,8 @@ export function PalView({
           <div className="shadow-float mx-auto flex max-w-md flex-col gap-2.5 rounded-card border border-line bg-card2 p-3">
             <div className="flex items-center justify-between">
               <p className="text-sm font-bold text-ink">
-                <span className="tabular-nums text-cyan">{selectedIds.size}</span> livre
-                {selectedIds.size > 1 ? "s" : ""} sélectionné{selectedIds.size > 1 ? "s" : ""}
+                <span className="tabular-nums text-cyan">{selectedIds.size}</span>{" "}
+                {pluralNoun(selectedIds.size, "livre sélectionné", "livres sélectionnés")}
               </p>
               <button
                 type="button"
@@ -540,7 +541,8 @@ function BulkReadSheet({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [onCancel]);
 
-  const plural = count > 1 ? "s" : "";
+  const booksLabel = pluralize(count, "livre");
+  const readLabel = pluralNoun(count, "lu");
   const dateMissing = mode === "dated" && date.trim() === "";
 
   const options = [
@@ -560,7 +562,7 @@ function BulkReadSheet({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Marquer ${count} livre${plural} comme lu${plural}`}
+      aria-label={`Marquer ${booksLabel} comme ${readLabel}`}
       className="animate-[fade-in_240ms_ease] fixed inset-0 z-50 flex items-end bg-black/60"
       onClick={onCancel}
     >
@@ -570,7 +572,7 @@ function BulkReadSheet({
       >
         <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-line" />
         <h2 className="mt-3 text-base font-black text-ink">
-          Marquer {count} livre{plural} comme lu{plural}
+          Marquer {booksLabel} comme {readLabel}
         </h2>
         <p className="mt-1 text-sm text-ink3">La même règle s&apos;applique à toute la sélection.</p>
 
@@ -615,7 +617,7 @@ function BulkReadSheet({
 
         {mode === "dated" && (
           <label className="mt-3 flex items-center gap-2.5 pl-7 text-sm text-ink2">
-            Terminé{plural} le
+            {pluralNoun(count, "Terminé")} le
             <input
               type="date"
               value={date}
@@ -642,7 +644,7 @@ function BulkReadSheet({
               });
             }}
           >
-            Marquer comme lu{plural} ✓
+            Marquer comme {readLabel} ✓
           </Button>
           <button
             type="button"
