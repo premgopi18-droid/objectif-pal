@@ -486,6 +486,21 @@ Pas un écran à part : le score **est** le total du bilan. Décomposition visib
 et plus tard bonus objectif) + historique des mois précédents. **Entièrement dérivé** du journal et des achats :
 aucune saisie spécifique, aucun stockage de score.
 
+**Ton année en direct** (#368, 29/12/2026). Sous le score du **mois en cours**, et là seulement, une ligne pour
+moi seul : « Ton année 2027 : +14 pts — dont +4 pts ce mois-ci, provisoires » (en janvier : « tout est en cours,
+provisoires »). C'est la somme des bilans de janvier au mois en cours, mois par mois, par le moteur existant
+(`computeYearToDate`, `lib/scoring/year-to-date.ts`, pur et testé) — zéro règle de barème nouvelle, zéro
+stockage : les mois clos y valent exactement leur bilan, le mois en cours ce qu'affiche le score au même instant.
+- **« provisoire » est toujours dit** pour la part du mois en cours (un achat la fait baisser, la lecture du livre
+  la fait remonter) ; l'accord suit celui de « pt/pts » (`pluralNoun`, §4.18).
+- **Elle suit en direct** les gestes du mois : elle lit les objectifs **optimistes** (#363), comme le score.
+- **Sur un mois passé, elle disparaît** (v1) : les années passées vivent dans la carte de paliste, le cumul du
+  cercle et la rétrospective (§4.19).
+- **Jamais partagée** : absente du texte copiable, de la carte image (§4.15), du cercle et de la carte de paliste
+  — le mois en cours reste secret pour le cercle (#243). En janvier, le total de l'année écoulée reste à la carte
+  et au cercle (#366).
+- Aucune requête nouvelle : le Bilan charge déjà tous les faits ; le mois en cours est celui de l'appareil.
+
 ### 4.8 Authentification (P0)
 
 **Connexion Google (OAuth), via Supabase Auth.** Un bouton, un tap, pas de mot de passe à retenir.
