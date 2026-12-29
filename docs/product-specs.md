@@ -612,8 +612,15 @@ invisibles ailleurs (l'angle mort qui a motivé le ticket).
     rescan du doublon le **ressuscite** (l'unicité couvre les supprimés, §7) et défasse la fusion.
   - **Manuel × scanné** : le livre conservé **hérite du code-barres** du doublon s'il n'en avait pas — sans
     quoi le survivant resterait non-rescannable.
-  - **Les possessions se fusionnent, ne s'additionnent pas** : la plus ancienne acquisition connue l'emporte,
-    et le livre reste possédé si l'une des deux déclarations ne l'a pas vendu.
+  - **Les possessions se fusionnent, ne s'additionnent pas** : le livre reste possédé si l'une des deux
+    déclarations ne l'a pas cédé. Si **une seule des deux est ouverte**, la fusion garde **son épisode** —
+    sa date d'acquisition (`owned_since`) et son jour de déclaration (`declared_at`, #378) —, comme les portes
+    de réouverture (#387) : une possession close (le livre donné sur une fiche, repris sur l'autre) ne prête
+    ni sa vieille acquisition ni son vieux jour, sinon une lecture faite entre les deux, quand le livre n'était
+    pas à soi, deviendrait une sortie de pile. **Deux ouvertes, ou deux closes** : la plus ancienne acquisition
+    et la plus ancienne déclaration font foi. La **première trace** (`created_at`) est toujours la plus ancienne
+    des deux : elle borne le stock de la rétrospective (§4.19) et ne dépend pas de la fiche gardée. Les fusions
+    faites avant le 29/12/2026 ne sont pas reprises (l'épisode d'origine ne se reconstruit pas).
   - **Les lectures terminées identiques sont dédoublonnées** (même date de fin, les deux sans date comprises) :
     deux saisies « déjà lu » du même livre ne sont pas deux lectures, et compteraient double au bilan — on
     garde la plus ancienne, on marque les autres (jamais d'effacement, §7). Les **achats**, eux, restent tels
@@ -776,7 +783,8 @@ préserve l'invariant : *le dernier point vaut toujours la taille réelle de la 
     l'emporte, comme pour le rachat : « je l'avais donné, je le reprends », le rachat #117 et « possédé, déjà
     lu ». Redire « je possède » sur une possession **ouverte** (un rescan d'étagère en rafale) ne touche pas
     la déclaration, sinon le rescan effacerait les sorties de pile (plan pur
-    `lib/books/redeclare-ownership-plan.ts`). La fusion de doublons garde la plus ancienne.
+    `lib/books/redeclare-ownership-plan.ts`). La fusion de doublons garde celle de l'épisode courant — la seule
+    possession ouverte s'il n'y en a qu'une, sinon la plus ancienne (#387, §4.12).
   - Le réducteur ramène l'horodatage au **jour dans le fuseau fixe de l'app** (`APP_TIME_ZONE`, Europe/Paris,
     `lib/dates.ts`), et non au fuseau de l'environnement. Le serveur (UTC, tuile de la Pile) et l'appareil
     (Stats, rétrospective) dérivent donc la même pile à la même date, même pour une déclaration faite vers
@@ -1510,8 +1518,9 @@ abandons et reprises de `summarizeReadingEvents` — le module ne fait que filtr
    1ᵉʳ janvier à Paris) — tombe après l'année n'existe pas pour elle : ni au départ, ni à l'arrivée, ni dans ses
    sorties s'il est lu ou cédé ensuite. Il rejoint le stock de départ de l'année de sa déclaration. Pourquoi la
    première trace et pas `declared_at` seul (review #406) : **rouvrir** un épisode clos remet `declared_at` à
-   maintenant sur la même ligne (la règle #378 en a besoin), et une **fusion** garde le `created_at` du livre
-   conservé avec le plus ancien `declared_at` — ni l'une ni l'autre ne doit réécrire une année close. Une trace
+   maintenant sur la même ligne (la règle #378 en a besoin), et une **fusion** garde le plus ancien `created_at`
+   des deux possessions tout en prenant le `declared_at` de l'épisode courant (#387) — ni l'une ni l'autre ne
+   doit réécrire une année close. Une trace
    illisible ne retire rien. **Les années d'avant l'arrivée** n'ont donc pas d'étagère au départ (tout y a été
    déclaré après coup) : seuls leurs mouvements datés — l'app ne connaissait pas l'étagère, elle ne l'invente pas.
    **Même borne pour les lectures d'emprunt** : « possédé » se juge à la fin de l'année (achat daté avant le

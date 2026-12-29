@@ -706,6 +706,145 @@ describe.runIf(shouldRun)("les envies en base (#384)", () => {
   }, INTEGRATION_TIMEOUT_MS);
 });
 
+/**
+ * La fusion garde l'épisode de possession COURANT (#387) — une règle de
+ * `merge_books` que seule la base prouve. Quatre combinaisons sur LES MÊMES
+ * deux fiches et LES MÊMES deux lignes de possession, remises en place à chaque
+ * tour (la fusion déplace la ligne absorbée sur la fiche conservée, en douceur) :
+ * rien ne s'accumule d'une exécution à l'autre.
+ */
+describe.runIf(shouldRun)("merge_books et l'épisode de possession courant (#387)", () => {
+  const KEEP_TITLE = "Témoin de déclaration (conservé)";
+  const MERGED_TITLE = "Témoin de déclaration (absorbé)";
+  // `owned_since` et `disposed_at` sont des `date` ; `declared_at` et `created_at`, des `timestamptz`.
+  const OLD = { ownedSince: "2020-01-01", declaredAt: "2025-01-10T12:00:00Z", createdAt: "2025-01-10T12:00:00Z" };
+  const RECENT = { declaredAt: "2026-09-10T12:00:00Z", createdAt: "2026-09-10T12:00:00Z" };
+  const DISPOSAL = "2025-06-10";
+
+  type Episode = { ownedSince: string | null; declaredAt: string; createdAt: string; disposedAt: string | null };
+  type Survivor = { ownedSince: string | null; declaredAt: string; createdAt: string; disposedAt: string | null };
+  const iso = (timestamp: string) => new Date(timestamp).toISOString();
+
+  it("une seule possession ouverte donne son épisode ; deux ouvertes ou deux closes, la plus ancienne", async () => {
+    const a = await signIn(
+      process.env.ISOLATION_TEST_USER_A_EMAIL as string,
+      process.env.ISOLATION_TEST_USER_A_PASSWORD as string,
+    );
+
+    // Les deux fiches, sans code-barres (merge_books refuse deux codes différents), retrouvées par leur titre.
+    const bookByTitle = async (title: string): Promise<string> => {
+      const { data: found } = await a.client.from("books").select("id").eq("user_id", a.userId).eq("title", title).limit(1);
+      const existingId = found?.[0]?.id;
+      if (existingId) return existingId;
+      const { data: inserted, error } = await a.client
+        .from("books")
+        .insert({ user_id: a.userId, title, category: "roman" })
+        .select("id")
+        .single();
+      expect(error).toBeNull();
+      if (!inserted) throw new Error(`fiche « ${title} » non créée`);
+      return inserted.id;
+    };
+    const keepId = await bookByTitle(KEEP_TITLE);
+    const mergedId = await bookByTitle(MERGED_TITLE);
+
+    // Les deux lignes-témoins : retrouvées SANS filtre `deleted_at` (la fusion
+    // supprime en douceur l'absorbée) et triées par `id` — stable, alors que le
+    // test réécrit `created_at`. Créées supprimées au besoin : l'index d'unicité
+    // ne vise que les lignes actives, et `mergeWith` les remet en place.
+    const { data: existingOwnerships } = await a.client
+      .from("ownerships")
+      .select("id")
+      .eq("user_id", a.userId)
+      .in("book_id", [keepId, mergedId])
+      .order("id", { ascending: true })
+      .limit(2);
+    const ownershipIds = (existingOwnerships ?? []).map((row) => row.id);
+    while (ownershipIds.length < 2) {
+      const { data: inserted, error } = await a.client
+        .from("ownerships")
+        .insert({ user_id: a.userId, book_id: keepId, owned_since: null, deleted_at: new Date().toISOString() })
+        .select("id")
+        .single();
+      expect(error).toBeNull();
+      if (!inserted) throw new Error("possession-témoin non créée");
+      ownershipIds.push(inserted.id);
+    }
+    const [keepOwnershipId, mergedOwnershipId] = ownershipIds;
+
+    const mergeWith = async (keep: Episode, merged: Episode): Promise<Survivor> => {
+      // Remise en place : les fiches revivent, les deux lignes s'éteignent d'abord
+      // (une seule possession active par livre), puis renaissent chacune sur sa fiche.
+      const { error: reviveError } = await a.client.from("books").update({ deleted_at: null }).in("id", [keepId, mergedId]);
+      expect(reviveError).toBeNull();
+      const { error: offError } = await a.client
+        .from("ownerships")
+        .update({ deleted_at: new Date().toISOString() })
+        .in("id", [keepOwnershipId, mergedOwnershipId]);
+      expect(offError).toBeNull();
+      for (const [id, bookId, episode] of [
+        [keepOwnershipId, keepId, keep],
+        [mergedOwnershipId, mergedId, merged],
+      ] as const) {
+        const { error } = await a.client
+          .from("ownerships")
+          .update({
+            book_id: bookId,
+            owned_since: episode.ownedSince,
+            declared_at: episode.declaredAt,
+            created_at: episode.createdAt,
+            disposed_at: episode.disposedAt,
+            deleted_at: null,
+          })
+          .eq("id", id);
+        expect(error).toBeNull();
+      }
+
+      const { error: mergeError } = await a.client.rpc("merge_books", { keep_book_id: keepId, merge_book_id: mergedId });
+      expect(mergeError).toBeNull();
+
+      const { data: survivor, error: readError } = await a.client
+        .from("ownerships")
+        .select("id, owned_since, declared_at, created_at, disposed_at")
+        .eq("user_id", a.userId)
+        .eq("book_id", keepId)
+        .is("deleted_at", null)
+        .single();
+      expect(readError).toBeNull();
+      if (!survivor) throw new Error("possession fusionnée introuvable");
+      expect(survivor.id).toBe(keepOwnershipId);
+      return {
+        ownedSince: survivor.owned_since,
+        declaredAt: iso(survivor.declared_at),
+        createdAt: iso(survivor.created_at),
+        disposedAt: survivor.disposed_at,
+      };
+    };
+
+    // Close sur la fiche conservée (acquise en 2020, donnée), ouverte SANS date sur l'absorbée (reprise) :
+    // l'épisode de la reprise — sans date d'acquisition —, mais la première trace de la close.
+    expect(
+      await mergeWith({ ...OLD, disposedAt: DISPOSAL }, { ownedSince: null, ...RECENT, disposedAt: null }),
+    ).toEqual({ ownedSince: null, declaredAt: iso(RECENT.declaredAt), createdAt: iso(OLD.createdAt), disposedAt: null });
+
+    // Le symétrique : ouverte sur la conservée (ligne la plus RÉCENTE), close sur l'absorbée —
+    // la première trace vient de l'absorbée, sinon le résultat dépendrait de la fiche gardée.
+    expect(
+      await mergeWith({ ownedSince: null, ...RECENT, disposedAt: null }, { ...OLD, disposedAt: DISPOSAL }),
+    ).toEqual({ ownedSince: null, declaredAt: iso(RECENT.declaredAt), createdAt: iso(OLD.createdAt), disposedAt: null });
+
+    // Deux ouvertes : la plus ancienne partout (inchangé).
+    expect(
+      await mergeWith({ ownedSince: "2026-09-10", ...RECENT, disposedAt: null }, { ...OLD, disposedAt: null }),
+    ).toEqual({ ownedSince: OLD.ownedSince, declaredAt: iso(OLD.declaredAt), createdAt: iso(OLD.createdAt), disposedAt: null });
+
+    // Deux closes : la plus ancienne, et la cession la plus tardive (inchangé).
+    expect(
+      await mergeWith({ ownedSince: "2026-01-01", ...RECENT, disposedAt: "2026-10-10" }, { ...OLD, disposedAt: DISPOSAL }),
+    ).toEqual({ ownedSince: OLD.ownedSince, declaredAt: iso(OLD.declaredAt), createdAt: iso(OLD.createdAt), disposedAt: "2026-10-10" });
+  }, INTEGRATION_TIMEOUT_MS);
+});
+
 describe.runIf(!shouldRun)("cloisonnement inter-utilisateurs (RLS)", () => {
   it.skip("désactivé — INTEGRATION_ISOLATION=1 + identifiants de test requis", () => {});
 });
