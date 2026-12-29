@@ -4,10 +4,10 @@ import { useMemo } from "react";
 import { PalCurve } from "@/components/stats/pal-curve";
 import { Card } from "@/components/ui/card";
 import { StatTile } from "@/components/ui/stat-tile";
-import { useDeviceToday } from "@/components/year-review/use-device-today";
 import { YearReviewYears } from "@/components/year-review/year-review-entry";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
-import { formatMonthFrench, localCurrentMonth, localToday } from "@/lib/dates";
+import { formatMonthFrench } from "@/lib/dates";
+import { useDeviceToday, useToday } from "@/lib/hooks/use-device-today";
 import type { BookCategory } from "@/lib/scoring/types";
 import {
   computeStats,
@@ -147,8 +147,9 @@ type StatsViewProps = {
 };
 
 export function StatsView({ records, readingEvents, seriesSummary = null }: StatsViewProps) {
-  const currentMonth = localCurrentMonth();
-  const today = localToday();
+  // Le jour et le mois de l'appareil, sans désaccord d'hydratation le 1ᵉʳ (#408).
+  const today = useToday();
+  const currentMonth = today.slice(0, 7);
   const report = useMemo(
     () => computeStats(records, currentMonth, { today, readingEvents }),
     [records, currentMonth, today, readingEvents],

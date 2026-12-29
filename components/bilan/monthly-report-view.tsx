@@ -11,13 +11,13 @@ import { useShareText } from "@/components/share/use-share-text";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Toast } from "@/components/ui/toast";
-import { useDeviceToday } from "@/components/year-review/use-device-today";
 import { YearReviewAnnouncementCard } from "@/components/year-review/year-review-entry";
 import { YEAR_TO_DATE_COPY } from "@/lib/bilan/copy";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { ALL_PICK_KINDS, type PickKind } from "@/lib/books/pick-kinds";
-import { addMonths, formatMonthFrench, localCurrentMonth } from "@/lib/dates";
+import { addMonths, formatMonthFrench } from "@/lib/dates";
 import { applyObjectiveUpdate, findLatestObjectiveBefore } from "@/lib/goals/previous-objective";
+import { useCurrentMonth, useDeviceToday } from "@/lib/hooks/use-device-today";
 import { computeMonthlyReport } from "@/lib/scoring/monthly-report";
 import { formatPoints, reportToText, type PickLine } from "@/lib/scoring/report-text";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
@@ -116,7 +116,20 @@ function DetailRow({
   );
 }
 
-export function MonthlyReportView({
+/**
+ * Le mois courant est celui de l'APPAREIL (#408) — au rendu serveur et à
+ * l'hydratation, celui du fuseau de l'app (le même des deux côtés : plus de
+ * désaccord le 1ᵉʳ du mois). La `key` ne remonte le panneau que si
+ * l'appareil n'est pas dans le même mois (ailleurs qu'à Paris, à la
+ * frontière) : le mois affiché et `?mois=` se réinitialisent alors sur le bon
+ * mois courant, juste après l'hydratation.
+ */
+export function MonthlyReportView(props: MonthlyReportViewProps) {
+  const currentMonth = useCurrentMonth();
+  return <MonthlyReportPanel key={currentMonth} {...props} currentMonth={currentMonth} />;
+}
+
+function MonthlyReportPanel({
   readings,
   purchases,
   wishes,
@@ -127,8 +140,8 @@ export function MonthlyReportView({
   cardName,
   avatarUrl,
   initialMonth,
-}: MonthlyReportViewProps) {
-  const currentMonth = localCurrentMonth();
+  currentMonth,
+}: MonthlyReportViewProps & { currentMonth: string }) {
   const [month, setMonth] = useState(initialMonth !== null && initialMonth < currentMonth ? initialMonth : currentMonth);
   // Le jour de l'APPAREIL, attendu après l'hydratation (review #375) : au réveillon,
   // le serveur (UTC) et l'appareil ne sont pas dans la même année.

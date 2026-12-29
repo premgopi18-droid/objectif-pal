@@ -105,6 +105,22 @@ export function appDateOfTimestamp(timestamp: string | null): string | null {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+/**
+ * Le jour courant dans le fuseau de l'app (#408), `YYYY-MM-DD` — le MÊME sur
+ * le serveur et sur l'appareil au même instant. C'est le jour du rendu serveur
+ * et de l'hydratation, avant que la date de l'appareil soit connue : jamais
+ * celui de l'horloge du serveur (UTC), qui a une heure de retard sur Paris.
+ */
+export function appToday(now: Date = new Date()): string {
+  // Un `Date` construit par le moteur est toujours lisible : jamais `null` ici.
+  return appDateOfTimestamp(now.toISOString()) as string;
+}
+
+/** Le mois courant dans le fuseau de l'app (#408), `YYYY-MM` — voir `appToday`. */
+export function appCurrentMonth(now: Date = new Date()): string {
+  return appToday(now).slice(0, 7);
+}
+
 /** Le fuseau le plus en retard en usage (UTC−12) : aucun appareil n'a de « aujourd'hui » plus ancien. */
 const EARLIEST_UTC_OFFSET_HOURS = -12;
 

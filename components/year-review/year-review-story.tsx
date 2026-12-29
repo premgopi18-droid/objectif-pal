@@ -28,7 +28,7 @@ import {
   type YearReviewData,
   type YearReviewFacts,
 } from "@/lib/year-review/derive-year-review";
-import { useDeviceToday } from "./use-device-today";
+import { useDeviceToday } from "@/lib/hooks/use-device-today";
 import { deriveYearShareCardData } from "@/lib/share/year-card-data";
 import { yearReviewToText } from "@/lib/year-review/share-text";
 import { buildYearReviewSlides, glowBackground } from "./year-review-slides";

@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addMonths,
   earliestCurrentMonth,
+  appCurrentMonth,
   appDateOfTimestamp,
+  appToday,
   daysBetween,
   formatDateFrench,
   formatMonthFrench,
@@ -220,5 +222,19 @@ describe("localMonthOfTimestamp", () => {
 
   it("un horodatage illisible donne null", () => {
     expect(localMonthOfTimestamp("pas une date")).toBeNull();
+  });
+});
+
+describe("appToday / appCurrentMonth (#408) — le jour du rendu serveur ET de l'hydratation", () => {
+  it("le 1ᵉʳ janvier à 00 h 30 à Paris, c'est déjà 2027 — alors que l'horloge UTC dit encore 2026", () => {
+    const newYearsNight = new Date("2026-12-31T23:30:00Z");
+    expect(appToday(newYearsNight)).toBe("2027-01-01");
+    expect(appCurrentMonth(newYearsNight)).toBe("2027-01");
+    expect(newYearsNight.toISOString().slice(0, 7)).toBe("2026-12"); // ce que rendait le serveur
+  });
+
+  it("l'été aussi (UTC+2) : le 1ᵉʳ juillet à 01 h 30", () => {
+    expect(appCurrentMonth(new Date("2026-06-30T23:30:00Z"))).toBe("2026-07");
+    expect(appCurrentMonth(new Date("2026-06-30T21:30:00Z"))).toBe("2026-06");
   });
 });

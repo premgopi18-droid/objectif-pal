@@ -57,6 +57,20 @@ describe("MonthlyReportView — ton année en direct (#368)", () => {
     expect(textOf(html)).toContain("Ton année 2027 : +2 pts — tout est provisoire");
   });
 
+  it("la nuit du 1ᵉʳ janvier (00 h 30 à Paris) : le rendu serveur est déjà en 2027, plus en décembre (#408)", () => {
+    // 23 h 30 UTC : l'horloge du serveur dit encore décembre 2026.
+    vi.setSystemTime(new Date("2026-12-31T23:30:00Z"));
+    const text = textOf(render([reading("2026-12-20", 1)], {}));
+    expect(text).toContain("janvier 2027");
+    expect(text).not.toContain("décembre 2026");
+    expect(text).toContain("Ton année 2027 : 0 pt — tout est provisoire");
+  });
+
+  it("?mois= ouvre toujours le mois demandé (#372)", () => {
+    vi.setSystemTime(new Date("2027-01-15T12:00:00"));
+    expect(textOf(render([reading("2026-12-20", 1)], {}, "2026-12"))).toContain("décembre 2026");
+  });
+
   it("absente d'un mois passé", () => {
     vi.setSystemTime(new Date("2027-03-15T12:00:00"));
     expect(textOf(render([reading("2027-01-10", 1)], {}, "2027-02"))).not.toContain("Ton année");
