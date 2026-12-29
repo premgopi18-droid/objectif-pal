@@ -49,23 +49,28 @@ export const isPublicationSort = (option: string): boolean => option === "paruti
 
 // Les titres : la collation de l'app (§4.18 — aucune locale en dur ici).
 const byTitle = compareText;
-// Les dates ISO (complètes ou partielles) et les horodatages : l'ordre des
-// caractères EST l'ordre chronologique — pas de collation à payer (#333,
-// item 6 : `localeCompare` sur 788 dates coûtait 5 ms par tri sur un PC).
+// Les dates ISO et les horodatages : l'ordre des caractères EST l'ordre
+// chronologique — pas de collation à payer (#333, item 6 : `localeCompare`
+// sur 788 dates coûtait 5 ms par tri sur un PC). PRÉCONDITION : un seul format
+// et un seul fuseau par colonne, ce que la base garantit — les dates de
+// parution sont contraintes (`^\d{4}(-\d{2}(-\d{2})?)?$`, partiel ≤ précis),
+// les horodatages sortent de PostgREST en `+00:00`, où le `+` passe avant le
+// `.` des fractions : `…12:00:00+00:00` avant `…12:00:00.5+00:00`, comme le
+// temps (la collation, qui classe le `.` avant le `+`, les inversait). Faux
+// pour `…00Z` contre `…00.5Z` ou entre deux fuseaux : jamais servis au tri.
 const byIsoDate = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
 
-export function sortEntriesBy<T>(
-  entries: T[],
-  option: EntrySortOption,
-  get: {
-    createdAt: (entry: T) => string;
-    title: (entry: T) => string;
-    /** La dernière activité (#146 Biblio) — absente, « activite » retombe sur l'ajout. */
-    activityAt?: (entry: T) => string;
-    /** La date de parution (#357) — absente de la liste, tout le monde est « sans date ». */
-    publishedDate?: (entry: T) => string | null;
-  },
-): T[] {
+/** Les champs qu'une liste branche sur le tri — chacune les déclare UNE fois. */
+export type EntrySortFields<T> = {
+  createdAt: (entry: T) => string;
+  title: (entry: T) => string;
+  /** La dernière activité (#146 Biblio) — absente, « activite » retombe sur l'ajout. */
+  activityAt?: (entry: T) => string;
+  /** La date de parution (#357) — absente de la liste, tout le monde est « sans date ». */
+  publishedDate?: (entry: T) => string | null;
+};
+
+export function sortEntriesBy<T>(entries: readonly T[], option: EntrySortOption, get: EntrySortFields<T>): T[] {
   const sorted = [...entries];
   const dateOf = option === "activite" && get.activityAt ? get.activityAt : get.createdAt;
   const publishedDateOf = get.publishedDate ?? (() => null);
@@ -94,4 +99,23 @@ export function sortEntriesBy<T>(
     }
   });
   return sorted;
+}
+
+/**
+ * Le même tri sur des enveloppes `{ entry }` — l'index de recherche (#333,
+ * item 6) : normalisé UNE fois par liste, il se retrie sans renormaliser
+ * quand l'ordre change, avec les champs de l'entrée enveloppée.
+ */
+export function sortWrappedEntriesBy<T, Wrapped extends { entry: T }>(
+  items: readonly Wrapped[],
+  option: EntrySortOption,
+  get: EntrySortFields<T>,
+): Wrapped[] {
+  const { activityAt, publishedDate } = get;
+  return sortEntriesBy(items, option, {
+    createdAt: (item) => get.createdAt(item.entry),
+    title: (item) => get.title(item.entry),
+    activityAt: activityAt && ((item) => activityAt(item.entry)),
+    publishedDate: publishedDate && ((item) => publishedDate(item.entry)),
+  });
 }

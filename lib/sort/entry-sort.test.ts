@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildSearchIndex, searchIndex } from "@/lib/search/entry-search";
-import { sortEntriesBy, type EntrySortOption } from "./entry-sort";
+import { sortEntriesBy, sortWrappedEntriesBy, type EntrySortOption } from "./entry-sort";
 
 /** Le tri commun des listes (#217) — chaque option, ses égalités, sa stabilité. */
 
@@ -88,32 +88,55 @@ describe("sortEntriesBy — la date de parution (#357)", () => {
   });
 });
 
-describe("trier, puis chercher (#333, item 6)", () => {
-  type Book = { title: string; seriesName: string | null; createdAt: string; publishedDate: string | null };
+describe("indexer une fois, trier l'index, puis chercher (#333, item 6)", () => {
+  type Book = { id: string; title: string; seriesName: string | null; createdAt: string; publishedDate: string | null };
+  // Les horodatages au format que sert PostgREST (`+00:00`, fractions de longueur variable).
   const books: Book[] = [
-    { title: "Astérix le Gaulois", seriesName: "Astérix", createdAt: "2026-07-19T12:00:00Z", publishedDate: "1961" },
-    { title: "Élodie", seriesName: null, createdAt: "2026-09-01T08:00:00Z", publishedDate: null },
-    { title: "Blacksad", seriesName: "Blacksad", createdAt: "2026-07-19T12:00:00Z", publishedDate: "2000-11" },
-    { title: "astérix chez les Belges", seriesName: "Astérix", createdAt: "2026-12-24T18:30:00Z", publishedDate: "1979-03-01" },
-    { title: "Zorro", seriesName: null, createdAt: "2026-08-15T10:00:00Z", publishedDate: "2000" },
-    { title: "Œuvre au noir", seriesName: null, createdAt: "2026-09-01T08:00:00Z", publishedDate: "1968" },
+    { id: "gaulois", title: "Astérix le Gaulois", seriesName: "Astérix", createdAt: "2026-07-19T12:00:00+00:00", publishedDate: "1961" },
+    { id: "elodie", title: "Élodie", seriesName: null, createdAt: "2026-09-01T08:00:00.123456+00:00", publishedDate: null },
+    { id: "blacksad", title: "Blacksad", seriesName: "Blacksad", createdAt: "2026-07-19T12:00:00.5+00:00", publishedDate: "2000-11" },
+    { id: "belges", title: "astérix chez les Belges", seriesName: "Astérix", createdAt: "2026-12-24T18:30:00+00:00", publishedDate: "1979-03-01" },
+    { id: "zorro", title: "Zorro", seriesName: null, createdAt: "2026-08-15T10:00:00+00:00", publishedDate: "2000" },
+    { id: "oeuvre", title: "Œuvre au noir", seriesName: null, createdAt: "2026-09-01T08:00:00+00:00", publishedDate: "1968" },
+    // Le jumeau parfait (même titre, mêmes dates) : seule la stabilité les départage.
+    { id: "blacksad-bis", title: "Blacksad", seriesName: "Blacksad", createdAt: "2026-07-19T12:00:00.5+00:00", publishedDate: "2000-11" },
   ];
   const accessors = { createdAt: (book: Book) => book.createdAt, title: (book: Book) => book.title, publishedDate: (book: Book) => book.publishedDate };
   const fields = { title: (book: Book) => book.title, seriesName: (book: Book) => book.seriesName };
   const options: EntrySortOption[] = ["ajout", "ajout-ancien", "activite", "titre", "titre-inverse", "parution", "parution-ancienne"];
 
-  it.each(options)("« %s » : filtrer la liste triée donne le tri des résultats filtrés", (option) => {
-    for (const needle of ["", "asterix", "a", "oeuvre", "zzz"]) {
-      const sortThenSearch = searchIndex(buildSearchIndex(sortEntriesBy(books, option, accessors), fields), needle);
+  it.each(options)("« %s » : filtrer l'index trié donne le tri des résultats filtrés", (option) => {
+    const sortedIndex = sortWrappedEntriesBy(buildSearchIndex(books, fields), option, accessors);
+    for (const needle of ["", "asterix", "a", "blacksad", "oeuvre", "zzz"]) {
+      const sortThenSearch = searchIndex(sortedIndex, needle);
       const searchThenSort = sortEntriesBy(searchIndex(buildSearchIndex(books, fields), needle), option, accessors);
-      expect(sortThenSearch.map((book) => book.title)).toEqual(searchThenSort.map((book) => book.title));
+      expect(sortThenSearch.map((book) => book.id)).toEqual(searchThenSort.map((book) => book.id));
     }
+  });
+
+  it("trier l'index ne touche ni à l'index d'origine ni à ses textes normalisés", () => {
+    const index = buildSearchIndex(books, fields);
+    const before = index.map((item) => item.entry.id);
+    const sorted = sortWrappedEntriesBy(index, "titre", accessors);
+    expect(index.map((item) => item.entry.id)).toEqual(before);
+    expect(new Set(sorted)).toEqual(new Set(index)); // les MÊMES enveloppes, pas une renormalisation
+  });
+
+  it("les horodatages PostgREST suivent le temps : la seconde ronde passe avant sa fraction", () => {
+    // La collation classait le `.` avant le `+` et inversait ces deux-là.
+    const rows = [
+      { id: "frac", title: "A", createdAt: "2026-07-19T12:00:00.5+00:00" },
+      { id: "rond", title: "B", createdAt: "2026-07-19T12:00:00+00:00" },
+    ];
+    expect(sortEntriesBy(rows, "ajout-ancien", get).map((row) => row.id)).toEqual(["rond", "frac"]);
+    expect(sortEntriesBy(rows, "ajout", get).map((row) => row.id)).toEqual(["frac", "rond"]);
   });
 
   it("A → Z suit la collation française : accents et casse ne repoussent pas un titre en fin de liste", () => {
     expect(sortEntriesBy(books, "titre", accessors).map((book) => book.title)).toEqual([
       "astérix chez les Belges",
       "Astérix le Gaulois",
+      "Blacksad",
       "Blacksad",
       "Élodie",
       "Œuvre au noir",

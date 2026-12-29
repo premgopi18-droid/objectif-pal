@@ -1650,7 +1650,8 @@ la Biblio « Tous », la Pile, les séries et la loupe.
   scanné avec son supplément.
 - **La normalisation ne change pas** : c'est la parité avec `unaccent`, ligatures comprises (#222).
 - **Une fois par livre** : `buildSearchIndex` normalise au chargement, dans un `useMemo`. La frappe ne fait que
-  des `includes` (`searchIndex`), et un test compte les lectures de champs.
+  des `includes` (`searchIndex`), et un test compte les lectures de champs. Changer de tri réordonne l'index sans
+  renormaliser (#333, item 6, §8).
 - **Le Journal reste hors de la règle** : il est paginé et cherche côté SQL (`journal_entries.search_text`,
   titre + série).
 
@@ -2837,20 +2838,26 @@ HTML) pour 788 livres, 764 (92 Ko) avec la fenêtre. Les **props** des 788 livre
 portent la recherche sur l'appareil. Retirer les champs d'édition de la liste (#333, item 4) est **abandonné** :
 depuis #382, la recherche fouille l'auteur et l'éditeur, il n'en resterait que le nombre de pages.
 
-**La frappe ne fait que filtrer** (#333, item 6, 29/12/2026). La Biblio et la Pile **trient d'abord**, une fois par
-liste et par ordre choisi, puis indexent dans cet ordre (`buildSearchIndex`, #382) : la frappe ne fait plus que
-filtrer un index prêt, sans retrier. Les dates ISO se comparent par l'ordre des caractères — c'est l'ordre
-chronologique, sans collation à payer —, les titres par la collation de l'app (`compareText`, §4.18). Mesuré sur
-788 livres (PC) : un tri par date passait de 5 à 6,6 ms à 0,3 ms, et ne repasse plus à chaque lettre ; le filtre
-coûte 0,05 ms. Pas de temporisation de la saisie : avec 50 lignes rendues (ci-dessus), il n'y a plus rien à lisser.
+**La frappe ne fait que filtrer** (#333, item 6, 29/12/2026). La Biblio et la Pile **indexent une fois** par liste
+(`buildSearchIndex`, #382), **trient l'index** quand l'ordre change (`sortWrappedEntriesBy` : les mêmes enveloppes,
+réordonnées, sans renormaliser), et la frappe ne fait plus que filtrer un ordre prêt, sans retrier. Les dates ISO se
+comparent par l'ordre des caractères — c'est l'ordre chronologique, sans collation à payer, tant qu'une colonne n'a
+qu'un format et qu'un fuseau (dates de parution contraintes en base, horodatages PostgREST en `+00:00`) —, les
+titres par la collation de l'app (`compareText`, §4.18). Mesuré sur 788 livres (PC) : un tri par date passait de 5 à
+6,6 ms à 0,3 ms, et ne repasse plus à chaque lettre ; changer d'ordre ne renormalise plus (~1,4 ms épargnées) ; le
+filtre coûte 0,05 ms. Pas de temporisation à délai fixe : la saisie est **différée** (`useDeferredValue`, comme la
+loupe) — le champ répond d'abord, la liste de 50 lignes suit dès que l'appareil a le temps, sans latence imposée sur
+un téléphone rapide.
 
 **Le serveur n'est pas le goulot, mesures à l'appui** (#333, décision du 29/12/2026). Sur le plus gros journal
 (484 lectures, 788 livres), sous le rôle `authenticated` et la RLS, cache chaud : la page du Journal ~2 ms, une
-page profonde ~2,8 ms, le comptage exact ~1,3 ms, les options de filtre ~2 ms, la recherche ~5,7 ms. Toutes les
-requêtes sont bornées par utilisateur (index `readings_user_finished_idx`, `books_user_id_idx`), et la base
-entière compte 914 lectures, 1 721 livres, 24 bilans de mois et 3 amitiés. Les chantiers base du lot 3 (colonnes
-générées et curseur du Journal, RPC d'options, trigramme, RPC du cercle réécrites, RPC de la carte) sont **clos** :
-1 à 2 ms ne se voient pas derrière un aller-retour réseau. **Seuil de réouverture** : un journal au-delà de
+page profonde ~2,8 ms, le comptage exact ~1,3 ms, les options de filtre ~2 ms, la recherche ~5,7 ms. Les
+requêtes du Journal sont bornées par utilisateur (index `readings_user_finished_idx`, `books_user_id_idx`) ; celles
+du cercle parcourent encore les bilans matérialisés de tous les comptes, dont le coût suit leur nombre total
+(24 aujourd'hui, ~1 200 par an à 100 comptes). La base entière compte 914 lectures, 1 721 livres, 24 bilans de mois
+et 3 amitiés. Les chantiers base du lot 3 (colonnes générées et curseur du Journal, RPC d'options, trigramme, RPC du
+cercle réécrites, RPC de la carte) sont **clos** : 2 à 6 ms côté base (cache chaud) ne se voient pas derrière un
+aller-retour réseau. **Seuil de réouverture** : un journal au-delà de
 ~5 000 lectures, ou une requête du Journal ou du cercle au-delà de 50 ms côté base, remesurée de la même façon.
 
 **Les images sont compressées côté client** (WebP, ~150 Ko) avant l'upload : pas de photo de 5 Mo qui plombe le

@@ -1,6 +1,6 @@
 import { bookToMovement, ownershipFactOf, readingFactOf, type OwnershipRow, type ReadingRow } from "@/lib/pal/derive-pal";
-import { buildSearchIndex, OWN_BOOK_SEARCH_FIELDS, searchIndex } from "@/lib/search/entry-search";
-import { sortEntriesBy, type EntrySortOption } from "@/lib/sort/entry-sort";
+import { buildSearchIndex, OWN_BOOK_SEARCH_FIELDS, searchIndex, type SearchIndex } from "@/lib/search/entry-search";
+import { sortEntriesBy, sortWrappedEntriesBy, type EntrySortFields, type EntrySortOption } from "@/lib/sort/entry-sort";
 import type { BookCategory } from "@/lib/scoring/types";
 import type { Database } from "@/lib/supabase/database.types";
 
@@ -207,11 +207,18 @@ export type LibrarySortOrder = EntrySortOption;
  * seulement la création de fiche — la fiche d'avant-hier commencée hier
  * remonte, une rafale n'enterre plus le livre qu'on vient de finir.
  */
-export function sortLibraryEntries(entries: LibraryEntry[], order: LibrarySortOrder): LibraryEntry[] {
-  return sortEntriesBy(entries, order, {
-    createdAt: (entry) => entry.createdAt,
-    title: (entry) => entry.title,
-    activityAt: (entry) => entry.lastActivityAt,
-    publishedDate: (entry) => entry.publishedDate,
-  });
+const LIBRARY_SORT_FIELDS: EntrySortFields<LibraryEntry> = {
+  createdAt: (entry) => entry.createdAt,
+  title: (entry) => entry.title,
+  activityAt: (entry) => entry.lastActivityAt,
+  publishedDate: (entry) => entry.publishedDate,
+};
+
+export function sortLibraryEntries(entries: readonly LibraryEntry[], order: LibrarySortOrder): LibraryEntry[] {
+  return sortEntriesBy(entries, order, LIBRARY_SORT_FIELDS);
+}
+
+/** L'index de recherche de la Biblio, retrié sans renormaliser (#333, item 6). */
+export function sortLibraryIndex(index: SearchIndex<LibraryEntry>, order: LibrarySortOrder): SearchIndex<LibraryEntry> {
+  return sortWrappedEntriesBy(index, order, LIBRARY_SORT_FIELDS);
 }
