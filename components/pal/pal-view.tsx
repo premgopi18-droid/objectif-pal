@@ -153,7 +153,7 @@ export function PalView({
   // Le rendu par fenêtres (#333, item 5) : la recherche, le tri, la roulette et
   // la sélection travaillent sur toute la pile, seules les premières lignes
   // sont rendues. Un livre sélectionné hors fenêtre le reste.
-  const { shown: shownEntries, hiddenCount, showMore } = useListWindow(sortedEntries, {
+  const { shown: shownEntries, totalCount, showMore } = useListWindow(sortedEntries, {
     resetKey: `${searchText}\u0000${sortOption}\u0000${isMonthFilterActive ? currentMonth : ""}`,
   });
 
@@ -325,7 +325,11 @@ export function PalView({
                 : "Aucun livre de la pile ne correspond à la recherche."}
             </p>
           ) : (
-          <ul className={`flex flex-col gap-3 ${isSelecting ? "pb-36" : ""}`}>
+          // Le dégagement de la barre d'actions englobe la liste ET « Voir plus » :
+          // posé sur la liste seule, il laissait le bouton sous la barre fixe,
+          // et la sélection s'arrêtait au 50ᵉ livre (review #414).
+          <div className={isSelecting ? "pb-36" : undefined}>
+          <ul className="flex flex-col gap-3">
             {shownEntries.map((entry) => {
               const isSelected = selectedIds.has(entry.bookId);
               const subtitle = (
@@ -430,8 +434,9 @@ export function PalView({
               );
             })}
           </ul>
+          <ShowMoreButton shownCount={shownEntries.length} totalCount={totalCount} onShowMore={showMore} />
+          </div>
           )}
-          <ShowMoreButton hiddenCount={hiddenCount} onShowMore={showMore} />
         </>
       )}
 
