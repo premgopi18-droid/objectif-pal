@@ -1436,13 +1436,16 @@ compteurs et points) ; polices auto-hébergées **latin seulement**.
    unique) la traduit via un catalogue TypeScript (`SQL_USER_MESSAGES`, **livré le 30/12/2026**, #329 PR 3). Une
    **phrase** (les 15 d'avant le lot 0) s'affiche telle quelle et migre au fil de l'eau ; une **clé** absente du
    catalogue est un oubli de développeur — journalisée, remplacée par le message générique, jamais affichée brute.
-   **Obligatoire pour toute nouvelle RPC** : elle lève une clé, et le même commit en ajoute la phrase au catalogue.
+   Le partage est structurel : un texte avec une espace est une phrase, un texte d'un seul tenant est une clé (même
+   mal formée, `seriesNameInvalid` ne s'affiche jamais). **Obligatoire pour toute nouvelle RPC** : elle lève une clé
+   en snake_case, et le même commit en ajoute la phrase au catalogue — un test de contrat lit chaque refus `UX:` des
+   migrations et casse sur une clé absente (`lib/supabase/user-facing-sql-error.test.ts`).
 
-**Le lot d'hygiène (lot 0, à faire maintenant).** Un module `lib/locale.ts` qui porte la locale de l'app et
+**Le lot d'hygiène (lot 0, livré du 29 au 30/12/2026 — PRs #417, #418, #419).** Un module `lib/locale.ts` qui porte la locale de l'app et
 centralise **collation** (`compareText`), **casse** (`toUpperCase` / `toLowerCase` localisés), **nombres** et
 **pluriel** (`Intl.PluralRules`) ; `lang` du layout, de la page d'erreur globale et du manifest lus depuis la
-même constante ; les fonctions de `lib/dates.ts` renommées sans « French » (`formatDateFrench`,
-`formatMonthFrench`…) et alimentées par `Intl.DateTimeFormat` (comportement identique, les tests font foi) ; le
+même constante ; les dates écrites par `Intl.DateTimeFormat` sans « French » dans le nom (finalement dans
+`lib/locale.ts`, voir la PR 3 ci-dessous) ; le
 **catalogue des clés SQL** de `userFacingSqlError` (décision 6). Il lève au passage une **incohérence latente** :
 certains tris des stats (`lib/stats/compute-stats.ts`) n'ont pas de locale alors que « Mes séries »
 (`lib/series/derive-series.ts`) trie avec `"fr"`. Aucun écart visible aujourd'hui (la collation `fr` est celle
@@ -1492,7 +1495,6 @@ dessiner (`toCardGlyphs`, `lib/share/canvas-text.ts`), et un test de contrat lit
 pour tout caractère que les nombres et les points lui envoient (`lib/share/card-fonts.test.ts`). La règle ESLint
 refuse aussi `? "s" : ""` (chaîne ou gabarit), `? "pts" : "pt"`, « (s) » et un « pt » écrit après un nombre.
 
-
 **Lot 0, PR 3 (#329, 30/12/2026) — dates écrites et catalogue SQL : le lot 0 est complet.** Les dates à l'écran
 passent par `Intl.DateTimeFormat` : `formatDate` (« 14/07/2026 »), `formatMonth` (« juillet 2026 ») et
 `formatMonthName` (« juillet ») remplacent les `format*French` et la table `FRENCH_MONTHS`. Ils vivent dans
@@ -1501,7 +1503,9 @@ règle ESLint de la PR 1 y réserve les formateurs `Intl`, et `formatShortMonth`
 `lib/dates.ts` reste l'arithmétique du calendrier. Leurs tests ont suivi, assertions inchangées, plus une
 parité avec l'ancien découpage sur chaque jour de 1999 à 2001 et chaque mois de 1800 à 2100. Écrits en UTC
 (une date calendaire n'a pas de fuseau), par `setUTCFullYear` (pas `Date.UTC`, qui lit l'an 50 comme 1950), et
-une valeur abîmée ressort telle quelle au lieu de lever. Le catalogue des refus SQL : décision 6 ci-dessus.
+une valeur abîmée — y compris un mois ou un jour hors bornes, que `Date` ferait déborder sur le voisin
+(contrôle aller-retour) — ressort telle quelle au lieu de lever. Seul écart assumé : une année antérieure à l'an
+1000 perd ses zéros de tête (« 01/03/50 »), qu'aucune date de l'app n'atteint. Le catalogue des refus SQL : décision 6 ci-dessus.
 Les libellés d'un domaine vivent dans son fichier de copy
 (`lib/series/copy.ts`, `lib/books/categories.ts`, `lib/books/pick-kinds.ts`).
 

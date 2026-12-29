@@ -27,8 +27,18 @@ export const POSTGRES_RAISE_EXCEPTION = "P0001";
  */
 export const SQL_USER_MESSAGES: Readonly<Record<string, string>> = {};
 
-/** Une clé de catalogue : minuscules, chiffres, soulignés — jamais une phrase. */
-const SQL_MESSAGE_KEY_PATTERN = /^[a-z][a-z0-9_]*$/;
+/**
+ * La forme d'une clé du catalogue : minuscules, chiffres, soulignés. Le test
+ * de contrat l'impose à chaque clé livrée et à chaque refus des migrations.
+ */
+export const SQL_MESSAGE_KEY_PATTERN = /^[a-z][a-z0-9_]*$/;
+
+/**
+ * Une phrase contient une espace ; un texte d'un seul tenant est une clé, même
+ * mal formée (`seriesNameInvalid`, `2fa_required`) — elle passe donc par le
+ * catalogue et n'est jamais affichée brute.
+ */
+const isSentence = (text: string): boolean => /\s/.test(text);
 
 /**
  * Un échec de RPC → le message à montrer. Tout ce qui n'est pas un refus
@@ -50,7 +60,7 @@ export function userFacingSqlError(
   }
   // PostgREST peut préfixer le message ; on repart du marqueur, pas du début.
   const text = message.slice(message.indexOf(SQL_USER_MESSAGE_PREFIX) + SQL_USER_MESSAGE_PREFIX.length).trim();
-  if (!SQL_MESSAGE_KEY_PATTERN.test(text)) return text;
+  if (isSentence(text)) return text;
   // `Object.hasOwn` : une clé « constructor » ne doit pas lire le prototype.
   if (Object.hasOwn(catalogue, text)) return catalogue[text];
   console.error(`[sql] refus « ${text} » absent du catalogue SQL_USER_MESSAGES`);

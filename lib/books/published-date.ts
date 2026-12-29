@@ -1,6 +1,5 @@
 import { formatDate, formatMonth } from "@/lib/locale";
 
-
 /**
  * La date de parution d'un livre (#357) — celle de l'ÉDITION scannée, au plus
  * près de sa mise en vente en magasin / librairie.

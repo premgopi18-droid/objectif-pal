@@ -90,13 +90,16 @@ export const toLowerText = (text: string): string => text.toLocaleLowerCase(APP_
 
 /**
  * Minuit UTC d'un jour du calendrier, ou `null` si la chaîne n'en est pas un.
- * `setUTCFullYear` et pas `Date.UTC`, qui lirait l'an 50 comme 1950.
+ * `setUTCFullYear` et pas `Date.UTC`, qui lirait l'an 50 comme 1950. Le
+ * contrôle aller-retour refuse ce que `Date` ferait déborder en silence
+ * (`2026-13` deviendrait janvier 2027, `2026-02-30` le 2 mars).
  */
 function utcMidnight(isoDate: string): Date | null {
   const [year, month, day = 1] = isoDate.split("-").map(Number);
   const date = new Date(0);
   date.setUTCFullYear(year, month - 1, day);
-  return Number.isNaN(date.getTime()) ? null : date;
+  const isSameDay = date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  return isSameDay ? date : null;
 }
 
 /**

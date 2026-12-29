@@ -168,7 +168,20 @@ describe("les dates par Intl = l'ancien découpage, sur des siècles (#329)", ()
     expect(formatMonth("")).toBe("");
   });
 
-  it("une année à deux chiffres n'est pas lue comme 19xx", () => {
+  it("un mois ou un jour hors bornes ressort tel quel, sans déborder sur le voisin", () => {
+    expect(formatMonth("2026-13")).toBe("2026-13");
+    expect(formatMonth("2026-00")).toBe("2026-00");
+    expect(formatMonthName("2026-13")).toBe("2026-13");
+    expect(formatDate("2026-02-30")).toBe("2026-02-30");
+    expect(formatDate("2026-07-00")).toBe("2026-07-00");
+    expect(formatDate("2028-02-29")).toBe("29/02/2028");
+  });
+
+  it("une année à deux chiffres n'est pas lue comme 19xx (écart assumé : avant l'an 1000, plus de zéro de tête)", () => {
+    // L'ancien découpage écrivait « 01/03/0050 » ; Intl écrit l'année sans
+    // zéro de tête. Aucune date de l'app n'est antérieure à l'an 1000 (lectures,
+    // achats, parutions) : l'écart est figé ici plutôt que caché par l'oracle,
+    // qui ne part que de 1800.
     expect(formatDate("0050-03-01")).toBe("01/03/50");
   });
 });
