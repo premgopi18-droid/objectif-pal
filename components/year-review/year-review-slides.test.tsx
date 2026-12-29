@@ -103,7 +103,7 @@ function palmaresRow(extra: Partial<YearPalmaresRow>): YearPalmaresRow {
     readingCount: 10,
     topCategory: "bd",
     sinceMonth: null,
-    lockedMonth: null,
+    waitingMonth: null,
     pendingRevealMonth: null,
     ...extra,
   };
@@ -112,9 +112,11 @@ function palmaresRow(extra: Partial<YearPalmaresRow>): YearPalmaresRow {
 const PALMARES: YearPalmares = {
   year: "2026",
   isComplete: false,
+  isFilling: true,
+  autoRevealMonth: "2027-02",
   rows: [
     palmaresRow({ participantId: "moi", displayName: "Prem", isMe: true, pendingRevealMonth: "2026-12", sinceMonth: "2026-10" }),
-    palmaresRow({ participantId: "lena", displayName: "Léna", state: "locked", rank: null, score: null, readingCount: null, topCategory: null, lockedMonth: "2026-12" }),
+    palmaresRow({ participantId: "lena", displayName: "Léna", state: "locked", rank: null, score: null, readingCount: null, topCategory: null, waitingMonth: "2026-12" }),
     palmaresRow({ participantId: "tom", displayName: "tom_lit", state: "none", rank: null, score: null, readingCount: null, topCategory: null }),
   ],
 };
@@ -146,5 +148,7 @@ describe("buildYearReviewSlides — l'écran « cercle » (#372)", () => {
     expect(html).toContain("décembre à révéler");
     expect(html).toContain("🔒 à révéler");
     expect(html).toContain("pas de bilan en 2026");
+    expect(html).toContain("Le palmarès se remplit");
+    expect(html).toContain("Complet au 1ᵉʳ février au plus tard");
   });
 });

@@ -526,11 +526,13 @@ export function buildYearReviewSlides(
       content: (
         <>
           <Kicker>{PALMARES_COPY.story.kicker(year)}</Kicker>
-          <Lead>{palmares.isComplete ? PALMARES_COPY.story.leadComplete : PALMARES_COPY.story.leadFilling}</Lead>
+          <Lead>{palmares.isFilling ? PALMARES_COPY.story.leadFilling : PALMARES_COPY.story.leadComplete}</Lead>
           <div className="mt-5">
             <YearPalmaresList palmares={palmares} />
           </div>
-          <p className="mt-4 text-xs leading-relaxed text-ink3">{PALMARES_COPY.story.note}</p>
+          <p className="mt-4 text-xs leading-relaxed text-ink3">
+            {PALMARES_COPY.story.note(palmares.isComplete ? null : palmares.autoRevealMonth)}
+          </p>
         </>
       ),
     });

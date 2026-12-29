@@ -112,6 +112,20 @@ export function cumulativeYearsOf(currentMonth: Month): string[] {
   return [...new Set(years)];
 }
 
+/**
+ * L'heure UTC du 1ᵉʳ du mois à partir de laquelle les lignes du mois qui
+ * vient de se clore sont réputées écrites : le job de matérialisation
+ * (`.github/workflows/monthly-reports.yml`, cron `0 4 1 * *`) tourne à
+ * 04:00 UTC — deux heures de marge. Avant, une ligne absente peut être une
+ * ligne pas encore écrite (le propriétaire n'a pas rouvert son Bilan).
+ */
+export const CLOSED_MONTH_SETTLED_UTC_HOUR = 6;
+
+/** Sommes-nous dans la fenêtre où le dernier mois clos peut manquer d'agrégats (review #405) ? */
+export function isInMonthClosingWindow(now: Date): boolean {
+  return now.getUTCDate() === 1 && now.getUTCHours() < CLOSED_MONTH_SETTLED_UTC_HOUR;
+}
+
 /** La ligne d'agrégat d'un mois — le moteur fait le score, on emballe. */
 export function buildStoredMonthlyReport(
   month: Month,

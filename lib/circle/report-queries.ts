@@ -55,12 +55,23 @@ export type CircleReportsView = {
    * montrent TOUT (RLS), le spectateur montre LA VÉRITÉ SERVIE.
    */
   meAsCircleSees: CircleParticipant;
+  /**
+   * La lecture des bilans des amis a échoué (loggée) : leurs lignes manquent.
+   * L'appelant le dit plutôt que d'afficher « pas de bilan » (review #405).
+   */
+  friendReportsFailed: boolean;
 };
 
 export async function getCircleReportsView(
   supabase: SessionSupabaseClient,
   userId: string,
+  /**
+   * `withPicks: false` : sans les distinctions — le palmarès de l'année (#372)
+   * n'en a pas besoin, et la RPC paginée des picks est la plus lourde.
+   */
+  { withPicks = true }: { withPicks?: boolean } = {},
 ): Promise<CircleReportsView> {
+  const noRows = Promise.resolve({ data: [], error: null });
   const [
     { data: myProfile },
     { data: links },
@@ -75,7 +86,7 @@ export async function getCircleReportsView(
     supabase.from("friendships").select("user_low, user_high, requester_id, status"),
     supabase.rpc("get_circle_profiles"),
     supabase.from("monthly_reports").select("month, report"),
-    supabase.from("monthly_picks").select("month, kind, reading_id"),
+    withPicks ? supabase.from("monthly_picks").select("month, kind, reading_id") : noRows,
     supabase.from("monthly_reveals").select("month"),
     // Paginées (#377) : (amis + soi) × mois clos (× 3 distinctions pour les
     // picks) grandit sans fin — PostgREST tronquerait en silence à 1 000. Tri
@@ -87,14 +98,16 @@ export async function getCircleReportsView(
         .order("month", { ascending: true })
         .range(from, to),
     ),
-    fetchAllRowsOrError((from, to) =>
-      supabase
-        .rpc("get_circle_monthly_picks")
-        .order("user_id", { ascending: true })
-        .order("month", { ascending: true })
-        .order("kind", { ascending: true })
-        .range(from, to),
-    ),
+    withPicks
+      ? fetchAllRowsOrError((from, to) =>
+          supabase
+            .rpc("get_circle_monthly_picks")
+            .order("user_id", { ascending: true })
+            .order("month", { ascending: true })
+            .order("kind", { ascending: true })
+            .range(from, to),
+        )
+      : noRows,
   ]);
   if (friendReportsError) console.error("[circle] get_circle_monthly_reports:", friendReportsError.message);
   if (friendPicksError) console.error("[circle] get_circle_monthly_picks:", friendPicksError.message);
@@ -174,5 +187,6 @@ export async function getCircleReportsView(
     ),
     myManualReveals: (myReveals ?? []).map((row) => row.month.slice(0, 7)),
     meAsCircleSees,
+    friendReportsFailed: friendReportsError != null,
   };
 }

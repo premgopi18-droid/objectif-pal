@@ -1,6 +1,7 @@
 import { rankParticipants, yearTotal } from "@/lib/circle/ranking";
 import type { CircleParticipant } from "@/lib/circle/report-queries";
-import { isRevealedToCircle, isYearFullyRevealed } from "@/lib/circle/reveal";
+import { autoRevealMonth, isRevealedToCircle, isYearFullyRevealed } from "@/lib/circle/reveal";
+import { addMonths } from "@/lib/dates";
 import { topCategoryOf } from "@/lib/scoring/top-category";
 import { ALL_CATEGORIES, type BookCategory, type Month } from "@/lib/scoring/types";
 
@@ -15,11 +16,15 @@ import { ALL_CATEGORIES, type BookCategory, type Month } from "@/lib/scoring/typ
  *  - « ranked » : classé sur son année (ex-aequo = même rang) ;
  *  - « locked » : un mois de l'année n'est pas encore révélé → hors classement,
  *    jamais un total partiel affiché comme un total ;
+ *  - « pending » : la nuit du 1ᵉʳ, le dernier mois clos n'a pas encore de
+ *    ligne (elle s'écrit à la visite du Bilan ou au job du 1ᵉʳ à 04:00 UTC) —
+ *    « pas de ligne » ne veut pas encore dire « pas de bilan » : hors
+ *    classement, jamais classé sur onze mois (review #405) ;
  *  - « unavailable » : une ligne de l'année n'a pas pu être lue → hors
  *    classement aussi (« jamais un chiffre inventé ») ;
  *  - « none » : aucune ligne dans l'année (« — »).
- * Ordre d'affichage : classés, puis 🔒, puis le reste — l'ordre d'entrée (par
- * pseudo) départage, déterministe.
+ * Ordre d'affichage : classés, puis 🔒 et « en cours de clôture », puis le
+ * reste — l'ordre d'entrée (par pseudo) départage, déterministe.
  *
  * Rien que des agrégats déjà servis (aucune RPC nouvelle) : jamais une note ni
  * la pile d'un ami — elles n'y sont pas, par construction (§4.14).
@@ -30,7 +35,7 @@ export type PalmaresParticipant = Pick<
   "id" | "displayName" | "avatarUrl" | "isMe" | "reportsByMonth" | "unreadableMonths" | "lockedMonths"
 >;
 
-export type PalmaresState = "ranked" | "locked" | "unavailable" | "none";
+export type PalmaresState = "ranked" | "locked" | "pending" | "unavailable" | "none";
 
 export type YearPalmaresRow = {
   participantId: string;
@@ -50,8 +55,8 @@ export type YearPalmaresRow = {
    * c'est la même règle pour tout le monde, moi compris.
    */
   sinceMonth: Month | null;
-  /** Le mois 🔒 d'un ami (le plus récent) — « décembre à révéler ». */
-  lockedMonth: Month | null;
+  /** Le mois attendu : 🔒 pas encore révélé (le plus récent, « décembre à révéler »), ou en cours de clôture. */
+  waitingMonth: Month | null;
   /**
    * MA ligne seulement : le mois de l'année que le cercle ne voit pas encore
    * de moi (le plus récent) — le raccourci « Révéler mon décembre ».
@@ -64,6 +69,10 @@ export type YearPalmares = {
   rows: YearPalmaresRow[];
   /** Tous les mois de l'année sont révélés au cercle (décembre auto-révélé) — « {année} est complète ». */
   isComplete: boolean;
+  /** Le palmarès attend encore quelqu'un (🔒, en cours de clôture, ou mon reveal) — « se remplit ». */
+  isFilling: boolean;
+  /** Le mois de la bascule automatique de décembre — « bascule automatique au 1ᵉʳ février ». */
+  autoRevealMonth: Month;
 };
 
 // `YYYY-MM` : l'ordre lexicographique est l'ordre chronologique.
@@ -75,8 +84,13 @@ export function deriveYearPalmares(
   year: string,
   currentMonth: Month,
   myManualReveals: readonly Month[],
+  /** Sommes-nous dans la fenêtre de clôture (`isInMonthClosingWindow`) ? Calculé par l'appelant, à l'heure du serveur. */
+  { closingWindow = false }: { closingWindow?: boolean } = {},
 ): YearPalmares {
   const inYear = (month: Month) => month.slice(0, 4) === year;
+  // Le dernier mois clos, s'il est de l'année : celui dont la ligne peut manquer la nuit du 1ᵉʳ.
+  const lastClosedMonth = addMonths(currentMonth, -1);
+  const unsettledMonth = closingWindow && inYear(lastClosedMonth) ? lastClosedMonth : null;
 
   const baseRows = participants.map((participant): YearPalmaresRow => {
     const reports = Object.entries(participant.reportsByMonth).filter(([month]) => inYear(month));
@@ -100,8 +114,22 @@ export function deriveYearPalmares(
         )
       : null;
 
+    const isUnsettled =
+      unsettledMonth !== null &&
+      participant.reportsByMonth[unsettledMonth] === undefined &&
+      !participant.lockedMonths.includes(unsettledMonth) &&
+      !participant.unreadableMonths.includes(unsettledMonth);
+
     const state: PalmaresState =
-      lockedMonth !== null ? "locked" : hasUnreadable ? "unavailable" : reports.length === 0 ? "none" : "ranked";
+      lockedMonth !== null
+        ? "locked"
+        : isUnsettled
+          ? "pending"
+          : hasUnreadable
+            ? "unavailable"
+            : reports.length === 0
+              ? "none"
+              : "ranked";
 
     let score: number | null = null;
     let readingCount: number | null = null;
@@ -130,16 +158,18 @@ export function deriveYearPalmares(
       readingCount,
       topCategory,
       sinceMonth,
-      lockedMonth,
+      waitingMonth: state === "pending" ? unsettledMonth : lockedMonth,
       pendingRevealMonth,
     };
   });
 
-  // Le classement : les 🔒 n'y entrent pas ; « — » et illisibles y entrent
-  // sans score (hors rang, après les classés) — la règle de `rankParticipants`.
+  // Le classement : les 🔒 et les « en cours » n'y entrent pas ; « — » et
+  // illisibles y entrent sans score (hors rang, après les classés) — la règle
+  // de `rankParticipants`.
+  const isWaiting = (row: YearPalmaresRow) => row.state === "locked" || row.state === "pending";
   const rowById = new Map(baseRows.map((row) => [row.participantId, row]));
   const ranked = rankParticipants(
-    baseRows.filter((row) => row.state !== "locked").map((row) => ({ participantId: row.participantId, score: row.score })),
+    baseRows.filter((row) => !isWaiting(row)).map((row) => ({ participantId: row.participantId, score: row.score })),
   );
   const withRank = (participantId: string, rank: number | null) => ({ ...rowById.get(participantId)!, rank });
 
@@ -147,14 +177,20 @@ export function deriveYearPalmares(
     year,
     rows: [
       ...ranked.filter((entry) => entry.rank !== null).map((entry) => withRank(entry.participantId, entry.rank)),
-      ...baseRows.filter((row) => row.state === "locked"),
+      ...baseRows.filter(isWaiting),
       ...ranked.filter((entry) => entry.rank === null).map((entry) => withRank(entry.participantId, null)),
     ],
     isComplete: isYearFullyRevealed(year, currentMonth),
+    isFilling: baseRows.some((row) => isWaiting(row) || row.pendingRevealMonth !== null),
+    autoRevealMonth: autoRevealMonth(`${year}-12`),
   };
 }
 
-/** Un palmarès a-t-il quelque chose à montrer au-delà de moi — un ami classé ou 🔒 ? */
+/** Une ligne qui a quelque chose à montrer : classée, ou attendue (🔒, en cours de clôture). */
+export const isShowingRow = (row: YearPalmaresRow): boolean =>
+  row.state === "ranked" || row.state === "locked" || row.state === "pending";
+
+/** Un palmarès a-t-il quelque chose à montrer au-delà de moi — un ami classé ou attendu ? */
 export function hasCircleContent(palmares: YearPalmares): boolean {
-  return palmares.rows.some((row) => !row.isMe && (row.state === "ranked" || row.state === "locked"));
+  return palmares.rows.some((row) => !row.isMe && isShowingRow(row));
 }

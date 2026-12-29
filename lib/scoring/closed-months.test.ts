@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { buildStoredMonthlyReport, cumulativeYearOf, cumulativeYearsOf, listClosedActivityMonths, type BilanReadingFact } from "./closed-months";
+import {
+  buildStoredMonthlyReport,
+  cumulativeYearOf,
+  cumulativeYearsOf,
+  isInMonthClosingWindow,
+  listClosedActivityMonths,
+  type BilanReadingFact,
+} from "./closed-months";
 import { isYearFullyRevealed } from "@/lib/circle/reveal";
 import { addMonths } from "@/lib/dates";
 import { computeMonthlyReport } from "./monthly-report";
@@ -185,5 +192,18 @@ describe("cumulativeYearsOf × reveal (#366, review #367) — l'invariant qui re
       const [, ...extraYears] = cumulativeYearsOf(currentMonth);
       for (const year of extraYears) expect(isYearFullyRevealed(year, currentMonth)).toBe(true);
     }
+  });
+});
+
+describe("isInMonthClosingWindow (review #405) — avant le job du 1ᵉʳ à 04:00 UTC", () => {
+  it("le 1ᵉʳ avant 06:00 UTC : les lignes du mois clos peuvent manquer", () => {
+    expect(isInMonthClosingWindow(new Date("2027-01-01T00:00:00Z"))).toBe(true);
+    expect(isInMonthClosingWindow(new Date("2027-01-01T05:59:59Z"))).toBe(true);
+  });
+
+  it("à partir de 06:00 UTC, et tout autre jour : réglé", () => {
+    expect(isInMonthClosingWindow(new Date("2027-01-01T06:00:00Z"))).toBe(false);
+    expect(isInMonthClosingWindow(new Date("2026-12-31T23:59:59Z"))).toBe(false);
+    expect(isInMonthClosingWindow(new Date("2027-01-02T01:00:00Z"))).toBe(false);
   });
 });

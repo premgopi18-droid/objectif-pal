@@ -1531,15 +1531,28 @@ abandons et reprises de `summarizeReadingEvents` — le module ne fait que filtr
     en fait son écran « cercle », juste avant le récap — **absent** de « Tes débuts », hors du cercle, pour une année
     pas encore écoulée, et quand aucun ami n'est classé ni 🔒 (un écran sans données ne s'empile pas). Le palmarès
     se dérive **côté serveur** (`deriveYearPalmares`, `lib/circle/year-palmares.ts`, pur et testé) depuis les
-    agrégats déjà servis (`getCircleReportsView`, aucune RPC nouvelle) : seules ses lignes partent au client, et son
-    échec masque l'écran sans emporter la story. Colonnes : **score de l'année, nombre de lectures, catégorie reine**
+    agrégats déjà servis (`getCircleReportsView` sans les distinctions, aucune RPC nouvelle), chargés seulement pour
+    une année écoulée et un compte entré au cercle : seules ses lignes partent au client, et son échec masque
+    l'écran sans emporter la story. Colonnes : **score de l'année, nombre de lectures, catégorie reine**
     (la règle de la rétrospective, partagée : `topCategoryOf`, `lib/scoring/top-category.ts`), comptées sur les
     terminées des agrégats. Les états et l'ordre sont ceux du mois — classés, puis 🔒, puis « — » :
     - **un ami dont un mois de l'année est 🔒 est hors classement** (« décembre à révéler »), **jamais classé sur
       onze mois** ; le palmarès se remplit au fil des reveals et tout le cercle est classé le 1ᵉʳ février ;
-    - **une ligne illisible** dans l'année sort aussi du classement (« indisponible ») : jamais un total partiel ;
+    - **la nuit du 1ᵉʳ janvier, « décembre en cours de clôture »** (review #405) : la ligne de décembre ne s'écrit
+      qu'à la visite du Bilan ou au job du 1ᵉʳ à 04:00 UTC (`monthly-reports.yml`). Jusqu'à 06:00 UTC
+      (`CLOSED_MONTH_SETTLED_UTC_HOUR`, `isInMonthClosingWindow`), une ligne absente du dernier mois clos n'est pas
+      encore un « pas de bilan » : hors classement aussi, rangé avec les 🔒 ;
+    - **une ligne illisible** dans l'année sort aussi du classement (« indisponible ») : jamais un total partiel — ma
+      ligne comprise (on n'a pas mes chiffres, la prochaine visite du Bilan la réécrit) ;
     - **« depuis oct. »** : le premier bilan d'un participant tombe dans l'année après janvier. On ne voit d'un ami
-      que ses agrégats, pas sa date d'inscription : la règle est la même pour tous, moi compris ;
+      que ses agrégats, pas sa date d'inscription : la règle est la même pour tous, moi compris. Voulu : un compte
+      inscrit en 2025 mais sans bilan avant octobre 2026 affiche aussi « depuis oct. » — le palmarès ne mesure que
+      des bilans ;
+    - **ma ligne vient de mes agrégats**, comme celles des amis : c'est ce que le cercle voit de moi. Si j'ai
+      corrigé un mois sans rouvrir le Bilan, elle peut différer de l'écran « score » de la story, qui recalcule à la
+      volée ; la visite du Bilan resynchronise ;
+    - si les bilans des amis n'ont pas pu être lus, la page du cercle le dit et la story n'affiche pas l'écran,
+      plutôt que de montrer des « pas de bilan » à tort ;
     - **ma ligne** garde mes chiffres ; tant que le cercle ne voit pas mon décembre, un badge 🔒 et, sur la page
       du cercle, l'encart « Révéler mon décembre au cercle → » qui ouvre le Bilan sur ce mois (`/bilan?mois=2026-12`,
       clé française gelée, §4.18) et descend jusqu'au bouton. La story montre le badge, pas de bouton (le récap

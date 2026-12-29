@@ -11,7 +11,7 @@ import { PALMARES_COPY } from "@/lib/circle/copy";
 import { circleMonths, rankParticipants, yearTotal, type RankedEntry } from "@/lib/circle/ranking";
 import type { CircleParticipant } from "@/lib/circle/report-queries";
 import { isRevealedToCircle, isYearFullyRevealed } from "@/lib/circle/reveal";
-import { deriveYearPalmares, type YearPalmares } from "@/lib/circle/year-palmares";
+import { deriveYearPalmares, isShowingRow, type YearPalmares } from "@/lib/circle/year-palmares";
 import { bilanMonthHref } from "@/lib/bilan/routes";
 import { formatMonthFrench } from "@/lib/dates";
 import type { Month } from "@/lib/scoring/types";
@@ -40,9 +40,20 @@ type CircleReportsViewProps = {
   currentMonth: Month;
   /** Mes reveals manuels — le badge 🔒 sur ma propre ligne (#243). */
   myManualReveals: string[];
+  /**
+   * La nuit du 1ᵉʳ, avant le job des agrégats (`isInMonthClosingWindow`, review #405) : le dernier
+   * mois clos peut encore manquer de lignes — le palmarès ne classe pas sur un mois de moins.
+   */
+  closingWindow: boolean;
 };
 
-export function CircleReportsView({ participants, cumulativeYears, currentMonth, myManualReveals }: CircleReportsViewProps) {
+export function CircleReportsView({
+  participants,
+  cumulativeYears,
+  currentMonth,
+  myManualReveals,
+  closingWindow,
+}: CircleReportsViewProps) {
   // Les mois verrouillés (#243) participent à la navigation : un mois où tout
   // le cercle attend son émission existe quand même.
   const months = useMemo(
@@ -89,7 +100,11 @@ export function CircleReportsView({ participants, cumulativeYears, currentMonth,
       cumulativeYears
         .map((year): YearSection =>
           year < currentYear
-            ? { kind: "palmares", year, palmares: deriveYearPalmares(participants, year, currentMonth, myManualReveals) }
+            ? {
+                kind: "palmares",
+                year,
+                palmares: deriveYearPalmares(participants, year, currentMonth, myManualReveals, { closingWindow }),
+              }
             : { kind: "cumulative", year, ranking: rankParticipants(
             participants.map((participant) => ({
               participantId: participant.id,
@@ -109,10 +124,10 @@ export function CircleReportsView({ participants, cumulativeYears, currentMonth,
           (section, index) =>
             index === 0 ||
             (section.kind === "palmares"
-              ? section.palmares.rows.some((row) => row.state === "ranked" || row.state === "locked")
+              ? section.palmares.rows.some(isShowingRow)
               : section.ranking.some((entry) => entry.score !== null)),
         ),
-    [participants, cumulativeYears, currentYear, currentMonth, myManualReveals],
+    [participants, cumulativeYears, currentYear, currentMonth, myManualReveals, closingWindow],
   );
 
   const participantById = useMemo(
@@ -148,7 +163,7 @@ export function CircleReportsView({ participants, cumulativeYears, currentMonth,
             {participant.displayName}
             {participant.isMe && <span className="font-semibold text-ink3"> (moi)</span>}
             {isMyLockedMonth && (
-              <span aria-label="Pas encore révélé au cercle" title="Pas encore révélé au cercle">
+              <span role="img" aria-label="Pas encore révélé au cercle" title="Pas encore révélé au cercle">
                 {" "}
                 🔒
               </span>
@@ -308,7 +323,9 @@ function PalmaresSection({ palmares }: { palmares: YearPalmares }) {
           </Link>
         </Card>
       )}
-      <p className="text-xs text-ink3">{PALMARES_COPY.legend(palmares.year)}</p>
+      <p className="text-xs text-ink3">
+        {PALMARES_COPY.legend(palmares.year, palmares.isComplete ? null : palmares.autoRevealMonth)}
+      </p>
       {palmares.isComplete && <p className="text-xs text-ink3">{PALMARES_COPY.complete(palmares.year)}</p>}
     </section>
   );

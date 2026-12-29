@@ -55,7 +55,7 @@ describe("deriveYearPalmares (#372)", () => {
       ["tom", "ranked", 1, 24],
       ["lena", "locked", null, null],
     ]);
-    expect(palmares.rows[1].lockedMonth).toBe("2026-12");
+    expect(palmares.rows[1].waitingMonth).toBe("2026-12");
     expect(palmares.rows[1].readingCount).toBeNull();
     expect(palmares.isComplete).toBe(false);
   });
@@ -69,11 +69,33 @@ describe("deriveYearPalmares (#372)", () => {
     ]);
   });
 
-  it("au 1ᵉʳ février, tout le cercle est classé et l'année est complète", () => {
+  it("au 1ᵉʳ février, le décembre auto-révélé est servi : l'ami jadis 🔒 est classé sur ses douze mois", () => {
+    // Le même cercle qu'en janvier : Léna n'a jamais révélé à la main, la bascule l'a fait.
     const lena = participant("lena", fullYear("2026", 10));
-    const palmares = deriveYearPalmares([lena], "2026", "2027-02", []);
-    expect(palmares.rows[0].state).toBe("ranked");
-    expect(palmares.isComplete).toBe(true);
+    const me = participant("moi", fullYear("2026", 4), { isMe: true });
+    const palmares = deriveYearPalmares([lena, me], "2026", "2027-02", []);
+    expect(summary(palmares.rows)).toEqual([
+      ["lena", "ranked", 1, 120],
+      ["moi", "ranked", 2, 48],
+    ]);
+    expect(palmares.rows[1].pendingRevealMonth).toBeNull(); // mon décembre aussi, auto-révélé
+    expect([palmares.isComplete, palmares.isFilling]).toEqual([true, false]);
+  });
+
+  it("janvier : le palmarès se remplit tant qu'un 🔒 ou mon reveal attend, et annonce la bascule de février", () => {
+    const lena = participant("lena", fullYear("2026", 10).slice(0, 11), { lockedMonths: ["2026-12"] });
+    const me = participant("moi", fullYear("2026", 4), { isMe: true });
+    const filling = deriveYearPalmares([lena, me], "2026", "2027-01", []);
+    expect([filling.isComplete, filling.isFilling, filling.autoRevealMonth]).toEqual([false, true, "2027-02"]);
+    // Tout le monde a révélé à la main : plus rien n'attend, avant même la bascule.
+    const revealedLena = participant("lena", fullYear("2026", 10));
+    expect(deriveYearPalmares([revealedLena, me], "2026", "2027-01", ["2026-12"]).isFilling).toBe(false);
+  });
+
+  it("un ami 🔒 ET illisible dans l'année : le 🔒 l'emporte (l'état d'attente, pas l'erreur)", () => {
+    const friend = participant("lena", fullYear("2026", 3).slice(1, 11), { lockedMonths: ["2026-12"], unreadableMonths: ["2026-01"] });
+    const row = deriveYearPalmares([friend], "2026", "2027-01", []).rows[0];
+    expect([row.state, row.waitingMonth, row.score]).toEqual(["locked", "2026-12", null]);
   });
 
   it("un ami sans ligne dans l'année est « — », après les classés et les 🔒", () => {
@@ -171,5 +193,44 @@ describe("hasCircleContent", () => {
       true,
     );
     expect(hasCircleContent(deriveYearPalmares([me, participant("tom", [stored("2026-02", 1)])], "2026", "2027-01", []))).toBe(true);
+  });
+});
+
+describe("deriveYearPalmares — la nuit du 1ᵉʳ, avant le job des agrégats (review #405)", () => {
+  const closing = { closingWindow: true };
+
+  it("l'ami dont décembre n'est pas encore écrit est « en cours de clôture », hors classement — pas classé sur onze mois", () => {
+    const sleepy = participant("sleepy", fullYear("2026", 10).slice(0, 11)); // n'a pas rouvert son Bilan
+    const early = participant("early", fullYear("2026", 2)); // décembre déjà écrit
+    const palmares = deriveYearPalmares([sleepy, early], "2026", "2027-01", [], closing);
+    expect(summary(palmares.rows)).toEqual([
+      ["early", "ranked", 1, 24],
+      ["sleepy", "pending", null, null],
+    ]);
+    expect(palmares.rows[1].waitingMonth).toBe("2026-12");
+    expect(palmares.isFilling).toBe(true);
+  });
+
+  it("un décembre 🔒 ou illisible est déjà écrit : ce n'est pas « en cours »", () => {
+    const locked = participant("lena", [], { lockedMonths: ["2026-12"] });
+    const broken = participant("broken", [stored("2026-03", 1)], { unreadableMonths: ["2026-12"] });
+    const states = deriveYearPalmares([locked, broken], "2026", "2027-01", [], closing).rows.map((row) => row.state);
+    expect(states).toEqual(["locked", "unavailable"]);
+  });
+
+  it("hors de la fenêtre, une ligne absente veut dire « pas de bilan » : l'ami est classé", () => {
+    const sleepy = participant("sleepy", fullYear("2026", 10).slice(0, 11));
+    expect(deriveYearPalmares([sleepy], "2026", "2027-01", []).rows[0].state).toBe("ranked");
+  });
+
+  it("la fenêtre de février vise janvier : elle ne touche pas le palmarès de l'année écoulée", () => {
+    const friend = participant("lena", fullYear("2026", 10));
+    expect(deriveYearPalmares([friend], "2026", "2027-02", [], closing).rows[0].state).toBe("ranked");
+  });
+
+  it("un ami seulement « en cours » suffit à montrer l'écran du cercle", () => {
+    const me = participant("moi", [], { isMe: true });
+    const sleepy = participant("sleepy", [stored("2026-03", 1)]);
+    expect(hasCircleContent(deriveYearPalmares([me, sleepy], "2026", "2027-01", [], closing))).toBe(true);
   });
 });

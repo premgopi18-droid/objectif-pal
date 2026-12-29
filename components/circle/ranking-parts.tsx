@@ -5,16 +5,23 @@ import Image from "next/image";
  * bilans comparés du mois et le palmarès de l'année (#372).
  */
 
-/** Le rang : « 1 » en dégradé, « — » hors classement, « 🔒 » pas encore révélé (#243). */
-export function RankBadge({ rank, locked = false }: { rank: number | null; locked?: boolean }) {
+/**
+ * Le rang : « 1 » en dégradé, « — » hors classement, « 🔒 » pas encore révélé
+ * (#243), « ⏳ » mois en cours de clôture (review #405). `role="img"` : sans
+ * rôle, un `aria-label` sur un `<span>` est ignoré par les lecteurs d'écran.
+ */
+export function RankBadge({ rank, locked = false, pending = false }: { rank: number | null; locked?: boolean; pending?: boolean }) {
   return (
     <span
-      aria-label={locked ? "Pas encore révélé" : rank === null ? "hors classement" : rank === 1 ? "1er" : `${rank}e`}
+      role="img"
+      aria-label={
+        locked ? "Pas encore révélé" : pending ? "En cours de clôture" : rank === null ? "hors classement" : rank === 1 ? "1er" : `${rank}e`
+      }
       className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-black ${
         rank === 1 ? "bg-grad text-bg0" : "border border-line bg-card2 text-ink2"
       }`}
     >
-      {locked ? "🔒" : (rank ?? "—")}
+      {locked ? "🔒" : pending ? "⏳" : (rank ?? "—")}
     </span>
   );
 }

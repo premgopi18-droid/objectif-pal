@@ -16,14 +16,14 @@ export function YearPalmaresList({ palmares }: { palmares: YearPalmares }) {
           key={row.participantId}
           className={`flex items-center gap-3 rounded-card border bg-card p-3 ${row.isMe ? "border-cyan/40" : "border-line"}`}
         >
-          <RankBadge rank={row.rank} locked={row.state === "locked"} />
+          <RankBadge rank={row.rank} locked={row.state === "locked"} pending={row.state === "pending"} />
           <ParticipantAvatar displayName={row.displayName} avatarUrl={row.avatarUrl} />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-sm font-bold text-ink">
               {row.displayName}
               {row.isMe && <span className="font-semibold text-ink3">{COPY.me}</span>}
               {row.pendingRevealMonth !== null && (
-                <span aria-label={COPY.myLockBadge} title={COPY.myLockBadge}>
+                <span role="img" aria-label={COPY.myLockBadge} title={COPY.myLockBadge}>
                   {" "}
                   🔒
                 </span>
@@ -43,7 +43,9 @@ function metaOf(row: YearPalmaresRow, year: string): string {
     case "ranked":
       return COPY.rankedMeta(row.readingCount ?? 0, row.topCategory, row.sinceMonth);
     case "locked":
-      return COPY.lockedMeta(row.lockedMonth ?? `${year}-12`);
+      return COPY.lockedMeta(row.waitingMonth ?? `${year}-12`);
+    case "pending":
+      return COPY.pendingMeta(row.waitingMonth ?? `${year}-12`);
     case "unavailable":
       return COPY.unavailableMeta;
     case "none":
@@ -53,6 +55,13 @@ function metaOf(row: YearPalmaresRow, year: string): string {
 
 function scoreOf(row: YearPalmaresRow) {
   if (row.state === "ranked" && row.score !== null) return formatPointsLabel(row.score);
-  const label = row.state === "locked" ? COPY.lockedScore : row.state === "unavailable" ? COPY.unavailableScore : "—";
+  const label =
+    row.state === "locked"
+      ? COPY.lockedScore
+      : row.state === "pending"
+        ? COPY.pendingScore
+        : row.state === "unavailable"
+          ? COPY.unavailableScore
+          : "—";
   return <span className="font-semibold text-ink3">{label}</span>;
 }
