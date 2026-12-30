@@ -1,8 +1,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { deriveBilanMonthView } from "@/lib/bilan/month-view";
 import { appToday } from "@/lib/dates";
+import type { BilanReadingFact } from "@/lib/scoring/closed-months";
 import type { MonthlyObjective } from "@/lib/scoring/types";
-import { MonthlyReportView, type BilanReading } from "./monthly-report-view";
+import { MonthlyReportView } from "./monthly-report-view";
+
+// Changer de mois est une navigation d'URL (#333, item 11) : hors d'un App
+// Router monté, le routeur est un double inerte — le rendu seul est testé ici.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }), usePathname: () => "/bilan" }));
 
 /**
  * « Ton année en direct » dans le Bilan (#368) : la ligne complète, sur le
@@ -11,7 +17,7 @@ import { MonthlyReportView, type BilanReading } from "./monthly-report-view";
  * L'étanchéité au partage est structurelle — la feuille de partage ne reçoit
  * que le bilan du mois, jamais `yearToDate`.
  */
-const reading = (finishedAt: string, index: number): BilanReading => ({
+const reading = (finishedAt: string, index: number): BilanReadingFact => ({
   bookId: `book-${index}`,
   readingId: `reading-${index}`,
   title: `Titre ${index}`,
@@ -22,21 +28,20 @@ const reading = (finishedAt: string, index: number): BilanReading => ({
   book: { coverUrl: null, seriesName: null, authors: null, publisher: null, pageCount: null, isbn: null },
 });
 
-const render = (readings: BilanReading[], objectivesByMonth: Record<string, MonthlyObjective>, initialMonth: string | null = null) =>
+// Ce que la page fait (#333, item 11) : le mois dérivé côté serveur, au jour de
+// la vue — ici le jour de l'app, à l'horloge figée du test (#408).
+const render = (readings: BilanReadingFact[], objectivesByMonth: Record<string, MonthlyObjective>, requestedMonth: string | null = null) =>
   renderToStaticMarkup(
     <MonthlyReportView
-      readings={readings}
-      purchases={[]}
-      wishes={[]}
+      view={deriveBilanMonthView(
+        { readings, purchases: [], wishes: [], objectivesByMonth, picks: [] },
+        { today: appToday(), requestedMonth },
+      )}
       objectivesByMonth={objectivesByMonth}
-      picks={[]}
       revealedMonths={[]}
       inCircle={false}
       cardName={{ confirmed: true, name: "Paliste" }}
       avatarUrl={null}
-      initialMonth={initialMonth}
-      // Ce que la page calcule au rendu (#408) — à l'horloge figée du test.
-      renderedToday={appToday()}
     />,
   );
 

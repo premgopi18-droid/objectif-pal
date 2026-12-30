@@ -96,38 +96,42 @@ export function computeMonthlyReport(
   // pour Object.is et s'afficherait mal dans un bilan).
   const purchasePenalty = unreadPurchaseCount === 0 ? 0 : unreadPurchaseCount * SCORING_SCALE.unreadPurchasePenalty;
 
-  // Règle 4 — l'objectif : all-or-nothing, seules les lectures terminées dans
-  // le mois comptent. Pas d'objectif déclaré (ou aucune cible) → pas de bonus.
-  const targetedCategories = objective
-    ? ALL_CATEGORIES.filter((category) => (objective[category] ?? 0) > 0)
-    : [];
+  return withObjective(
+    { month, finishedByCategory, readingPoints, unreadPurchaseCount, purchasePenalty, objective: null, total: 0 },
+    objective ?? null,
+  );
+}
 
-  let objectiveReport: MonthlyReport["objective"] = null;
-  if (objective && targetedCategories.length > 0) {
-    const progress: ObjectiveProgress[] = targetedCategories.map((category) => ({
-      category,
-      target: objective[category] as number,
-      finished: finishedByCategory[category],
-    }));
-    const achieved = progress.every((line) => line.finished >= line.target);
-    objectiveReport = {
-      progress,
-      achieved,
-      bonus: achieved ? SCORING_SCALE.objectiveBonus : 0,
-    };
-  }
+/**
+ * Règle 4 — l'objectif : all-or-nothing, seules les lectures terminées dans le
+ * mois comptent. Pas d'objectif déclaré (ou aucune cible) → pas de bonus.
+ */
+function evaluateObjective(
+  finishedByCategory: Record<BookCategory, number>,
+  objective: MonthlyObjective | null,
+): MonthlyReport["objective"] {
+  const targetedCategories = objective ? ALL_CATEGORIES.filter((category) => (objective[category] ?? 0) > 0) : [];
+  if (!objective || targetedCategories.length === 0) return null;
+  const progress: ObjectiveProgress[] = targetedCategories.map((category) => ({
+    category,
+    target: objective[category] as number,
+    finished: finishedByCategory[category],
+  }));
+  const achieved = progress.every((line) => line.finished >= line.target);
+  return { progress, achieved, bonus: achieved ? SCORING_SCALE.objectiveBonus : 0 };
+}
 
+/**
+ * Le même bilan sous un AUTRE objectif — les lectures et le malus ne dépendent
+ * pas de lui. C'est ce qui laisse l'objectif posé au tap s'afficher avant la
+ * réponse du serveur (#363) sans renvoyer les faits du mois au navigateur
+ * (#333, item 11) : `withObjective(computeMonthlyReport(m, { …, objective: a }), b)`
+ * vaut `computeMonthlyReport(m, { …, objective: b })`, un test le prouve.
+ */
+export function withObjective(report: MonthlyReport, objective: MonthlyObjective | null): MonthlyReport {
+  const objectiveReport = evaluateObjective(report.finishedByCategory, objective);
   // Règle 5 — le score du mois. Règle 6 — il est décimal, et comme tous les
   // points sont des multiples de 0,5, le flottant est exact : aucun arrondi.
-  const total = readingPoints + purchasePenalty + (objectiveReport?.bonus ?? 0);
-
-  return {
-    month,
-    finishedByCategory,
-    readingPoints,
-    unreadPurchaseCount,
-    purchasePenalty,
-    objective: objectiveReport,
-    total,
-  };
+  const total = report.readingPoints + report.purchasePenalty + (objectiveReport?.bonus ?? 0);
+  return { ...report, objective: objectiveReport, total };
 }

@@ -25,6 +25,16 @@ export type YearToDate = {
   closedMonthCount: number;
 };
 
+/**
+ * Le cumul sous un AUTRE score du mois en cours — l'objectif posé au tap le
+ * change avant la réponse du serveur (#363) ; les mois clos, eux, ne bougent pas.
+ */
+export const withCurrentMonthTotal = (yearToDate: YearToDate, currentMonthTotal: number): YearToDate => ({
+  ...yearToDate,
+  currentMonthTotal,
+  total: yearToDate.closedTotal + currentMonthTotal,
+});
+
 export function computeYearToDate(
   currentMonth: Month,
   facts: { readings: ReadingFact[]; purchases: PurchaseFact[] },

@@ -1,8 +1,9 @@
 import { after } from "next/server";
-import { appToday, viewDayOf } from "@/lib/dates";
+import { viewDayOf } from "@/lib/dates";
 import { MonthlyReportView } from "@/components/bilan/monthly-report-view";
 import type { ResistWish } from "@/lib/wishlist/derive-resisted";
-import type { BilanReading, MonthlyPickRecord } from "@/components/bilan/monthly-report-view";
+import { deriveBilanMonthView, type MonthlyPickRecord } from "@/lib/bilan/month-view";
+import type { BilanReadingFact } from "@/lib/scoring/closed-months";
 import { DeviceDaySync } from "@/components/bilan/device-day-sync";
 import { PageLoadError } from "@/components/page-load-error";
 import { BILAN_DAY_PARAM, parseBilanMonth } from "@/lib/bilan/routes";
@@ -62,10 +63,12 @@ export default async function BilanPage({
   // Stats est parti avec #331 (item 7, nitpick review #339).
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims.sub;
+  // Le jour de la vue (#333, item 11) : celui de l'appareil s'il l'a envoyé
+  // (`DeviceDaySync`) et qu'il est plausible, le jour de l'app sinon.
+  const viewToday = viewDayOf(jour);
 
   if (view === "stats") {
     if (!userId) return <PageLoadError title="Bilan du mois" message="Session expirée — reconnecte-toi." />;
-    const viewToday = viewDayOf(jour);
     // Les stats essentielles. UNE requête grouped (embeds PostgREST, pas de
     // N+1) ; le calcul vit dans la fonction pure `computeStats`, appelée par la
     // vue SERVEUR (#333, item 11) au jour de l'APPAREIL (`?jour=`, borné).
@@ -154,10 +157,11 @@ export default async function BilanPage({
     );
   }
 
-  // Volet Bilan (le livrable mensuel au barème). On charge TOUS les faits une
-  // fois (contrat du moteur : les lectures terminées de tous les mois, pour
-  // l'annulation du malus) et la navigation entre les mois se fait côté client,
-  // sans re-requête — le score est toujours dérivé, jamais stocké (§4.7).
+  // Volet Bilan (le livrable mensuel au barème). On charge TOUS les faits
+  // (contrat du moteur : les lectures terminées de tous les mois, pour
+  // l'annulation du malus) mais seul le mois AFFICHÉ descend au navigateur
+  // (#333, item 11, `deriveBilanMonthView`) ; changer de mois est une
+  // navigation d'URL — le score est toujours dérivé, jamais stocké (§4.7).
   // Les objectifs (§4.11) et distinctions (§4.4) suivent le même contrat.
   // La VERSION des faits se lit AVANT les faits (review #214) : si une édition
   // se glisse entre les deux, les agrégats seront tamponnés avec l'ancien
@@ -262,7 +266,7 @@ export default async function BilanPage({
   const avatarUrl = profileResult.data?.avatar_url ?? null;
 
   // L'embed `book` est inféré objet (FK many-to-one) : plus de tableau à déplier.
-  const readings: BilanReading[] = (readingsRows ?? []).map((row) => ({
+  const readings: BilanReadingFact[] = (readingsRows ?? []).map((row) => ({
     readingId: row.id,
     title: row.book.title,
     bookId: row.book_id,
@@ -322,24 +326,25 @@ export default async function BilanPage({
     after(() => syncMonthlyReports(supabase, userId, currentMonth, factVersion, { readings, purchases, objectivesByMonth }));
   }
 
+  const monthView = deriveBilanMonthView(
+    { readings, purchases, wishes, objectivesByMonth, picks },
+    { today: viewToday, requestedMonth: parseBilanMonth(mois) },
+  );
+
   return (
     <section className="py-6">
       <h1 className="text-2xl font-bold">Bilan du mois</h1>
       {withSegments(
         <MonthlyReportView
-          readings={readings}
-          purchases={purchases}
-          wishes={wishes}
+          view={monthView}
           objectivesByMonth={objectivesByMonth}
-          picks={picks}
           revealedMonths={revealedMonths}
           inCircle={inCircle}
           cardName={cardName}
           avatarUrl={avatarUrl}
-          initialMonth={parseBilanMonth(mois)}
-          renderedToday={appToday()}
         />,
       )}
+      <DeviceDaySync viewToday={viewToday} displayedMonth={monthView.month} />
     </section>
   );
 }

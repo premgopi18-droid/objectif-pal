@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeMonthlyReport } from "./monthly-report";
+import { computeMonthlyReport, withObjective } from "./monthly-report";
 import { SCORING_SCALE } from "./scale";
 import type { BookCategory, PurchaseFact, ReadingFact } from "./types";
 
@@ -274,5 +274,19 @@ describe("le barème vit dans la constante unique", () => {
     expect(result.total).toBe(
       SCORING_SCALE.pointsByCategory.omnibus + SCORING_SCALE.unreadPurchasePenalty + SCORING_SCALE.objectiveBonus,
     );
+  });
+});
+
+describe("withObjective (#333, item 11) — le même bilan sous un autre objectif", () => {
+  it("vaut le bilan recalculé avec cet objectif, quels que soient l'objectif d'origine et le nouveau", () => {
+    const readings = [finished("bd", "2026-07-03"), finished("manga", "2026-07-10"), finished("manga", "2026-07-21")];
+    const purchases = [purchase("unread-book", "2026-07-05")];
+    const objectives = [null, {}, { bd: 1 }, { manga: 3 }, { bd: 1, manga: 2 }, { roman: 1 }, { bd: 0, manga: 2 }];
+    for (const from of objectives) {
+      for (const to of objectives) {
+        const base = computeMonthlyReport("2026-07", { readings, purchases, objective: from });
+        expect(withObjective(base, to)).toEqual(computeMonthlyReport("2026-07", { readings, purchases, objective: to }));
+      }
+    }
   });
 });
