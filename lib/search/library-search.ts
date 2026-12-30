@@ -14,6 +14,7 @@ import { parseSearchQuery, type OwnBookSearchFields } from "@/lib/search/entry-s
 import { MIN_BOOKS_TO_SHOW_SERIES, seriesVolumeState, type SeriesVolumeState } from "@/lib/series/derive-series";
 import type { BookCategory } from "@/lib/scoring/types";
 import type { Database } from "@/lib/supabase/database.types";
+import { isLoanOpen, type LoanEmbedRow } from "@/lib/loans/open-loan";
 import { isWishOpen, type WishEmbedRow } from "@/lib/wishlist/open-wish";
 
 /**
@@ -48,16 +49,19 @@ export type SearchBookRow = Pick<
   ownerships: OwnershipRow[] | null;
   /** Les envies du livre (#384) : une ouverte, et le livre hors inventaire s'affiche « ♡ Envie ». */
   wishlist_items: WishEmbedRow[] | null;
+  /** Les emprunts du livre (#164) : un ouvert, et le livre hors inventaire s'affiche « Emprunté · à lire ». */
+  loans: LoanEmbedRow[] | null;
 };
 
 /**
  * Où en est un livre, vu de la loupe. Dans l'inventaire : en cours, dans la
  * pile (LA règle de pile, `bookToMovement`), lu, ou possédé sans être en pile.
- * Hors inventaire : l'envie (#384 — ce qu'on convoite aujourd'hui l'emporte sur
- * l'histoire : un emprunt lu, un livre cédé, puis convoité), l'emprunt (lu ou
- * non) et le livre cédé.
+ * Hors inventaire : l'emprunt en cours (#164 — le livre est entre mes mains,
+ * à lire), l'envie (#384 — ce qu'on convoite aujourd'hui l'emporte sur
+ * l'histoire : un emprunt lu, un livre cédé, puis convoité), l'emprunt passé
+ * (lu ou non) et le livre cédé.
  */
-export type OwnBookState = "reading" | "pile" | "read" | "owned" | "wish" | "borrowed-read" | "borrowed" | "disposed";
+export type OwnBookState = "reading" | "pile" | "read" | "owned" | "on-loan" | "wish" | "borrowed-read" | "borrowed" | "disposed";
 
 /** L'ordre d'affichage : ce qu'on lit, ce qui attend, ce qui est fait, puis l'histoire. */
 export const OWN_BOOK_STATE_ORDER: readonly OwnBookState[] = [
@@ -65,6 +69,7 @@ export const OWN_BOOK_STATE_ORDER: readonly OwnBookState[] = [
   "pile",
   "read",
   "owned",
+  "on-loan",
   "wish",
   "borrowed-read",
   "borrowed",
@@ -94,7 +99,7 @@ export type SearchEntry = OwnBookSearchFields & {
  * fiche sans trace, qui n'est plus à personne : la loupe ne la montre pas.
  */
 export function deriveOwnBookState(
-  row: Pick<SearchBookRow, "readings" | "purchases" | "ownerships" | "wishlist_items">,
+  row: Pick<SearchBookRow, "readings" | "purchases" | "ownerships" | "wishlist_items" | "loans">,
 ): OwnBookState | null {
   const readings = (row.readings ?? [])
     .filter((reading) => reading.deleted_at === null)
@@ -115,8 +120,10 @@ export function deriveOwnBookState(
     return isFinished ? "read" : "owned";
   }
 
-  // Hors inventaire : convoité d'abord (#384) ; sinon il a été à soi (un achat,
-  // une possession) — il est parti ; sinon c'est un emprunt, s'il a au moins une lecture.
+  // Hors inventaire : entre mes mains d'abord (l'emprunt en cours, #164), puis
+  // convoité (#384) ; sinon il a été à soi (un achat, une possession) — il est
+  // parti ; sinon c'est un emprunt passé, s'il a au moins une lecture.
+  if (isLoanOpen(row.loans)) return "on-loan";
   if (isWishOpen(row.wishlist_items)) return "wish";
   if (purchases.length > 0 || ownerships.length > 0) return "disposed";
   if (isFinished) return "borrowed-read";

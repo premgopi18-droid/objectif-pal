@@ -57,6 +57,7 @@ export const OWN_BOOK_STATE_BADGES: Record<
   pile: { label: "Dans ta pile", badge: "pile" },
   read: { label: "Lu", badge: "done" },
   owned: { label: "Dans ta biblio", badge: "idle" },
+  "on-loan": { label: "Emprunté · à lire", badge: "idle" },
   wish: { label: "♡ Envie", badge: "wish" },
   "borrowed-read": { label: "Lu · emprunt", badge: "abandoned" },
   borrowed: { label: "Emprunt", badge: "abandoned" },

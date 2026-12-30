@@ -4,6 +4,7 @@ import { PalView } from "@/components/pal/pal-view";
 import { appToday } from "@/lib/dates";
 import { TitleWithSearch } from "@/components/search/search-entry-link";
 import { SeriesView } from "@/components/series/series-view";
+import { LoansView } from "@/components/loans/loans-view";
 import { SegmentNav } from "@/components/ui/segment-nav";
 import { WishlistView } from "@/components/wishlist/wishlist-view";
 import { deriveLibrary } from "@/lib/library/derive-library";
@@ -11,6 +12,8 @@ import { derivePal } from "@/lib/pal/derive-pal";
 import { loadSeriesNextInPile, loadSeriesSegment } from "@/lib/series/queries";
 import { fetchAllRowsOrError } from "@/lib/supabase/pagination";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { LOAN_COPY } from "@/lib/loans/copy";
+import { deriveLoans } from "@/lib/loans/derive-loans";
 import { WISHLIST_COPY } from "@/lib/wishlist/copy";
 import { deriveWishlist } from "@/lib/wishlist/derive-wishlist";
 
@@ -21,7 +24,8 @@ import { deriveWishlist } from "@/lib/wishlist/derive-wishlist";
  *     actif — l'angle mort des projections ;
  *   - `series` : le suivi de séries (§4.17, lot B) — lus · dans la pile · total,
  *     dérivé côté serveur depuis les livres reliés au référentiel partagé ;
- *   - `envies` : la liste d'envies (#384, §4.22) — hors pile, hors barème.
+ *   - `envies` : la liste d'envies (#384, §4.22) — hors pile, hors barème ;
+ *   - `emprunts` : les emprunts en cours (#164, §4.13) — hors pile, hors barème.
  * On ne charge que les données du volet demandé — bascule = navigation d'URL.
  */
 const LIBRARY_VIEWS = [
@@ -29,6 +33,7 @@ const LIBRARY_VIEWS = [
   { value: "tous", label: "Tous" },
   { value: "series", label: "Séries" },
   { value: "envies", label: WISHLIST_COPY.segment },
+  { value: "emprunts", label: LOAN_COPY.segment },
 ] as const;
 
 type LibraryViewKey = (typeof LIBRARY_VIEWS)[number]["value"];
@@ -88,6 +93,33 @@ export default async function BibliothequePage({
       <section className="py-6">
         <TitleWithSearch title="Bibliothèque" from="bibliotheque" />
         {withSegments(<WishlistView entries={deriveWishlist(data)} />)}
+      </section>
+    );
+  }
+
+  if (view === "emprunts") {
+    // Les emprunts OUVERTS avec leur fiche vivante (embed plusieurs-à-un), même
+    // forme que les envies. Paginé et trié sur `id` (#377) ; l'ordre d'affichage
+    // vient de `deriveLoans`.
+    const { data, error } = await fetchAllRowsOrError((from, to) =>
+      supabase
+        .from("loans")
+        .select(
+          `id, borrowed_at, created_at, ended_at, deleted_at,
+           books!inner (id, title, series_name, issue_number, category, cover_url, authors, publisher, deleted_at)`,
+        )
+        .eq("user_id", userId)
+        .is("ended_at", null)
+        .is("deleted_at", null)
+        .is("books.deleted_at", null)
+        .order("id", { ascending: true })
+        .range(from, to),
+    );
+    if (error) return <PageLoadError title="Bibliothèque" message={LOAN_COPY.loadError} />;
+    return (
+      <section className="py-6">
+        <TitleWithSearch title="Bibliothèque" from="bibliotheque" />
+        {withSegments(<LoansView entries={deriveLoans(data)} />)}
       </section>
     );
   }

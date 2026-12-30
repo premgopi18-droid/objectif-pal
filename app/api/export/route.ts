@@ -9,7 +9,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
  * avis compris, journal d'événements compris.
  *
  *   /api/export                 → JSON complet (un seul fichier)
- *   /api/export?format=csv&table=books|readings|reading_events|purchases|ownerships|wishlist_items|…
+ *   /api/export?format=csv&table=books|readings|reading_events|purchases|ownerships|wishlist_items|loans|…
  *
  * Client SESSION : la RLS garantit qu'on n'exporte que SES données.
  */
@@ -29,6 +29,7 @@ const EXPORT_TABLES: Record<
   | "purchases"
   | "ownerships"
   | "wishlist_items"
+  | "loans"
   | "scan_inbox"
   | "monthly_objectives"
   | "objective_targets"
@@ -59,6 +60,11 @@ const EXPORT_TABLES: Record<
   // Les envies (#384) : ce que je convoite, closes comprises — « tout » veut dire tout.
   wishlist_items: {
     columns: "id, book_id, origin, wished_at, closed_at, close_reason, purchase_id, created_at, deleted_at",
+    orderBy: "created_at",
+  },
+  // Les emprunts (#164) : en cours et fermés (commencés, rendus, acquis) — « tout » veut dire tout.
+  loans: {
+    columns: "id, book_id, borrowed_at, ended_at, end_reason, created_at, deleted_at",
     orderBy: "created_at",
   },
   // La boîte de finition (#101 lot C) : des scans captés avec leur intention,
@@ -168,6 +174,7 @@ export async function GET(request: Request) {
       purchases,
       ownerships,
       wishlistItems,
+      loans,
       scanInbox,
       monthlyObjectives,
       objectiveTargets,
@@ -182,6 +189,7 @@ export async function GET(request: Request) {
       fetchTable("purchases"),
       fetchTable("ownerships"),
       fetchTable("wishlist_items"),
+      fetchTable("loans"),
       fetchTable("scan_inbox"),
       fetchTable("monthly_objectives"),
       fetchTable("objective_targets"),
@@ -201,6 +209,7 @@ export async function GET(request: Request) {
       purchases,
       ownerships,
       wishlist_items: wishlistItems,
+      loans,
       scan_inbox: scanInbox,
       monthly_objectives: monthlyObjectives,
       objective_targets: objectiveTargets,

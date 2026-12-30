@@ -15,8 +15,10 @@ import { pluralNoun } from "@/lib/locale";
 /**
  * `wish` (#384) : « ♡ Envie » — la feuille seulement. La rafale capte une
  * étagère qu'on a déjà ; l'envie se note livre par livre, en librairie.
+ * `loan` (#164) : « Emprunté — à lire » — la feuille d'abord ; la rafale
+ * l'adoptera (le retour de médiathèque, cinq livres d'un coup).
  */
-export type SheetIntent = ScanIntent | "start" | "wish";
+export type SheetIntent = ScanIntent | "start" | "wish" | "loan";
 
 /** Le malus affiché vient du barème — jamais recopié en dur (CLAUDE.md). */
 const PENALTY_POINTS = Math.abs(SCORING_SCALE.unreadPurchasePenalty);
@@ -37,6 +39,13 @@ export type SheetIntentConfig = {
   /** Vrai pour l'étagère d'avant l'app (§4.13) : on n'invente pas une date inconnue. */
   dateOptional: boolean;
   /**
+   * Vrai si « Je ne sais plus quand » est COCHÉ à la sélection (#254) : le
+   * rattrapage de l'étagère d'avant, dont la date est presque toujours
+   * inconnue. Faux pour l'emprunt (#164) : facultative, mais on rentre de la
+   * médiathèque — c'est aujourd'hui.
+   */
+  dateUnknownByDefault: boolean;
+  /**
    * Vrai pour l'envie (#384, tranché par Prem le 27/12/2026) : sa date ne remonte
    * pas avant le 1ᵉʳ du mois courant — « J'ai résisté » ne réécrit pas un mois clos.
    */
@@ -46,7 +55,7 @@ export type SheetIntentConfig = {
 };
 
 /** L'ordre d'affichage : le quotidien d'abord, le rattrapage ensuite. `start` en tête = la pré-sélection. */
-export const SHEET_INTENT_ORDER: readonly SheetIntent[] = ["start", "purchase", "own", "own_read", "read", "wish"];
+export const SHEET_INTENT_ORDER: readonly SheetIntent[] = ["start", "purchase", "own", "own_read", "read", "loan", "wish"];
 
 /*
  * Libellés vs rafale (review #166) : les CLÉS sont identiques (verrouillé par
@@ -64,6 +73,7 @@ export const SHEET_INTENTS: Record<SheetIntent, SheetIntentConfig> = {
     note: "Ne fait que ça : créer la lecture. Déjà dans ta PAL ou ta Biblio ? Rien d'autre ne bouge.",
     dateLabel: "Commencé le",
     dateOptional: false,
+    dateUnknownByDefault: false,
     dateFromCurrentMonth: false,
     cta: "Commencer la lecture",
   },
@@ -73,6 +83,7 @@ export const SHEET_INTENTS: Record<SheetIntent, SheetIntentConfig> = {
     note: `${formatPoints(-PENALTY_POINTS)} ${pluralNoun(PENALTY_POINTS, "point")} immédiat, effacé si tu le termines dans le mois.`,
     dateLabel: "Acheté le",
     dateOptional: false,
+    dateUnknownByDefault: false,
     dateFromCurrentMonth: false,
     cta: `Enregistrer l'achat · ${formatPointsLabel(-PENALTY_POINTS)}`,
   },
@@ -82,6 +93,7 @@ export const SHEET_INTENTS: Record<SheetIntent, SheetIntentConfig> = {
     note: "Aucun effet sur le score — avec une date, l'entrée alimente la courbe de PAL.",
     dateLabel: "À moi depuis",
     dateOptional: true,
+    dateUnknownByDefault: true,
     dateFromCurrentMonth: false,
     cta: "Ajouter à ma bibliothèque",
   },
@@ -91,6 +103,7 @@ export const SHEET_INTENTS: Record<SheetIntent, SheetIntentConfig> = {
     note: "Date connue : les points tombent dans le bilan de ce mois-là. Sans date : aucun point.",
     dateLabel: "Terminé le",
     dateOptional: true,
+    dateUnknownByDefault: true,
     dateFromCurrentMonth: false,
     cta: "Marquer comme lu",
   },
@@ -100,8 +113,19 @@ export const SHEET_INTENTS: Record<SheetIntent, SheetIntentConfig> = {
     note: "Aucune possession — le livre n'entre jamais dans la pile.",
     dateLabel: "Terminé le",
     dateOptional: true,
+    dateUnknownByDefault: true,
     dateFromCurrentMonth: false,
     cta: "Enregistrer la lecture (emprunt)",
+  },
+  loan: {
+    label: "Emprunté — à lire",
+    hint: "Médiathèque, prêt — je le lirai plus tard",
+    note: "N'entre ni dans la PAL ni dans la Biblio : il t'attend au segment « Emprunts ».",
+    dateLabel: "Emprunté le",
+    dateOptional: true,
+    dateUnknownByDefault: false,
+    dateFromCurrentMonth: false,
+    cta: "Noter l'emprunt",
   },
   wish: {
     label: "♡ Envie · je résiste",
@@ -109,6 +133,7 @@ export const SHEET_INTENTS: Record<SheetIntent, SheetIntentConfig> = {
     note: "0 point : ni pile, ni barème. Elle t'attend dans la Biblio, segment « Envies ».",
     dateLabel: "Repéré le",
     dateOptional: false,
+    dateUnknownByDefault: false,
     dateFromCurrentMonth: true,
     cta: "Noter sur ma liste ♡",
   },
@@ -116,7 +141,7 @@ export const SHEET_INTENTS: Record<SheetIntent, SheetIntentConfig> = {
 
 /**
  * L'état initial de « Je ne sais plus quand » à la sélection d'une intention
- * (#254) : COCHÉ pour les gestes à date facultative. Ces trois gestes sont le
+ * (#254) : COCHÉ pour le rattrapage (`dateUnknownByDefault`). Ces trois gestes sont le
  * rattrapage de l'étagère d'avant l'app — leur vraie date est presque toujours
  * inconnue, et le champ pré-rempli à aujourd'hui fabriquait de fausses données
  * en silence (un inventaire d'étagère devenu « 23 acquisitions du jour » en
@@ -125,7 +150,7 @@ export const SHEET_INTENTS: Record<SheetIntent, SheetIntentConfig> = {
  * même histoire. Le cas réel daté (cadeau reçu ce mois-ci, fini hier) reste à
  * un tap : décocher la case rend le champ date.
  */
-export const defaultDateUnknown = (intent: SheetIntent): boolean => SHEET_INTENTS[intent].dateOptional;
+export const defaultDateUnknown = (intent: SheetIntent): boolean => SHEET_INTENTS[intent].dateUnknownByDefault;
 
 /** La date la plus ancienne qu'accepte l'intention, ou `null` sans plancher — `today` au format ISO. */
 export const dateFloorOf = (intent: SheetIntent, today: string): string | null =>

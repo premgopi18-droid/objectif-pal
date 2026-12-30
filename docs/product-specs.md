@@ -883,6 +883,46 @@ préserve l'invariant : *le dernier point vaut toujours la taille réelle de la 
   dans le flux du mois. Deux sémantiques assumées, dérivées du même `exitVia`. Aucune migration : le flux est
   dérivé, jamais stocké (§7) — tous les comptes se recalculent au déploiement.
 
+#### L'emprunt en cours — « Emprunté, à lire » (#164, 30/12/2026)
+
+Le moment que l'app ne couvrait pas : je rentre de la médiathèque avec cinq livres et je n'en commence aucun.
+« Lu — emprunt » dit une lecture passée, « Je commence » une lecture qui démarre ; entre les deux, rien. Le
+contournement évident, « Je le possède », faisait entrer le livre dans la PAL, gonflait le stock et faussait la
+courbe — la stat de l'émission. L'intention explicite absorbe le cas avant qu'il ne pollue le modèle.
+
+- **Un emprunt en cours n'est ni une possession ni une lecture** (table `loans`, §7) : aucun effet sur le
+  barème, la PAL, l'inventaire, les flux ou la courbe. `lib/scoring` et `lib/pal` ne lisent jamais la table —
+  c'est l'absence de faits (achat, possession) qui tient le livre dehors, sans toucher aux règles (testé).
+- **La date d'emprunt est facultative** (on n'invente pas une date inconnue), mais **pré-remplie à aujourd'hui** :
+  contrairement au rattrapage de l'étagère, on rentre de la médiathèque — « je ne sais plus quand » n'est pas
+  coché par défaut (`dateUnknownByDefault`). Aucun flux ne la lit : c'est de l'information.
+- **Un seul emprunt ouvert par livre** (index unique partiel). Re-noter un livre déjà dans les emprunts est
+  **idempotent** : le geste réussit, le message (« dans tes emprunts ») reste vrai.
+- **Refus doux** (`loanRefusalOf`, messages dans `lib/loans/copy.ts`) : un livre **à soi** (la règle
+  d'inventaire partagée, #162) — « Il est déjà à toi — pas besoin d'emprunt. » ; une **lecture en cours** —
+  « Tu es déjà en train de le lire. ». **Réemprunter un livre déjà lu est permis** : « tu le relis ? » se pose
+  au moment de commencer, pas à l'emprunt.
+- **L'emprunt se ferme tout seul quand la vie continue** (`closeOpenLoan`, jamais bloquant) :
+  - une **lecture** du livre commence — « Je commence » au scan ou depuis le segment, reprendre une lecture
+    abandonnée, repasser une terminée en cours — ou une lecture passée est déclarée (« Lu — emprunt ») :
+    raison `started`, l'app suit la lecture, pas la garde physique du livre ;
+  - le livre devient **à soi** — achat, rachat, « je possède », « possédé, déjà lu » : raison `acquired`, on
+    n'est pas emprunteur de ce qu'on possède (symétrique de l'envie, §4.22).
+- **« Rendu sans le lire »** (raison `returned`, « Annuler » le rouvre sous la même garde) : la fiche reste,
+  comme toute fiche hors inventaire, aucune trace dans les stats ; le livre peut être réemprunté ou acquis.
+- **Les surfaces** : l'intention « Emprunté — à lire » de la feuille du scan (après « Lu — emprunt ») ; le
+  segment **« Emprunts »** de la Biblio (`?vue=emprunts`), avec « Je commence » (daté) et « Rendu sans le
+  lire » ; au rescan, la bannière **« 📚 Dans tes emprunts »** — jamais « déjà dans ta bibliothèque » (#160 : la
+  bannière ne dit que du vrai) ; la loupe (§4.20) l'affiche « Emprunté · à lire » et mène au segment ; l'export
+  RGPD inclut `loans`. **Aucune autre surface** : ni la Pile, ni « Tous », ni les Stats, ni les séries.
+- **La fusion de doublons** (§4.12) emporte les emprunts : celui du livre gardé survit avec la date la plus
+  ancienne connue, et le livre gardé à soi (ou en lecture) le ferme. **Retirer une fiche** éteint ses emprunts.
+- **Assumé** : l'envie et l'emprunt coexistent (on peut emprunter un livre qu'on convoite — lire n'est pas
+  posséder) ; annuler l'achat qui a fermé un emprunt ne le rouvre pas (le cas du mauvais tap reste à un geste :
+  re-noter l'emprunt). Hors périmètre : date de retour prévue, rappels de médiathèque.
+- **La rafale et la boîte de finition** adoptent l'intention dans un second temps (PR B) : le retour de
+  médiathèque, cinq livres d'un coup.
+
 #### Ce qu'une lecture non datée compte quand même
 
 Elle pèse dans les totaux qui **ne se datent pas** — volume total lu, répartition par catégorie, pages, et
@@ -1845,6 +1885,8 @@ filtrée `user_id`. Tout le reste se passe sur l'appareil, sans aucune requête 
   `aria-live` poli, le compte seulement, pas la liste. Les résultats sont des liens.
 - Les libellés vivent dans `lib/search/copy.ts`, avec les pluriels et les nombres de `lib/locale.ts` (§4.18).
 - **La place de l'envie** : « ♡ Envie » est un état de plus (lot 3, #384, §4.22), jamais de l'inventaire ni d'une série.
+- **La place de l'emprunt en cours** (#164, §4.13) : « Emprunté · à lire », hors inventaire, **avant** l'envie (le
+  livre est entre mes mains) ; le résultat mène au segment « Emprunts » de la Biblio.
 
 ### 4.21 Le catalogue — trouver un livre sans code-barres (epic #381, lot 2 #383)
 
@@ -2806,6 +2848,13 @@ sinon, un achat actif vaut possession.
   que pour `purchased`.
 - RLS « own » : le livre et l'achat liés doivent être à soi, et pas de DELETE.
 - Ni la règle de pile ni le moteur de score ne lisent cette table : une envie n'est pas de l'inventaire.
+
+**`loans`** (§4.13, #164) — un **emprunt en cours** : `user_id`, `book_id`, `borrowed_at` (date **facultative**),
+puis `ended_at` et `end_reason` (`started`/`returned`/`acquired`), `created_at`, soft delete.
+
+- Un seul emprunt **ouvert** par livre (index unique partiel) ; `ended_at` et `end_reason` vont ensemble (CHECK).
+- RLS « own » : le livre lié doit être à soi (et vivant pour un nouvel emprunt), et pas de DELETE.
+- Ni la règle de pile ni le moteur de score ne lisent cette table : un emprunt n'est pas de l'inventaire.
 
 **`monthly_picks`** (P1) — les **distinctions du mois** : `user_id`, `month` (1er du mois), `kind` (**enum** :
 `favorite` / `good_surprise` / `bad_surprise`), `reading_id`, `comment`. Une distinction de chaque type par mois

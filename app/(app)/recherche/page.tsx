@@ -35,7 +35,8 @@ export default async function RecherchePage({ searchParams }: { searchParams: Pr
          readings (status, started_at, finished_at, deleted_at),
          purchases (purchased_at, deleted_at),
          ownerships (owned_since, disposed_at, deleted_at, declared_at, reopened_after),
-         wishlist_items (closed_at, deleted_at)`,
+         wishlist_items (closed_at, deleted_at),
+         loans (ended_at, deleted_at)`,
       )
       .eq("user_id", userId)
       .is("deleted_at", null)

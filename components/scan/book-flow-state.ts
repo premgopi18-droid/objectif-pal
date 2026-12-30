@@ -36,6 +36,8 @@ export type SheetStep = {
   isOwned?: boolean;
   /** Une envie active (#384) : « ♡ sur ta liste ». */
   isWished?: boolean;
+  /** Un emprunt en cours (#164) : « dans tes emprunts ». */
+  isLoaned?: boolean;
   // coverPending (#332 item 3) : l'identité est là, l'image arrive — la feuille
   // s'affiche avec le placeholder, la vignette se pose quand la seconde phase répond.
   coverPending?: boolean;
@@ -112,6 +114,7 @@ export function stepAfterLookup(
           wasFinished: result.hasFinishedReading,
           isOwned: result.isOwned,
           isWished: result.isWished === true,
+          isLoaned: result.isLoaned === true,
         },
         awaitsCover: false,
       };

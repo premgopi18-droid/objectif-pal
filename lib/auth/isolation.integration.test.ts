@@ -128,7 +128,33 @@ describe.runIf(shouldRun)("cloisonnement inter-utilisateurs (RLS)", () => {
     const { data: wishIntact } = await a.client.from("wishlist_items").select("closed_at").eq("id", wishA.id).single();
     expect(wishIntact?.closed_at).toBeNull();
 
-    for (const table of ["readings", "purchases", "ownerships", "wishlist_items", "scan_inbox", "monthly_picks", "yearly_picks", "monthly_reports"] as const) {
+    // Les emprunts (#164), même cloisonnement : B ne raccroche pas un emprunt au
+    // livre de A, ne lit ni ne ferme celui de A.
+    const { error: crossLoan } = await b.client.from("loans").insert({ user_id: b.userId, book_id: bookA.id, borrowed_at: null });
+    expect(crossLoan).not.toBeNull();
+    const { data: openLoan } = await a.client
+      .from("loans")
+      .select("id")
+      .eq("book_id", bookA.id)
+      .is("ended_at", null)
+      .is("deleted_at", null)
+      .maybeSingle();
+    const loanA =
+      openLoan ??
+      (await a.client.from("loans").insert({ user_id: a.userId, book_id: bookA.id, borrowed_at: "2026-12-30" }).select("id").single()).data;
+    if (!loanA) throw new Error("emprunt-témoin non créé");
+    const { data: loanDirect } = await b.client.from("loans").select("id").eq("id", loanA.id);
+    expect(loanDirect).toEqual([]);
+    const { data: loanUpdated } = await b.client
+      .from("loans")
+      .update({ ended_at: new Date().toISOString(), end_reason: "returned" })
+      .eq("id", loanA.id)
+      .select("id");
+    expect(loanUpdated).toEqual([]);
+    const { data: loanIntact } = await a.client.from("loans").select("ended_at").eq("id", loanA.id).single();
+    expect(loanIntact?.ended_at).toBeNull();
+
+    for (const table of ["readings", "purchases", "ownerships", "wishlist_items", "loans", "scan_inbox", "monthly_picks", "yearly_picks", "monthly_reports"] as const) {
       const { data: rows, error } = await b.client.from(table).select("user_id").neq("user_id", b.userId);
       expect(error).toBeNull();
       expect(rows).toEqual([]);
@@ -795,7 +821,28 @@ describe.runIf(shouldRun)("les envies en base (#384)", () => {
       .eq("id", wishId);
     expect(crossPurchase).not.toBeNull();
 
-    // La fusion : l'envie passe au possédé et s'y clôt « owned ».
+    // L'emprunt (#164) : LA même ligne d'une fois sur l'autre, remise ouverte sur la fiche-envie.
+    const { data: previousLoan } = await a.client
+      .from("loans")
+      .select("id")
+      .eq("user_id", a.userId)
+      .in("book_id", [ownedId, wishBookId])
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    const loanFields = { book_id: wishBookId, borrowed_at: "2026-12-01", ended_at: null, end_reason: null, deleted_at: null };
+    let loanId = previousLoan?.id ?? null;
+    if (loanId) {
+      const { error } = await a.client.from("loans").update(loanFields).eq("id", loanId);
+      expect(error).toBeNull();
+    } else {
+      const { data: inserted, error } = await a.client.from("loans").insert({ user_id: a.userId, ...loanFields }).select("id").single();
+      expect(error).toBeNull();
+      loanId = inserted?.id ?? null;
+    }
+    if (!loanId) throw new Error("emprunt-témoin non créé");
+
+    // La fusion : l'envie passe au possédé et s'y clôt « owned » ; l'emprunt s'y ferme « acquired ».
     const { error: mergeError } = await a.client.rpc("merge_books", { keep_book_id: ownedId, merge_book_id: wishBookId });
     expect(mergeError).toBeNull();
     const { data: merged } = await a.client
@@ -805,6 +852,9 @@ describe.runIf(shouldRun)("les envies en base (#384)", () => {
       .single();
     expect(merged).toMatchObject({ book_id: ownedId, close_reason: "owned", deleted_at: null });
     expect(merged?.closed_at).not.toBeNull();
+    const { data: mergedLoan } = await a.client.from("loans").select("book_id, ended_at, end_reason, deleted_at").eq("id", loanId).single();
+    expect(mergedLoan).toMatchObject({ book_id: ownedId, end_reason: "acquired", deleted_at: null });
+    expect(mergedLoan?.ended_at).not.toBeNull();
   }, INTEGRATION_TIMEOUT_MS);
 });
 

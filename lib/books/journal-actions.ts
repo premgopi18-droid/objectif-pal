@@ -5,6 +5,7 @@ import { getSessionOrError } from "@/lib/supabase/server";
 import { isValidIsoDate } from "@/lib/dates";
 import { GENERIC_ERROR_MESSAGE } from "@/lib/books/errors";
 import { getReadingInProgressError } from "@/lib/books/reading-guards";
+import { closeOpenLoan } from "@/lib/loans/close-loan";
 
 /**
  * Les gestes du journal — specs §4.1 et §4.2. Les transitions permises :
@@ -123,6 +124,8 @@ export async function startReadingForBook(bookId: string, startedAt: string): Pr
     console.error("[journal] startReadingForBook:", error.message);
     return { ok: false, error: GENERIC_ERROR_MESSAGE };
   }
+  // « Je commence » depuis le segment « Emprunts » (#164), ou un livre emprunté : la lecture le sort des emprunts.
+  await closeOpenLoan(session.supabase, session.user.id, bookId, "started");
 
   revalidatePath("/journal");
   revalidatePath("/bibliotheque");
@@ -215,6 +218,8 @@ export async function resumeReading(readingId: string): Promise<JournalActionRes
     return { ok: false, error: GENERIC_ERROR_MESSAGE };
   }
   if (!count) return { ok: false, error: "Seule une lecture abandonnée peut être reprise." };
+  // Une lecture de nouveau en cours sort le livre des emprunts (#164), comme une lecture qui commence.
+  if (await closeOpenLoan(session.supabase, session.user.id, current.book_id, "started")) revalidatePath("/bibliotheque");
 
   revalidatePath("/journal");
   return { ok: true };
@@ -258,6 +263,8 @@ export async function reopenReading(readingId: string): Promise<JournalActionRes
     return { ok: false, error: GENERIC_ERROR_MESSAGE };
   }
   if (!count) return { ok: false, error: "Seule une lecture terminée peut repasser en cours." };
+  // Une lecture de nouveau en cours sort le livre des emprunts (#164), comme une lecture qui commence.
+  if (await closeOpenLoan(session.supabase, session.user.id, current.book_id, "started")) revalidatePath("/bibliotheque");
 
   revalidatePath("/journal");
   revalidatePath("/bilan");

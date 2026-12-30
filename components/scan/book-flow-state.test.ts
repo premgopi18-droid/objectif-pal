@@ -52,10 +52,17 @@ describe("stepAfterLookup — le scan, inchangé", () => {
   });
 
   it("une envie ouverte se porte jusqu'à la feuille (#384) — absente, elle vaut faux", () => {
-    const wished = stepAfterLookup({ kind: "in-library", book: resolved, hasFinishedReading: false, isOwned: false, isWished: true }, "9782205050172");
+    const wished = stepAfterLookup({ kind: "in-library", book: resolved, hasFinishedReading: false, isOwned: false, isWished: true, isLoaned: false }, "9782205050172");
     expect(wished.state).toMatchObject({ step: "sheet", isInLibrary: true, isWished: true });
     const plain = stepAfterLookup({ kind: "in-library", book: resolved, hasFinishedReading: false, isOwned: true }, "9782205050172");
     expect(plain.state).toMatchObject({ step: "sheet", isWished: false });
+  });
+
+  it("un emprunt en cours se porte jusqu'à la feuille (#164) — absent, il vaut faux", () => {
+    const loaned = stepAfterLookup({ kind: "in-library", book: resolved, hasFinishedReading: false, isOwned: false, isLoaned: true }, "9782205050172");
+    expect(loaned.state).toMatchObject({ step: "sheet", isInLibrary: true, isOwned: false, isLoaned: true });
+    const plain = stepAfterLookup({ kind: "in-library", book: resolved, hasFinishedReading: false, isOwned: true }, "9782205050172");
+    expect(plain.state).toMatchObject({ step: "sheet", isLoaned: false });
   });
 
   it("introuvable : la saisie, avec la couverture trouvée malgré tout (#55)", () => {
@@ -160,7 +167,7 @@ describe("l'envie sans code rapprochée au scan (#393)", () => {
   it("« oui » confirmé : la feuille se rouvre sur le livre de l'envie, comme trouvé en bibliothèque", () => {
     const wishBook: ResolvedBook = { ...resolved, title: "Blacksad 1", source: "manual" };
     const previous = { step: "sheet" as const, book: resolved, scannedCode: "9782205050172", wishMatch: { ...wishMatch, attaching: true } };
-    const next = stepAfterWishAttach(previous, { book: wishBook, hasFinishedReading: false, isOwned: false, isWished: true }, "9782205050172");
+    const next = stepAfterWishAttach(previous, { book: wishBook, hasFinishedReading: false, isOwned: false, isWished: true, isLoaned: false }, "9782205050172");
     expect(next).toEqual({
       step: "sheet",
       book: wishBook,
@@ -169,13 +176,14 @@ describe("l'envie sans code rapprochée au scan (#393)", () => {
       wasFinished: false,
       isOwned: false,
       isWished: true,
+      isLoaned: false,
       coverPending: false,
     });
   });
 
   it("l'image encore en route reste attendue si le livre de l'envie n'en a pas", () => {
     const previous = { step: "sheet" as const, book: resolved, scannedCode: "9782205050172", coverPending: true, wishMatch };
-    const match = { book: { ...resolved, coverUrl: null }, hasFinishedReading: false, isOwned: false, isWished: true };
+    const match = { book: { ...resolved, coverUrl: null }, hasFinishedReading: false, isOwned: false, isWished: true, isLoaned: false };
     expect(stepAfterWishAttach(previous, match, "9782205050172").coverPending).toBe(true);
     const withCover = { ...match, book: { ...resolved, coverUrl: "https://example.test/photo.webp" } };
     expect(stepAfterWishAttach(previous, withCover, "9782205050172").coverPending).toBe(false);
@@ -184,7 +192,7 @@ describe("l'envie sans code rapprochée au scan (#393)", () => {
   it("sans image à lui, le livre de l'envie prend celle du scan, arrivée pendant l'attache (review #396, N3)", () => {
     const scanCover = "https://example.test/scan.webp";
     const previous = { step: "sheet" as const, book: { ...resolved, coverUrl: scanCover }, scannedCode: "9782205050172", wishMatch };
-    const match = { book: { ...resolved, coverUrl: null }, hasFinishedReading: false, isOwned: false, isWished: true };
+    const match = { book: { ...resolved, coverUrl: null }, hasFinishedReading: false, isOwned: false, isWished: true, isLoaned: false };
     const next = stepAfterWishAttach(previous, match, "9782205050172");
     expect(next.book.coverUrl).toBe(scanCover);
     expect(next.coverPending).toBe(false);
