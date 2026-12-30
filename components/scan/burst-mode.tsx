@@ -30,9 +30,10 @@ import { isCategoryGuessed } from "@/lib/resolution/guess-category";
 import type { ResolvedBook, ScanLookupResult } from "@/lib/resolution/types";
 import type { BookCategory } from "@/lib/scoring/types";
 import { captureDatesOf, PURCHASE_NEEDS_DATE_MESSAGE, type CaptureDates, type ScanIntent } from "@/lib/books/scan-inbox";
-import { burstUndoOf } from "./burst-undo";
+import { burstUndoOf, undoOutcomeOf } from "./burst-undo";
 import type { Json } from "@/lib/supabase/database.types";
 import { clearBurstSession, loadBurstSession, saveBurstSession } from "./burst-session";
+import { createSessionCodes, isSameSessionBook } from "./session-codes";
 import { LOOKUP_RATE_LIMIT_MESSAGE } from "@/lib/resolution/lookup-rate-limit";
 import { isSoundEnabled, setSoundEnabled, SOUND_UNLOCK_EVENTS, suspendSound, unlockSound } from "@/lib/scan/beep";
 import { scanFeedback } from "@/lib/scan/feedback";
@@ -230,6 +231,9 @@ export function BurstMode({
   const [dateKnown, setDateKnown] = useState(restored?.dateKnown ?? false);
   const [date, setDate] = useState(restored?.date ?? localToday());
   const [items, setItems] = useState<BurstItem[]>(restored?.items ?? []);
+  // Les codes de la session (#430) : un objet stable, muté hors du rendu (scan,
+  // « Retirer », erreur) et JAMAIS lu pendant le rendu — il n'en déclenche pas.
+  const [sessionCodes] = useState(() => createSessionCodes(restored?.items ?? []));
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ key: number; bookId: string; category: BookCategory } | null>(null);
   /** La ligne en cours de retrait — évite le double tap pendant l'aller-retour. */
@@ -338,27 +342,25 @@ export function BurstMode({
       // seconde ligne : on signale sur celle qui existe déjà. Le scanner filtre
       // les relectures immédiates (livre encore dans le cadre), mais pas celui
       // qu'on reprend dix minutes après — et deux lignes pour un livre feraient
-      // douter de ce qui a réellement été enregistré.
-      let isDuplicateOfVisibleLine = false;
-      setItems((current) => {
-        const existing = current.find((item) => item.code === code);
-        if (existing) {
-          isDuplicateOfVisibleLine = true;
-          return current.map((item) =>
-            item.code === code ? { ...item, message: "Déjà scanné dans cette session." } : item,
-          );
-        }
-        // La ligne apparaît AVANT toute requête : c'est ce qui rend la main
-        // immédiatement et permet d'enchaîner. Le reste se met à jour après.
-        return [
-          { key, code, status: "resolving", title: null, category: null, categoryGuessed: false, bookId: null, inboxId: null, message: null, intent: capturedIntent },
-          ...current,
-        ];
-      });
-      if (isDuplicateOfVisibleLine) {
+      // douter de ce qui a réellement été enregistré. Décidé SUR-LE-CHAMP
+      // (`sessionCodes`, #430), jamais dans l'updater de `setItems` : React ne
+      // l'exécute tout de suite que sans mise à jour en attente.
+      if (!sessionCodes.claim(code)) {
+        setItems((current) =>
+          current.map((item) =>
+            isSameSessionBook(item.code, code) ? { ...item, message: "Déjà scanné dans cette session." } : item,
+          ),
+        );
         scanFeedback("duplicate"); // le même livre relu plus tard dans la session (#332 item 8)
         return;
       }
+      // La ligne apparaît AVANT toute requête : c'est ce qui rend la main
+      // immédiatement et permet d'enchaîner. Le reste se met à jour après.
+      // Rescanner une ligne en erreur, c'est réessayer (review #431, Q3) : la neuve la remplace.
+      setItems((current) => [
+        { key, code, status: "resolving", title: null, category: null, categoryGuessed: false, bookId: null, inboxId: null, message: null, intent: capturedIntent },
+        ...current.filter((item) => !(item.status === "error" && isSameSessionBook(item.code, code))),
+      ]);
 
       // Volontairement NON attendu : la chaîne continue pendant que ça tourne.
       // Mais EN FILE (#193) : 3 résolutions en vol max — chaque lookup tient
@@ -381,6 +383,8 @@ export function BurstMode({
             ...captureDates,
           });
           if (!result.ok) {
+            // En erreur, le livre se rescanne pour réessayer (#430).
+            sessionCodes.release(code);
             patch(key, { status: "error", message: result.error });
             return;
           }
@@ -478,12 +482,13 @@ export function BurstMode({
           try {
             await capture(null, null);
           } catch {
+            sessionCodes.release(code);
             patch(key, { status: "error", message: NETWORK_ERROR_MESSAGE });
           }
         }
       });
     },
-    [patch],
+    [patch, sessionCodes],
   );
 
   /**
@@ -552,10 +557,16 @@ export function BurstMode({
    */
   const removeItem = (item: BurstItem) => {
     const plan = burstUndoOf(item);
-    const dropLine = () => setItems((current) => current.filter((entry) => entry.key !== item.key));
+    /** La ligne part ou reste (`undoOutcomeOf`, pur et testé) — et son code avec elle (#430). */
+    const settle = (result: Parameters<typeof undoOutcomeOf>[1]) => {
+      if (undoOutcomeOf(plan, result, LOAN_COPY.noLongerOpen) === "keep") return;
+      // Le livre redevient neuf : le rescanner crée une ligne neuve.
+      sessionCodes.release(item.code);
+      setItems((current) => current.filter((entry) => entry.key !== item.key));
+    };
     // Rien à défaire côté serveur (ligne en erreur, ou capture jamais aboutie) : la ligne seule.
     if (plan.kind === "line-only") {
-      dropLine();
+      settle(null);
       return;
     }
     const undo =
@@ -568,16 +579,13 @@ export function BurstMode({
     setRemovingKey(item.key);
     void undo
       .then((result) => {
-        if (!result.ok) {
-          setError(result.error);
-          // Un emprunt commencé entre-temps (review #427, N3) : il n'y a plus rien à
-          // défaire ici — on le dit une fois, et la ligne périmée s'en va.
-          if (plan.kind === "cancel-loan" && result.error === LOAN_COPY.noLongerOpen) dropLine();
-          return;
-        }
-        dropLine();
+        if (!result.ok) setError(result.error);
+        settle(result);
       })
-      .catch(() => setError(NETWORK_ERROR_MESSAGE))
+      .catch(() => {
+        setError(NETWORK_ERROR_MESSAGE);
+        settle("network-error");
+      })
       .finally(() => setRemovingKey(null));
   };
 
