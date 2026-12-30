@@ -29,6 +29,17 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
  * route dynamique, le prefetch ne rapporterait que le squelette, inutile au
  * même segment (doc locale « linking-and-navigating », Dynamic Route).
  */
+/** La query du volet `next` : `?vue=` et les seuls paramètres gardés de la query courante. */
+export function segmentQuery(currentSearch: string, next: string, keptParams: readonly string[]): string {
+  const current = new URLSearchParams(currentSearch);
+  const query = new URLSearchParams({ vue: next });
+  for (const name of keptParams) {
+    const kept = current.get(name);
+    if (kept !== null) query.set(name, kept);
+  }
+  return query.toString();
+}
+
 type SegmentNavProps<T extends string> = {
   options: readonly { value: T; label: string }[];
   value: T;
@@ -36,9 +47,16 @@ type SegmentNavProps<T extends string> = {
   label: string;
   /** Le volet affiché — atténué pendant la navigation vers le volet suivant. */
   children?: ReactNode;
+  /**
+   * Les paramètres de query qui SURVIVENT à la bascule (tous les autres
+   * tombent : un filtre d'un volet n'a pas de sens dans l'autre). Le Bilan y
+   * garde `?jour=` (#333, item 11) : sans lui, revenir aux Stats rendrait d'abord
+   * au jour de Paris, puis une seconde fois au jour de l'appareil.
+   */
+  keptParams?: readonly string[];
 };
 
-export function SegmentNav<T extends string>({ options, value, label, children }: SegmentNavProps<T>) {
+export function SegmentNav<T extends string>({ options, value, label, children, keptParams = [] }: SegmentNavProps<T>) {
   const router = useRouter();
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
@@ -48,7 +66,7 @@ export function SegmentNav<T extends string>({ options, value, label, children }
     if (next === shownValue) return;
     startTransition(() => {
       setShownValue(next);
-      router.replace(`${pathname}?vue=${next}`);
+      router.replace(`${pathname}?${segmentQuery(window.location.search, next, keptParams)}`);
     });
   };
 

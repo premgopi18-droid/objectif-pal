@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addMonths,
+  earliestCurrentDay,
   earliestCurrentMonth,
+  latestCurrentDay,
+  viewDayOf,
   appDateOfTimestamp,
   appToday,
   compareIsoDates,
@@ -106,6 +109,35 @@ describe("earliestCurrentMonth — le plancher serveur d'une date venue de l'app
     // Midi UTC : même UTC−12 est passé au 1ᵉʳ.
     expect(earliestCurrentMonth(new Date("2027-01-01T12:00:00Z"))).toBe("2027-01");
     expect(earliestCurrentMonth(new Date("2027-01-15T00:00:00Z"))).toBe("2027-01");
+  });
+});
+
+describe("viewDayOf — le jour d'une vue calculée côté serveur (#333, item 11)", () => {
+  // Le 31 décembre à 23 h 30 à Paris (22 h 30 UTC) : Kiribati est déjà au 1ᵉʳ
+  // janvier, UTC−12 encore au 31 (10 h 30).
+  const reveillon = new Date("2026-12-31T22:30:00Z");
+
+  it("les bornes sont les « aujourd'hui » extrêmes sur Terre", () => {
+    expect(earliestCurrentDay(reveillon)).toBe("2026-12-31");
+    expect(latestCurrentDay(reveillon)).toBe("2027-01-01");
+    // 11 h UTC le 1ᵉʳ : UTC−12 est encore au 31 décembre, UTC+14 déjà au 2 janvier.
+    expect(earliestCurrentDay(new Date("2027-01-01T11:00:00Z"))).toBe("2026-12-31");
+    expect(latestCurrentDay(new Date("2027-01-01T11:00:00Z"))).toBe("2027-01-02");
+  });
+
+  it("un jour d'appareil possible est cru, à chaque bout", () => {
+    expect(viewDayOf("2027-01-01", reveillon)).toBe("2027-01-01");
+    expect(viewDayOf("2026-12-31", reveillon)).toBe("2026-12-31");
+  });
+
+  it("sans jour, ou un jour impossible, abîmé, périmé : le jour de l'app", () => {
+    expect(viewDayOf(undefined, reveillon)).toBe("2026-12-31");
+    expect(viewDayOf("2027-01-02", reveillon)).toBe("2026-12-31");
+    expect(viewDayOf("2026-12-30", reveillon)).toBe("2026-12-31");
+    expect(viewDayOf("2026-02-30", reveillon)).toBe("2026-12-31");
+    expect(viewDayOf("hier", reveillon)).toBe("2026-12-31");
+    // Après minuit à Paris, le jour de l'app a basculé.
+    expect(viewDayOf(undefined, new Date("2026-12-31T23:30:00Z"))).toBe("2027-01-01");
   });
 });
 
