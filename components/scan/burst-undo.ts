@@ -34,3 +34,23 @@ export function burstUndoOf(
   if (item.inboxId !== null) return { kind: "dismiss-inbox", inboxId: item.inboxId };
   return { kind: "line-only" };
 }
+
+/**
+ * La ligne part-elle après le « × » (#430, review #431 S2) ? Pur, testé : c'est
+ * ce qui décide de libérer son code dans la session — libéré à tort, le même
+ * livre ferait une seconde ligne ; gardé à tort, il ne se rescannerait plus.
+ *  - rien à défaire côté serveur, ou le serveur a défait : elle part ;
+ *  - un emprunt commencé entre-temps (review #427, N3) : plus rien à défaire
+ *    ici, la ligne périmée part (le message le dit une fois) ;
+ *  - tout autre refus, ou le réseau : elle reste, son code avec elle.
+ */
+export function undoOutcomeOf(
+  plan: BurstUndo,
+  result: { ok: true } | { ok: false; error: string } | "network-error" | null,
+  loanNoLongerOpenMessage: string,
+): "drop" | "keep" {
+  if (plan.kind === "line-only") return "drop";
+  if (result === null || result === "network-error") return "keep";
+  if (result.ok) return "drop";
+  return plan.kind === "cancel-loan" && result.error === loanNoLongerOpenMessage ? "drop" : "keep";
+}
