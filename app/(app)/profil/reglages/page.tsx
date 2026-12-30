@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { DeleteAccountButton } from "@/components/delete-account-button";
-import { HapticsToggle } from "@/components/haptics-toggle";
+import { ScanFeedbackSettings } from "@/components/scan-feedback-settings";
 import { InstallSection } from "@/components/install-section";
 import { LogoutButton } from "@/components/logout-button";
 
@@ -67,7 +67,7 @@ export default function ReglagesPage() {
       <InstallSection labelClassName={SECTION_LABEL} />
       {/* « Scan » (#332 item 8) : les vibrations de la rafale — n'apparaît que
           si l'appareil sait vibrer (le composant décide). */}
-      <HapticsToggle labelClassName={SECTION_LABEL} />
+      <ScanFeedbackSettings labelClassName={SECTION_LABEL} />
 
       {/* L'outil d'antenne (§4.15) : la carte de bilan d'un invité du live,
           sans compte — le formulaire calcule au même barème et dessine la

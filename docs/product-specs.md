@@ -995,14 +995,20 @@ interrompre le scan — la mettre dans la boucle l'arrêterait. Un marqueur « ?
 partout reviendrait à ne rien signaler.
 
 **Le retour non visuel** (#332 item 8, puis #138 le 30/12/2026) — en rafale, les yeux sont sur l'étagère, pas
-sur l'écran. La **vibration** (Android ; réglage « Vibrations en rafale » au Profil) dit « lu », puis ce que
-devient la ligne ; le **bip** (`lib/scan/beep.ts`, généré en Web Audio, aucun fichier) dit « lu » (aigu
-bref), « doublon » (deux brefs) et « erreur » (grave) — « ajouté » et « à compléter » se taisent : un son par
-livre, pas deux. Le bip est **le seul retour sur iPhone** (Apple n'expose pas la vibration au web ; le
-commutateur « silencieux » le coupe aussi, rien à y faire). Il ne part qu'après un **geste** (politique
-d'autoplay) : le tap d'entrée en rafale, puis chaque tap de la rafale (session restaurée, retour
-d'arrière-plan). Réglage « **Bip à chaque livre** » dans la rafale même, actif par défaut — c'est là qu'on
-le coupe, en médiathèque. Tout est best-effort : sans API, silence, jamais une erreur.
+sur l'écran. La **vibration** (Android) dit « lu », puis ce que devient la ligne ; le **bip**
+(`lib/scan/beep.ts`, généré en Web Audio, aucun fichier) dit « lu » (aigu bref), « doublon » (deux brefs) et
+« erreur » (plus grave, en triangle, au-dessus de 300 Hz — un haut-parleur de téléphone rend mal les graves) ;
+« ajouté » et « à compléter » se taisent : un son par livre, pas deux. Comme la vibration, **un signal
+remplace celui qui sonne** (« lu » puis « doublon » au même instant : le doublon, pas un accord). Le bip est
+**le seul retour sur iPhone** (Apple n'expose pas la vibration au web ; le commutateur « silencieux » le
+coupe, et la session audio « ambient » de Safari 17+ le mêle à la musique au lieu de la couper). Il ne part
+qu'après un **geste** (politique d'autoplay) — un événement qui *active* la page (`pointerup`, `touchend`,
+`click`, `keydown` ; au doigt, `pointerdown` n'en est pas un) : le tap d'entrée en rafale, puis chaque tap
+de la rafale (session restaurée, retour d'arrière-plan). En quittant la rafale, le contexte audio retourne au
+repos et plus rien ne sonne ni ne vibre pour une résolution encore en vol. Réglages : « **Bip à chaque
+livre** » dans la rafale même, actif par défaut — c'est là qu'on le coupe, en médiathèque —, et les deux
+(« Vibrations », « Bip ») au Profil › Réglages, section Scan. Tout est best-effort : sans API, silence, jamais
+une erreur.
 
 **Le livre sans code-barres, dans la boucle** (#108, livré le 20/07/2026) — le neuvième cas de l'étagère.
 Les étagères d'avant l'app sont précisément celles des vieux livres, éditions anciennes et occasions, dont
