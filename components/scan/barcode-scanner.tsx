@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createBarcodeDecoder } from "./barcode-decoder-client";
-import { decideEmission } from "./supplement-grace";
+import { createScanEmitter, isListening, type ScanEmitter } from "./scan-emitter";
 
 /**
  * La caméra qui lit les codes-barres — zxing-wasm (le ZXing C++ compilé en
@@ -18,6 +18,10 @@ import { decideEmission } from "./supplement-grace";
  * par préfixe prend le relais. Un ISBN (978/979), lui, part au premier
  * décodage : son supplément est le prix, que le routeur jette de toute façon
  * (décision pure et testée dans supplement-grace.ts — fluidité #331).
+ *
+ * QUAND un code part (grâce, verrou, sourdine de rafale, veille) est décidé par
+ * la machine pure de scan-emitter.ts (#251) : ce composant ne tient que la
+ * caméra, le décodage et l'affichage.
  */
 
 // Le décodage vit dans un WORKER (fluidité #332, item 2 — barcode-decoder.worker.ts) :
@@ -25,7 +29,6 @@ import { decideEmission } from "./supplement-grace";
 // (item 1), et le thread principal ne fait plus que copier la bande centrale.
 // L'URL du binaire et les options sont dans zxing-runtime.ts (contrat #60).
 
-const SUPPLEMENT_GRACE_MILLISECONDS = 1500;
 const DECODE_INTERVAL_MILLISECONDS = 180;
 /** Autant de rejets du décodeur SANS jamais un succès = le module WASM ne se charge pas. */
 const WASM_FAILURE_THRESHOLD = 3;
@@ -35,15 +38,6 @@ const WASM_FAILURE_THRESHOLD = 3;
  * le livre suivant, une visée qui peine retrouve toute la puissance du décodeur.
  */
 const TRY_HARDER_RELAX_MILLISECONDS = 10_000;
-
-/**
- * Le temps pendant lequel le scanner reste sourd après une lecture, en mode
- * continu (#101 lot C). Il couvre deux choses : le geste de retirer le livre du
- * cadre, et le fait qu'un code-barres encore visible serait relu en boucle.
- */
-const REARM_DELAY_MILLISECONDS = 1200;
-/** Le même code relu dans cette fenêtre est ignoré : c'est le livre qu'on n'a pas encore rangé. */
-const SAME_CODE_MUTE_MILLISECONDS = 4000;
 
 /**
  * La fraction de hauteur réellement décodée (#122) : la bande CENTRALE, celle
@@ -81,8 +75,6 @@ export function BarcodeScanner({ onCode, continuous = false, paused = false }: B
   /** Le code lu, affiché pendant qu'on espère encore son supplément. */
   const [pendingDisplay, setPendingDisplay] = useState<string | null>(null);
 
-  const hasEmittedRef = useRef(false);
-  const pendingRef = useRef<{ code: string; timer: ReturnType<typeof setTimeout> } | null>(null);
   // onCode dans une ref : redémarrer la caméra à chaque render serait bien
   // plus coûteux qu'une callback fraîche.
   const onCodeRef = useRef(onCode);
@@ -96,38 +88,42 @@ export function BarcodeScanner({ onCode, continuous = false, paused = false }: B
   useEffect(() => {
     continuousRef.current = continuous;
   }, [continuous]);
-  const rearmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastEmittedRef = useRef<{ code: string; at: number } | null>(null);
-
-  // La veille (item 7) dans une ref : la boucle la lit à chaque frame sans
-  // redémarrer la caméra. La REPRISE réarme tout comme un montage neuf.
-  const pausedRef = useRef(paused);
+  // La machine d'émission (#251), créée au montage — AVANT les deux effets qui
+  // s'en servent (l'ordre de déclaration est l'ordre d'exécution). Elle lit le
+  // mode et la callback par les refs, à chaque événement. Au démontage, la
+  // veille annule ses timers : aucun ne tirerait sur un scanner disparu.
+  const emitterRef = useRef<ScanEmitter | null>(null);
   useEffect(() => {
-    pausedRef.current = paused;
-    // Dans les deux sens, aucun timer ne survit : une grâce qui tirerait en
-    // veille émettrait un code que personne n'attend.
-    if (rearmTimerRef.current) clearTimeout(rearmTimerRef.current);
-    rearmTimerRef.current = null;
-    if (pendingRef.current) clearTimeout(pendingRef.current.timer);
-    pendingRef.current = null;
-    if (paused) return;
-    hasEmittedRef.current = false;
-    lastEmittedRef.current = null;
+    const emitter = createScanEmitter({
+      isContinuous: () => continuousRef.current,
+      onEmit: (code) => onCodeRef.current(code),
+      onPendingChange: setPendingDisplay,
+    });
+    emitterRef.current = emitter;
+    return () => {
+      emitter.pause();
+      emitterRef.current = null;
+    };
+  }, []);
+
+  // La veille (item 7) : la boucle la lit dans la machine à chaque frame, sans
+  // redémarrer la caméra. La REPRISE réarme tout comme un montage neuf.
+  useEffect(() => {
+    if (paused) {
+      emitterRef.current?.pause();
+      return;
+    }
+    emitterRef.current?.resume();
     // WebKit met en PAUSE un <video> sorti du rendu (`display: none` pendant
     // la feuille — review #346) : sans ce play(), le viseur revenait figé sur
     // la dernière frame et la boucle décodait la même image. Le flux, lui,
     // est resté ouvert : play() repart sans nouvelle permission.
     videoRef.current?.play().catch(() => {});
-    // Le hint du code en grâce meurt avec elle — via un timer, jamais un
-    // setState synchrone dans l'effet (règle react-hooks/set-state-in-effect).
-    const clearHint = setTimeout(() => setPendingDisplay(null), 0);
-    return () => clearTimeout(clearHint);
   }, [paused]);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    hasEmittedRef.current = false;
 
     let stream: MediaStream | undefined;
     let intervalId: ReturnType<typeof setInterval> | undefined;
@@ -149,45 +145,11 @@ export function BarcodeScanner({ onCode, continuous = false, paused = false }: B
     // identique) : pression GC continue pour rien.
     const context = canvas.getContext("2d", { willReadFrequently: true });
 
-    const emit = (code: string) => {
-      if (hasEmittedRef.current || pausedRef.current) return;
-
-      // En rafale, le livre qu'on vient de scanner reste souvent dans le cadre
-      // une seconde de trop : sans cette garde, il partirait deux ou trois fois
-      // dans la chaîne. Le doublon serait rattrapé plus loin (garde de pile,
-      // boîte de finition), mais il polluerait la liste de session.
-      const now = performance.now();
-      const last = lastEmittedRef.current;
-      if (continuousRef.current && last?.code === code && now - last.at < SAME_CODE_MUTE_MILLISECONDS) {
-        // Le code muté est CONSOMMÉ (#249) : sans ce nettoyage, un pending dont
-        // le timer a déjà tiré restait accroché SANS timer — et tous les scans
-        // suivants ne faisaient plus qu'écraser son code, jamais émis : le
-        // scanner mourait en silence jusqu'au démontage.
-        if (pendingRef.current) clearTimeout(pendingRef.current.timer);
-        pendingRef.current = null;
-        setPendingDisplay(null);
-        return;
-      }
-
-      hasEmittedRef.current = true;
-      lastEmittedRef.current = { code, at: now };
-      if (pendingRef.current) clearTimeout(pendingRef.current.timer);
-      pendingRef.current = null;
-      // Le hint du code en attente meurt avec lui (#249) : sans ça, il restait
-      // affiché jusqu'au prochain code en grâce.
-      setPendingDisplay(null);
-      onCodeRef.current(code);
-
-      // Le cœur de la rafale : on se réarme au lieu de s'arrêter.
-      if (continuousRef.current) {
-        rearmTimerRef.current = setTimeout(() => {
-          hasEmittedRef.current = false;
-        }, REARM_DELAY_MILLISECONDS);
-      }
-    };
-
+    // La machine est relue à CHAQUE frame (review #433, 6) : jamais une copie
+    // capturée au montage, qui survivrait sourde à une machine recréée.
     const decodeFrame = async () => {
-      if (pausedRef.current || isDecoding || hasEmittedRef.current || !context) return;
+      const listening = emitterRef.current !== null && isListening(emitterRef.current.state);
+      if (!listening || isDecoding || !context) return;
       // Le filet (review #346) : une vidéo mise en pause par le navigateur
       // (arrière-plan, masquage) est relancée plutôt que décodée figée.
       if (video.paused && stream) {
@@ -220,20 +182,9 @@ export function BarcodeScanner({ onCode, continuous = false, paused = false }: B
         // zxing-cpp renvoie « principal<sep>supplément » : on ne garde que les chiffres.
         const digits = result.text.replace(/\D/g, "");
 
-        // Émettre, ouvrir la grâce, ou suivre : la décision est pure et testée
-        // (supplement-grace.ts — règle de rafale #249, raccourci ISBN #331).
-        const decision = decideEmission(digits, pendingRef.current?.code ?? null, continuousRef.current);
-        if (decision.kind === "emit") {
-          emit(decision.code);
-        } else if (decision.kind === "wait") {
-          setPendingDisplay(digits);
-          pendingRef.current = {
-            code: digits,
-            timer: setTimeout(() => pendingRef.current && emit(pendingRef.current.code), SUPPLEMENT_GRACE_MILLISECONDS),
-          };
-        } else if (pendingRef.current) {
-          pendingRef.current.code = decision.code;
-        }
+        // Émettre, ouvrir la grâce, la suivre, ou se taire : la machine décide (#251).
+        // Relue après l'attente du décodeur : démonté entre-temps, plus de machine.
+        emitterRef.current?.decoded(digits);
       } catch (error) {
         // Une frame sans code-barres RÉSOUT (tableau vide) : un rejet ici, c'est
         // le module WASM lui-même. Répété dès la première frame = il ne se
@@ -300,12 +251,6 @@ export function BarcodeScanner({ onCode, continuous = false, paused = false }: B
       document.removeEventListener("visibilitychange", onVisibilityChange);
       stopCamera();
       decoder.dispose();
-      if (pendingRef.current) clearTimeout(pendingRef.current.timer);
-      pendingRef.current = null;
-      // Le timer de réarmement survivrait au démontage et rallumerait un
-      // scanner qui n'existe plus.
-      if (rearmTimerRef.current) clearTimeout(rearmTimerRef.current);
-      rearmTimerRef.current = null;
     };
   }, []);
 
