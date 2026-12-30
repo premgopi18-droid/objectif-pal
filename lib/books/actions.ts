@@ -9,6 +9,7 @@ import {
   validateBook,
   validateDate,
   purchaseBook,
+  closeReopeningOfUndonePurchase,
   reopenWishOfUndonePurchase,
   type SessionSupabaseClient,
 } from "@/lib/books/book-writes";
@@ -300,13 +301,17 @@ async function endOwnershipCore(
   if (!isInInventory(facts)) return { ok: false, error: "Ce livre n'est pas dans ta bibliothèque." };
 
   // La sortie ne peut pas précéder l'acquisition (contrainte en base — le
-  // message est plus clair ici).
-  // Ni le début de l'épisode courant (#413) : une cession antérieure à la
-  // frontière d'une possession rouverte daterait d'un épisode déjà clos.
+  // message est plus clair ici). Ni le début de l'épisode courant (#413) : sa
+  // frontière (posée par la réouverture, ou la cession d'une ligne que le filet
+  // #117 lit rachetée) — la cession daterait d'un épisode déjà clos. Ni un
+  // achat actif (review #424) : le filet lirait « cédé, puis racheté » et le
+  // geste n'aurait aucun effet.
+  const episodeBoundary = existing?.disposed_at ?? existing?.reopened_after ?? null;
+  const acquisitionDates = facts.purchases.filter((purchase) => purchase.deleted_at === null).map((purchase) => purchase.purchased_at);
+  if (existing?.owned_since) acquisitionDates.push(existing.owned_since);
   if (
-    existing &&
-    ((existing.owned_since !== null && disposedAt < existing.owned_since) ||
-      (existing.reopened_after !== null && disposedAt < existing.reopened_after))
+    (episodeBoundary !== null && disposedAt < episodeBoundary) ||
+    acquisitionDates.some((acquiredAt) => disposedAt < acquiredAt)
   ) {
     return { ok: false, error: "La date de sortie ne peut pas précéder l'acquisition." };
   }
@@ -314,7 +319,10 @@ async function endOwnershipCore(
   const { error } = existing
     ? await supabase
         .from("ownerships")
-        .update({ disposed_at: disposedAt })
+        // Une ligne encore close ici, c'est le filet (réouverture ratée) : la
+        // nouvelle cession écrit la frontière que la porte aurait posée, sinon
+        // l'épisode clos rentrerait dans la pile (review #424).
+        .update(existing.disposed_at !== null ? { disposed_at: disposedAt, reopened_after: existing.disposed_at } : { disposed_at: disposedAt })
         .eq("id", existing.id)
         .eq("user_id", userId)
     : await supabase
@@ -534,18 +542,23 @@ export async function softDeletePurchase(purchaseId: string): Promise<JournalAct
   if (!session) return { ok: false, error: "Authentification requise." };
   const { supabase, user } = session;
 
-  const { error, count } = await supabase
+  const { data: undone, error } = await supabase
     .from("purchases")
-    .update({ deleted_at: new Date().toISOString() }, { count: "exact" })
+    .update({ deleted_at: new Date().toISOString() })
     .eq("id", purchaseId)
     .eq("user_id", user.id)
-    .is("deleted_at", null);
+    .is("deleted_at", null)
+    .select("book_id, purchased_at");
   if (error) {
     console.error("[books] softDeletePurchase:", error.message);
     return { ok: false, error: GENERIC_ERROR_MESSAGE };
   }
-  if (!count) return { ok: false, error: "Achat introuvable." };
+  const purchase = undone?.[0];
+  if (!purchase) return { ok: false, error: "Achat introuvable." };
 
+  // Le rachat annulé rend la cession qu'il avait refermée (review #424) — AVANT
+  // l'envie, qui demande si le livre est encore à soi.
+  await closeReopeningOfUndonePurchase(supabase, user.id, purchase.book_id, purchase.purchased_at);
   // L'envie que cet achat avait close revient sur la liste (#384, review #394 I1).
   await reopenWishOfUndonePurchase(supabase, user.id, purchaseId);
 

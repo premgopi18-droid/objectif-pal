@@ -1,4 +1,4 @@
-import { bookToMovement, ownershipFactOf, readingFactOf, type OwnershipRow, type ReadingRow } from "@/lib/pal/derive-pal";
+import { bookToMovement, isReopenedByLaterPurchase, ownershipFactOf, readingFactOf, type OwnershipRow, type ReadingRow } from "@/lib/pal/derive-pal";
 import { buildSearchIndex, OWN_BOOK_SEARCH_FIELDS, searchIndex, type SearchIndex } from "@/lib/search/entry-search";
 import { sortEntriesBy, sortWrappedEntriesBy, type EntrySortFields, type EntrySortOption } from "@/lib/sort/entry-sort";
 import type { BookCategory } from "@/lib/scoring/types";
@@ -111,9 +111,10 @@ export type InventoryFacts = {
 /**
  * LA règle d'appartenance à l'inventaire (#152, #160) — écrite UNE fois,
  * consommée par la Biblio ET le scan (« Déjà dans ta bibliothèque »). Un livre
- * appartient à l'inventaire s'il est possédé (possession active, ou achat
- * actif non cédé — la possession déclarée fait autorité), OU s'il est en pile
- * par le mouvement (le filet du rachat #117 : ligne close mais racheté).
+ * appartient à l'inventaire s'il est possédé (possession active, possession
+ * close mais rachetée après sa cession — le filet #117, le MÊME prédicat que la
+ * règle de pile, review #424 —, ou achat actif non cédé : la possession
+ * déclarée fait autorité), OU s'il est en pile par le mouvement.
  * Une fiche qui existe SANS ça (emprunt lu, cédé, historique) n'est PAS
  * « ta bibliothèque » — c'était le mensonge du scan (#160, vu en prod).
  */
@@ -121,8 +122,11 @@ export function isInInventory(facts: InventoryFacts): boolean {
   const readings = (facts.readings ?? []).filter((reading) => reading.deleted_at === null);
   const purchases = (facts.purchases ?? []).filter((purchase) => purchase.deleted_at === null);
   const ownerships = (facts.ownerships ?? []).filter((ownership) => ownership.deleted_at === null);
+  const purchaseDates = purchases.map((purchase) => purchase.purchased_at);
   const isDisposed = ownerships.some((ownership) => ownership.disposed_at !== null);
-  const isOwned = ownerships.some((o) => o.disposed_at === null) || (purchases.length > 0 && !isDisposed);
+  const isOwned =
+    ownerships.some((o) => o.disposed_at === null || isReopenedByLaterPurchase(o.disposed_at, purchaseDates)) ||
+    (purchases.length > 0 && !isDisposed);
   if (isOwned) return true;
   const movement = bookToMovement({
     purchases: purchases.map((purchase) => ({ purchasedAt: purchase.purchased_at, deletedAt: purchase.deleted_at })),

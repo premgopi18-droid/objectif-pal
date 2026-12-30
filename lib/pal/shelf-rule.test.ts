@@ -301,7 +301,9 @@ describe("l'appartenance du jour est inchangée sur toute la matrice", () => {
       expect(now.exitVia).toBe("finish");
       expect(input.sameDayReadDates).toContain(now.exitDate);
       // Entré au stock ⇒ reste au stock (review #390) ; sinon, l'entrée tombe le jour de la lecture vécue.
-      if (before.entered && before.entryDate === null) expect(now.entryDate).toBeNull();
+      // Sauf si l'étagère a été cédée AVANT : le rachat du jour ouvre un nouvel épisode, qui la raconte (#413).
+      const shelfDisposedBefore = before.exitVia === "disposal" && before.exitDate !== null && before.exitDate < (now.exitDate as IsoDate);
+      if (before.entered && before.entryDate === null && !shelfDisposedBefore) expect(now.entryDate).toBeNull();
       else expect([null, now.exitDate]).toContain(now.entryDate);
     }
   });
@@ -339,9 +341,10 @@ describe("l'appartenance du jour est inchangée sur toute la matrice", () => {
 /**
  * La frontière d'épisode (#413) sur la MÊME matrice : chaque cas « cédé puis
  * racheté » (un achat strictement postérieur à la cession) se rejoue rouvert
- * par la porte — cession effacée, frontière posée, déclaration du jour du
- * rachat. Le filet (la réouverture qui a échoué) et le chemin nominal
- * racontent la même pile : même statut, mêmes dates, même cause de sortie.
+ * par la porte — cession effacée, frontière posée, déclaration gardée (review
+ * #424). Le filet (la réouverture qui a échoué) et le chemin nominal racontent
+ * la même pile : même statut, mêmes dates, même cause de sortie. Et quand le
+ * rachat ne fait pas entrer le livre, l'histoire est celle d'AVANT le rachat.
  */
 describe("la réouverture : le filet et la porte racontent la même pile (#413)", () => {
   const purchaseOptions: IsoDate[][] = [["2026-06-01"], ["2026-02-01", "2026-07-01"], ["2026-05-01", "2026-09-01"]];
@@ -349,10 +352,13 @@ describe("la réouverture : le filet et la porte racontent la même pile (#413)"
     { ownedSince: null, disposedAt: "2026-04-15", declaredOn: "2026-03-01", reopenedAfter: null },
     { ownedSince: "2026-01-10", disposedAt: "2026-04-15", declaredOn: "2026-03-01", reopenedAfter: null },
     { ownedSince: null, disposedAt: "2026-08-01", declaredOn: "2026-03-01", reopenedAfter: null },
+    // Un deuxième cycle : la ligne avait déjà été rouverte une fois (frontière posée), puis recédée.
+    { ownedSince: null, disposedAt: "2026-04-15", declaredOn: "2026-01-05", reopenedAfter: "2026-01-20" },
   ];
   const finishOptions = [
     { finishedDates: [], sameDayReadDates: [], hasUndatedFinish: false },
     { finishedDates: ["2026-02-15"], sameDayReadDates: [], hasUndatedFinish: false },
+    { finishedDates: ["2026-04-01"], sameDayReadDates: [], hasUndatedFinish: false }, // l'étagère lue AVANT sa cession
     { finishedDates: ["2026-05-01"], sameDayReadDates: [], hasUndatedFinish: false }, // un emprunt lu entre cession et rachat
     { finishedDates: ["2026-06-01"], sameDayReadDates: ["2026-06-01"], hasUndatedFinish: false },
     { finishedDates: ["2026-10-01"], sameDayReadDates: [], hasUndatedFinish: false },
@@ -366,17 +372,35 @@ describe("la réouverture : le filet et la porte racontent la même pile (#413)"
         .filter((input) => input.purchaseDates.some((acquiredAt) => acquiredAt > (input.ownership.disposedAt as IsoDate))),
     ),
   );
-  // Ce que la porte écrit : la cession devient la frontière, la déclaration repart du rachat.
+  // Ce que la porte écrit : la cession devient la frontière, la déclaration ne bouge pas.
   const reopened = (input: (typeof cases)[number]): PileInput => {
     const disposal = input.ownership.disposedAt as IsoDate;
-    const reacquiredAt = input.purchaseDates.find((acquiredAt) => acquiredAt > disposal) as IsoDate;
-    return { ...input, ownership: { ...input.ownership, disposedAt: null, reopenedAfter: disposal, declaredOn: reacquiredAt } };
+    return { ...input, ownership: { ...input.ownership, disposedAt: null, reopenedAfter: disposal } };
+  };
+  // Le livre juste AVANT le rachat : la ligne close, sans les achats qui la suivent.
+  const beforeRebuy = (input: (typeof cases)[number]): PileInput => {
+    const disposal = input.ownership.disposedAt as IsoDate;
+    return { ...input, purchaseDates: input.purchaseDates.filter((acquiredAt) => acquiredAt <= disposal) };
   };
 
   it(`${cases.length} cas : même statut par le filet et par la porte`, () => {
-    expect(cases.length).toBeGreaterThan(30);
+    expect(cases.length).toBeGreaterThan(40);
     const drift = cases.filter((input) => JSON.stringify(derivePileStatus(input)) !== JSON.stringify(derivePileStatus(reopened(input))));
     expect(drift).toEqual([]);
+  });
+
+  it("quand le rachat ne fait pas entrer le livre, l'histoire ne bouge pas (review #424)", () => {
+    const singleCycle = cases.filter((input) => input.ownership.reopenedAfter === null);
+    let unchangedCount = 0;
+    for (const input of singleCycle) {
+      const disposal = input.ownership.disposedAt as IsoDate;
+      const now = derivePileStatus(reopened(input));
+      // Le rachat fait entrer le livre : c'est l'épisode courant qui raconte (décision 3).
+      if (now.entryDate !== null && now.entryDate > disposal) continue;
+      expect(now).toEqual(derivePileStatus(beforeRebuy(input)));
+      unchangedCount += 1;
+    }
+    expect(unchangedCount).toBeGreaterThan(10);
   });
 
   it("aucun cas ne fait d'une lecture d'avant le rachat (l'emprunt) une sortie de pile", () => {

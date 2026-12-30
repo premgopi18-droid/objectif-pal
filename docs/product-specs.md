@@ -658,7 +658,13 @@ invisibles ailleurs (l'angle mort qui a motivé le ticket).
     faites avant le 29/12/2026 ne sont pas reprises (l'épisode d'origine ne se reconstruit pas). Une close
     fusionnée dans une ouverte, c'est un épisode clos puis un épisode courant : **la cession de la close devient
     la frontière de l'ouverte** (`reopened_after`, #413), ou la frontière que l'ouverte avait déjà si elle est
-    plus tardive. Deux ouvertes ou deux closes : la plus tardive des frontières existantes.
+    plus tardive. Deux ouvertes ou deux closes : la plus tardive des frontières existantes. **Une frontière ne
+    vaut que si elle précède le début des épisodes fusionnés** (review #424) — leur première acquisition après
+    leur propre frontière, date déclarée ou achat de leur fiche : sinon une acquisition connue basculerait
+    dans l'épisode clos, et une entrée datée deviendrait une entrée sans date. Deux épisodes qui se
+    **chevauchent** (l'ouverte commencée avant la cession de la close) forment une possession continue : pas
+    de nouvelle frontière. Et `owned_since` se choisit parmi les dates postérieures à la frontière : la vieille
+    date d'un épisode clos ne masque pas l'acquisition de l'autre ligne.
   - **Les lectures terminées identiques sont dédoublonnées** (même date de fin, les deux sans date comprises) :
     deux saisies « déjà lu » du même livre ne sont pas deux lectures, et compteraient double au bilan — on
     garde la plus ancienne, on marque les autres (jamais d'effacement, §7). Les **achats**, eux, restent tels
@@ -777,7 +783,9 @@ préserve l'invariant : *le dernier point vaut toujours la taille réelle de la 
   - **les acquisitions datées au plus tard à la frontière appartiennent à l'épisode clos** — à date égale, la
     cession l'emporte (#162). Une possession sans acquisition datée dans l'épisode (« possédé, déjà lu », la
     redéclaration sans date) y est une acquisition **sans date**, déclarée le jour de la réouverture (la
-    règle de l'étagère, #378) ;
+    règle de l'étagère, #378). Le **rachat** (et la redéclaration datée après la cession) **garde le jour de
+    déclaration** : l'épisode courant, daté, ne le lit pas, et l'étagère close le garde pour raconter son
+    histoire — déclarée sans date, lue, puis donnée, elle garde sa sortie lue (review #424) ;
   - **les lectures ne changent pas de sens** : une fin antérieure au rachat le rend « déjà lu » au rachat (pas
     d'entrée, §3.3) ; une fin postérieure est une sortie ; les points restent au bilan dans tous les cas ;
   - **un mouvement par livre** : l'épisode courant le raconte **s'il a fait entrer le livre** (la paire de
@@ -787,12 +795,24 @@ préserve l'invariant : *le dernier point vaut toujours la taille réelle de la 
     sorti par la cession de 2025, rien en 2026 ;
   - **le filet** (#117) se lit comme la porte l'aurait écrite : une possession encore close alors qu'un achat
     lui est strictement postérieur prend sa cession pour frontière et s'ouvre. Le filet et la porte racontent
-    la même pile — prouvé sur une matrice de cas (`lib/pal/shelf-rule.test.ts`).
+    la même pile — prouvé sur une matrice de cas (`lib/pal/shelf-rule.test.ts`), qui prouve aussi que **quand
+    le rachat ne fait pas entrer le livre, l'histoire est celle d'avant le rachat**. Le prédicat est écrit une
+    fois (`isReopenedByLaterPurchase`) et l'inventaire le partage : racheté déjà lu, le livre est à soi dans
+    la Biblio et au scan, par le filet comme par la porte. « Je ne le possède plus » sur une ligne que le filet
+    lit rachetée écrit la frontière que la porte aurait posée ;
+  - **annuler le rachat défait la réouverture** (review #424) : si l'achat annulé (« Annuler », « Je ne l'ai
+    pas acheté ») était la seule acquisition de l'épisode courant, la cession revient (`planReopeningUndo`).
+    Une réouverture par déclaration — reconnue à son jour de déclaration, postérieur à la frontière — n'est
+    pas défaite par l'annulation d'un achat.
   - **Assumé** : racheter le jour même de la cession met le rachat au stock (entrée sans date) — la frontière
     est une date, elle ne sait pas que l'achat a suivi la cession ; le livre est bien en pile. Une cession
-    ne peut plus précéder la frontière (« La date de sortie ne peut pas précéder l'acquisition »). Pas de
-    rattrapage : les réouvertures d'avant le 30/12/2026 ont perdu leur cession, l'épisode ne se reconstruit
-    pas (comme #387).
+    ne peut plus précéder la frontière ni un achat actif (« La date de sortie ne peut pas précéder
+    l'acquisition ») — le filet la lirait « cédé, puis racheté », sans effet. La ligne ne garde qu'**une**
+    frontière : au **deuxième cycle** cédé-racheté, l'épisode clos raconté va de la première acquisition à la
+    dernière cession (un emprunt lu entre les deux premiers cycles y redevient une sortie). Une réouverture
+    **par déclaration** remet le jour de déclaration à neuf : celui d'une étagère close sans date est perdu
+    (prudence d'avant #378). Pas de rattrapage : les réouvertures d'avant le 30/12/2026 ont perdu leur
+    cession, l'épisode ne se reconstruit pas (comme #387).
 - **À date ÉGALE, la cession l'emporte sur l'acquisition** (#162, 24/07/2026 — vu en prod) : on ne cède que
   ce qu'on possède, donc l'acquisition du jour a *précédé* la cession — c'est « acheté (ou déclaré) puis
   retiré le même jour », pas un rachat. Sans cette règle, le livre retiré restait à l'inventaire (Biblio,

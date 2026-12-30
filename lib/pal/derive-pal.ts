@@ -137,6 +137,16 @@ const neverInPile = (): PileStatus => ({ entered: false, entryDate: null, exited
 export const isInPileNow = (status: PileStatus): boolean => status.entered && !status.exited;
 
 /**
+ * LE FILET (#117), écrit UNE fois : une cession suivie d'un achat STRICTEMENT
+ * postérieur, c'est un rachat — la possession est rouverte, que la base l'ait
+ * écrit ou non. Partagé avec la règle d'inventaire (`isInInventory`) et les
+ * gardes de cession : le livre que la pile compte racheté, la Biblio le liste
+ * (review #424).
+ */
+export const isReopenedByLaterPurchase = (disposedAt: IsoDate, purchaseDates: readonly IsoDate[]): boolean =>
+  purchaseDates.some((acquiredAt) => acquiredAt > disposedAt);
+
+/**
  * La frontière de l'épisode de possession COURANT (#413) et sa cession.
  *
  * Posée par les portes de réouverture (`reopenedAfter` : le rachat, « possédé,
@@ -155,8 +165,7 @@ export const isInPileNow = (status: PileStatus): boolean => status.entered && !s
  */
 function currentEpisodeOf({ purchaseDates, ownership }: PileInput): { boundary: IsoDate | null; disposedAt: IsoDate | null } {
   const recordedDisposal = ownership?.disposedAt ?? null;
-  const isFailedReopening = recordedDisposal !== null && purchaseDates.some((acquiredAt) => acquiredAt > recordedDisposal);
-  return isFailedReopening
+  return recordedDisposal !== null && isReopenedByLaterPurchase(recordedDisposal, purchaseDates)
     ? { boundary: recordedDisposal, disposedAt: null }
     : { boundary: ownership?.reopenedAfter ?? null, disposedAt: recordedDisposal };
 }
@@ -170,23 +179,31 @@ function currentEpisodeOf({ purchaseDates, ownership }: PileInput): { boundary: 
  * qui le raconte, tel qu'il était avant la réouverture : son entrée et sa
  * sortie restent dans les flux, et rien ne bouge au jour de la réouverture
  * (#413 — la lecture d'emprunt n'est pas une sortie, la cession reste).
+ *
+ * Limites assumées (specs §4.13) : la ligne ne garde qu'UNE frontière — au
+ * deuxième cycle cédé-racheté, l'épisode clos raconté va de la première
+ * acquisition à la dernière cession ; et une réouverture par DÉCLARATION
+ * (« possédé, déjà lu », redéclaration sans date) remet le jour de déclaration
+ * à neuf, celui de l'étagère close est perdu.
  */
 export function derivePileStatus(input: PileInput): PileStatus {
   const { boundary } = currentEpisodeOf(input);
   const current = deriveEpisodeStatus(input);
   if (current.entered || boundary === null || input.ownership === null) return current;
   // L'épisode clos, comme la base le racontait avant la réouverture : ses
-  // seules acquisitions, close à la frontière. Son jour de déclaration est
-  // perdu (la réouverture l'a remis à neuf) : `null`, la prudence d'avant #378,
-  // dans les DEUX chemins — le filet et le nominal racontent la même chose.
-  const { ownedSince } = input.ownership;
+  // seules acquisitions, close à la frontière. Son jour de déclaration aussi,
+  // s'il lui appartient (au plus tard à la frontière) : le rachat le garde
+  // (review #424), comme le filet. Une déclaration postérieure est celle de
+  // l'épisode courant (la réouverture par déclaration l'a remise à neuf) :
+  // celle de l'étagère close est perdue, `null` — la prudence d'avant #378.
+  const { ownedSince, declaredOn } = input.ownership;
   return deriveEpisodeStatus({
     ...input,
     purchaseDates: input.purchaseDates.filter((acquiredAt) => acquiredAt <= boundary),
     ownership: {
       ownedSince: ownedSince !== null && ownedSince <= boundary ? ownedSince : null,
       disposedAt: boundary,
-      declaredOn: null,
+      declaredOn: declaredOn !== null && declaredOn <= boundary ? declaredOn : null,
       reopenedAfter: null,
     },
   });
