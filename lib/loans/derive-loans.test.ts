@@ -21,6 +21,7 @@ const loan = (overrides: Partial<LoanRow> = {}, title = `Livre ${counter + 1}`):
       authors: null,
       publisher: null,
       deleted_at: null,
+      readings: [],
     },
     ...overrides,
   };
@@ -50,6 +51,17 @@ describe("deriveLoans — le segment « Emprunts » (#164)", () => {
       "Brume",
       "Ancien",
     ]);
+  });
+
+  it("un livre réemprunté pour être relu le dit — une lecture finie et vivante, pas une abandonnée ni une effacée (review #425, N6)", () => {
+    const withReadings = (readings: NonNullable<LoanRow["books"]>["readings"]) => {
+      const row = loan();
+      return { ...row, books: { ...row.books!, readings } };
+    };
+    expect(deriveLoans([withReadings([{ status: "finished", deleted_at: null }])])[0].wasFinished).toBe(true);
+    expect(deriveLoans([withReadings([{ status: "abandoned", deleted_at: null }])])[0].wasFinished).toBe(false);
+    expect(deriveLoans([withReadings([{ status: "finished", deleted_at: "2026-12-01T10:00:00Z" }])])[0].wasFinished).toBe(false);
+    expect(deriveLoans([withReadings(null)])[0].wasFinished).toBe(false);
   });
 
   it("la date d'emprunt passe telle quelle, nulle comprise — jamais inventée (§4.13)", () => {

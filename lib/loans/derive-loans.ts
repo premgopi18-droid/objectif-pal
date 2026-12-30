@@ -15,7 +15,7 @@ export type LoanRow = Pick<Tables["loans"]["Row"], "id" | "borrowed_at" | "creat
   books: Pick<
     Tables["books"]["Row"],
     "id" | "title" | "series_name" | "issue_number" | "category" | "cover_url" | "authors" | "publisher" | "deleted_at"
-  > | null;
+  > & { readings: Pick<Tables["readings"]["Row"], "status" | "deleted_at">[] | null } | null;
 };
 
 export type LoanEntry = {
@@ -30,6 +30,8 @@ export type LoanEntry = {
   publisher: string | null;
   /** Facultative (§4.13) : `null` = date inconnue, jamais inventée. */
   borrowedAt: string | null;
+  /** Déjà lu une fois (on le réemprunte pour le relire, §4.13) : « Je commence » est une relecture. */
+  wasFinished: boolean;
 };
 
 /**
@@ -60,6 +62,7 @@ export function deriveLoans(rows: readonly LoanRow[]): LoanEntry[] {
           authors: book.authors,
           publisher: book.publisher,
           borrowedAt: row.borrowed_at,
+          wasFinished: (book.readings ?? []).some((reading) => reading.status === "finished" && reading.deleted_at === null),
         },
       ];
     });

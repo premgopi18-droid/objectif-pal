@@ -3,6 +3,7 @@ import { derivePal } from "@/lib/pal/derive-pal";
 import { isInInventory } from "@/lib/library/derive-library";
 import { LOAN_COPY } from "./copy";
 import { loanRefusalOf } from "./loan-guard";
+import { pastReadingEndsLoan } from "./open-loan";
 
 const reading = (status: "reading" | "finished" | "abandoned", finishedAt: string | null = null, deletedAt: string | null = null) => ({
   status,
@@ -64,5 +65,28 @@ describe("l'emprunt en cours ne touche ni la pile ni l'inventaire — sans rien 
     expect(pal.entries).toEqual([]);
     expect(pal.entryDates).toEqual([]);
     expect(pal.undatedEntryCount).toBe(0);
+  });
+});
+
+describe("pastReadingEndsLoan — la lecture passée ferme-t-elle l'emprunt ? (review #425, S2)", () => {
+  const loan = { borrowedAt: "2026-12-10", createdAt: "2026-12-10T09:00:00Z" };
+
+  it("une lecture finie le jour de l'emprunt ou après : oui", () => {
+    expect(pastReadingEndsLoan(loan, "2026-12-10")).toBe(true);
+    expect(pastReadingEndsLoan(loan, "2026-12-28")).toBe(true);
+  });
+
+  it("une lecture d'avant l'emprunt (l'enfance du Petit Prince) : non, il reste à lire", () => {
+    expect(pastReadingEndsLoan(loan, "2009-06-01")).toBe(false);
+  });
+
+  it("sans date de fin : le livre qu'on tient est l'emprunt — oui", () => {
+    expect(pastReadingEndsLoan(loan, null)).toBe(true);
+  });
+
+  it("un emprunt sans date se juge à son jour d'enregistrement", () => {
+    const undated = { borrowedAt: null, createdAt: "2026-12-10T09:00:00Z" };
+    expect(pastReadingEndsLoan(undated, "2026-12-09")).toBe(false);
+    expect(pastReadingEndsLoan(undated, "2026-12-10")).toBe(true);
   });
 });

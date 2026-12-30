@@ -905,7 +905,10 @@ courbe — la stat de l'émission. L'intention explicite absorbe le cas avant qu
 - **L'emprunt se ferme tout seul quand la vie continue** (`closeOpenLoan`, jamais bloquant) :
   - une **lecture** du livre commence — « Je commence » au scan ou depuis le segment, reprendre une lecture
     abandonnée, repasser une terminée en cours — ou une lecture passée est déclarée (« Lu — emprunt ») :
-    raison `started`, l'app suit la lecture, pas la garde physique du livre ;
+    raison `started`, l'app suit la lecture, pas la garde physique du livre. Une lecture passée **finie avant
+    l'emprunt** ne le ferme pas (`pastReadingEndsLoan`, review #425) : c'est la lecture d'avant, celle qu'on
+    revient relire ; sans date de fin, le livre qu'on tient est l'emprunt — il se ferme. Un emprunt sans date
+    se juge à son jour d'enregistrement ;
   - le livre devient **à soi** — achat, rachat, « je possède », « possédé, déjà lu » : raison `acquired`, on
     n'est pas emprunteur de ce qu'on possède (symétrique de l'envie, §4.22).
 - **« Rendu sans le lire »** (raison `returned`, « Annuler » le rouvre sous la même garde) : la fiche reste,
@@ -914,12 +917,19 @@ courbe — la stat de l'émission. L'intention explicite absorbe le cas avant qu
   segment **« Emprunts »** de la Biblio (`?vue=emprunts`), avec « Je commence » (daté) et « Rendu sans le
   lire » ; au rescan, la bannière **« 📚 Dans tes emprunts »** — jamais « déjà dans ta bibliothèque » (#160 : la
   bannière ne dit que du vrai) ; la loupe (§4.20) l'affiche « Emprunté · à lire » et mène au segment ; l'export
-  RGPD inclut `loans`. **Aucune autre surface** : ni la Pile, ni « Tous », ni les Stats, ni les séries.
+  RGPD inclut `loans`. **Aucune autre surface** : ni la Pile, ni « Tous », ni les Stats, ni les séries — un
+  livre **sans aucune trace** (ni achat, ni lecture, ni possession même close, ni envie : l'emprunt en cours ou
+  rendu, la fiche d'un achat annulé) n'est pas un tome de sa série, et une série qui n'a que ceux-là n'existe
+  pas (review #425 : un One Piece emprunté affichait 107 tomes « manquants »). Un livre réemprunté pour être
+  relu le dit, à la bannière (« tu le relis ? ») comme au toast du segment.
 - **La fusion de doublons** (§4.12) emporte les emprunts : celui du livre gardé survit avec la date la plus
   ancienne connue, et le livre gardé à soi (ou en lecture) le ferme. **Retirer une fiche** éteint ses emprunts.
 - **Assumé** : l'envie et l'emprunt coexistent (on peut emprunter un livre qu'on convoite — lire n'est pas
   posséder) ; annuler l'achat qui a fermé un emprunt ne le rouvre pas (le cas du mauvais tap reste à un geste :
-  re-noter l'emprunt). Hors périmètre : date de retour prévue, rappels de médiathèque.
+  re-noter l'emprunt). Hors périmètre : date de retour prévue, rappels de médiathèque. **Limite connue** : un
+  emprunt noté SANS code-barres (étiquette de médiathèque collée dessus, saisie manuelle) puis acheté au scan
+  donne deux fiches — l'achat ne trouve pas l'emprunt à fermer ; la fusion de doublons (§4.12) le ferme, et
+  le rapprochement au scan des envies (#393) reste à étendre aux emprunts.
 - **La rafale et la boîte de finition** adoptent l'intention dans un second temps (PR B) : le retour de
   médiathèque, cinq livres d'un coup.
 

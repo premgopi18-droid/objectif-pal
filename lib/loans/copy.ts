@@ -16,12 +16,14 @@ export const LOAN_COPY = {
   startDateLabel: "Commencé le",
   startConfirm: "Commencer la lecture",
   started: "Lecture commencée !",
+  rereadStarted: "Relecture commencée — tu l'avais déjà terminé !",
   returnCta: "Rendu sans le lire",
   cancel: "Annuler",
   empty:
     "Aucun emprunt en cours. Au scan, « Emprunté — à lire » note un livre de la médiathèque ou d'un ami sans le commencer : il n'entre ni dans ta pile ni dans ton score.",
   intro: "Les livres empruntés que tu n'as pas encore commencés : hors pile, hors barème.",
   onYourLoans: "📚 Dans tes emprunts — « Je commence la lecture » le sort de la liste.",
+  onYourLoansReread: "📚 Dans tes emprunts — et tu l'as déjà lu : tu le relis ?",
   loadError: "Impossible de charger tes emprunts — réessaie.",
   undatedBorrowing: "Emprunté — date inconnue",
 } as const;

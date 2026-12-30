@@ -67,7 +67,7 @@ export function LoansView({ entries }: { entries: LoanEntry[] }) {
     }
   };
 
-  const start = async ({ loanId, bookId }: LoanEntry, date: string) => {
+  const start = async ({ loanId, bookId, wasFinished }: LoanEntry, date: string) => {
     // Garde « pas de date future » : le max de l'input ne bloque pas une valeur tapée à la main.
     if (date > localToday()) {
       setError(FUTURE_DATE_MESSAGE);
@@ -76,7 +76,7 @@ export function LoansView({ entries }: { entries: LoanEntry[] }) {
     setError(null);
     setStartingId(null);
     hide(loanId);
-    setToast({ message: LOAN_COPY.started });
+    setToast({ message: wasFinished ? LOAN_COPY.rereadStarted : LOAN_COPY.started });
     const result = await settleAction(() => startReadingForBook(bookId, date));
     if (!result.ok) {
       show(loanId);

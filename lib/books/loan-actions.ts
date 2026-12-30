@@ -57,9 +57,9 @@ export async function recordLoan(input: BookInput, borrowedAt: string | null): P
   }
 
   revalidatePath("/bibliotheque");
-  // La fiche a pu exister (un emprunt lu, un livre cédé) : le toast ne dit pas
-  // « il était déjà dans ta bibliothèque » d'un livre qui n'y est justement pas.
-  return { ok: true, bookId: book.bookId, bookAlreadyExisted: false };
+  // La vérité de la fiche (review #425, N8) : c'est l'écran qui choisit de ne pas
+  // dire « déjà dans ta bibliothèque » d'un livre qui n'y est pas (`asNewToLibrary`).
+  return { ok: true, bookId: book.bookId, bookAlreadyExisted: book.alreadyExisted };
 }
 
 /** « Rendu sans le lire » — l'emprunt se ferme, la fiche reste (« Annuler » le rouvre). */
@@ -119,11 +119,13 @@ export async function restoreLoan(loanId: string): Promise<JournalActionResult> 
     .is("deleted_at", null);
   if (error) {
     // Un autre emprunt a été noté pour ce livre entre-temps : c'est le même fait, il est déjà dans la liste.
-    if (error.code === UNIQUE_VIOLATION) return { ok: true };
-    console.error("[loans] restoreLoan:", error.message);
-    return { ok: false, error: GENERIC_ERROR_MESSAGE };
+    if (error.code !== UNIQUE_VIOLATION) {
+      console.error("[loans] restoreLoan:", error.message);
+      return { ok: false, error: GENERIC_ERROR_MESSAGE };
+    }
+  } else if (!count) {
+    return { ok: false, error: LOAN_COPY.noLongerOpen };
   }
-  if (!count) return { ok: false, error: LOAN_COPY.noLongerOpen };
   revalidatePath("/bibliotheque");
   return { ok: true };
 }

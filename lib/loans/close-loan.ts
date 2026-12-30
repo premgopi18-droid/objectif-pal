@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { SessionSupabaseClient } from "@/lib/books/book-writes";
+import { pastReadingEndsLoan } from "@/lib/loans/open-loan";
 
 /**
  * Fermer l'emprunt OUVERT d'un livre quand la vie continue (#164, specs §4.13) :
@@ -34,4 +35,31 @@ export async function closeOpenLoan(
     return false;
   }
   return (count ?? 0) > 0;
+}
+
+/**
+ * La lecture passée déclarée (« Lu — emprunt ») ferme l'emprunt en cours, sauf
+ * une lecture d'AVANT l'emprunt (`pastReadingEndsLoan`). Même contrat que
+ * `closeOpenLoan` : jamais bloquant, vrai s'il en a fermé un.
+ */
+export async function closeLoanReadInThePast(
+  supabase: SessionSupabaseClient,
+  userId: string,
+  bookId: string,
+  finishedAt: string | null,
+): Promise<boolean> {
+  const { data: loan, error } = await supabase
+    .from("loans")
+    .select("id, borrowed_at, created_at")
+    .eq("user_id", userId)
+    .eq("book_id", bookId)
+    .is("ended_at", null)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (error) {
+    console.error("[loans] closeLoanReadInThePast:", error.message);
+    return false;
+  }
+  if (!loan || !pastReadingEndsLoan({ borrowedAt: loan.borrowed_at, createdAt: loan.created_at }, finishedAt)) return false;
+  return closeOpenLoan(supabase, userId, bookId, "started");
 }

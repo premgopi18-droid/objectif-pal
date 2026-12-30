@@ -26,7 +26,7 @@ import {
   type BulkFailure,
 } from "@/lib/books/bulk-read-plan";
 import { isInInventory } from "@/lib/library/derive-library";
-import { closeOpenLoan } from "@/lib/loans/close-loan";
+import { closeLoanReadInThePast, closeOpenLoan } from "@/lib/loans/close-loan";
 import { closeActiveWish } from "@/lib/wishlist/close-wish";
 import type { MetadataSource, SeriesExternalRef } from "@/lib/resolution/types";
 import type { JournalActionResult } from "@/lib/books/journal-actions";
@@ -427,8 +427,8 @@ export async function recordPastReading(
     console.error("[books] recordPastReading:", error.message);
     return { ok: false, error: GENERIC_ERROR_MESSAGE };
   }
-  // L'emprunt en cours est lu (#164) : il sort des emprunts, comme une lecture qui commence.
-  await closeOpenLoan(supabase, user.id, book.bookId, "started");
+  // L'emprunt en cours est lu (#164) : il sort des emprunts — sauf une lecture d'avant l'emprunt (review #425, S2).
+  await closeLoanReadInThePast(supabase, user.id, book.bookId, finishedAt);
 
   revalidateLibrarySurfaces();
   return { ok: true, bookId: book.bookId, bookAlreadyExisted: book.alreadyExisted };
