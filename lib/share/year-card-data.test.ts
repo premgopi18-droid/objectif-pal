@@ -56,6 +56,7 @@ function review(overrides: Partial<YearReviewData> = {}): YearReviewData {
     pile: { start: 120, end: 98, entries: 10, exitsRead: 30, disposals: 2, borrowedRead: 4, undatedExits: 0 },
     topRated: { rating: 5, readings: [{ readingId: "r1", title: "Secret noté", coverUrl: null, finishedAt: "2026-05-02" }] },
     picks: [],
+    yearWork: null,
     series: null,
     rhythm: { abandons: 0, resumptions: 0 },
     publisher: null,
@@ -243,6 +244,7 @@ describe("deriveYearShareCardData sur une vraie rétrospective", () => {
       objectivesByMonth: { "2026-03": { manga: 1 } as MonthlyObjective },
       picks: [],
       readingEvents: [],
+      yearWork: null,
       arrivalMonth: null,
     });
     if (result.kind !== "ready") throw new Error(`attendu « ready », reçu « ${result.kind} »`);

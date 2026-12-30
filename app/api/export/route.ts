@@ -33,6 +33,7 @@ const EXPORT_TABLES: Record<
   | "monthly_objectives"
   | "objective_targets"
   | "monthly_picks"
+  | "yearly_picks"
   | "friendships"
   | "cover_contributions"
   | "series_events",
@@ -71,6 +72,8 @@ const EXPORT_TABLES: Record<
   monthly_objectives: { columns: "id, month, created_at", orderBy: "month" },
   objective_targets: { columns: "id, objective_id, category, target_count", orderBy: "id" },
   monthly_picks: { columns: "id, month, kind, reading_id, comment, created_at", orderBy: "month" },
+  // L'œuvre de l'année (#373) : un choix éditorial comme les distinctions du mois.
+  yearly_picks: { columns: "id, year, reading_id, comment, created_at", orderBy: "year" },
   // Le cercle (§4.14) : mes liens d'amitié font partie de « tout ce que l'app
   // sait ». La RLS ne rend que les lignes où je figure.
   friendships: {
@@ -169,6 +172,7 @@ export async function GET(request: Request) {
       monthlyObjectives,
       objectiveTargets,
       monthlyPicks,
+      yearlyPicks,
       coverContributions,
       seriesEvents,
     ] = await Promise.all([
@@ -182,6 +186,7 @@ export async function GET(request: Request) {
       fetchTable("monthly_objectives"),
       fetchTable("objective_targets"),
       fetchTable("monthly_picks"),
+      fetchTable("yearly_picks"),
       fetchTable("cover_contributions"),
       fetchTable("series_events"),
     ]);
@@ -200,6 +205,7 @@ export async function GET(request: Request) {
       monthly_objectives: monthlyObjectives,
       objective_targets: objectiveTargets,
       monthly_picks: monthlyPicks,
+      yearly_picks: yearlyPicks,
       cover_contributions: coverContributions,
       series_events: seriesEvents,
     };

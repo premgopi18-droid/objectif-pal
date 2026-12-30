@@ -17,7 +17,8 @@ const TEXT = YEAR_REVIEW_COPY.shareText;
  * lectures (story complète seulement — « Tes débuts » n'a pas assez de mois
  * pour élire un record), le voyage de la pile, les distinctions mois par mois,
  * et les « déjà lu » sans date, nommés à part (§4.13). Jamais les notes : elles
- * restent à leur auteur (§4.19).
+ * restent à leur auteur (§4.19) ; jamais l'œuvre de l'année non plus (#373) :
+ * elle n'est pas faite pour l'antenne, elle reste dans l'app.
  */
 export function yearReviewToText(review: YearReviewData): string {
   const { volume, categories, score, pile } = review;

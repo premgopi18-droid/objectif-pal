@@ -56,6 +56,7 @@ export default async function YearReviewPage({
   let bookRows;
   let objectivesResult;
   let picksResult;
+  let yearWorkResult;
   let readingEvents;
   let profileResult;
   let circleView;
@@ -76,7 +77,7 @@ export default async function YearReviewPage({
       .single(),
   );
   try {
-    [bookRows, objectivesResult, picksResult, readingEvents, profileResult, circleView] = await Promise.all([
+    [bookRows, objectivesResult, picksResult, yearWorkResult, readingEvents, profileResult, circleView] = await Promise.all([
       fetchAllRows(async (from, to) => {
         const { data, error } = await supabase
           .from("books")
@@ -108,6 +109,8 @@ export default async function YearReviewPage({
         .eq("user_id", userId)
         .gte("month", firstMonth)
         .lte("month", lastMonth),
+      // L'œuvre de l'année (#373) : une ligne au plus (`unique (user_id, year)`).
+      supabase.from("yearly_picks").select("reading_id, comment").eq("user_id", userId).eq("year", Number(year)).maybeSingle(),
       // Son échec n'emporte pas la page : l'écran « abandons » se masque.
       fetchReadingEventFacts(supabase, userId),
       profilePromise,
@@ -135,8 +138,8 @@ export default async function YearReviewPage({
     return <PageLoadError title={`Ton année ${year}`} message="Impossible de charger ta rétrospective — réessaie." />;
   }
 
-  if (objectivesResult.error || picksResult.error) {
-    console.error("[annee] objectifs/distinctions:", objectivesResult.error ?? picksResult.error);
+  if (objectivesResult.error || picksResult.error || yearWorkResult.error) {
+    console.error("[annee] objectifs/distinctions:", objectivesResult.error ?? picksResult.error ?? yearWorkResult.error);
     return <PageLoadError title={`Ton année ${year}`} message="Impossible de charger ta rétrospective — réessaie." />;
   }
 
@@ -189,6 +192,8 @@ export default async function YearReviewPage({
       readingId: row.reading_id,
     })),
     readingEvents: readingEvents ?? [],
+    yearWork:
+      yearWorkResult.data === null ? null : { readingId: yearWorkResult.data.reading_id, comment: yearWorkResult.data.comment },
   };
 
   // Seules les lignes du palmarès partent au client — jamais les agrégats

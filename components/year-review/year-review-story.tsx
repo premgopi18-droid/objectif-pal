@@ -9,8 +9,10 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useOptimistic,
   useRef,
   useState,
+  useTransition,
 } from "react";
 import { createPortal } from "react-dom";
 import { CardNameGate } from "@/components/share/card-name-gate";
@@ -23,15 +25,21 @@ import type { YearPalmares } from "@/lib/circle/year-palmares";
 import { localMonthOfTimestamp } from "@/lib/dates";
 import type { CardName } from "@/lib/profile/display-name";
 import { YEAR_REVIEW_COPY as COPY } from "@/lib/year-review/copy";
+import { electYearWork, removeYearWork } from "@/lib/year-review/actions";
 import {
   deriveYearReview,
+  resolveYearWork,
+  yearWorkCandidates,
   type YearReviewData,
   type YearReviewFacts,
+  type YearReviewPick,
+  type YearWorkElection,
 } from "@/lib/year-review/derive-year-review";
 import { useDeviceToday } from "@/lib/hooks/use-device-today";
 import { deriveYearShareCardData } from "@/lib/share/year-card-data";
 import { yearReviewToText } from "@/lib/year-review/share-text";
 import { buildYearReviewSlides, glowBackground } from "./year-review-slides";
+import { YearWorkPicker } from "./year-work-picker";
 import { toUpperText } from "@/lib/locale";
 
 /**
@@ -244,17 +252,64 @@ function StoryPlayer({
   isLatestClosedYear: boolean;
   palmares: YearPalmares | null;
 }) {
-  const slides = useMemo(
-    () => buildYearReviewSlides(data, { isLatestClosedYear, palmares }),
-    [data, isLatestClosedYear, palmares],
-  );
-  const [index, setIndex] = useState(0);
-  const dialogRef = useRef<HTMLDivElement>(null);
   // Le partage (#371) : la feuille Texte / Image depuis le récap. La feuille,
   // le toast et le repli de copie vivent DANS le calque — le reste du document
   // est `inert`, ils y seraient inaccessibles.
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // L'œuvre de l'année (#373) : le tap s'affiche AVANT la réponse du serveur
+  // (optimisme = règle, epic #330) ; la revalidation ramène l'élection
+  // enregistrée, un échec la fait retomber et se dit au toast.
+  const storedElection: YearWorkElection | null =
+    data.yearWork === null ? null : { readingId: data.yearWork.readingId, comment: data.yearWork.comment };
+  const [election, setOptimisticElection] = useOptimistic(storedElection);
+  const [, startElection] = useTransition();
+  // Le récit suit l'élection optimiste — l'écran ET le texte d'antenne.
+  const shownData = useMemo(() => ({ ...data, yearWork: resolveYearWork(data.picks, election) }), [data, election]);
+  const candidates = useMemo(() => yearWorkCandidates(data.picks), [data.picks]);
+
+  const changeElection = useCallback(
+    (next: YearWorkElection | null, success: string) =>
+      startElection(async () => {
+        setOptimisticElection(next);
+        const result =
+          next === null ? await removeYearWork(data.year) : await electYearWork(data.year, next.readingId, next.comment);
+        setToastMessage(result.ok ? success : result.error);
+      }),
+    [data.year, setOptimisticElection],
+  );
+  const toggleYearWork = useCallback(
+    (candidate: YearReviewPick) =>
+      election?.readingId === candidate.readingId
+        ? changeElection(null, COPY.yearWork.retracted)
+        : changeElection({ readingId: candidate.readingId, comment: null }, COPY.yearWork.elected(candidate.title)),
+    [election, changeElection],
+  );
+  const saveYearWorkComment = useCallback(
+    (comment: string) =>
+      election !== null && changeElection({ readingId: election.readingId, comment: comment.trim() || null }, COPY.yearWork.commentSaved),
+    [election, changeElection],
+  );
+
+  const yearWorkPicker = useMemo(
+    () =>
+      candidates.length === 0 ? null : (
+        <YearWorkPicker
+          candidates={candidates}
+          elected={shownData.yearWork}
+          onToggle={toggleYearWork}
+          onSaveComment={saveYearWorkComment}
+        />
+      ),
+    [candidates, shownData.yearWork, toggleYearWork, saveYearWorkComment],
+  );
+  const slides = useMemo(
+    () => buildYearReviewSlides(shownData, { isLatestClosedYear, palmares, yearWorkPicker }),
+    [shownData, isLatestClosedYear, palmares, yearWorkPicker],
+  );
+  const [index, setIndex] = useState(0);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const { shareText, fallbackText } = useShareText(setToastMessage);
   const closeShare = useCallback(() => setIsShareOpen(false), []);
   const isFirst = index === 0;
@@ -273,6 +328,8 @@ function StoryPlayer({
     (event: KeyboardEvent) => {
       // La feuille ouverte garde le clavier : les flèches ne tournent pas les écrans derrière elle.
       if (isShareOpen) return;
+      // Un champ en cours d'écriture (le mot de l'œuvre de l'année, #373) garde ses flèches.
+      if (event.target instanceof HTMLElement && event.target.closest("input, textarea")) return;
       if (event.key === "ArrowRight") {
         event.preventDefault();
         go(1);
@@ -439,7 +496,7 @@ function StoryPlayer({
       {isShareOpen && (
         <ShareSheetDialog
           title={COPY.share.sheetTitle}
-          onShareText={() => shareText(yearReviewToText(data), COPY.share.copied)}
+          onShareText={() => shareText(yearReviewToText(shownData), COPY.share.copied)}
           onClose={closeShare}
         >
           <CardNameGate cardName={cardName}>

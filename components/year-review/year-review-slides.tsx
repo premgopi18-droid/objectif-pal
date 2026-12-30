@@ -10,7 +10,11 @@ import { formatMonthName, formatNumber } from "@/lib/locale";
 import { formatPointsLabel } from "@/lib/scoring/report-text";
 import type { BookCategory } from "@/lib/scoring/types";
 import { MONTH_INITIALS, PICK_KIND_YEAR_LABELS, YEAR_REVIEW_COPY as COPY, formatSignedCount } from "@/lib/year-review/copy";
-import { finishedSinceArrival as countFinishedSinceArrival, type YearReviewData } from "@/lib/year-review/derive-year-review";
+import {
+  finishedSinceArrival as countFinishedSinceArrival,
+  YEAR_WORK_PICK_KIND,
+  type YearReviewData,
+} from "@/lib/year-review/derive-year-review";
 
 /**
  * Les écrans de la story (#370, maquette `docs/protos/proto-year-review.html`)
@@ -125,8 +129,14 @@ export function buildYearReviewSlides(
   /**
    * `isLatestClosedYear` : « Tes débuts » ne promet la suite que pour la dernière année close.
    * `palmares` : le palmarès du cercle (#372), `null` quand l'écran n'a rien à montrer.
+   * `yearWorkPicker` : l'élection de l'œuvre de l'année (#373), posée à la place de
+   * la liste des coups de cœur — la story la fournit (état et gestes), l'écran la place.
    */
-  { isLatestClosedYear, palmares = null }: { isLatestClosedYear: boolean; palmares?: YearPalmares | null },
+  {
+    isLatestClosedYear,
+    palmares = null,
+    yearWorkPicker = null,
+  }: { isLatestClosedYear: boolean; palmares?: YearPalmares | null; yearWorkPicker?: ReactNode },
 ): YearReviewSlide[] {
   const { year, volume, categories, score, pile } = data;
   const isFull = data.format === "full";
@@ -435,14 +445,18 @@ export function buildYearReviewSlides(
                     </span>
                     <span className="text-xs font-semibold text-ink3">{COPY.picks.groupCount(entries.length)}</span>
                   </h3>
-                  <ul className="mt-1.5 flex flex-col gap-1">
-                    {entries.map((pick) => (
-                      <li key={`${pick.month}-${kind}`} className="grid grid-cols-[5.5rem_1fr] gap-2 text-sm">
-                        <span className="capitalize text-ink3">{formatMonthName(pick.month)}</span>
-                        <span className="truncate font-semibold text-ink">{pick.title}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  {kind === YEAR_WORK_PICK_KIND && yearWorkPicker !== null ? (
+                    yearWorkPicker
+                  ) : (
+                    <ul className="mt-1.5 flex flex-col gap-1">
+                      {entries.map((pick) => (
+                        <li key={`${pick.month}-${kind}`} className="grid grid-cols-[5.5rem_1fr] gap-2 text-sm">
+                          <span className="capitalize text-ink3">{formatMonthName(pick.month)}</span>
+                          <span className="truncate font-semibold text-ink">{pick.title}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </section>
               );
             })}

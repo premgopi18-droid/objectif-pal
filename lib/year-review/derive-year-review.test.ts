@@ -4,6 +4,8 @@ import type { BookCategory } from "@/lib/scoring/types";
 import {
   deriveYearReview,
   monthsOfYear,
+  resolveYearWork,
+  yearWorkCandidates,
   YEAR_REVIEW_THRESHOLDS,
   type YearReviewBookRecord,
   type YearReviewFacts,
@@ -68,6 +70,7 @@ const facts = (books: YearReviewBookRecord[], overrides: Partial<YearReviewFacts
   objectivesByMonth: {},
   picks: [],
   readingEvents: [],
+  yearWork: null,
   arrivalMonth: null,
   ...overrides,
 });
@@ -369,6 +372,33 @@ describe("deriveYearReview — goûts, distinctions, série, éditeur, rythme", 
     ];
     const review = ready(deriveYearReview("2026", "2027-01", facts(books, { picks })));
     expect(review.picks.map((pick) => `${pick.month} ${pick.kind}`)).toEqual(["2026-03 favorite", "2026-03 bad_surprise", "2026-09 favorite"]);
+  });
+
+  it("l'œuvre de l'année (#373) : élue parmi les coups de cœur de l'année, avec son mot", () => {
+    const books = fullYearBooks();
+    const favorite = books[1].readings[0].id;
+    const picks = [
+      { month: "2026-03", kind: "favorite" as const, readingId: favorite },
+      { month: "2026-04", kind: "good_surprise" as const, readingId: books[3].readings[0].id },
+      { month: "2025-12", kind: "favorite" as const, readingId: books[2].readings[0].id },
+    ];
+    const elected = ready(deriveYearReview("2026", "2027-01", facts(books, { picks, yearWork: { readingId: favorite, comment: "Un choc" } })));
+    expect(elected.yearWork).toEqual({ readingId: favorite, comment: "Un choc", month: "2026-03", title: books[1].title, coverUrl: null });
+    // Les candidates : les seuls coups de cœur de l'année.
+    expect(yearWorkCandidates(elected.picks).map((pick) => pick.readingId)).toEqual([favorite]);
+  });
+
+  it("l'œuvre de l'année qui n'est plus candidate ne se raconte pas", () => {
+    const books = fullYearBooks();
+    const picks = [
+      { month: "2026-04", kind: "good_surprise" as const, readingId: books[3].readings[0].id },
+      { month: "2025-12", kind: "favorite" as const, readingId: books[2].readings[0].id },
+    ];
+    // Une bonne surprise, un coup de cœur d'une autre année, une lecture disparue : aucun n'est l'œuvre de l'année.
+    for (const readingId of [books[3].readings[0].id, books[2].readings[0].id, "lecture-disparue"]) {
+      expect(ready(deriveYearReview("2026", "2027-01", facts(books, { picks, yearWork: { readingId, comment: null } }))).yearWork).toBeNull();
+    }
+    expect(resolveYearWork([], null)).toBeNull();
   });
 
   it("la série : celle qui gagne le plus de tomes (livres, pas relectures), au-dessus du seuil", () => {

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import type { YearPalmares, YearPalmaresRow } from "@/lib/circle/year-palmares";
 import { deriveYearReview, type YearReviewBookRecord, type YearReviewData } from "@/lib/year-review/derive-year-review";
@@ -27,7 +28,7 @@ function book(finishedAt: string, extra: Partial<YearReviewBookRecord> = {}, rat
 }
 
 function review(books: YearReviewBookRecord[]): YearReviewData {
-  const result = deriveYearReview("2026", "2027-01", { books, objectivesByMonth: {}, picks: [], readingEvents: [], arrivalMonth: null });
+  const result = deriveYearReview("2026", "2027-01", { books, objectivesByMonth: {}, picks: [], readingEvents: [], yearWork: null, arrivalMonth: null });
   if (result.kind !== "ready") throw new Error(`attendu « ready », reçu « ${result.kind} »`);
   return result;
 }
@@ -69,6 +70,7 @@ describe("buildYearReviewSlides — le rendu", () => {
       objectivesByMonth: {},
       picks: [],
       readingEvents: [],
+      yearWork: null,
       arrivalMonth: "2026-07",
     });
     if (result.kind !== "ready") throw new Error("attendu « ready »");
@@ -150,5 +152,43 @@ describe("buildYearReviewSlides — l'écran « cercle » (#372)", () => {
     expect(html).toContain("pas de bilan en 2026");
     expect(html).toContain("Le palmarès se remplit");
     expect(html).toContain("Complet au 1ᵉʳ février au plus tard");
+  });
+});
+
+describe("l'œuvre de l'année sur l'écran des distinctions (#373)", () => {
+  const withFavorites = () => {
+    const books = TEN_DATES.map((date) => book(date));
+    const result = deriveYearReview("2026", "2027-01", {
+      books,
+      objectivesByMonth: {},
+      picks: [
+        { month: "2026-03", kind: "favorite", readingId: books[0].readings[0].id },
+        { month: "2026-05", kind: "good_surprise", readingId: books[2].readings[0].id },
+      ],
+      readingEvents: [],
+      yearWork: null,
+      arrivalMonth: null,
+    });
+    if (result.kind !== "ready") throw new Error("attendu « ready »");
+    return result;
+  };
+  const picksSlideHtml = async (data: YearReviewData, yearWorkPicker?: ReactNode) => {
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const slide = buildYearReviewSlides(data, { isLatestClosedYear: true, yearWorkPicker }).find((candidate) => candidate.key === "picks");
+    if (slide === undefined) throw new Error("écran des distinctions absent");
+    return renderToStaticMarkup(<>{slide.content}</>);
+  };
+
+  it("l'élection prend la place de la liste des coups de cœur, pas celle des autres distinctions", async () => {
+    const html = await picksSlideHtml(withFavorites(), <p data-testid="picker">élection</p>);
+    expect(html).toContain('data-testid="picker"');
+    // La bonne surprise reste une liste ; le coup de cœur n'y figure plus qu'à travers l'élection.
+    expect(html).toContain("Titre");
+    expect(html.match(/<li/g)?.length).toBe(1);
+  });
+
+  it("sans élection fournie, la liste reste telle quelle", async () => {
+    const html = await picksSlideHtml(withFavorites());
+    expect(html.match(/<li/g)?.length).toBe(2);
   });
 });

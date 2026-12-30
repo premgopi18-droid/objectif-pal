@@ -126,7 +126,7 @@ describe.runIf(shouldRun)("cloisonnement inter-utilisateurs (RLS)", () => {
     const { data: wishIntact } = await a.client.from("wishlist_items").select("closed_at").eq("id", wishA.id).single();
     expect(wishIntact?.closed_at).toBeNull();
 
-    for (const table of ["readings", "purchases", "ownerships", "wishlist_items", "scan_inbox", "monthly_picks", "monthly_reports"] as const) {
+    for (const table of ["readings", "purchases", "ownerships", "wishlist_items", "scan_inbox", "monthly_picks", "yearly_picks", "monthly_reports"] as const) {
       const { data: rows, error } = await b.client.from(table).select("user_id").neq("user_id", b.userId);
       expect(error).toBeNull();
       expect(rows).toEqual([]);
@@ -287,6 +287,84 @@ describe.runIf(shouldRun)("cloisonnement inter-utilisateurs (RLS)", () => {
     await b.client.from("friendships").delete().eq("user_low", low).eq("user_high", high);
     await a.client.from("profiles").update({ circle_joined_at: null }).eq("id", a.userId);
     await b.client.from("profiles").update({ circle_joined_at: null }).eq("id", b.userId);
+  }, INTEGRATION_TIMEOUT_MS);
+});
+
+describe.runIf(shouldRun)("les distinctions se retirent, chacun les siennes (#373)", () => {
+  // Une année hors de toute vraie rétrospective : l'œuvre et la distinction témoins n'y racontent rien.
+  const SENTINEL_YEAR = 2020;
+  const SENTINEL_MONTH = "2020-06-01";
+
+  it("A élit et retire son œuvre de l'année et sa distinction ; B ne lit, ne modifie, ne retire ni ne raccroche rien", async () => {
+    const a = await signIn(process.env.ISOLATION_TEST_USER_A_EMAIL as string, process.env.ISOLATION_TEST_USER_A_PASSWORD as string);
+    const b = await signIn(process.env.ISOLATION_TEST_USER_B_EMAIL as string, process.env.ISOLATION_TEST_USER_B_PASSWORD as string);
+
+    // Le livre-témoin de A et SA lecture-témoin (retrouvée, sinon créée : rien ne s'accumule).
+    const { data: bookA } = await a.client
+      .from("books")
+      .upsert(
+        { user_id: a.userId, title: "Témoin de cloisonnement", category: "roman", barcode_raw: SENTINEL_BARCODE },
+        { onConflict: "user_id,barcode_raw" },
+      )
+      .select("id")
+      .single();
+    if (!bookA) throw new Error("livre-témoin non créé");
+    const { data: existingReading } = await a.client
+      .from("readings")
+      .select("id")
+      .eq("book_id", bookA.id)
+      .eq("finished_at", "2020-06-15")
+      .is("deleted_at", null)
+      .limit(1)
+      .maybeSingle();
+    const readingA =
+      existingReading ??
+      (await a.client
+        .from("readings")
+        .insert({ user_id: a.userId, book_id: bookA.id, status: "finished", started_at: "2020-06-01", finished_at: "2020-06-15" })
+        .select("id")
+        .single()).data;
+    if (!readingA) throw new Error("lecture-témoin non créée");
+
+    // A pose sa distinction et son œuvre de l'année.
+    const { error: monthlyError } = await a.client
+      .from("monthly_picks")
+      .upsert({ user_id: a.userId, month: SENTINEL_MONTH, kind: "favorite", reading_id: readingA.id }, { onConflict: "user_id,month,kind" });
+    expect(monthlyError).toBeNull();
+    const { error: yearlyError } = await a.client
+      .from("yearly_picks")
+      .upsert({ user_id: a.userId, year: SENTINEL_YEAR, reading_id: readingA.id, comment: "témoin" }, { onConflict: "user_id,year" });
+    expect(yearlyError).toBeNull();
+
+    // B ne la lit pas, ne la modifie pas, ne la retire pas.
+    const { data: yearlyRead } = await b.client.from("yearly_picks").select("id").eq("user_id", a.userId);
+    expect(yearlyRead).toEqual([]);
+    const { data: yearlyUpdated } = await b.client.from("yearly_picks").update({ comment: "piraté" }).eq("user_id", a.userId).select("id");
+    expect(yearlyUpdated).toEqual([]);
+    const { count: yearlyDeletedByB } = await b.client.from("yearly_picks").delete({ count: "exact" }).eq("user_id", a.userId);
+    expect(yearlyDeletedByB).toBe(0);
+    const { count: monthlyDeletedByB } = await b.client.from("monthly_picks").delete({ count: "exact" }).eq("user_id", a.userId);
+    expect(monthlyDeletedByB).toBe(0);
+    // B ne raccroche pas SON œuvre de l'année à la lecture de A (le with check refuse).
+    const { error: crossYearly } = await b.client
+      .from("yearly_picks")
+      .insert({ user_id: b.userId, year: SENTINEL_YEAR, reading_id: readingA.id });
+    expect(crossYearly).not.toBeNull();
+
+    // A retire les deux : le DELETE est permis sur ses lignes (le « Retirer » des distinctions du mois remarche).
+    const { count: yearlyDeletedByA } = await a.client
+      .from("yearly_picks")
+      .delete({ count: "exact" })
+      .eq("user_id", a.userId)
+      .eq("year", SENTINEL_YEAR);
+    expect(yearlyDeletedByA).toBe(1);
+    const { count: monthlyDeletedByA } = await a.client
+      .from("monthly_picks")
+      .delete({ count: "exact" })
+      .eq("user_id", a.userId)
+      .eq("month", SENTINEL_MONTH)
+      .eq("kind", "favorite");
+    expect(monthlyDeletedByA).toBe(1);
   }, INTEGRATION_TIMEOUT_MS);
 });
 

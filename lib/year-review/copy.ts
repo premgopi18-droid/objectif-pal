@@ -136,6 +136,32 @@ export const YEAR_REVIEW_COPY = {
     groupCount: (count: number) => pluralize(count, "mois", "mois"),
   },
 
+  /**
+   * L'œuvre de l'année (#373) — élue parmi les coups de cœur, sur l'écran des
+   * distinctions. Pour l'app seulement : ni dans le texte d'antenne, ni sur la
+   * carte image, ni au cercle.
+   */
+  yearWork: {
+    hint: "Touche un coup de cœur pour l'élire œuvre de l'année.",
+    badge: "👑 Œuvre de l'année",
+    electLabel: (title: string) => `Élire « ${title} » œuvre de l'année`,
+    retractLabel: (title: string) => `Retirer « ${title} », ton œuvre de l'année`,
+    elected: (title: string) => `« ${title} » élue œuvre de l'année 👑`,
+    retracted: "Œuvre de l'année retirée",
+    addComment: "Ajouter un mot",
+    editComment: "Modifier le mot",
+    commentLabel: "Un mot sur ton œuvre de l'année (facultatif)",
+    save: "Enregistrer",
+    cancel: "Annuler",
+    commentSaved: "Mot enregistré ✓",
+    errors: {
+      invalidYear: "Année invalide.",
+      notCandidate: "L'œuvre de l'année s'élit parmi les coups de cœur de l'année.",
+      commentTooLong: (max: number) => `Ton mot dépasse ${pluralize(max, "caractère")}.`,
+      notFound: "Aucune œuvre de l'année à retirer.",
+    },
+  },
+
   series: {
     kicker: "La série qui a le plus avancé",
     thisYear: (count: number, year: string) => `+${pluralize(count, "tome lu", "tomes lus")} en ${year}`,

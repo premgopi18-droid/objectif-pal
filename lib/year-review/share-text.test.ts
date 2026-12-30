@@ -42,17 +42,26 @@ function review(overrides: Partial<YearReviewData> = {}): YearReviewData {
     pile: { start: 120, end: 98, entries: 10, exitsRead: 30, disposals: 2, borrowedRead: 4, undatedExits: 0 },
     topRated: { rating: 5, readings: [{ readingId: "r1", title: "Secret noté", coverUrl: null, finishedAt: "2026-05-02" }] },
     picks: [
-      { month: "2026-01", kind: "favorite", title: "Blacksad", coverUrl: null },
-      { month: "2026-01", kind: "bad_surprise", title: "Raté", coverUrl: null },
-      { month: "2026-03", kind: "favorite", title: "Monster", coverUrl: null },
-      { month: "2026-03", kind: "good_surprise", title: "Pépite", coverUrl: null },
+      { month: "2026-01", kind: "favorite", readingId: "r-blacksad", title: "Blacksad", coverUrl: null },
+      { month: "2026-01", kind: "bad_surprise", readingId: "r-rate", title: "Raté", coverUrl: null },
+      { month: "2026-03", kind: "favorite", readingId: "r-monster", title: "Monster", coverUrl: null },
+      { month: "2026-03", kind: "good_surprise", readingId: "r-pepite", title: "Pépite", coverUrl: null },
     ],
+    yearWork: null,
     series: null,
     rhythm: { abandons: 0, resumptions: 0 },
     publisher: null,
     ...overrides,
   };
 }
+
+describe("yearReviewToText — l'œuvre de l'année (#373)", () => {
+  it("n'entre jamais dans le texte d'antenne : élue ou non, le texte est le même", () => {
+    const elected = review({ yearWork: { readingId: "r-monster", month: "2026-03", title: "Monster", coverUrl: null, comment: "Un mot privé" } });
+    expect(yearReviewToText(elected)).toBe(yearReviewToText(review()));
+    expect(yearReviewToText(elected)).not.toContain("Un mot privé");
+  });
+});
 
 describe("yearReviewToText — le texte d'antenne de l'année (#371)", () => {
   it("suit le format du bilan du mois, puis le record, la pile, les distinctions et le hors-année", () => {
@@ -138,6 +147,7 @@ describe("yearReviewToText — le texte d'antenne de l'année (#371)", () => {
       objectivesByMonth: {},
       picks: [{ month: "2026-12", kind: "favorite", readingId: "b-r" }],
       readingEvents: [],
+      yearWork: null,
       arrivalMonth: "2026-11",
     });
     if (derived.kind !== "ready") throw new Error(`attendu « ready », reçu « ${derived.kind} »`);
