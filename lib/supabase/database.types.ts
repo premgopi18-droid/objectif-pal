@@ -618,6 +618,7 @@ export type Database = {
           disposed_at: string | null
           id: string
           owned_since: string | null
+          reopened_after: string | null
           user_id: string
         }
         ComputedFields: never
@@ -629,6 +630,7 @@ export type Database = {
           disposed_at?: string | null
           id?: string
           owned_since?: string | null
+          reopened_after?: string | null
           user_id: string
         }
         Update: {
@@ -639,6 +641,7 @@ export type Database = {
           disposed_at?: string | null
           id?: string
           owned_since?: string | null
+          reopened_after?: string | null
           user_id?: string
         }
         Relationships: [

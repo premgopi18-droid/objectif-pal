@@ -44,7 +44,13 @@ let ownershipCounter = 0;
 
 /** « Je possède » (#101) — sans date par défaut : l'étagère d'avant l'app. */
 function owns(
-  overrides: { ownedSince?: string | null; disposedAt?: string | null; deletedAt?: string | null } = {},
+  overrides: {
+    ownedSince?: string | null;
+    disposedAt?: string | null;
+    deletedAt?: string | null;
+    declaredAt?: string;
+    reopenedAfter?: string | null;
+  } = {},
 ) {
   ownershipCounter += 1;
   return {
@@ -52,7 +58,8 @@ function owns(
     owned_since: overrides.ownedSince ?? null,
     disposed_at: overrides.disposedAt ?? null,
     deleted_at: overrides.deletedAt ?? null,
-    declared_at: "2024-01-01T12:00:00Z", // l'étagère déclarée il y a longtemps (#378)
+    declared_at: overrides.declaredAt ?? "2024-01-01T12:00:00Z", // l'étagère déclarée il y a longtemps (#378)
+    reopened_after: overrides.reopenedAfter ?? null,
   };
 }
 
@@ -451,6 +458,147 @@ describe("acquis et retiré le même jour (#162 — le bug Monster, vu en prod)"
     expect(result.entries).toEqual([]);
     // L'histoire simple reste racontée : entré à l'achat, sorti par la lecture.
     expect(result.exitDates).toEqual(["2026-05-20"]);
+  });
+});
+
+/**
+ * La frontière d'épisode (#413) : une possession ROUVERTE (rachat, « possédé,
+ * déjà lu », redéclaration) garde la cession qu'elle referme. Les acquisitions
+ * au plus tard ce jour-là sont celles de l'épisode clos.
+ */
+describe("la possession rouverte et sa frontière d'épisode (#413)", () => {
+  // Le scénario du ticket : acheté en 2020, jamais lu, donné le 10/06/2025,
+  // emprunté et lu le 15/03/2026, racheté le 10/09/2026.
+  const ticketBook = (ownership: ReturnType<typeof owns>) =>
+    book({
+      purchases: [bought("2020-01-01"), bought("2026-09-10")],
+      readings: [finished("2026-03-15")],
+      ownerships: [ownership],
+    });
+
+  it("racheté après un emprunt lu : rien en 2026 — la lecture d'emprunt n'est pas une sortie, la cession reste", () => {
+    // Le rachat garde le jour de déclaration (review #424) : seule la frontière s'ajoute.
+    const result = derivePal([ticketBook(owns({ reopenedAfter: "2025-06-10" }))]);
+    // Possédé aujourd'hui, déjà lu : hors pile.
+    expect(result.entries).toEqual([]);
+    // L'épisode clos se raconte tel quel : entré en 2020, sorti par la cession de 2025.
+    expect(result.entryDates).toEqual(["2020-01-01"]);
+    expect(result.exitDates).toEqual([]);
+    expect(result.disposalExitDates).toEqual(["2025-06-10"]);
+  });
+
+  it("le filet (réouverture échouée, cession encore là) raconte la MÊME histoire", () => {
+    const nominal = derivePal([ticketBook(owns({ reopenedAfter: "2025-06-10" }))]);
+    const failed = derivePal([ticketBook(owns({ disposedAt: "2025-06-10" }))]);
+    const { entries, ...flows } = nominal;
+    const { entries: failedEntries, ...failedFlows } = failed;
+    expect(failedEntries).toEqual(entries);
+    expect(failedFlows).toEqual(flows);
+  });
+
+  it("racheté NON lu : entrée au rachat, comme avant — les achats d'avant la cession ne comptent plus", () => {
+    const result = derivePal([
+      book({
+        purchases: [bought("2020-01-01"), bought("2026-09-10")],
+        ownerships: [owns({ reopenedAfter: "2025-06-10" })],
+      }),
+    ]);
+    expect(result.entries.map((entry) => entry.enteredAt)).toEqual(["2026-09-10"]);
+    expect(result.entryDates).toEqual(["2026-09-10"]);
+    expect(result.disposalExitDates).toEqual([]);
+  });
+
+  it("racheté non lu, puis lu : sortie à la lecture d'après le rachat", () => {
+    const result = derivePal([
+      book({
+        purchases: [bought("2020-01-01"), bought("2026-09-10")],
+        readings: [finished("2026-11-02")],
+        ownerships: [owns({ ownedSince: "2020-01-01", reopenedAfter: "2025-06-10" })],
+      }),
+    ]);
+    expect(result.entryDates).toEqual(["2026-09-10"]);
+    expect(result.exitDates).toEqual(["2026-11-02"]);
+  });
+
+  it("« possédé, déjà lu » après une cession (owned_since remis à null) : l'épisode clos reste, rien au jour de la réouverture", () => {
+    const result = derivePal([
+      book({
+        purchases: [bought("2020-01-01")],
+        readings: [finished("2026-03-15")],
+        ownerships: [owns({ reopenedAfter: "2025-06-10", declaredAt: "2026-09-10T10:00:00Z" })],
+      }),
+    ]);
+    expect(result.entries).toEqual([]);
+    expect(result.entryDates).toEqual(["2020-01-01"]);
+    expect(result.exitDates).toEqual([]);
+    expect(result.disposalExitDates).toEqual(["2025-06-10"]);
+  });
+
+  it("redéclaré « je possède » sans date, pas lu : de retour en pile, au stock (entrée sans date)", () => {
+    const result = derivePal([
+      book({
+        purchases: [bought("2020-01-01")],
+        ownerships: [owns({ reopenedAfter: "2025-06-10", declaredAt: "2026-09-10T10:00:00Z" })],
+      }),
+    ]);
+    expect(result.entries.map((entry) => entry.enteredAt)).toEqual([null]);
+    expect(result.entryDates).toEqual([]);
+    expect(result.undatedEntryCount).toBe(1);
+  });
+
+  it("racheté le jour même de la cession : la frontière l'emporte à date égale, le rachat entre au stock", () => {
+    // La porte sait que l'achat suit la cession, la frontière (une date) ne le dit pas :
+    // le livre est bien en pile, son entrée sans date (cas rare, assumé — specs §4.13).
+    const result = derivePal([
+      book({
+        purchases: [bought("2020-01-01"), bought("2026-09-10")],
+        ownerships: [owns({ reopenedAfter: "2026-09-10" })],
+      }),
+    ]);
+    expect(result.entries.map((entry) => entry.enteredAt)).toEqual([null]);
+    expect(result.entryDates).toEqual([]);
+  });
+
+  it("rouverte puis cédée de nouveau : l'épisode courant entre au rachat et sort à la nouvelle cession", () => {
+    const result = derivePal([
+      book({
+        purchases: [bought("2020-01-01"), bought("2026-09-10")],
+        ownerships: [owns({ reopenedAfter: "2025-06-10", disposedAt: "2026-12-01" })],
+      }),
+    ]);
+    expect(result.entries).toEqual([]);
+    expect(result.entryDates).toEqual(["2026-09-10"]);
+    expect(result.disposalExitDates).toEqual(["2026-12-01"]);
+  });
+
+  it("l'étagère sans date lue AVANT sa cession, puis rachetée : sa sortie lue reste — le rachat ne réécrit rien (review #424)", () => {
+    // Déclarée le 05/01/2026 sans date, lue le 10/02, donnée le 01/04, rachetée le 10/09.
+    const shelfBook = (purchases: ReturnType<typeof bought>[], ownership: ReturnType<typeof owns>) =>
+      book({ purchases, readings: [finished("2026-02-10")], ownerships: [ownership] });
+    const declaredAt = "2026-01-05T12:00:00Z";
+    const beforeRebuy = derivePal([shelfBook([], owns({ disposedAt: "2026-04-01", declaredAt }))]);
+    const nominal = derivePal([shelfBook([bought("2026-09-10")], owns({ reopenedAfter: "2026-04-01", declaredAt }))]);
+    const failed = derivePal([shelfBook([bought("2026-09-10")], owns({ disposedAt: "2026-04-01", declaredAt }))]);
+    expect(beforeRebuy.exitDates).toEqual(["2026-02-10"]);
+    expect(beforeRebuy.undatedEntryCount).toBe(1);
+    expect(nominal).toEqual(beforeRebuy);
+    expect(failed).toEqual(beforeRebuy);
+  });
+
+  it("limite assumée (specs §4.13) : au deuxième cycle, l'épisode clos raconté va de la première acquisition à la dernière cession", () => {
+    // Acheté 2018, donné 2019, emprunt lu 2020, racheté 2021, redonné 2022, racheté 2024 :
+    // la ligne ne garde que la dernière frontière (2022).
+    const result = derivePal([
+      book({
+        purchases: [bought("2018-01-01"), bought("2021-01-01"), bought("2024-01-01")],
+        readings: [finished("2020-03-01")],
+        ownerships: [owns({ reopenedAfter: "2022-06-01" })],
+      }),
+    ]);
+    expect(result.entries).toEqual([]);
+    expect(result.entryDates).toEqual(["2018-01-01"]);
+    expect(result.exitDates).toEqual(["2020-03-01"]);
+    expect(result.disposalExitDates).toEqual([]);
   });
 });
 

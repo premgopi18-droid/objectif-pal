@@ -67,6 +67,8 @@ export type YearReviewBookRecord = {
     deletedAt: OwnershipRow["deleted_at"];
     /** L'horodatage de la déclaration (#378) — ramené au jour de l'APPAREIL par la règle de pile. */
     declaredAt: string;
+    /** La frontière d'épisode d'une possession rouverte (#413). */
+    reopenedAfter: OwnershipRow["reopened_after"];
     /**
      * La création de la ligne (#388, review #406). Avec `declaredAt`, elle date la
      * PREMIÈRE trace de la possession : rouvrir un épisode clos remet

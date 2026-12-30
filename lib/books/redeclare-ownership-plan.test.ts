@@ -4,14 +4,22 @@ import { planOwnershipRedeclaration } from "./redeclare-ownership-plan";
 const NOW = "2026-12-27T12:00:00.000Z";
 
 describe("planOwnershipRedeclaration — « je possède » sur une déclaration existante", () => {
-  it("déclaration close : un nouvel épisode, rouvert et déclaré maintenant", () => {
+  it("déclaration close, sans date : un nouvel épisode, rouvert et déclaré maintenant", () => {
     expect(planOwnershipRedeclaration({ owned_since: "2025-01-01", disposed_at: "2026-03-01" }, null, NOW)).toEqual({
       kind: "update",
-      values: { owned_since: null, disposed_at: null, declared_at: NOW },
+      values: { owned_since: null, disposed_at: null, declared_at: NOW, reopened_after: "2026-03-01" },
     });
+    // Une date au plus tard à la cession n'ouvre pas l'épisode courant : il reste sans date.
+    expect(planOwnershipRedeclaration({ owned_since: null, disposed_at: "2026-03-01" }, "2026-03-01", NOW)).toEqual({
+      kind: "update",
+      values: { owned_since: "2026-03-01", disposed_at: null, declared_at: NOW, reopened_after: "2026-03-01" },
+    });
+  });
+
+  it("déclaration close, datée après la cession : la date ouvre l'épisode, la déclaration de l'étagère close reste (review #424)", () => {
     expect(planOwnershipRedeclaration({ owned_since: null, disposed_at: "2026-03-01" }, "2026-12-01", NOW)).toEqual({
       kind: "update",
-      values: { owned_since: "2026-12-01", disposed_at: null, declared_at: NOW },
+      values: { owned_since: "2026-12-01", disposed_at: null, reopened_after: "2026-03-01" },
     });
   });
 

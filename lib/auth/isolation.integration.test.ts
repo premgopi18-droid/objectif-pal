@@ -1,5 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
+import { appDateOfTimestamp } from "@/lib/dates";
+import { derivePileStatus } from "@/lib/pal/derive-pal";
 import type { Database } from "@/lib/supabase/database.types";
 
 /**
@@ -821,8 +823,9 @@ describe.runIf(shouldRun)("merge_books et l'épisode de possession courant (#387
   const RECENT = { declaredAt: "2026-09-10T12:00:00Z", createdAt: "2026-09-10T12:00:00Z" };
   const DISPOSAL = "2025-06-10";
 
-  type Episode = { ownedSince: string | null; declaredAt: string; createdAt: string; disposedAt: string | null };
-  type Survivor = { ownedSince: string | null; declaredAt: string; createdAt: string; disposedAt: string | null };
+  // `reopenedAfter` (#413) : la frontière d'épisode, nulle par défaut.
+  type Episode = { ownedSince: string | null; declaredAt: string; createdAt: string; disposedAt: string | null; reopenedAfter?: string | null };
+  type Survivor = { ownedSince: string | null; declaredAt: string; createdAt: string; disposedAt: string | null; reopenedAfter: string | null };
   const iso = (timestamp: string) => new Date(timestamp).toISOString();
 
   it("une seule possession ouverte donne son épisode ; deux ouvertes ou deux closes, la plus ancienne", async () => {
@@ -894,6 +897,7 @@ describe.runIf(shouldRun)("merge_books et l'épisode de possession courant (#387
             declared_at: episode.declaredAt,
             created_at: episode.createdAt,
             disposed_at: episode.disposedAt,
+            reopened_after: episode.reopenedAfter ?? null,
             deleted_at: null,
           })
           .eq("id", id);
@@ -905,7 +909,7 @@ describe.runIf(shouldRun)("merge_books et l'épisode de possession courant (#387
 
       const { data: survivor, error: readError } = await a.client
         .from("ownerships")
-        .select("id, owned_since, declared_at, created_at, disposed_at")
+        .select("id, owned_since, declared_at, created_at, disposed_at, reopened_after")
         .eq("user_id", a.userId)
         .eq("book_id", keepId)
         .is("deleted_at", null)
@@ -918,30 +922,58 @@ describe.runIf(shouldRun)("merge_books et l'épisode de possession courant (#387
         declaredAt: iso(survivor.declared_at),
         createdAt: iso(survivor.created_at),
         disposedAt: survivor.disposed_at,
+        reopenedAfter: survivor.reopened_after,
       };
     };
 
     // Close sur la fiche conservée (acquise en 2020, donnée), ouverte SANS date sur l'absorbée (reprise) :
-    // l'épisode de la reprise — sans date d'acquisition —, mais la première trace de la close.
+    // l'épisode de la reprise — sans date d'acquisition —, mais la première trace de la close ;
+    // la cession de la close devient la frontière de l'épisode (#413).
     expect(
       await mergeWith({ ...OLD, disposedAt: DISPOSAL }, { ownedSince: null, ...RECENT, disposedAt: null }),
-    ).toEqual({ ownedSince: null, declaredAt: iso(RECENT.declaredAt), createdAt: iso(OLD.createdAt), disposedAt: null });
+    ).toEqual({ ownedSince: null, declaredAt: iso(RECENT.declaredAt), createdAt: iso(OLD.createdAt), disposedAt: null, reopenedAfter: DISPOSAL });
 
     // Le symétrique : ouverte sur la conservée (ligne la plus RÉCENTE), close sur l'absorbée —
     // la première trace vient de l'absorbée, sinon le résultat dépendrait de la fiche gardée.
+    // L'ouverte avait déjà une frontière plus tardive que la cession : elle la garde (`greatest`).
     expect(
-      await mergeWith({ ownedSince: null, ...RECENT, disposedAt: null }, { ...OLD, disposedAt: DISPOSAL }),
-    ).toEqual({ ownedSince: null, declaredAt: iso(RECENT.declaredAt), createdAt: iso(OLD.createdAt), disposedAt: null });
+      await mergeWith({ ownedSince: null, ...RECENT, disposedAt: null, reopenedAfter: "2026-01-05" }, { ...OLD, disposedAt: DISPOSAL }),
+    ).toEqual({ ownedSince: null, declaredAt: iso(RECENT.declaredAt), createdAt: iso(OLD.createdAt), disposedAt: null, reopenedAfter: "2026-01-05" });
 
-    // Deux ouvertes : la plus ancienne partout (inchangé).
-    expect(
-      await mergeWith({ ownedSince: "2026-09-10", ...RECENT, disposedAt: null }, { ...OLD, disposedAt: null }),
-    ).toEqual({ ownedSince: OLD.ownedSince, declaredAt: iso(OLD.declaredAt), createdAt: iso(OLD.createdAt), disposedAt: null });
+    // La PILE que raconte la ligne fusionnée (review #424) — pas seulement la ligne : aucun achat ni lecture ici.
+    const pileOf = (survivor: Survivor) =>
+      derivePileStatus({
+        purchaseDates: [],
+        ownership: {
+          ownedSince: survivor.ownedSince,
+          disposedAt: survivor.disposedAt,
+          declaredOn: appDateOfTimestamp(survivor.declaredAt),
+          reopenedAfter: survivor.reopenedAfter,
+        },
+        finishedDates: [],
+        sameDayReadDates: [],
+        hasUndatedFinish: false,
+      });
 
-    // Deux closes : la plus ancienne, et la cession la plus tardive (inchangé).
+    // Deux ouvertes : la frontière la plus tardive qui précède les deux débuts, et l'acquisition
+    // connue de l'épisode courant — pas la vieille date (2020) de l'épisode clos de l'absorbée.
+    const twoOpen = await mergeWith(
+      { ownedSince: "2026-09-10", ...RECENT, disposedAt: null },
+      { ...OLD, disposedAt: null, reopenedAfter: "2024-03-01" },
+    );
+    expect(twoOpen).toEqual({ ownedSince: "2026-09-10", declaredAt: iso(OLD.declaredAt), createdAt: iso(OLD.createdAt), disposedAt: null, reopenedAfter: "2024-03-01" });
+    expect(pileOf(twoOpen)).toMatchObject({ entered: true, entryDate: "2026-09-10", exited: false });
+
+    // Des épisodes qui se CHEVAUCHENT : possédé depuis le 01/03/2024 sur la conservée, cédé le
+    // 10/06/2025 sur l'absorbée — une possession continue, pas de frontière : l'entrée reste datée.
+    const overlapping = await mergeWith({ ownedSince: "2024-03-01", ...RECENT, disposedAt: null }, { ...OLD, disposedAt: DISPOSAL });
+    expect(overlapping).toEqual({ ownedSince: "2024-03-01", declaredAt: iso(RECENT.declaredAt), createdAt: iso(OLD.createdAt), disposedAt: null, reopenedAfter: null });
+    expect(pileOf(overlapping)).toMatchObject({ entered: true, entryDate: "2024-03-01", exited: false });
+
+    // Deux closes : la plus ancienne, et la cession la plus tardive (inchangé) ; aucune frontière.
     expect(
       await mergeWith({ ownedSince: "2026-01-01", ...RECENT, disposedAt: "2026-10-10" }, { ...OLD, disposedAt: DISPOSAL }),
-    ).toEqual({ ownedSince: OLD.ownedSince, declaredAt: iso(OLD.declaredAt), createdAt: iso(OLD.createdAt), disposedAt: "2026-10-10" });
+    ).toEqual({ ownedSince: OLD.ownedSince, declaredAt: iso(OLD.declaredAt), createdAt: iso(OLD.createdAt), disposedAt: "2026-10-10", reopenedAfter: null });
   }, INTEGRATION_TIMEOUT_MS);
 });
 

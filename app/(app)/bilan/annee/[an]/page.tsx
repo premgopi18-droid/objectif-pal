@@ -85,7 +85,7 @@ export default async function YearReviewPage({
             `id, title, category, publisher, series_name, page_count, cover_url, deleted_at,
              purchases (purchased_at, deleted_at),
              readings (id, status, started_at, finished_at, rating, deleted_at),
-             ownerships (owned_since, disposed_at, deleted_at, declared_at, created_at)`,
+             ownerships (owned_since, disposed_at, deleted_at, declared_at, reopened_after, created_at)`,
           )
           .eq("user_id", userId)
           .is("deleted_at", null)

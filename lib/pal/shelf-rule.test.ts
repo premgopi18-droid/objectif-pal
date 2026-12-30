@@ -23,6 +23,7 @@ const shelf = (declaredOn: IsoDate | null, disposedAt: IsoDate | null = null): P
   ownedSince: null,
   disposedAt,
   declaredOn,
+  reopenedAfter: null,
 });
 
 const status = (input: Partial<PileInput>) =>
@@ -68,7 +69,7 @@ describe("derivePileStatus — l'étagère lue après sa déclaration (#378)", (
     expect(
       status({
         purchaseDates: ["2026-01-05", "2026-06-01"],
-        ownership: { ownedSince: "2026-01-05", disposedAt: "2026-03-01", declaredOn: "2026-01-05" },
+        ownership: { ownedSince: "2026-01-05", disposedAt: "2026-03-01", declaredOn: "2026-01-05", reopenedAfter: null },
         finishedDates: ["2026-06-01"],
         sameDayReadDates: ["2026-06-01"],
       }),
@@ -131,7 +132,7 @@ describe("derivePileStatus — l'étagère lue après sa déclaration (#378)", (
 });
 
 describe("bookToMovement — le jour de déclaration vient de l'horodatage", () => {
-  const ownership = (declaredAt: string) => ({ ownedSince: null, disposedAt: null, deletedAt: null, declaredAt });
+  const ownership = (declaredAt: string) => ({ ownedSince: null, disposedAt: null, deletedAt: null, declaredAt, reopenedAfter: null });
   const read = (finishedAt: string) => ({ status: "finished", startedAt: null, finishedAt, deletedAt: null });
 
   it("l'horodatage est ramené au jour, comparé aux fins", () => {
@@ -232,8 +233,8 @@ describe("l'appartenance du jour est inchangée sur toute la matrice", () => {
     shelf("2026-03-01"),
     shelf("2026-03-01", "2026-04-15"),
     shelf("2026-03-01", "2026-08-01"),
-    { ownedSince: "2026-01-10", disposedAt: null, declaredOn: "2026-03-01" },
-    { ownedSince: "2026-01-10", disposedAt: "2026-04-15", declaredOn: "2026-03-01" },
+    { ownedSince: "2026-01-10", disposedAt: null, declaredOn: "2026-03-01", reopenedAfter: null },
+    { ownedSince: "2026-01-10", disposedAt: "2026-04-15", declaredOn: "2026-03-01", reopenedAfter: null },
   ];
   const finish = (finishedDates: IsoDate[], hasUndatedFinish = false, sameDayReadDates: IsoDate[] = []) => ({
     finishedDates,
@@ -300,7 +301,9 @@ describe("l'appartenance du jour est inchangée sur toute la matrice", () => {
       expect(now.exitVia).toBe("finish");
       expect(input.sameDayReadDates).toContain(now.exitDate);
       // Entré au stock ⇒ reste au stock (review #390) ; sinon, l'entrée tombe le jour de la lecture vécue.
-      if (before.entered && before.entryDate === null) expect(now.entryDate).toBeNull();
+      // Sauf si l'étagère a été cédée AVANT : le rachat du jour ouvre un nouvel épisode, qui la raconte (#413).
+      const shelfDisposedBefore = before.exitVia === "disposal" && before.exitDate !== null && before.exitDate < (now.exitDate as IsoDate);
+      if (before.entered && before.entryDate === null && !shelfDisposedBefore) expect(now.entryDate).toBeNull();
       else expect([null, now.exitDate]).toContain(now.entryDate);
     }
   });
@@ -322,7 +325,7 @@ describe("l'appartenance du jour est inchangée sur toute la matrice", () => {
         ownerships:
           input.ownership === null
             ? []
-            : [{ owned_since: input.ownership.ownedSince, disposed_at: input.ownership.disposedAt, deleted_at: null, declared_at: declaredAt }],
+            : [{ owned_since: input.ownership.ownedSince, disposed_at: input.ownership.disposedAt, deleted_at: null, declared_at: declaredAt, reopened_after: null }],
       };
     };
     const drift = cases.filter((input) => {
@@ -332,6 +335,83 @@ describe("l'appartenance du jour est inchangée sur toute la matrice", () => {
       return isBookInPile(now.purchases, now.readings, now.ownerships) !== isBookInPile(before.purchases, before.readings, before.ownerships);
     });
     expect(drift).toEqual([]);
+  });
+});
+
+/**
+ * La frontière d'épisode (#413) sur la MÊME matrice : chaque cas « cédé puis
+ * racheté » (un achat strictement postérieur à la cession) se rejoue rouvert
+ * par la porte — cession effacée, frontière posée, déclaration gardée (review
+ * #424). Le filet (la réouverture qui a échoué) et le chemin nominal racontent
+ * la même pile : même statut, mêmes dates, même cause de sortie. Et quand le
+ * rachat ne fait pas entrer le livre, l'histoire est celle d'AVANT le rachat.
+ */
+describe("la réouverture : le filet et la porte racontent la même pile (#413)", () => {
+  const purchaseOptions: IsoDate[][] = [["2026-06-01"], ["2026-02-01", "2026-07-01"], ["2026-05-01", "2026-09-01"]];
+  const closedOptions: NonNullable<PileInput["ownership"]>[] = [
+    { ownedSince: null, disposedAt: "2026-04-15", declaredOn: "2026-03-01", reopenedAfter: null },
+    { ownedSince: "2026-01-10", disposedAt: "2026-04-15", declaredOn: "2026-03-01", reopenedAfter: null },
+    { ownedSince: null, disposedAt: "2026-08-01", declaredOn: "2026-03-01", reopenedAfter: null },
+    // Un deuxième cycle : la ligne avait déjà été rouverte une fois (frontière posée), puis recédée.
+    { ownedSince: null, disposedAt: "2026-04-15", declaredOn: "2026-01-05", reopenedAfter: "2026-01-20" },
+  ];
+  const finishOptions = [
+    { finishedDates: [], sameDayReadDates: [], hasUndatedFinish: false },
+    { finishedDates: ["2026-02-15"], sameDayReadDates: [], hasUndatedFinish: false },
+    { finishedDates: ["2026-04-01"], sameDayReadDates: [], hasUndatedFinish: false }, // l'étagère lue AVANT sa cession
+    { finishedDates: ["2026-05-01"], sameDayReadDates: [], hasUndatedFinish: false }, // un emprunt lu entre cession et rachat
+    { finishedDates: ["2026-06-01"], sameDayReadDates: ["2026-06-01"], hasUndatedFinish: false },
+    { finishedDates: ["2026-10-01"], sameDayReadDates: [], hasUndatedFinish: false },
+    { finishedDates: ["2026-03-01", "2026-10-01"], sameDayReadDates: [], hasUndatedFinish: false },
+    { finishedDates: [], sameDayReadDates: [], hasUndatedFinish: true },
+  ];
+  const cases = purchaseOptions.flatMap((purchaseDates) =>
+    closedOptions.flatMap((ownership) =>
+      finishOptions
+        .map((finish) => ({ purchaseDates, ownership, ...finish }))
+        .filter((input) => input.purchaseDates.some((acquiredAt) => acquiredAt > (input.ownership.disposedAt as IsoDate))),
+    ),
+  );
+  // Ce que la porte écrit : la cession devient la frontière, la déclaration ne bouge pas.
+  const reopened = (input: (typeof cases)[number]): PileInput => {
+    const disposal = input.ownership.disposedAt as IsoDate;
+    return { ...input, ownership: { ...input.ownership, disposedAt: null, reopenedAfter: disposal } };
+  };
+  // Le livre juste AVANT le rachat : la ligne close, sans les achats qui la suivent.
+  const beforeRebuy = (input: (typeof cases)[number]): PileInput => {
+    const disposal = input.ownership.disposedAt as IsoDate;
+    return { ...input, purchaseDates: input.purchaseDates.filter((acquiredAt) => acquiredAt <= disposal) };
+  };
+
+  it(`${cases.length} cas : même statut par le filet et par la porte`, () => {
+    expect(cases.length).toBeGreaterThan(40);
+    const drift = cases.filter((input) => JSON.stringify(derivePileStatus(input)) !== JSON.stringify(derivePileStatus(reopened(input))));
+    expect(drift).toEqual([]);
+  });
+
+  it("quand le rachat ne fait pas entrer le livre, l'histoire ne bouge pas (review #424)", () => {
+    const singleCycle = cases.filter((input) => input.ownership.reopenedAfter === null);
+    let unchangedCount = 0;
+    for (const input of singleCycle) {
+      const disposal = input.ownership.disposedAt as IsoDate;
+      const now = derivePileStatus(reopened(input));
+      // Le rachat fait entrer le livre : c'est l'épisode courant qui raconte (décision 3).
+      if (now.entryDate !== null && now.entryDate > disposal) continue;
+      expect(now).toEqual(derivePileStatus(beforeRebuy(input)));
+      unchangedCount += 1;
+    }
+    expect(unchangedCount).toBeGreaterThan(10);
+  });
+
+  it("aucun cas ne fait d'une lecture d'avant le rachat (l'emprunt) une sortie de pile", () => {
+    for (const input of cases) {
+      const now = derivePileStatus(reopened(input));
+      const disposal = input.ownership.disposedAt as IsoDate;
+      const reacquiredAt = input.purchaseDates.find((acquiredAt) => acquiredAt > disposal) as IsoDate;
+      if (now.exitVia === "finish" && now.exitDate !== null) {
+        expect(now.exitDate > disposal && now.exitDate < reacquiredAt).toBe(false);
+      }
+    }
   });
 });
 
@@ -347,7 +427,7 @@ describe("derivePal — la sortie entre dans les flux, l'entrée reste au stock"
     deleted_at: null,
     purchases: [],
     readings: [{ status: "finished", started_at: null, finished_at: finishedAt, deleted_at: null }],
-    ownerships: [{ id: "o-1", owned_since: null, disposed_at: null, deleted_at: null, declared_at: "2026-03-01T12:00:00Z" }],
+    ownerships: [{ id: "o-1", owned_since: null, disposed_at: null, deleted_at: null, declared_at: "2026-03-01T12:00:00Z", reopened_after: null }],
   });
 
   it("lu après la déclaration : une entrée sans date, une sortie lue datée, absent de la pile", () => {

@@ -8,6 +8,7 @@ import { isBookInPile } from "@/lib/books/pile-guard";
 import { GENERIC_ERROR_MESSAGE } from "@/lib/books/errors";
 import { manualEntryToCacheEntry } from "@/lib/books/manual-cache";
 import { normalizePartialDate } from "@/lib/books/published-date";
+import { planReopeningUndo } from "@/lib/books/undo-reopening-plan";
 import { isValidIsoDate } from "@/lib/dates";
 import { isInInventory } from "@/lib/library/derive-library";
 import type { OwnershipRow, ReadingRow } from "@/lib/pal/derive-pal";
@@ -312,7 +313,7 @@ export async function loadPileFacts(
     supabase.from("readings").select("status, started_at, finished_at, deleted_at").eq("user_id", userId).eq("book_id", bookId),
     supabase
       .from("ownerships")
-      .select("id, owned_since, disposed_at, deleted_at, declared_at")
+      .select("id, owned_since, disposed_at, deleted_at, declared_at, reopened_after")
       .eq("user_id", userId)
       .eq("book_id", bookId),
   ]);
@@ -376,8 +377,12 @@ export async function purchaseBook(
     closedOwnership
       ? supabase
           .from("ownerships")
-          // Un nouvel épisode de possession : le jour de sa déclaration repart d'aujourd'hui (#378).
-          .update({ disposed_at: null, declared_at: new Date().toISOString() })
+          // Un nouvel épisode de possession, ouvert par CET achat : la cession refermée devient sa
+          // frontière, les achats d'avant restent à l'épisode clos (#413). Le jour de déclaration ne
+          // bouge pas : l'épisode courant, daté par l'achat, ne le lit pas, et l'étagère close le
+          // garde pour raconter son histoire — exactement ce que lit le filet (review #424). C'est
+          // aussi ce qui distingue un rachat d'une réouverture par déclaration (`planReopeningUndo`).
+          .update({ disposed_at: null, reopened_after: closedOwnership.disposed_at })
           .eq("id", closedOwnership.id)
           .eq("user_id", userId)
           .then(({ error }) => {
@@ -391,6 +396,37 @@ export async function purchaseBook(
   revalidatePath("/bilan");
   revalidatePath("/bibliotheque"); // l'achat fait entrer le livre dans la pile (volet Pile), et sort l'envie
   return { purchaseId: inserted.id };
+}
+
+/**
+ * L'inverse de `purchaseBook` pour la possession (review #424) : annuler le
+ * rachat qui avait rouvert une possession cédée la referme à sa cession — la
+ * décision est `planReopeningUndo`. Jamais bloquant, comme la réouverture
+ * qu'il défait : l'achat est déjà annulé, un échec ne fait que laisser la
+ * possession ouverte (log seul). À appeler AVANT `reopenWishOfUndonePurchase`,
+ * qui demande si le livre est encore à soi.
+ */
+export async function closeReopeningOfUndonePurchase(
+  supabase: SessionSupabaseClient,
+  userId: string,
+  bookId: string,
+  undonePurchaseDate: string,
+): Promise<void> {
+  const facts = await loadPileFacts(supabase, userId, bookId);
+  if ("error" in facts) return;
+  const ownership = facts.ownerships.find((candidate) => candidate.deleted_at === null) ?? null;
+  const remainingPurchaseDates = facts.purchases
+    .filter((purchase) => purchase.deleted_at === null)
+    .map((purchase) => purchase.purchased_at);
+  const plan = planReopeningUndo(ownership, remainingPurchaseDates, undonePurchaseDate);
+  if (plan === null || ownership === null) return;
+  const { error } = await supabase
+    .from("ownerships")
+    .update({ disposed_at: plan.disposedAt, reopened_after: null })
+    .eq("id", ownership.id)
+    .eq("user_id", userId)
+    .is("disposed_at", null);
+  if (error) console.error("[books] closeReopeningOfUndonePurchase:", error.message);
 }
 
 /**

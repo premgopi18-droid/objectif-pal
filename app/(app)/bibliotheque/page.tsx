@@ -125,7 +125,7 @@ export default async function BibliothequePage({
            series (name),
            readings (status, started_at, finished_at, deleted_at),
            purchases (purchased_at, deleted_at),
-           ownerships (owned_since, disposed_at, deleted_at, declared_at)`,
+           ownerships (owned_since, disposed_at, deleted_at, declared_at, reopened_after)`,
         )
         .eq("user_id", userId)
         .is("deleted_at", null)
@@ -180,7 +180,7 @@ export default async function BibliothequePage({
          series (name),
          purchases (id, purchased_at, deleted_at),
          readings (status, started_at, finished_at, deleted_at),
-         ownerships (id, owned_since, disposed_at, deleted_at, declared_at),
+         ownerships (id, owned_since, disposed_at, deleted_at, declared_at, reopened_after),
          wishlist_items (closed_at, deleted_at)`,
       )
       .eq("user_id", userId)

@@ -24,7 +24,7 @@ const bookRow = (overrides: Partial<LibraryBookRow> = {}): LibraryBookRow => ({
   purchases: [],
   // L'inventaire (#152) : la Biblio ne montre que le possédé — les fixtures
   // possèdent par défaut, les tests d'exclusion passent ownerships: [].
-  ownerships: [{ owned_since: null, disposed_at: null, deleted_at: null, declared_at: "2024-01-01T12:00:00Z" }],
+  ownerships: [{ owned_since: null, disposed_at: null, deleted_at: null, declared_at: "2024-01-01T12:00:00Z", reopened_after: null }],
   ...overrides,
 });
 
@@ -136,7 +136,7 @@ describe("la possession déclarée dans la bibliothèque (#101)", () => {
     owned_since: overrides.ownedSince ?? null,
     disposed_at: overrides.disposedAt ?? null,
     deleted_at: null,
-    declared_at: "2024-01-01T12:00:00Z", // l'étagère déclarée il y a longtemps (#378)
+    declared_at: "2024-01-01T12:00:00Z", reopened_after: null, // l'étagère déclarée il y a longtemps (#378)
   });
 
   it("possédé sans achat = dans la PAL — l'angle mort de #49, enfin visible", () => {
@@ -253,10 +253,23 @@ describe("isInInventory (#160) — LA règle partagée Biblio/scan", () => {
     expect(isInInventory({ readings: [reading], purchases: [], ownerships: [] })).toBe(false);
   });
   it("possédé (déclaré ou acheté non cédé) = dedans ; cédé = dehors ; racheté après cession = dedans (#117)", () => {
-    expect(isInInventory({ readings: [], purchases: [], ownerships: [{ owned_since: null, disposed_at: null, deleted_at: null, declared_at: "2024-01-01T12:00:00Z" }] })).toBe(true);
+    expect(isInInventory({ readings: [], purchases: [], ownerships: [{ owned_since: null, disposed_at: null, deleted_at: null, declared_at: "2024-01-01T12:00:00Z", reopened_after: null }] })).toBe(true);
     expect(isInInventory({ readings: [], purchases: [{ purchased_at: "2026-06-01", deleted_at: null }], ownerships: [] })).toBe(true);
-    expect(isInInventory({ readings: [], purchases: [], ownerships: [{ owned_since: null, disposed_at: "2026-07-20", deleted_at: null, declared_at: "2024-01-01T12:00:00Z" }] })).toBe(false);
-    expect(isInInventory({ readings: [], purchases: [{ purchased_at: "2027-01-10", deleted_at: null }], ownerships: [{ owned_since: null, disposed_at: "2026-07-20", deleted_at: null, declared_at: "2024-01-01T12:00:00Z" }] })).toBe(true);
+    expect(isInInventory({ readings: [], purchases: [], ownerships: [{ owned_since: null, disposed_at: "2026-07-20", deleted_at: null, declared_at: "2024-01-01T12:00:00Z", reopened_after: null }] })).toBe(false);
+    expect(isInInventory({ readings: [], purchases: [{ purchased_at: "2027-01-10", deleted_at: null }], ownerships: [{ owned_since: null, disposed_at: "2026-07-20", deleted_at: null, declared_at: "2024-01-01T12:00:00Z", reopened_after: null }] })).toBe(true);
+  });
+  it("racheté DÉJÀ LU après cession : possédé par le filet comme par la porte (review #424)", () => {
+    // Le scénario #413 : acheté 2020, donné 2025, emprunté et lu 2026-03, racheté 2026-09 — hors pile, mais à soi.
+    const facts = (ownership: { disposed_at: string | null; reopened_after: string | null }) => ({
+      readings: [{ status: "finished" as const, started_at: null, finished_at: "2026-03-15", deleted_at: null }],
+      purchases: [
+        { purchased_at: "2020-01-01", deleted_at: null },
+        { purchased_at: "2026-09-10", deleted_at: null },
+      ],
+      ownerships: [{ owned_since: null, deleted_at: null, declared_at: "2024-01-01T12:00:00Z", ...ownership }],
+    });
+    expect(isInInventory(facts({ disposed_at: null, reopened_after: "2025-06-10" }))).toBe(true);
+    expect(isInInventory(facts({ disposed_at: "2025-06-10", reopened_after: null }))).toBe(true);
   });
 });
 
@@ -265,7 +278,7 @@ describe("acquis et retiré le MÊME jour (#162 — le bug Monster) : retiré = 
     owned_since: overrides.ownedSince ?? null,
     disposed_at: overrides.disposedAt ?? null,
     deleted_at: null,
-    declared_at: "2024-01-01T12:00:00Z", // l'étagère déclarée il y a longtemps (#378)
+    declared_at: "2024-01-01T12:00:00Z", reopened_after: null, // l'étagère déclarée il y a longtemps (#378)
   });
 
   it("« je possède » puis « Retirer » le même jour : hors de la Biblio (onglet Tous)", () => {
