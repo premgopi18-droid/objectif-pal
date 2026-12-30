@@ -344,7 +344,7 @@ export default async function BilanPage({
           avatarUrl={avatarUrl}
         />,
       )}
-      <DeviceDaySync viewToday={viewToday} displayedMonth={monthView.month} />
+      <DeviceDaySync viewToday={viewToday} />
     </section>
   );
 }

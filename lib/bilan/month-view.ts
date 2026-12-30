@@ -40,7 +40,9 @@ export type BilanMonthFacts = {
 export type BilanMonthView = {
   /** Le mois affiché. */
   month: Month;
-  /** Le mois courant de la vue — celui du jour de l'appareil (`viewDayOf`). */
+  /** Le jour de la vue — celui de l'appareil (`viewDayOf`), le jour de l'app à défaut. */
+  today: IsoDate;
+  /** Le mois courant de la vue, celui de `today`. */
   currentMonth: Month;
   /** Le bilan du mois, sous l'objectif ENREGISTRÉ (l'objectif optimiste se rejoue au client par `withObjective`). */
   report: MonthlyReport;
@@ -90,6 +92,7 @@ export function deriveBilanMonthView(
 
   return {
     month,
+    today,
     currentMonth,
     report,
     yearToDate,

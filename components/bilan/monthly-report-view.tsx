@@ -2,7 +2,7 @@
 
 import { ChevronLeft, ChevronRight, Share2 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { useMemo, useOptimistic, useState, useTransition } from "react";
+import { useEffect, useMemo, useOptimistic, useState, useTransition } from "react";
 import { ObjectiveSection } from "@/components/bilan/objective-section";
 import { PicksSection } from "@/components/bilan/picks-section";
 import { RevealSection } from "@/components/bilan/reveal-section";
@@ -15,10 +15,11 @@ import { Toast } from "@/components/ui/toast";
 import { YearReviewAnnouncementCard } from "@/components/year-review/year-review-entry";
 import { YEAR_TO_DATE_COPY } from "@/lib/bilan/copy";
 import type { BilanMonthView } from "@/lib/bilan/month-view";
-import { bilanMonthQuery } from "@/lib/bilan/routes";
+import { bilanMonthPinQuery, bilanMonthQuery } from "@/lib/bilan/routes";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { addMonths } from "@/lib/dates";
 import { applyObjectiveUpdate, findLatestObjectiveBefore } from "@/lib/goals/previous-objective";
+import { useDeviceToday } from "@/lib/hooks/use-device-today";
 import { withObjective } from "@/lib/scoring/monthly-report";
 import { formatPoints, pointsUnit, reportToText } from "@/lib/scoring/report-text";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
@@ -95,11 +96,22 @@ function DetailRow({
 
 export function MonthlyReportView({ view, objectivesByMonth, revealedMonths, inCircle, cardName, avatarUrl }: MonthlyReportViewProps) {
   // Le mois courant est celui de l'APPAREIL (#408) : le serveur l'a reçu par
-  // `?jour=` (`DeviceDaySync`, qui épingle aussi le mois affiché quand minuit
-  // passe en session — #409, B1).
+  // `?jour=` (`DeviceDaySync`).
   const { month, currentMonth } = view;
   const router = useRouter();
   const pathname = usePathname();
+  // Le mois affiché s'ÉPINGLE dans l'URL dès que l'appareil et la vue sont
+  // d'accord (#409, B1) — `replaceState`, sans aller-retour : le routeur le
+  // suit (doc locale « linking-and-navigating », Native History API). Sans lui,
+  // le premier rendu serveur après minuit (une revalidation après un geste,
+  // écran allumé) servirait le nouveau mois et la vue sauterait. Contrepartie :
+  // la page RECHARGÉE un autre mois rouvre le mois épinglé ; l'onglet du Bilan,
+  // lui, mène toujours au mois courant.
+  const deviceToday = useDeviceToday();
+  useEffect(() => {
+    const query = bilanMonthPinQuery(window.location.search, month, deviceToday, view.today);
+    if (query !== null) window.history.replaceState(null, "", `${pathname}?${query}${window.location.hash}`);
+  }, [month, deviceToday, view.today, pathname]);
   // Changer de mois est une navigation d'URL (#333, item 11) : le titre suit
   // AU TAP (`useOptimistic`, qui retombe sur le mois servi à la fin de la
   // transition) et le contenu s'atténue pendant l'aller-retour — le patron du
@@ -144,8 +156,10 @@ export function MonthlyReportView({ view, objectivesByMonth, revealedMonths, inC
   const unreadCount = report.unreadPurchaseCount;
   const heroUnit = pointsUnit(report.total);
   // Le mois quitté s'atténue après 150 ms pendant la navigation (délai à
-  // l'entrée seulement : une réponse rapide ne fait rien clignoter — review #335).
-  // Les feuilles et le toast restent hors du voile.
+  // l'entrée seulement : une réponse rapide ne fait rien clignoter — review #335)
+  // et devient INERTE : le titre annonce déjà le mois suivant, un partage ou un
+  // objectif posé sur le mois quitté serait un contresens (review #421). Les
+  // feuilles et le toast restent hors du voile.
   const monthContentClass = `flex flex-col gap-5 transition-opacity duration-200 ${isMonthPending ? "opacity-60 delay-150" : ""}`;
 
   return (
@@ -172,7 +186,7 @@ export function MonthlyReportView({ view, objectivesByMonth, revealedMonths, inC
         </button>
       </div>
 
-      <div aria-busy={isMonthPending || undefined} className={monthContentClass}>
+      <div aria-busy={isMonthPending || undefined} inert={isMonthPending} className={monthContentClass}>
         {/* Le score en héros (design-specs §5) : 52px 900 italique, dégradé signature. */}
         <Card className="py-6 text-center">
           <div className="bg-grad bg-clip-text text-[52px] font-black italic leading-none text-transparent">
@@ -277,7 +291,7 @@ export function MonthlyReportView({ view, objectivesByMonth, revealedMonths, inC
           (comme toute la vue) quand la RLS juge en UTC : à la frontière exacte
           du mois, l'insert peut être refusé — message doux, jamais générique. */}
       {inCircle && month < currentMonth && (
-        <div aria-busy={isMonthPending || undefined} className={monthContentClass}>
+        <div aria-busy={isMonthPending || undefined} inert={isMonthPending} className={monthContentClass}>
           <RevealSection
             month={month}
             currentMonth={currentMonth}

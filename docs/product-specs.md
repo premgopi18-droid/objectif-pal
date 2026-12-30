@@ -531,12 +531,16 @@ mois AFFICHÉ descend au navigateur : `deriveBilanMonthView` (`lib/bilan/month-v
 le cumul de l'année (mois en cours seulement), « J'ai résisté », les candidates et les lignes des distinctions et
 l'annonce de la rétrospective, au jour de la vue. Sur 500 lectures synthétiques, les props passent d'environ 290 Ko
 à environ 5 Ko. **Changer de mois est une navigation d'URL** (`?mois=`, `replace`, sans défilement) : le titre
-suit au tap (`useOptimistic`), le contenu quitté s'atténue après 150 ms, comme une bascule de volet ; le reste de
-la query (`?jour=`) est gardé. L'objectif posé au tap reste instantané : le client rejoue le bilan servi sous
+suit au tap (`useOptimistic`), le contenu quitté s'atténue après 150 ms, comme une bascule de volet, et devient
+inerte (le titre annonce déjà le mois suivant : un partage ou un objectif posé là serait un contresens) ; le reste
+de la query (`?jour=`) est gardé. L'objectif posé au tap reste instantané : le client rejoue le bilan servi sous
 l'objectif optimiste (`withObjective`, `lib/scoring/monthly-report.ts` — prouvé égal au bilan recalculé) et le
-cumul de l'année sous ce score (`withCurrentMonthTotal`). Quand minuit passe en session, `DeviceDaySync` épingle
-le mois affiché (`?mois=`) en même temps qu'il envoie le nouveau jour ; à l'ouverture, il ne l'épingle pas — un
-appareil hors de Paris s'ouvre sur son mois.
+cumul de l'année sous ce score (`withCurrentMonthTotal`). **Le mois affiché s'épingle dans l'URL** (`?mois=`, par
+`history.replaceState`, sans aller-retour — `bilanMonthPinQuery`) dès que l'appareil et la vue sont d'accord sur
+le jour : un appareil hors de Paris s'ouvre donc d'abord sur son mois, et aucun rendu serveur ultérieur — la
+revalidation après un geste, le nouveau jour envoyé après minuit — ne fait plus sauter la vue (#409, B1).
+Contrepartie assumée : la page rechargée un autre mois rouvre le mois épinglé ; l'onglet du Bilan mène toujours au
+mois courant.
 
 ### 4.8 Authentification (P0)
 

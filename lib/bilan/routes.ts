@@ -23,23 +23,32 @@ export const BILAN_MONTH_PARAM = "mois";
  * porte DÉJÀ ce jour (la vue en diffère : le serveur l'a refusé — on n'insiste
  * pas). La garde se lit dans l'URL, sans état : elle tient au remontage, au
  * rechargement et à un lien gardé, jamais de boucle de navigations.
- *
- * `pinned` : des paramètres posés s'ils manquent — le Bilan y épingle le mois
- * affiché quand minuit passe en pleine session (#409, B1 : la vue ne saute pas
- * au mois suivant, le mois regardé devient un mois clos).
  */
-export function deviceDayQuery(
-  currentSearch: string,
-  deviceToday: string | null,
-  viewToday: string,
-  pinned: Readonly<Record<string, string>> = {},
-): string | null {
+export function deviceDayQuery(currentSearch: string, deviceToday: string | null, viewToday: string): string | null {
   if (deviceToday === null || deviceToday === viewToday) return null;
   const params = new URLSearchParams(currentSearch);
   if (params.get(BILAN_DAY_PARAM) === deviceToday) return null;
   params.set(BILAN_DAY_PARAM, deviceToday);
-  for (const [name, value] of Object.entries(pinned)) if (!params.has(name)) params.set(name, value);
   return params.toString();
+}
+
+/**
+ * La query qui ÉPINGLE le mois affiché du Bilan dans l'URL, ou `null` : pas
+ * encore d'accord entre l'appareil et la vue (l'appareil hors de Paris doit
+ * d'abord s'ouvrir sur SON mois), ou un mois déjà épinglé. Une fois épinglé,
+ * aucun rendu serveur — revalidation après un geste, nouveau jour envoyé — ne
+ * fait sauter la vue quand minuit passe en session (#409, B1) : le mois regardé
+ * reste affiché et devient un mois clos.
+ */
+export function bilanMonthPinQuery(
+  currentSearch: string,
+  month: Month,
+  deviceToday: string | null,
+  viewToday: string,
+): string | null {
+  if (deviceToday === null || deviceToday !== viewToday) return null;
+  if (new URLSearchParams(currentSearch).has(BILAN_MONTH_PARAM)) return null;
+  return bilanMonthQuery(currentSearch, month);
 }
 
 /** La query d'un autre mois du Bilan — le reste de la query (le jour de l'appareil, le volet) est gardé. */

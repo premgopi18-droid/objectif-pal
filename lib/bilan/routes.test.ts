@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bilanMonthHref, bilanMonthQuery, deviceDayQuery, openingBilanMonth, parseBilanMonth } from "./routes";
+import { bilanMonthHref, bilanMonthPinQuery, bilanMonthQuery, deviceDayQuery, openingBilanMonth, parseBilanMonth } from "./routes";
 
 describe("les adresses du Bilan (#372)", () => {
   it("le raccourci du palmarès ouvre le mois et vise la section reveal", () => {
@@ -36,10 +36,19 @@ describe("deviceDayQuery (#333, item 11) — le jour de l'appareil rejoint le se
   });
 });
 
-describe("deviceDayQuery — le mois épinglé du Bilan (#409, B1)", () => {
-  it("un paramètre épinglé est posé s'il manque, jamais écrasé", () => {
-    expect(deviceDayQuery("", "2027-01-01", "2026-12-31", { mois: "2026-12" })).toBe("jour=2027-01-01&mois=2026-12");
-    expect(deviceDayQuery("?mois=2026-10", "2027-01-01", "2026-12-31", { mois: "2026-12" })).toBe("mois=2026-10&jour=2027-01-01");
+describe("bilanMonthPinQuery — le mois affiché s'épingle dans l'URL (#409, B1)", () => {
+  it("épinglé dès que l'appareil et la vue sont d'accord, le reste de la query gardé", () => {
+    expect(bilanMonthPinQuery("", "2026-12", "2026-12-31", "2026-12-31")).toBe("mois=2026-12");
+    expect(bilanMonthPinQuery("?jour=2026-12-31", "2026-12", "2026-12-31", "2026-12-31")).toBe("jour=2026-12-31&mois=2026-12");
+  });
+
+  it("pas avant : l'appareil inconnu, ou dans un autre jour (il s'ouvre d'abord sur SON mois)", () => {
+    expect(bilanMonthPinQuery("", "2027-01", null, "2027-01-01")).toBeNull();
+    expect(bilanMonthPinQuery("", "2027-01", "2026-12-31", "2027-01-01")).toBeNull();
+  });
+
+  it("un mois déjà épinglé n'est jamais écrasé", () => {
+    expect(bilanMonthPinQuery("?mois=2026-10", "2026-10", "2026-12-31", "2026-12-31")).toBeNull();
   });
 });
 
