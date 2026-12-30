@@ -21,7 +21,9 @@ const { admin } = createAdminClientFromEnv();
 const { data, error } = await admin
   .from("gcd_imports")
   .select("dump_date")
-  .order("dump_date", { ascending: false })
+  // Le dernier CHARGÉ — après un --force sur un dump plus ancien, c'est lui que la base porte.
+  .order("loaded_at", { ascending: false })
+  .order("id", { ascending: false })
   .limit(1)
   .maybeSingle();
 if (error) throw new Error(`gcd_imports : ${error.message}`);

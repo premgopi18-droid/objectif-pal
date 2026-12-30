@@ -45,9 +45,12 @@ export function freshnessRefusal(dumpDate: string, lastDumpDate: string | null, 
 }
 
 /**
- * « Rien ne se perd » : chaque fascicule que l'API a inséré en direct depuis
- * le dernier dump (#308) doit figurer dans le nouveau — sinon la bascule le
- * supprimerait. Rend les manquants, triés.
+ * « Rien ne se perd » : chaque fascicule NOUVEAU que l'API a inséré en direct
+ * depuis le dernier dump (#308, `gcd_id` au-delà de son `max_gcd_id`) doit
+ * figurer dans le nouveau — sinon la bascule le supprimerait. Un fascicule
+ * ancien qui a reçu un code entre deux dumps (id sous le seuil) n'est pas
+ * contrôlé : le dump suivant le porte, ou l'API le réinsère (review #434, 5).
+ * Rend les manquants, triés.
  */
 export function missingLiveIds(liveIds: Iterable<number>, dumpIds: ReadonlySet<number>): number[] {
   return [...new Set(liveIds)].filter((id) => !dumpIds.has(id)).sort((left, right) => left - right);
@@ -64,13 +67,41 @@ export function reminderDecision(lastDumpDate: string | null, today: string): { 
   return { isDue: ageDays > GCD_DUMP_REMINDER_DAYS, ageDays };
 }
 
-/** Les options de la ligne de commande : `--zip <chemin>` (sinon le défaut) et `--force`. */
-export function refreshOptionsOf(argv: readonly string[], defaultZip: string): { zipPath: string; force: boolean } {
-  const zipIndex = argv.indexOf("--zip");
-  if (zipIndex !== -1 && (argv[zipIndex + 1] === undefined || argv[zipIndex + 1].startsWith("--"))) {
-    throw new Error("--zip attend un chemin : npm run gcd:refresh -- --zip C:/chemin/current.zip");
+export type RefreshOptions = {
+  zipPath: string;
+  /** Recharger un dump pas plus récent que le dernier (un chargement raté à rejouer). */
+  force: boolean;
+  /**
+   * Charger malgré des fascicules insérés en direct absents du dump — après
+   * avoir vérifié sur comics.org qu'ils ont disparu ou perdu leurs codes : le
+   * dump est la référence (review #434, 3). Jamais par défaut.
+   */
+  acceptMissing: boolean;
+};
+
+const FLAG_OPTIONS = ["--force", "--accept-missing"] as const;
+
+/**
+ * La ligne de commande : `--zip <chemin>` (sinon le défaut), `--force`,
+ * `--accept-missing`. Une option inconnue ou mal formée (`--zip=…`) est une
+ * ERREUR, jamais ignorée : le zip par défaut partirait à sa place (review #434, 9).
+ */
+export function refreshOptionsOf(argv: readonly string[], defaultZip: string): RefreshOptions {
+  let zipPath = defaultZip;
+  for (let index = 0; index < argv.length; index += 1) {
+    const argument = argv[index];
+    if (argument === "--zip") {
+      const value = argv[index + 1];
+      if (value === undefined || value.startsWith("--")) {
+        throw new Error("--zip attend un chemin : npm run gcd:refresh -- --zip C:/chemin/current.zip");
+      }
+      zipPath = value;
+      index += 1;
+    } else if (!(FLAG_OPTIONS as readonly string[]).includes(argument)) {
+      throw new Error(`Option inconnue : ${argument} — attendu : --zip <chemin>, ${FLAG_OPTIONS.join(", ")}`);
+    }
   }
-  return { zipPath: zipIndex === -1 ? defaultZip : argv[zipIndex + 1], force: argv.includes("--force") };
+  return { zipPath, force: argv.includes("--force"), acceptMissing: argv.includes("--accept-missing") };
 }
 
 /** L'identifiant GCD d'une ligne de CSV (première colonne : `gcd_id` des fascicules, `id` des séries), ou null pour l'en-tête. */

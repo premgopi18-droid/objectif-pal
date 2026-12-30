@@ -62,13 +62,24 @@ describe("reminderDecision — le rappel trimestriel", () => {
 
 describe("refreshOptionsOf — la ligne de commande", () => {
   it("le zip par défaut, ou celui de --zip ; --force à part", () => {
-    expect(refreshOptionsOf([], "/home/prem/Downloads/current.zip")).toEqual({ zipPath: "/home/prem/Downloads/current.zip", force: false });
-    expect(refreshOptionsOf(["--zip", "D:/gcd.zip", "--force"], "x")).toEqual({ zipPath: "D:/gcd.zip", force: true });
+    expect(refreshOptionsOf([], "/home/prem/Downloads/current.zip")).toEqual({
+      zipPath: "/home/prem/Downloads/current.zip",
+      force: false,
+      acceptMissing: false,
+    });
+    expect(refreshOptionsOf(["--zip", "D:/gcd.zip", "--force"], "x")).toEqual({ zipPath: "D:/gcd.zip", force: true, acceptMissing: false });
+    expect(refreshOptionsOf(["--accept-missing"], "x")).toMatchObject({ zipPath: "x", acceptMissing: true });
   });
 
   it("--zip sans chemin est une erreur, pas un chemin « --force »", () => {
     expect(() => refreshOptionsOf(["--zip"], "x")).toThrow("--zip attend un chemin");
     expect(() => refreshOptionsOf(["--zip", "--force"], "x")).toThrow("--zip attend un chemin");
+  });
+
+  it("une option inconnue ou mal formée est refusée — le zip par défaut ne part jamais à sa place (review #434, 9)", () => {
+    expect(() => refreshOptionsOf(["--zip=D:/gcd.zip"], "x")).toThrow("Option inconnue : --zip=D:/gcd.zip");
+    expect(() => refreshOptionsOf(["--forse"], "x")).toThrow("Option inconnue");
+    expect(() => refreshOptionsOf(["D:/gcd.zip"], "x")).toThrow("Option inconnue");
   });
 });
 

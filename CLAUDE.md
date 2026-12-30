@@ -175,7 +175,7 @@ Solo au lancement, modèle de données multi-utilisateur dès le départ.
 | Back | Server Actions + Route Handlers |
 | Base | PostgreSQL via Supabase |
 | Auth | Supabase Auth — **Google OAuth** (⚠️ `redirectTo` construit sur l'origine réelle, pas une constante) |
-| **Identification d'un scan** | **GCD (Grand Comics Database), importé chez nous** — 559 516 lignes (~75 Mo) : comics VO **et BD franco-belge**. Match par code-barres, par préfixe, ou par ISBN |
+| **Identification d'un scan** | **GCD (Grand Comics Database), importé chez nous** — 584 222 lignes (dump du 01/12/2026) : comics VO **et BD franco-belge**. Match par code-barres, par préfixe, ou par ISBN |
 | **Identification VF** | **BnF** (API SRU, gratuite, sans clé) — dépôt légal : BD, manga VF, romans. 95 % mesuré |
 | Couvertures ISBN | **Google Books** (clé obligatoire — 429 systématique sans clé) → **OpenLibrary** → **Inventaire.io** → **BnF Couvertures** (API officielle, 500 = absente) → **epagine** (CDN libraires, hotlink assumé en dernier cran) — replis du 19/07/2026 |
 | Enrichissement VO | Metron — **couverture** + `series_type` (Basic Auth, **côté serveur**) |

@@ -2756,13 +2756,20 @@ propre.**
     passe outre ;
   - décompression sous `os.tmpdir()` (jamais dans le dépôt), puis l'**export** `scripts/gcd-export.mjs` →
     `data/gcd_issues.csv` (584 222 lignes) et `data/gcd_series.csv` (124 950 séries), `data/` gitignoré ;
-  - **rien ne se perd** : chaque fascicule inséré en direct par l'API (#308) depuis le dernier dump (`gcd_id`
-    au-delà de son `max_gcd_id`) doit figurer dans le nouveau CSV — sinon la commande liste les manquants
-    et s'arrête ;
-  - le **chargement** (`npm run gcd:load`) : staging pendant que la prod sert, garde à 90 % des lignes, bascule
-    en une transaction courte, puis les faits de série. C'est une **table jetable**, reconstructible depuis
-    le dump ;
-  - sa **trace** dans `gcd_imports` (§7), et le dossier décompressé supprimé, **même après un échec**.
+  - **rien ne se perd** : chaque fascicule **nouveau** inséré en direct par l'API (#308) depuis le dernier dump
+    (`gcd_id` au-delà de son `max_gcd_id`), relu **après** l'export, au plus près de la bascule, doit figurer
+    dans le nouveau CSV — sinon la commande liste les manquants et s'arrête. Un fascicule disparu chez GCD (ou
+    qui a perdu ses codes) manquerait à tous les dumps suivants : après vérification sur comics.org,
+    `--accept-missing` charge quand même, le dump faisant foi. Un fascicule **ancien** (id sous le seuil) qui
+    a reçu un code entre deux dumps n'est pas contrôlé : le dump suivant le porte, ou l'API le réinsère ;
+  - le **chargement** (`gcd-load.mjs`) : staging pendant que la prod sert, garde à 90 % des lignes, bascule
+    en une transaction courte. C'est une **table jetable**, reconstructible depuis le dump ;
+  - sa **trace** dans `gcd_imports` (§7) **aussitôt après la bascule** — la base porte le nouveau dump, la trace
+    le dit, même si la suite échoue —, puis les faits de série ;
+  - le dossier décompressé supprimé, **même après un échec ou un Ctrl+C** (et un orphelin d'un run coupé est
+    purgé au démarrage suivant). Le dernier dump est celui **chargé** en dernier (`loaded_at`).
+  - `npm run gcd:load` reste lançable seul, mais **sans trace** : le rappel et la fraîcheur croiraient le dump
+    d'avant.
 - **Le rappel** : un job mensuel (`gcd-dump-reminder.yml`, le 2 du mois) lit le dernier `gcd_imports`. Au-delà
   de **90 jours**, il ouvre une issue « Dump GCD à rafraîchir » avec la marche à suivre, jamais une seconde tant
   que la première est ouverte ; le reste du temps, il ne fait rien.
@@ -3002,9 +3009,11 @@ ISBN** (donc la BD franco-belge, indexée par ISBN).
 
 Ces deux tables sont **jetables** : écrasées à chaque rafraîchissement du dump, entièrement reconstructibles.
 
-**`gcd_imports`** (#360) — la trace des chargements, **en ajout seul** (update, delete et truncate révoqués) :
-`dump_date` (lue dans le nom du `.db`), `loaded_at`, et les comptes **du dump** `issue_count`, `series_count`,
-`max_gcd_id`. Le dernier donne la fraîcheur à `gcd:refresh` et l'âge au rappel ; au-delà de son `max_gcd_id`,
+**`gcd_imports`** (#360) — la trace des chargements, **en ajout seul** pour les rôles de l'API (update,
+delete et truncate révoqués à anon, authenticated et service_role ; `postgres`, propriétaire, garde la main) :
+`dump_date` (lue dans le nom du `.db`), `loaded_at`, et les comptes **du dump** — `issue_count` en **lignes** de
+`gcd_issues` (un fascicule à plusieurs codes en a plusieurs : 584 222 lignes pour 582 873 `gcd_id`, celles de la
+garde à 90 %), `series_count`, `max_gcd_id`. Le dernier donne la fraîcheur à `gcd:refresh` et l'âge au rappel ; au-delà de son `max_gcd_id`,
 les fascicules de `gcd_issues` sont les insertions en direct (#308). Une table **à part**, jamais une colonne de
 `gcd_issues` : le staging naît par `CREATE TABLE LIKE` et la bascule la remplacerait. RLS **sans policy** :
 le script et le job y accèdent en service role. Amorcée avec le dump du 01/12/2026 (chargé le 06/12).

@@ -26,7 +26,9 @@
  * colonne n'est pas dans le CSV) — voulu : tout se relit dans les heures qui suivent.
  *
  * Usage :
- *   npm run gcd:load
+ *   npm run gcd:refresh   ← le chemin normal (#360) : contrôles, chargement ET trace
+ *   npm run gcd:load      ← le chargement seul, SANS trace dans gcd_imports : le
+ *                           rappel et la prochaine fraîcheur croiraient le dump d'avant
  *
  * Lit SUPABASE_DB_URL dans .env.local (pooler en mode session, port 5432 — le mode
  * transaction, port 6543, coupe les COPY longs).
