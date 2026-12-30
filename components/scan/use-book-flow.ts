@@ -6,6 +6,9 @@ import type { ManualEntryInitialValues } from "@/components/scan/manual-entry-fo
 import type { BookInput, ScanActionResult } from "@/lib/books/actions";
 import { adoptResolvedCover, adoptResolvedPublishedDate } from "@/lib/books/cover-adopt-actions";
 import { FUTURE_DATE_MESSAGE, NETWORK_ERROR_MESSAGE } from "@/lib/books/errors";
+import type { CodelessAttachResult } from "@/lib/books/codeless-attach";
+import { attachScanToLoan } from "@/lib/books/loan-actions";
+import type { CodelessKind } from "@/lib/books/match-codeless";
 import { attachScanToWish } from "@/lib/books/wishlist-actions";
 import { CATALOG_COPY } from "@/lib/catalog/copy";
 import type { CatalogSeries } from "@/lib/catalog/types";
@@ -17,7 +20,7 @@ import {
   defaultTitleOf,
   manualValuesOf,
   stepAfterLookup,
-  stepAfterWishAttach,
+  stepAfterCodelessAttach,
   type BookFlowDoor,
   type BookFlowState,
   type ManualStep,
@@ -35,6 +38,12 @@ export type { BookFlowState, ManualStep, SheetStep } from "./book-flow-state";
  * plusieurs portes) : un résultat choisi passe par EXACTEMENT les mêmes
  * étapes qu'un code scanné. Le hook tient l'état ; `BookFlowSteps` le rend.
  */
+
+/** La porte qui donne le code scanné à la fiche sans code — une par nature (#393, #426). */
+const ATTACH_SCAN_TO: Record<CodelessKind, (id: string, input: BookInput) => Promise<CodelessAttachResult>> = {
+  wish: attachScanToWish,
+  loan: attachScanToLoan,
+};
 
 /** Le toast du parcours : la confirmation d'un geste, avec son action (#332 item 6). */
 export type BookFlowToast = { message: string; action?: { label: string; onClick: () => void } };
@@ -274,8 +283,13 @@ export function useBookFlow({ onSaved, door = "scan" }: { onSaved?: () => void; 
         }
         // Le code scanné était un préfixe (la série entière) : ce n'est PAS le
         // code-barres de CE livre — on garde celui que GCD connaît pour l'issue.
-        // L'envie sans code qui lui ressemble est proposée comme au scan (#393).
-        setState({ step: "sheet", book: result.book, scannedCode: null, ...(result.wishMatch ? { wishMatch: result.wishMatch } : {}) });
+        // L'envie ou l'emprunt sans code qui lui ressemble est proposé comme au scan (#393, #426).
+        setState({
+          step: "sheet",
+          book: result.book,
+          scannedCode: null,
+          ...(result.codelessMatch ? { codelessMatch: result.codelessMatch } : {}),
+        });
         return;
       }
       setState(manualFallback);
@@ -303,39 +317,45 @@ export function useBookFlow({ onSaved, door = "scan" }: { onSaved?: () => void; 
     setState({ step: "sheet", book: manualInputToBook(input), scannedCode: input.barcodeRaw });
   }, []);
 
-  /** « Non » (#393) : la proposition s'efface, le livre scanné sera une fiche à part — comme avant. */
-  const dismissWishMatch = useCallback(() => {
-    setState((previous) => (previous.step === "sheet" && previous.wishMatch ? { ...previous, wishMatch: undefined } : previous));
+  /** « Non » (#393, #426) : la proposition s'efface, le livre scanné sera une fiche à part — comme avant. */
+  const dismissCodelessMatch = useCallback(() => {
+    setState((previous) =>
+      previous.step === "sheet" && previous.codelessMatch ? { ...previous, codelessMatch: undefined } : previous,
+    );
   }, []);
 
   /**
-   * « Oui, c'est elle » (#393) : le livre de l'envie reçoit le code, PUIS la
-   * feuille se rouvre sur lui — le geste choisi ensuite le trouve par ce code
-   * et clôt l'envie. Pas d'optimisme ici : un geste lancé avant la réponse
-   * créerait la seconde fiche qu'on évite, la feuille attend donc (`attaching`).
-   * Refus du serveur : la proposition tombe, l'erreur dit que le livre sera noté
-   * à part. Une réponse qui arrive sur une autre feuille est ignorée.
+   * « Oui, c'est elle / lui » (#393, #426) : le livre de l'envie ou de l'emprunt
+   * reçoit le code, PUIS la feuille se rouvre sur lui — le geste choisi ensuite
+   * le trouve par ce code et ferme l'envie ou l'emprunt. Pas d'optimisme ici :
+   * un geste lancé avant la réponse créerait la seconde fiche qu'on évite, la
+   * feuille attend donc (`attaching`). Refus du serveur : la proposition tombe,
+   * l'erreur dit que le livre sera noté à part. Une réponse qui arrive sur une
+   * autre feuille est ignorée.
    */
-  const acceptWishMatch = useCallback(async () => {
-    if (state.step !== "sheet" || !state.wishMatch || state.wishMatch.attaching) return;
+  const acceptCodelessMatch = useCallback(async () => {
+    if (state.step !== "sheet" || !state.codelessMatch || state.codelessMatch.attaching) return;
     const sheet = state;
-    const proposal = state.wishMatch;
+    const proposal = state.codelessMatch;
     const code = sheet.scannedCode ?? sheet.book.barcode;
     if (code === null) return;
     const isSameProposal = (previous: BookFlowState): previous is SheetStep =>
-      previous.step === "sheet" && previous.scannedCode === sheet.scannedCode && previous.wishMatch?.wishId === proposal.wishId;
+      previous.step === "sheet" &&
+      previous.scannedCode === sheet.scannedCode &&
+      previous.codelessMatch?.kind === proposal.kind &&
+      previous.codelessMatch.id === proposal.id;
     setState((previous) =>
-      isSameProposal(previous) ? { ...previous, error: undefined, wishMatch: { ...proposal, attaching: true } } : previous,
+      isSameProposal(previous) ? { ...previous, error: undefined, codelessMatch: { ...proposal, attaching: true } } : previous,
     );
-    // Le titre et la catégorie de l'envie font foi (la règle de merge_books) :
+    // Le titre et la catégorie de la fiche font foi (la règle de merge_books) :
     // ceux de l'input ne servent qu'à la validation.
     const input = bookInputOf(sheet.book, sheet.scannedCode, {
       title: defaultTitleOf(sheet.book) || proposal.title,
       category: sheet.book.suggestedCategory,
     });
-    let result: Awaited<ReturnType<typeof attachScanToWish>>;
+    let result: CodelessAttachResult;
     try {
-      result = await attachScanToWish(proposal.wishId, input);
+      result = await ATTACH_SCAN_TO[proposal.kind](proposal.id, input);
     } catch {
       result = { ok: false, error: NETWORK_ERROR_MESSAGE };
     }
@@ -345,7 +365,9 @@ export function useBookFlow({ onSaved, door = "scan" }: { onSaved?: () => void; 
     }
     setState((previous) => {
       if (!isSameProposal(previous)) return previous;
-      return result.ok ? stepAfterWishAttach(previous, result.match, code) : { ...previous, wishMatch: undefined, error: result.error };
+      return result.ok
+        ? stepAfterCodelessAttach(previous, result.match, code)
+        : { ...previous, codelessMatch: undefined, error: result.error };
     });
   }, [state]);
 
@@ -447,8 +469,8 @@ export function useBookFlow({ onSaved, door = "scan" }: { onSaved?: () => void; 
     openManual,
     submitManual,
     performAction,
-    acceptWishMatch,
-    dismissWishMatch,
+    acceptCodelessMatch,
+    dismissCodelessMatch,
   };
 }
 

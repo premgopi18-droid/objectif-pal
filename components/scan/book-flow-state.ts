@@ -2,10 +2,11 @@ import type { ManualEntryInitialValues } from "@/components/scan/manual-entry-fo
 import type { BookInput } from "@/lib/books/actions";
 import { displayableIssueNumber } from "@/lib/books/format";
 import type { LibraryMatch } from "@/lib/books/library-lookup";
+import type { CodelessMatch } from "@/lib/books/match-codeless";
 import type { IssueCandidate, ResolvedBook, ScanLookupResult, SeriesCandidate } from "@/lib/resolution/types";
 import type { BookCategory } from "@/lib/scoring/types";
 import type { SheetWishOrigin } from "@/lib/wishlist/copy";
-import type { WishMatch } from "@/lib/wishlist/match-wish";
+
 
 /**
  * Les étapes du parcours d'un livre (`useBookFlow`) et la décision qui suit
@@ -42,11 +43,12 @@ export type SheetStep = {
   // s'affiche avec le placeholder, la vignette se pose quand la seconde phase répond.
   coverPending?: boolean;
   /**
-   * Une envie SANS code qui ressemble au livre (#393) : la feuille demande
-   * « c'est elle ? ». `attaching` : la réponse « oui » est en vol — les gestes
-   * attendent, sinon ils créeraient la seconde fiche qu'on évite.
+   * Une envie ou un emprunt SANS code qui ressemble au livre (#393, #426) : la
+   * feuille demande « c'est elle ? » / « c'est lui ? » — UNE proposition à la
+   * fois, par construction. `attaching` : la réponse « oui » est en vol — les
+   * gestes attendent, sinon ils créeraient la seconde fiche qu'on évite.
    */
-  wishMatch?: WishMatch & { attaching?: boolean };
+  codelessMatch?: CodelessMatch & { attaching?: boolean };
 };
 
 export type BookFlowState =
@@ -96,7 +98,7 @@ export function stepAfterLookup(
           book: result.book,
           scannedCode: code,
           coverPending: result.coverPending === true,
-          ...(result.wishMatch ? { wishMatch: result.wishMatch } : {}),
+          ...(result.codelessMatch ? { codelessMatch: result.codelessMatch } : {}),
         },
         awaitsCover: result.coverPending === true,
       };
@@ -150,14 +152,14 @@ export function stepAfterLookup(
 }
 
 /**
- * « Oui, c'est elle » confirmé par le serveur (#393) : la feuille se rouvre sur
- * le livre de l'envie, exactement comme si le scan l'avait trouvé dans la
- * bibliothèque — ses faits, son titre, son code. Sans image à lui, il prend
+ * « Oui, c'est elle / lui » confirmé par le serveur (#393, #426) : la feuille se
+ * rouvre sur le livre de l'envie ou de l'emprunt, exactement comme si le scan
+ * l'avait trouvé dans la bibliothèque — ses faits, son titre, son code. Sans image à lui, il prend
  * celle du scan, arrivée entre-temps ou pas (review #396, N3) : le geste la
  * lui posera (le serveur ne comble qu'un trou) ; encore en route, elle reste
  * attendue.
  */
-export function stepAfterWishAttach(previous: SheetStep, match: LibraryMatch, code: string): SheetStep {
+export function stepAfterCodelessAttach(previous: SheetStep, match: LibraryMatch, code: string): SheetStep {
   const { state } = stepAfterLookup({ kind: "in-library", ...match }, code);
   if (state.step !== "sheet") return previous; // in-library rend toujours une feuille
   const coverUrl = match.book.coverUrl ?? previous.book.coverUrl;

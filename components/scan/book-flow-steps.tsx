@@ -16,8 +16,9 @@ import {
 import { recordLoan } from "@/lib/books/loan-actions";
 import { recordWish } from "@/lib/books/wishlist-actions";
 import { formatBookSubtitle } from "@/lib/books/format";
+import type { CodelessKind } from "@/lib/books/match-codeless";
 import { LOAN_COPY } from "@/lib/loans/copy";
-import { WISHLIST_COPY, wishMatchTitle } from "@/lib/wishlist/copy";
+import { codelessMatchTitle, WISHLIST_COPY } from "@/lib/wishlist/copy";
 import { wishOriginOf, type BookFlowDoor } from "./book-flow-state";
 import { GCD_UNNUMBERED_ISSUE_NUMBER } from "@/lib/resolution/types";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
@@ -64,32 +65,58 @@ const wishFrom = (door: BookFlowDoor) =>
 const recordLoanFromScan = asNewToLibrary(recordLoan);
 
 /**
- * « ♡ C'est l'envie que tu avais notée ? » (#393). La série et le tome sous le
- * titre (review #396, I1) : de quoi reconnaître l'envie, ou voir que ce n'est
- * pas elle. `attaching` : la réponse « oui » est en vol.
+ * La question et le ton de la bannière, par nature de la fiche sans code :
+ * l'envie garde son magenta (#393), l'emprunt le neutre de ses badges (#426).
  */
-function WishMatchBanner({
+const CODELESS_MATCH_BANNER: Record<
+  CodelessKind,
+  { question: string; accept: string; decline: string; declineLabel: string; className: string }
+> = {
+  wish: {
+    question: WISHLIST_COPY.matchQuestion,
+    accept: WISHLIST_COPY.matchAccept,
+    decline: WISHLIST_COPY.matchDecline,
+    declineLabel: WISHLIST_COPY.matchDeclineLabel,
+    className: "border-magenta/40 bg-magenta/10",
+  },
+  loan: {
+    question: LOAN_COPY.matchQuestion,
+    accept: LOAN_COPY.matchAccept,
+    decline: LOAN_COPY.matchDecline,
+    declineLabel: LOAN_COPY.matchDeclineLabel,
+    className: "border-line bg-card2",
+  },
+};
+
+/**
+ * « ♡ C'est l'envie que tu avais notée ? » (#393) ou « 📚 C'est l'emprunt que
+ * tu avais noté ? » (#426). La série et le tome sous le titre (review #396,
+ * I1) : de quoi reconnaître la fiche, ou voir que ce n'est pas elle.
+ * `attaching` : la réponse « oui » est en vol.
+ */
+function CodelessMatchBanner({
   match,
   onAccept,
   onDecline,
 }: {
-  match: NonNullable<SheetStep["wishMatch"]>;
+  match: NonNullable<SheetStep["codelessMatch"]>;
   onAccept: () => void;
   onDecline: () => void;
 }) {
+  const banner = CODELESS_MATCH_BANNER[match.kind];
   const subtitle = formatBookSubtitle(match.seriesName, match.issueNumber, null);
   return (
-    <div role="group" aria-labelledby="wish-match-question" className="rounded-card border border-magenta/40 bg-magenta/10 p-3 text-sm text-ink">
-      <p id="wish-match-question">
-        {WISHLIST_COPY.matchQuestion} <span className="font-semibold">{wishMatchTitle(match.title)}</span>
+    <div role="group" aria-labelledby="codeless-match-question" className={`rounded-card border p-3 text-sm text-ink ${banner.className}`}>
+      <p id="codeless-match-question">
+        {banner.question} <span className="font-semibold">{codelessMatchTitle(match.title)}</span>
         {subtitle && <span className="block text-ink2">{subtitle}</span>}
       </p>
       <div className="mt-2 flex gap-2">
         <Button type="button" variant="ghost" disabled={match.attaching} onClick={onAccept}>
-          {WISHLIST_COPY.matchAccept}
+          {banner.accept}
         </Button>
-        <Button type="button" variant="ghost" aria-label={WISHLIST_COPY.matchDeclineLabel} disabled={match.attaching} onClick={onDecline}>
-          {WISHLIST_COPY.matchDecline}
+        <Button type="button" variant="ghost" aria-label={banner.declineLabel} disabled={match.attaching} onClick={onDecline}>
+          {banner.decline}
         </Button>
       </div>
     </div>
@@ -129,11 +156,16 @@ export function BookFlowSteps({ flow }: { flow: BookFlow }) {
       {state.step === "sheet" && (
         <div className="flex flex-col gap-3">
           {state.error && <ErrorAlert message={state.error} />}
-          {/* Une envie SANS code qui ressemble au livre scanné (#393) : on
-              PROPOSE, jamais de fusion silencieuse. Un geste choisi sans
-              répondre vaut « non » : le livre scanné devient sa propre fiche. */}
-          {state.wishMatch && (
-            <WishMatchBanner match={state.wishMatch} onAccept={() => void flow.acceptWishMatch()} onDecline={flow.dismissWishMatch} />
+          {/* Une envie ou un emprunt SANS code qui ressemble au livre scanné
+              (#393, #426) : on PROPOSE, jamais de fusion silencieuse. Un geste
+              choisi sans répondre vaut « non » : le livre scanné devient sa
+              propre fiche. */}
+          {state.codelessMatch && (
+            <CodelessMatchBanner
+              match={state.codelessMatch}
+              onAccept={() => void flow.acceptCodelessMatch()}
+              onDecline={flow.dismissCodelessMatch}
+            />
           )}
           {/* La bannière ne dit que du VRAI (#160) : « ta bibliothèque » =
               l'inventaire (règle partagée isInInventory), plus jamais la simple
@@ -167,7 +199,7 @@ export function BookFlowSteps({ flow }: { flow: BookFlow }) {
             book={state.book}
             scannedCode={state.scannedCode}
             isRereadingPrompt={state.wasFinished ?? false}
-            isSubmitting={state.wishMatch?.attaching === true}
+            isSubmitting={state.codelessMatch?.attaching === true}
             onStartReading={(input, date) => performAction(startReading, input, date, "Lecture commencée !")}
             onPurchase={(input, date) =>
               performAction(recordPurchase, input, date, `Achat enregistré (−${PENALTY_POINTS}, effaçable).`)

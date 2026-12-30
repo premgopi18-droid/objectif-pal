@@ -1,10 +1,10 @@
+import { loadCodelessCandidates } from "@/lib/books/codeless-candidates";
 import { findBookInLibrary } from "@/lib/books/library-lookup";
+import { matchCodelessBook } from "@/lib/books/match-codeless";
 import { findContributionCover, withContributionCover } from "@/lib/covers/contributions";
 import { isLookupAllowed, LOOKUP_RATE_LIMIT_MESSAGE } from "@/lib/resolution/lookup-rate-limit";
 import { createDefaultDeps, probeResolutionCache, resolveScannedCode } from "@/lib/resolution/resolve";
 import { getClaimsSession } from "@/lib/supabase/server";
-import { loadCodelessWishes } from "@/lib/wishlist/codeless-wishes";
-import { matchCodelessWish } from "@/lib/wishlist/match-wish";
 
 /**
  * GET /api/lookup/[barcode] — le point d'entrée unique du scan (specs §5.1) :
@@ -68,17 +68,18 @@ export async function GET(request: Request, { params }: { params: Promise<{ barc
     });
   }
 
-  // Les envies sans code (#393) partent AVEC la cascade : une requête chez
-  // nous, prête quand la cascade répond — le rapprochement ne coûte rien de plus.
+  // Les envies et les emprunts sans code (#393, #426) partent AVEC la cascade :
+  // deux requêtes chez nous, prêtes quand la cascade répond — le rapprochement
+  // ne coûte rien de plus.
   // Pour la feuille UNITAIRE seulement, la seule à demander `?defer=cover` et
   // la seule à poser la question : la rafale ne s'arrête jamais (review #396, N1).
-  const [resolved, codelessWishes] = await Promise.all([
+  const [resolved, codelessCandidates] = await Promise.all([
     resolveScannedCode(barcode, deps, probe, { deferCover }),
-    deferCover ? loadCodelessWishes(session.supabase, session.userId) : Promise.resolve([]),
+    deferCover ? loadCodelessCandidates(session.supabase, session.userId) : Promise.resolve([]),
   ]);
   if (resolved.kind === "invalid") return Response.json(resolved, { status: 400 });
-  const wishMatch = resolved.kind === "resolved" ? matchCodelessWish(resolved.book, codelessWishes) : null;
-  const result = wishMatch ? { ...resolved, wishMatch } : resolved;
+  const codelessMatch = resolved.kind === "resolved" ? matchCodelessBook(resolved.book, codelessCandidates) : null;
+  const result = codelessMatch ? { ...resolved, codelessMatch } : resolved;
 
   // Le pool partagé (#278) : une contribution ne devient couverture par défaut
   // que si la cascade n'a rien — ici, APRÈS elle, sur le résultat rendu ; la

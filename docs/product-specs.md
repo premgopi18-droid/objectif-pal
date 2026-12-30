@@ -926,10 +926,22 @@ courbe — la stat de l'émission. L'intention explicite absorbe le cas avant qu
   ancienne connue, et le livre gardé à soi (ou en lecture) le ferme. **Retirer une fiche** éteint ses emprunts.
 - **Assumé** : l'envie et l'emprunt coexistent (on peut emprunter un livre qu'on convoite — lire n'est pas
   posséder) ; annuler l'achat qui a fermé un emprunt ne le rouvre pas (le cas du mauvais tap reste à un geste :
-  re-noter l'emprunt). Hors périmètre : date de retour prévue, rappels de médiathèque. **Limite connue** : un
-  emprunt noté SANS code-barres (étiquette de médiathèque collée dessus, saisie manuelle) puis acheté au scan
-  donne deux fiches — l'achat ne trouve pas l'emprunt à fermer ; la fusion de doublons (§4.12) le ferme, et
-  le rapprochement au scan des envies (#393) reste à étendre aux emprunts.
+  re-noter l'emprunt). Hors périmètre : date de retour prévue, rappels de médiathèque.
+- **L'emprunt sans code rapproché au scan** (#426, 30/12/2026) : un emprunt noté SANS code-barres (étiquette de
+  médiathèque collée dessus, saisie manuelle) puis scanné pour l'acheter donnait deux fiches — l'achat ne
+  trouvait pas l'emprunt à fermer. Le rapprochement des envies (§4.22, #393) s'étend aux emprunts, **aux mêmes
+  seuils** (la même décision pure, `matchCodelessBook`) : sur un scan résolu de la feuille unitaire, un emprunt
+  EN COURS dont le livre n'a ni code ni ISBN et qui ressemble est proposé — « 📚 C'est l'emprunt que tu avais
+  noté ? « titre » », bannière neutre (le ton des badges d'emprunt), « Oui, c'est lui » / « Non ».
+  - **« Oui »** (`attachScanToLoan`) : le code passe à la fiche de l'emprunt (`adoptScannedCode`, la règle de
+    `merge_books`), la feuille se rouvre sur elle (« dans tes emprunts »), et l'emprunt reste ouvert : c'est le
+    geste suivant qui le ferme par les portes existantes (`acquired` à l'achat ou à « je possède », `started` à
+    « je commence »). Rendu ou commencé entre-temps, ou code déjà sur une autre fiche : la proposition tombe,
+    le message le dit, le livre est noté à part.
+  - **« Non »**, ou un geste choisi sans répondre : une fiche à part, l'emprunt intact.
+  - **Une envie ET un emprunt** qui ressemblent : **une seule** proposition (un seul champ `codelessMatch` sur la
+    réponse, par construction), **l'emprunt d'abord** — le livre qu'on tient est plus sûrement celui qu'on a
+    emprunté que celui qu'on convoitait. Jamais de fusion silencieuse ; la rafale ne pose pas la question.
 - **La rafale et la boîte de finition** (PR B, 30/12/2026) : le retour de médiathèque, cinq livres d'un coup.
   « **Emprunté — à lire** » est la 5ᵉ intention de session (badge neutre « Emprunté · à lire », comme la
   loupe) ; un livre déjà à soi ou en lecture est refusé doucement, un livre déjà dans les emprunts est un
@@ -2164,13 +2176,13 @@ résultat du catalogue sans ISBN) n'est pas retrouvée par la bibliothèque au s
 `isbn`. Sans rapprochement, l'achat en librairie créait une seconde fiche, l'envie restait ouverte à côté, et le
 livre comptait comme « résisté » le mois de son achat (review #395, N5).
 - **Qui est candidate** : une envie ouverte dont le livre, vivant, n'a **ni** `barcode_raw` **ni** `isbn`
-  (`loadCodelessWishes`, paginé, de la plus ancienne à la plus récente). Une envie qui a un code, le scan la
-  trouve déjà.
+  (`loadCodelessCandidates`, paginé, de la plus ancienne à la plus récente — avec les emprunts sans code depuis
+  #426, §4.13, placés avant). Une envie qui a un code, le scan la trouve déjà.
 - **Quand** : sur un scan **résolu** de la feuille unitaire seulement (pas un livre déjà à soi, ni un introuvable,
   ni la rafale). La requête part avec la cascade dans `/api/lookup/[code]` et ne coûte aucune attente de plus. La
-  réponse porte `wishMatch`. Le choix « quel numéro ? » (`/api/lookup/gcd/[id]`) propose aussi, quand le numéro
+  réponse porte `codelessMatch` (`kind: "wish"`). Le choix « quel numéro ? » (`/api/lookup/gcd/[id]`) propose aussi, quand le numéro
   a un code-barres à donner (review #396, N2).
-- **La décision est pure** (`lib/wishlist/match-wish.ts`, testée).
+- **La décision est pure** (`lib/books/match-codeless.ts`, testée — partagée avec les emprunts depuis #426).
   - **D'abord un veto** (review #396, I1) : deux tomes lisibles qui diffèrent, ou deux séries connues qui diffèrent,
     ne sont jamais le même livre, quelle que soit la clé. La BnF donne souvent un titre égal au nom de la série
     (« Fables », tome 7) : sans veto, l'envie du tome 3 serait proposée au scan du tome 7.

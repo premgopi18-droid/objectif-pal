@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { catalogBookToResolvedBook } from "@/lib/catalog/choose";
 import type { CatalogBook } from "@/lib/catalog/types";
 import type { ResolvedBook } from "@/lib/resolution/types";
-import { bookInputOf, defaultTitleOf, manualValuesOf, stepAfterLookup, stepAfterWishAttach, wishOriginOf } from "./book-flow-state";
+import { bookInputOf, defaultTitleOf, manualValuesOf, stepAfterLookup, stepAfterCodelessAttach, wishOriginOf } from "./book-flow-state";
 
 const resolved: ResolvedBook = {
   title: "Blacksad",
@@ -151,23 +151,39 @@ describe("wishOriginOf — d'où vient l'envie (#384)", () => {
   });
 });
 
-describe("l'envie sans code rapprochée au scan (#393)", () => {
-  const wishMatch = { wishId: "wish-1", bookId: "book-wish", title: "Blacksad 1", seriesName: "Blacksad", issueNumber: "1" };
+describe("l'envie ou l'emprunt sans code rapproché au scan (#393, #426)", () => {
+  const wishMatch = { kind: "wish" as const, id: "wish-1", bookId: "book-wish", title: "Blacksad 1", seriesName: "Blacksad", issueNumber: "1" };
 
-  it("un résultat avec une envie candidate ouvre la feuille AVEC la proposition", () => {
-    const next = stepAfterLookup({ kind: "resolved", book: resolved, wishMatch }, "9782205050172");
-    expect(next.state).toMatchObject({ step: "sheet", wishMatch, scannedCode: "9782205050172" });
+  it("un résultat avec une candidate ouvre la feuille AVEC la proposition, envie ou emprunt", () => {
+    const next = stepAfterLookup({ kind: "resolved", book: resolved, codelessMatch: wishMatch }, "9782205050172");
+    expect(next.state).toMatchObject({ step: "sheet", codelessMatch: wishMatch, scannedCode: "9782205050172" });
+    const loanMatch = { ...wishMatch, kind: "loan" as const, id: "loan-1" };
+    const onLoan = stepAfterLookup({ kind: "resolved", book: resolved, codelessMatch: loanMatch }, "9782205050172");
+    expect(onLoan.state).toMatchObject({ step: "sheet", codelessMatch: loanMatch });
   });
 
   it("sans candidate, aucune proposition", () => {
     const next = stepAfterLookup({ kind: "resolved", book: resolved }, "9782205050172");
-    expect(next.state).not.toHaveProperty("wishMatch");
+    expect(next.state).not.toHaveProperty("codelessMatch");
+  });
+
+  it("« oui » à l'emprunt confirmé : la feuille se rouvre sur le livre emprunté, « dans tes emprunts » (#426)", () => {
+    const loanBook: ResolvedBook = { ...resolved, title: "Blacksad 1", source: "manual" };
+    const previous = {
+      step: "sheet" as const,
+      book: resolved,
+      scannedCode: "9782205050172",
+      codelessMatch: { ...wishMatch, kind: "loan" as const, id: "loan-1", attaching: true },
+    };
+    const next = stepAfterCodelessAttach(previous, { book: loanBook, hasFinishedReading: false, isOwned: false, isWished: false, isLoaned: true }, "9782205050172");
+    expect(next).toMatchObject({ step: "sheet", book: loanBook, scannedCode: null, isInLibrary: true, isLoaned: true });
+    expect(next).not.toHaveProperty("codelessMatch");
   });
 
   it("« oui » confirmé : la feuille se rouvre sur le livre de l'envie, comme trouvé en bibliothèque", () => {
     const wishBook: ResolvedBook = { ...resolved, title: "Blacksad 1", source: "manual" };
-    const previous = { step: "sheet" as const, book: resolved, scannedCode: "9782205050172", wishMatch: { ...wishMatch, attaching: true } };
-    const next = stepAfterWishAttach(previous, { book: wishBook, hasFinishedReading: false, isOwned: false, isWished: true, isLoaned: false }, "9782205050172");
+    const previous = { step: "sheet" as const, book: resolved, scannedCode: "9782205050172", codelessMatch: { ...wishMatch, attaching: true } };
+    const next = stepAfterCodelessAttach(previous, { book: wishBook, hasFinishedReading: false, isOwned: false, isWished: true, isLoaned: false }, "9782205050172");
     expect(next).toEqual({
       step: "sheet",
       book: wishBook,
@@ -182,23 +198,23 @@ describe("l'envie sans code rapprochée au scan (#393)", () => {
   });
 
   it("l'image encore en route reste attendue si le livre de l'envie n'en a pas", () => {
-    const previous = { step: "sheet" as const, book: resolved, scannedCode: "9782205050172", coverPending: true, wishMatch };
+    const previous = { step: "sheet" as const, book: resolved, scannedCode: "9782205050172", coverPending: true, codelessMatch: wishMatch };
     const match = { book: { ...resolved, coverUrl: null }, hasFinishedReading: false, isOwned: false, isWished: true, isLoaned: false };
-    expect(stepAfterWishAttach(previous, match, "9782205050172").coverPending).toBe(true);
+    expect(stepAfterCodelessAttach(previous, match, "9782205050172").coverPending).toBe(true);
     const withCover = { ...match, book: { ...resolved, coverUrl: "https://example.test/photo.webp" } };
-    expect(stepAfterWishAttach(previous, withCover, "9782205050172").coverPending).toBe(false);
+    expect(stepAfterCodelessAttach(previous, withCover, "9782205050172").coverPending).toBe(false);
   });
 
   it("sans image à lui, le livre de l'envie prend celle du scan, arrivée pendant l'attache (review #396, N3)", () => {
     const scanCover = "https://example.test/scan.webp";
-    const previous = { step: "sheet" as const, book: { ...resolved, coverUrl: scanCover }, scannedCode: "9782205050172", wishMatch };
+    const previous = { step: "sheet" as const, book: { ...resolved, coverUrl: scanCover }, scannedCode: "9782205050172", codelessMatch: wishMatch };
     const match = { book: { ...resolved, coverUrl: null }, hasFinishedReading: false, isOwned: false, isWished: true, isLoaned: false };
-    const next = stepAfterWishAttach(previous, match, "9782205050172");
+    const next = stepAfterCodelessAttach(previous, match, "9782205050172");
     expect(next.book.coverUrl).toBe(scanCover);
     expect(next.coverPending).toBe(false);
     // Une image à lui (choisie, photographiée) n'est jamais remplacée.
     const own = { ...match, book: { ...resolved, coverUrl: "https://example.test/own.webp" } };
-    expect(stepAfterWishAttach(previous, own, "9782205050172").book.coverUrl).toBe("https://example.test/own.webp");
+    expect(stepAfterCodelessAttach(previous, own, "9782205050172").book.coverUrl).toBe("https://example.test/own.webp");
   });
 });
 

@@ -31,6 +31,13 @@ export const LOAN_COPY = {
   onYourLoansReread: "📚 Dans tes emprunts — et tu l'as déjà lu : tu le relis ?",
   loadError: "Impossible de charger tes emprunts — réessaie.",
   undatedBorrowing: "Emprunté — date inconnue",
+  // Le rapprochement au scan d'un emprunt sans code (#426) — le pendant de celui des envies (#393).
+  matchQuestion: "📚 C'est l'emprunt que tu avais noté ?",
+  matchAccept: "Oui, c'est lui",
+  matchDecline: "Non",
+  matchDeclineLabel: "Non, ce n'est pas cet emprunt",
+  matchUnavailable: "Cet emprunt a changé entre-temps — ce livre sera noté à part.",
+  matchCodeTaken: "Ce livre est déjà dans ta bibliothèque, sur une autre fiche — le geste ira sur elle, l'emprunt reste à part.",
 } as const;
 
 /** « Emprunté le 12 déc. 2026 », ou la date inconnue (§4.13 : on n'invente pas une date). */

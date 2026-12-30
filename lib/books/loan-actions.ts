@@ -10,6 +10,7 @@ import {
   validateBook,
   validateDate,
 } from "@/lib/books/book-writes";
+import { attachScanToCodelessBook, type CodelessAttachResult } from "@/lib/books/codeless-attach";
 import { GENERIC_ERROR_MESSAGE } from "@/lib/books/errors";
 import type { JournalActionResult } from "@/lib/books/journal-actions";
 import { LOAN_COPY } from "@/lib/loans/copy";
@@ -92,6 +93,44 @@ export async function cancelLoan(loanId: string): Promise<JournalActionResult> {
   if (!count) return { ok: false, error: LOAN_COPY.noLongerOpen };
   revalidatePath("/bibliotheque");
   return { ok: true };
+}
+
+/**
+ * « Oui, c'est lui » (#426) : le livre d'un emprunt SANS code (l'étiquette de la
+ * médiathèque cachait le code) reçoit le code scanné
+ * (`attachScanToCodelessBook`). L'emprunt reste OUVERT — le geste choisi
+ * ensuite (acheter, posséder, commencer) le ferme par les portes existantes
+ * (`closeOpenLoan` en `acquired` ou `started`). Seul un emprunt EN COURS se
+ * rapproche : rendu ou commencé entre-temps, le livre sera noté à part.
+ */
+export async function attachScanToLoan(loanId: string, input: BookInput): Promise<CodelessAttachResult> {
+  const session = await getSessionOrError();
+  if (!session) return { ok: false, error: "Authentification requise." };
+  const { supabase, user } = session;
+
+  const invalid = validateBook(input);
+  if (invalid) return { ok: false, error: invalid };
+  const { barcodeRaw } = input;
+  if (barcodeRaw === null) return { ok: false, error: LOAN_COPY.matchUnavailable };
+
+  const { data: loan, error } = await supabase
+    .from("loans")
+    .select("book_id")
+    .eq("id", loanId)
+    .eq("user_id", user.id)
+    .is("ended_at", null)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (error) {
+    console.error("[loans] attachScanToLoan:", error.message);
+    return { ok: false, error: GENERIC_ERROR_MESSAGE };
+  }
+  if (!loan) return { ok: false, error: LOAN_COPY.matchUnavailable };
+
+  return attachScanToCodelessBook(supabase, user.id, loan.book_id, { ...input, barcodeRaw }, {
+    unavailable: LOAN_COPY.matchUnavailable,
+    codeTaken: LOAN_COPY.matchCodeTaken,
+  });
 }
 
 /** « Rendu sans le lire » — l'emprunt se ferme, la fiche reste (« Annuler » le rouvre). */

@@ -1,5 +1,5 @@
 import type { BookCategory } from "@/lib/scoring/types";
-import type { WishMatch } from "@/lib/wishlist/match-wish";
+import type { CodelessMatch } from "@/lib/books/match-codeless";
 
 /**
  * Les formes que peut prendre la résolution d'un scan — specs §5.3 :
@@ -130,10 +130,11 @@ export type ScanLookupResult =
       book: ResolvedBook;
       coverPending?: boolean;
       /**
-       * Une envie SANS code qui ressemble au livre scanné (#393) : la feuille
-       * demande « c'est elle ? ». Une proposition, jamais une fusion.
+       * Une envie ou un emprunt SANS code qui ressemble au livre scanné (#393,
+       * #426) : la feuille demande « c'est elle ? » / « c'est lui ? ». UNE
+       * proposition, jamais une fusion.
        */
-      wishMatch?: WishMatch;
+      codelessMatch?: CodelessMatch;
     }
   /**
    * Déjà dans la bibliothèque de l'utilisateur (issue #10) : zéro appel
