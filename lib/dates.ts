@@ -108,6 +108,21 @@ export function appToday(now: Date = new Date()): string {
 
 /** Le fuseau le plus en retard en usage (UTC−12) : aucun appareil n'a de « aujourd'hui » plus ancien. */
 const EARLIEST_UTC_OFFSET_HOURS = -12;
+/** Le fuseau le plus en avance en usage (UTC+14, Kiribati) : aucun appareil n'a de « aujourd'hui » plus récent. */
+const LATEST_UTC_OFFSET_HOURS = 14;
+
+const dayAtUtcOffset = (now: Date, offsetHours: number): string =>
+  new Date(now.getTime() + offsetHours * 3_600_000).toISOString().slice(0, 10);
+
+/** Le PLUS ANCIEN « aujourd'hui » sur Terre (`YYYY-MM-DD`) — celui d'UTC−12. */
+export function earliestCurrentDay(now: Date = new Date()): string {
+  return dayAtUtcOffset(now, EARLIEST_UTC_OFFSET_HOURS);
+}
+
+/** Le PLUS RÉCENT « aujourd'hui » sur Terre (`YYYY-MM-DD`) — celui d'UTC+14. */
+export function latestCurrentDay(now: Date = new Date()): string {
+  return dayAtUtcOffset(now, LATEST_UTC_OFFSET_HOURS);
+}
 
 /**
  * Le PLUS ANCIEN mois courant sur Terre (`YYYY-MM`) — le plancher qu'un SERVEUR
@@ -117,7 +132,19 @@ const EARLIEST_UTC_OFFSET_HOURS = -12;
  * dans le mois d'avant. La feuille, elle, borne au mois LOCAL.
  */
 export function earliestCurrentMonth(now: Date = new Date()): string {
-  return new Date(now.getTime() + EARLIEST_UTC_OFFSET_HOURS * 3_600_000).toISOString().slice(0, 7);
+  return earliestCurrentDay(now).slice(0, 7);
+}
+
+/**
+ * Le jour d'une vue calculée côté SERVEUR (#333, item 11) : celui que
+ * l'appareil a envoyé (`?jour=`) s'il est un « aujourd'hui » possible quelque
+ * part sur Terre, sinon le jour de l'app (`appToday`). Le serveur calcule
+ * alors au jour de l'APPAREIL sans jamais croire une date arbitraire — un lien
+ * périmé ou forgé retombe sur le jour de l'app.
+ */
+export function viewDayOf(requested: string | undefined, now: Date = new Date()): string {
+  if (requested === undefined || !isValidIsoDate(requested)) return appToday(now);
+  return requested >= earliestCurrentDay(now) && requested <= latestCurrentDay(now) ? requested : appToday(now);
 }
 
 /**

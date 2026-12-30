@@ -1,12 +1,10 @@
-"use client";
-
-import { useMemo } from "react";
+import "server-only";
+import "server-only";
 import { PalCurve } from "@/components/stats/pal-curve";
 import { Card } from "@/components/ui/card";
 import { StatTile } from "@/components/ui/stat-tile";
 import { YearReviewYears } from "@/components/year-review/year-review-entry";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
-import { useToday } from "@/lib/hooks/use-device-today";
 import type { BookCategory } from "@/lib/scoring/types";
 import {
   computeStats,
@@ -26,9 +24,11 @@ import { formatMonth, formatNumber, pluralize, pluralNoun } from "@/lib/locale";
 
 /**
  * La vue Stats — les quatre sections dans l'ordre de lecture antenne (specs
- * §4.5) : santé de la PAL, volume, répartition, goûts. Composant client comme
- * le bilan : le « mois courant » vient du fuseau de l'APPAREIL, le moteur pur
- * fait tout le calcul. Rhabillage refonte #71 : tuiles `StatTile`, cartes
+ * §4.5) : santé de la PAL, volume, répartition, goûts. Composant SERVEUR (#333,
+ * item 11) : le moteur pur tourne une fois, sur le serveur, au jour de la vue
+ * (celui de l'appareil, remonté par `DeviceDaySync`) — ni les livres ni le
+ * moteur ne descendent au navigateur, seulement le rendu et les points de la
+ * courbe. Rhabillage refonte #71 : tuiles `StatTile`, cartes
  * `Card`, courbe et barres aux tokens de la nuit du plateau.
  */
 
@@ -144,29 +144,20 @@ type StatsViewProps = {
   readingEvents?: ReadingEventFact[];
   /** La moisson du suivi de séries (§4.17, lot C) — dérivée côté serveur ; absente ou nulle, la section explique. */
   seriesSummary?: { summary: SeriesSummary; seriesCount: number } | null;
-  /** Le jour du rendu serveur (`appToday()`, #408) — celui de la vue tant que l'appareil n'est pas connu. */
-  renderedToday: string;
+  /** Le jour de la vue (`viewDayOf`) : celui de l'appareil, borné par le serveur — le jour de l'app à défaut. */
+  today: string;
 };
 
-export function StatsView({ records, readingEvents, seriesSummary = null, renderedToday }: StatsViewProps) {
-  // Le jour et le mois de l'appareil, sans désaccord d'hydratation le 1ᵉʳ (#408).
-  const today = useToday(renderedToday);
+export function StatsView({ records, readingEvents, seriesSummary = null, today }: StatsViewProps) {
   const currentMonth = today.slice(0, 7);
-  const report = useMemo(
-    () => computeStats(records, currentMonth, { today, readingEvents }),
-    [records, currentMonth, today, readingEvents],
-  );
-  const curvePoints = useMemo(() => fillMonthGaps(report.pal.cumulativeByMonth), [report]);
+  const report = computeStats(records, currentMonth, { today, readingEvents });
+  const curvePoints = fillMonthGaps(report.pal.cumulativeByMonth);
   // « Mes années » (#370, §4.19) : une puce par année close avec des lectures
   // datées — au mois courant de la vue (#408) : au réveillon, l'année est close
-  // dès minuit à Paris, quand l'horloge UTC du serveur ne l'a pas encore close.
-  const reviewYears = useMemo(
-    () =>
-      listReviewYears(
-        records.flatMap((record) => (record.deletedAt === null ? finishedDatesOf(record.readings) : [])),
-        currentMonth,
-      ),
-    [records, currentMonth],
+  // dès minuit chez l'appareil, quand l'horloge UTC du serveur ne l'a pas encore close.
+  const reviewYears = listReviewYears(
+    records.flatMap((record) => (record.deletedAt === null ? finishedDatesOf(record.readings) : [])),
+    currentMonth,
   );
 
   const { pal, volume, breakdown, ratings, rythme, series, tastes, monthly } = report;

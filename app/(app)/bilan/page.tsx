@@ -1,8 +1,9 @@
 import { after } from "next/server";
-import { appToday } from "@/lib/dates";
+import { appToday, viewDayOf } from "@/lib/dates";
 import { MonthlyReportView } from "@/components/bilan/monthly-report-view";
 import type { ResistWish } from "@/lib/wishlist/derive-resisted";
 import type { BilanReading, MonthlyPickRecord } from "@/components/bilan/monthly-report-view";
+import { DeviceDaySync } from "@/components/bilan/device-day-sync";
 import { PageLoadError } from "@/components/page-load-error";
 import { parseBilanMonth } from "@/lib/bilan/routes";
 import { StatsView } from "@/components/stats/stats-view";
@@ -39,9 +40,9 @@ type ReportViewKey = (typeof REPORT_VIEWS)[number]["value"];
 export default async function BilanPage({
   searchParams,
 }: {
-  searchParams: Promise<{ vue?: string; mois?: string }>;
+  searchParams: Promise<{ vue?: string; mois?: string; jour?: string }>;
 }) {
-  const { vue, mois } = await searchParams;
+  const { vue, mois, jour } = await searchParams;
   // Défaut « bilan » : le volet le plus fréquent (§3). Toute valeur inconnue y retombe.
   const view: ReportViewKey = vue === "stats" ? "stats" : "bilan";
   const supabase = await createServerSupabaseClient();
@@ -64,9 +65,10 @@ export default async function BilanPage({
 
   if (view === "stats") {
     if (!userId) return <PageLoadError title="Bilan du mois" message="Session expirée — reconnecte-toi." />;
+    const viewToday = viewDayOf(jour);
     // Les stats essentielles. UNE requête grouped (embeds PostgREST, pas de
-    // N+1) ; le calcul vit dans la fonction pure `computeStats`, appelée côté
-    // client (le « mois courant » est une notion du fuseau de l'APPAREIL).
+    // N+1) ; le calcul vit dans la fonction pure `computeStats`, appelée par la
+    // vue SERVEUR (#333, item 11) au jour de l'APPAREIL (`?jour=`, borné).
     // Le journal d'états part EN PARALLÈLE : il porte les abandons et reprises
     // du lot A (#30). Requête bornée (filtrée `user_id` + RLS, index de #27),
     // et son échec n'emporte pas la page — les stats restent lisibles sans lui.
@@ -144,12 +146,10 @@ export default async function BilanPage({
     return (
       <section className="py-6">
         <h1 className="text-2xl font-bold">Bilan du mois</h1>
-        {withSegments(<StatsView
-            records={records}
-            readingEvents={readingEvents ?? []}
-            seriesSummary={seriesSummary}
-            renderedToday={appToday()}
-          />)}
+        {withSegments(
+          <StatsView records={records} readingEvents={readingEvents ?? []} seriesSummary={seriesSummary} today={viewToday} />,
+        )}
+        <DeviceDaySync viewToday={viewToday} />
       </section>
     );
   }

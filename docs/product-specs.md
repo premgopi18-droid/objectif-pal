@@ -513,6 +513,15 @@ mais un minuit franchi en pleine session ne fait pas sauter la vue — le mois r
 clos. Les dates initiales des feuilles (scan, rafale, envies, lecture groupée) ne se montent qu'après un geste, côté
 client : elles lisent l'appareil. La rétrospective et le cercle restent au mois UTC, celui du reveal SQL (#214).
 
+**Les Stats se calculent sur le serveur** (#333 item 11, 30/12/2026). La vue est un composant serveur : le moteur
+(`computeStats`) tourne une seule fois, et le navigateur ne reçoit plus les livres, seulement le rendu et les points
+de la courbe. Sur un parc de 500 livres, les données envoyées passent d'environ 232 Ko à environ 25 Ko, et le bundle
+de `/bilan` perd 24 Ko. Le jour de l'appareil reste la règle : si le jour de l'appareil diffère de celui que la vue a
+rendu (autre fuseau à minuit, ou minuit passé pendant que l'app dormait), `DeviceDaySync` le renvoie au serveur par
+`?jour=YYYY-MM-DD` et la vue est recalculée — un aller-retour, rare. Le serveur ne croit ce jour que s'il est un
+« aujourd'hui » possible quelque part sur Terre, d'UTC−12 à UTC+14 (`viewDayOf`, `lib/dates.ts`) ; sinon il
+retombe sur le jour de l'app, et l'appareil ne réessaie pas le même jour (pas de boucle).
+
 ### 4.8 Authentification (P0)
 
 **Connexion Google (OAuth), via Supabase Auth.** Un bouton, un tap, pas de mot de passe à retenir.

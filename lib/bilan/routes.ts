@@ -6,6 +6,31 @@ import type { Month } from "@/lib/scoring/types";
  * raccourci « Révéler mon décembre » du palmarès mène droit au geste.
  */
 
+/**
+ * Le jour de l'APPAREIL (`?jour=YYYY-MM-DD`, #333 item 11) : les vues du Bilan
+ * se calculent côté serveur, au jour de l'app (Paris) par défaut ; un appareil
+ * dans un autre jour l'envoie (`DeviceDaySync`), le serveur le borne
+ * (`viewDayOf`).
+ */
+export const BILAN_DAY_PARAM = "jour";
+
+/**
+ * La query qui porte le jour de l'appareil au serveur, ou `null` s'il n'y a rien
+ * à faire : appareil pas encore connu, déjà d'accord avec la vue, ou ce jour-là
+ * déjà tenté (le serveur l'a refusé — on n'insiste pas, pas de boucle).
+ */
+export function deviceDayQuery(
+  currentSearch: string,
+  deviceToday: string | null,
+  viewToday: string,
+  attemptedDay: string | null,
+): string | null {
+  if (deviceToday === null || deviceToday === viewToday || deviceToday === attemptedDay) return null;
+  const params = new URLSearchParams(currentSearch);
+  params.set(BILAN_DAY_PARAM, deviceToday);
+  return params.toString();
+}
+
 /** L'ancre de la section reveal du Bilan (#243). */
 export const REVEAL_SECTION_ID = "reveler";
 
