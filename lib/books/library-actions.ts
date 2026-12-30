@@ -82,6 +82,14 @@ export async function softDeleteBook(bookId: string): Promise<RemoveBookResult> 
     .eq("user_id", session.user.id)
     .is("deleted_at", null);
   if (wishError) console.error("[library] softDeleteBook (envie):", wishError.message);
+  // Ses emprunts aussi (#164) : la résurrection de la fiche par un rescan n'en ramènerait aucun en douce.
+  const { error: loanError } = await session.supabase
+    .from("loans")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("book_id", bookId)
+    .eq("user_id", session.user.id)
+    .is("deleted_at", null);
+  if (loanError) console.error("[library] softDeleteBook (emprunt):", loanError.message);
 
   // Le livre disparaît de PARTOUT : toutes les surfaces qui le montrent. Depuis
   // la refonte #64, la Pile est un volet de /bibliotheque et les Stats un volet

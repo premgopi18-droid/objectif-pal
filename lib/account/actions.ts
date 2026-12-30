@@ -15,7 +15,7 @@ import { getSessionOrError } from "@/lib/supabase/server";
  *   2. l'entrée allowed_emails (l'email est une donnée personnelle — et un
  *      compte supprimé ne doit pas pouvoir revenir sans ré-invitation) ;
  *   3. le compte auth.users — la cascade SQL emporte profiles, books,
- *      readings, purchases, ownerships, wishlist_items, scan_inbox, objectifs et picks
+ *      readings, purchases, ownerships, wishlist_items, loans, scan_inbox, objectifs et picks
  *      (cascade VALIDÉE sur un compte jetable réel, cf. issue).
  *
  * Ce qui RESTE, volontairement : les contributions au cache partagé

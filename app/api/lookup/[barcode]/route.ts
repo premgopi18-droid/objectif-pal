@@ -64,6 +64,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ barc
       hasFinishedReading: libraryMatch.hasFinishedReading,
       isOwned: libraryMatch.isOwned,
       isWished: libraryMatch.isWished,
+      isLoaned: libraryMatch.isLoaned,
     });
   }
 

@@ -26,6 +26,7 @@ import {
   type BulkFailure,
 } from "@/lib/books/bulk-read-plan";
 import { isInInventory } from "@/lib/library/derive-library";
+import { closeLoanReadInThePast, closeOpenLoan } from "@/lib/loans/close-loan";
 import { closeActiveWish } from "@/lib/wishlist/close-wish";
 import type { MetadataSource, SeriesExternalRef } from "@/lib/resolution/types";
 import type { JournalActionResult } from "@/lib/books/journal-actions";
@@ -140,6 +141,8 @@ export async function startReading(input: BookInput, startedAt: string): Promise
     console.error("[books] startReading:", readingError.message);
     return { ok: false, error: GENERIC_ERROR_MESSAGE };
   }
+  // Commencer un livre emprunté le sort des emprunts en cours (#164) : l'app suit la lecture.
+  if (await closeOpenLoan(supabase, user.id, book.bookId, "started")) revalidatePath("/bibliotheque");
 
   revalidatePath("/journal");
   return { ok: true, bookId: book.bookId, bookAlreadyExisted: book.alreadyExisted, isRereading: (finishedCount ?? 0) > 0 };
@@ -222,8 +225,12 @@ export async function recordOwnership(input: BookInput, ownedSince: string | nul
       }
       revalidateLibrarySurfaces();
     }
-    // Possédé : l'envie du livre se clôt (#384 — le cadeau reçu).
-    await closeActiveWish(supabase, user.id, book.bookId, { reason: "owned" });
+    // Possédé : l'envie du livre se clôt (#384 — le cadeau reçu), l'emprunt aussi (#164).
+    const [, loanClosed] = await Promise.all([
+      closeActiveWish(supabase, user.id, book.bookId, { reason: "owned" }),
+      closeOpenLoan(supabase, user.id, book.bookId, "acquired"),
+    ]);
+    if (loanClosed && plan.kind !== "update") revalidateLibrarySurfaces();
     return {
       ok: true,
       bookId: book.bookId,
@@ -241,7 +248,10 @@ export async function recordOwnership(input: BookInput, ownedSince: string | nul
     console.error("[books] recordOwnership:", error.message);
     return { ok: false, error: GENERIC_ERROR_MESSAGE };
   }
-  await closeActiveWish(supabase, user.id, book.bookId, { reason: "owned" });
+  await Promise.all([
+    closeActiveWish(supabase, user.id, book.bookId, { reason: "owned" }),
+    closeOpenLoan(supabase, user.id, book.bookId, "acquired"),
+  ]);
 
   revalidateLibrarySurfaces();
   return { ok: true, bookId: book.bookId, bookAlreadyExisted: book.alreadyExisted, ownershipId: inserted.id };
@@ -417,6 +427,8 @@ export async function recordPastReading(
     console.error("[books] recordPastReading:", error.message);
     return { ok: false, error: GENERIC_ERROR_MESSAGE };
   }
+  // L'emprunt en cours est lu (#164) : il sort des emprunts — sauf une lecture d'avant l'emprunt (review #425, S2).
+  await closeLoanReadInThePast(supabase, user.id, book.bookId, finishedAt);
 
   revalidateLibrarySurfaces();
   return { ok: true, bookId: book.bookId, bookAlreadyExisted: book.alreadyExisted };
@@ -506,8 +518,11 @@ export async function recordOwnedPastReading(
     }
   }
 
-  // Possédé : l'envie du livre se clôt (#384), même si la lecture est refusée ensuite.
-  await closeActiveWish(supabase, user.id, book.bookId, { reason: "owned" });
+  // Possédé : l'envie du livre se clôt (#384), l'emprunt aussi (#164), même si la lecture est refusée ensuite.
+  await Promise.all([
+    closeActiveWish(supabase, user.id, book.bookId, { reason: "owned" }),
+    closeOpenLoan(supabase, user.id, book.bookId, "acquired"),
+  ]);
 
   // Les verdicts de lecture, APRÈS la possession (lus dans le même étage plus haut).
   if (inProgressError) return { ok: false, error: inProgressError };

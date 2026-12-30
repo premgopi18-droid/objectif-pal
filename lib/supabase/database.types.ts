@@ -406,6 +406,62 @@ export type Database = {
         }
         Relationships: []
       }
+      loans: {
+        Row: {
+          book_id: string
+          borrowed_at: string | null
+          created_at: string
+          deleted_at: string | null
+          end_reason: Database["public"]["Enums"]["loan_end_reason"] | null
+          ended_at: string | null
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          book_id: string
+          borrowed_at?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          end_reason?: Database["public"]["Enums"]["loan_end_reason"] | null
+          ended_at?: string | null
+          id?: string
+          user_id: string
+        }
+        Update: {
+          book_id?: string
+          borrowed_at?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          end_reason?: Database["public"]["Enums"]["loan_end_reason"] | null
+          ended_at?: string | null
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loans_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loans_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "journal_entries"
+            referencedColumns: ["book_id"]
+          },
+          {
+            foreignKeyName: "loans_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lookup_rate_limits: {
         Row: {
           kind: string
@@ -1437,6 +1493,7 @@ export type Database = {
     Enums: {
       barcode_type: "isbn" | "upc"
       book_category: "issue" | "manga" | "bd" | "comics" | "omnibus" | "roman"
+      loan_end_reason: "started" | "returned" | "acquired"
       metadata_source:
         | "gcd"
         | "bnf"
@@ -1579,6 +1636,7 @@ export const Constants = {
     Enums: {
       barcode_type: ["isbn", "upc"],
       book_category: ["issue", "manga", "bd", "comics", "omnibus", "roman"],
+      loan_end_reason: ["started", "returned", "acquired"],
       metadata_source: [
         "gcd",
         "bnf",

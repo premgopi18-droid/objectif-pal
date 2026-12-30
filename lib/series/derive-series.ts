@@ -148,7 +148,11 @@ export type SeriesProgress = {
   status: SeriesStatus;
   /** Le seuil d'apparition (§4.17-6) : deux livres, ou un fait déclaré — jamais une série d'envies seules (#384). */
   isVisible: boolean;
-  /** Tous ses tomes chez l'utilisateur sont des envies (#384) : la série n'apparaît nulle part, même repliée. */
+  /**
+   * Rien n'y est à l'utilisateur — tous ses tomes sont des envies (#384), ou il
+   * n'en a aucun qui laisse une trace (que des emprunts, #164) : la série
+   * n'apparaît nulle part, même repliée.
+   */
   isWishOnly: boolean;
   /** Rien de lu, des tomes dans la pile (#323) : « à commencer », en tête du segment. */
   isNotStarted: boolean;
@@ -194,6 +198,20 @@ export const seriesVolumeState = (
   if (isInPileNow(status)) return "pile";
   return book.isWished ? "wish" : "other";
 };
+
+/**
+ * Un livre SANS AUCUNE trace — ni achat, ni lecture, ni possession (même
+ * close), ni envie ouverte — n'est pas un tome de sa série : l'emprunt en cours
+ * (#164 : il n'est sur aucune autre surface que le segment « Emprunts »),
+ * l'emprunt rendu sans être lu, la fiche d'un achat annulé. Compté « rien », il
+ * rendait sa série visible dès qu'un fait ou un plancher existait (review #425,
+ * B1 : un One Piece emprunté, 107 tomes « manquants » dont celui qu'on tient).
+ */
+const leavesATrace = (book: SeriesBookFact): boolean =>
+  activePurchasesOf(book.purchases).length > 0 ||
+  book.readings.some((reading) => reading.deletedAt === null) ||
+  book.ownerships.some((ownership) => ownership.deletedAt === null) ||
+  book.isWished;
 
 const toVolume = (book: SeriesBookFact): SeriesVolume => {
   const parsed = parseVolumeNumber(book.issueNumber);
@@ -262,9 +280,10 @@ export function volumeByNumberOf(volumes: readonly SeriesVolume[]): Map<number, 
 /** La progression d'UNE série à partir de ses tomes chez l'utilisateur. */
 export function deriveSeriesProgress(
   series: SeriesFact,
-  books: SeriesBookFact[],
+  allBooks: SeriesBookFact[],
   knownMax: readonly KnownMax[] = [],
 ): SeriesProgress {
+  const books = allBooks.filter(leavesATrace);
   const volumes = books
     .map(toVolume)
     .sort((left, right) => (left.number ?? Number.MAX_SAFE_INTEGER) - (right.number ?? Number.MAX_SAFE_INTEGER));
@@ -295,7 +314,8 @@ export function deriveSeriesProgress(
       : Array.from({ length: gridMax }, (_, index) => index + 1).filter((number) => !notMissing.has(number)).length;
 
   const next = resolveNext({ series, readNumbers, pileNumbers, pileVolumes, wishVolumes, gridMax, unnumberedRead });
-  const isWishOnly = volumes.length > 0 && wishVolumes.length === volumes.length;
+  // Aucun tome tracé (que des emprunts) compte comme « que des envies » : rien n'est à soi.
+  const isWishOnly = wishVolumes.length === volumes.length;
 
   let status: SeriesStatus;
   if (unnumberedRead > 0) status = "approximate";

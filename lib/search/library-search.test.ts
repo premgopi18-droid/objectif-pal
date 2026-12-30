@@ -33,6 +33,7 @@ function row(overrides: Partial<SearchBookRow> = {}): SearchBookRow {
     purchases: [],
     ownerships: [],
     wishlist_items: [],
+    loans: [],
     ...overrides,
   };
 }
@@ -67,6 +68,17 @@ describe("deriveOwnBookState — les règles partagées, jamais recalculées à 
     expect(
       deriveOwnBookState(row({ ownerships: [{ owned_since: null, disposed_at: "2026-12-01", deleted_at: null, declared_at: "2024-01-01T12:00:00Z", reopened_after: null }] })),
     ).toBe("disposed");
+  });
+
+  it("l'emprunt en cours (#164) : « Emprunté · à lire », avant l'envie et l'histoire ; fermé, il ne compte plus", () => {
+    const openLoan = { ended_at: null, deleted_at: null };
+    expect(deriveOwnBookState(row({ loans: [openLoan] }))).toBe("on-loan");
+    // Emprunté, déjà lu (une relecture), et convoité : il est entre mes mains — c'est ce qui compte.
+    expect(deriveOwnBookState(row({ loans: [openLoan], readings: [finished("2026-03-01")], wishlist_items: [{ closed_at: null, deleted_at: null }] }))).toBe("on-loan");
+    expect(deriveOwnBookState(row({ loans: [{ ended_at: "2026-12-29T10:00:00Z", deleted_at: null }] }))).toBeNull();
+    expect(deriveOwnBookState(row({ loans: [{ ended_at: null, deleted_at: "2026-12-29T10:00:00Z" }] }))).toBeNull();
+    // À soi, l'inventaire l'emporte (l'acquisition ferme l'emprunt — un résidu ne ment pas).
+    expect(deriveOwnBookState(row({ loans: [openLoan], ownerships: [shelf] }))).toBe("pile");
   });
 
   it("une fiche sans trace (ou dont les traces sont supprimées) n'est plus à personne", () => {

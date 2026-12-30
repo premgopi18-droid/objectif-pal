@@ -45,9 +45,13 @@ const RESULT_PAGE_SIZE = 50;
 const LINK_CLASS =
   "block rounded-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan";
 
-/** Où vit la fiche d'un livre : « Tous » s'il est à soi, la liste d'envies s'il est convoité (#384), le Journal s'il n'a que ses lectures. */
+/**
+ * Où vit la fiche d'un livre : « Tous » s'il est à soi, les emprunts s'il est emprunté (#164), la liste d'envies
+ * s'il est convoité (#384), le Journal s'il n'a que ses lectures.
+ */
 function bookHref(entry: SearchEntry): string | null {
   if (entry.isInInventory) return `/bibliotheque?vue=tous&livre=${encodeURIComponent(entry.bookId)}`;
+  if (entry.state === "on-loan") return "/bibliotheque?vue=emprunts";
   if (entry.state === "wish") return "/bibliotheque?vue=envies";
   if (entry.hasReadings) return `/journal?${journalSearchString(NO_JOURNAL_FILTERS, undefined, undefined, entry.title)}`;
   return null; // cédé sans lecture : il n'a plus de fiche à ouvrir

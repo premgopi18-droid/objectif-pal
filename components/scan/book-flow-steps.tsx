@@ -13,8 +13,10 @@ import {
   type BookInput,
   type ScanActionResult,
 } from "@/lib/books/actions";
+import { recordLoan } from "@/lib/books/loan-actions";
 import { recordWish } from "@/lib/books/wishlist-actions";
 import { formatBookSubtitle } from "@/lib/books/format";
+import { LOAN_COPY } from "@/lib/loans/copy";
 import { WISHLIST_COPY, wishMatchTitle } from "@/lib/wishlist/copy";
 import { wishOriginOf, type BookFlowDoor } from "./book-flow-state";
 import { GCD_UNNUMBERED_ISSUE_NUMBER } from "@/lib/resolution/types";
@@ -43,16 +45,23 @@ const PENALTY_POINTS = Math.abs(SCORING_SCALE.unreadPurchasePenalty);
 const issueNumberLabel = (number: string) => (number === GCD_UNNUMBERED_ISSUE_NUMBER ? "Sans numéro" : `#${number}`);
 
 /**
- * « ♡ Envie » (#384) avec l'origine de sa porte. La fiche a pu exister (un
- * emprunt lu, un livre cédé) : le toast ne dit pas « il était déjà dans ta
- * bibliothèque » d'un livre qu'on note justement parce qu'il n'y est pas.
+ * Les gestes qui notent un livre HORS de la bibliothèque — l'envie (#384),
+ * l'emprunt (#164). La fiche a pu exister (un emprunt lu, un livre cédé) : le
+ * toast ne dit pas « il était déjà dans ta bibliothèque » d'un livre qu'on note
+ * justement parce qu'il n'y est pas.
  */
-const wishFrom =
-  (door: BookFlowDoor) =>
-  async (input: BookInput, wishedAt: string): Promise<ScanActionResult> => {
-    const result = await recordWish(input, wishedAt, wishOriginOf(input, door));
+const asNewToLibrary =
+  <Args extends unknown[]>(action: (...args: Args) => Promise<ScanActionResult>) =>
+  async (...args: Args): Promise<ScanActionResult> => {
+    const result = await action(...args);
     return result.ok ? { ...result, bookAlreadyExisted: false } : result;
   };
+
+/** « ♡ Envie » (#384) avec l'origine de sa porte. */
+const wishFrom = (door: BookFlowDoor) =>
+  asNewToLibrary((input: BookInput, wishedAt: string) => recordWish(input, wishedAt, wishOriginOf(input, door)));
+
+const recordLoanFromScan = asNewToLibrary(recordLoan);
 
 /**
  * « ♡ C'est l'envie que tu avais notée ? » (#393). La série et le tome sous le
@@ -132,7 +141,13 @@ export function BookFlowSteps({ flow }: { flow: BookFlow }) {
               (emprunt écarté, cédé sans lecture) → AUCUNE bannière : le
               pré-remplissage est un service silencieux, pas un statut. */}
           {/* Un emprunt lu, puis convoité (review #394, N4) : l'envie l'emporte sur « déjà lu » — on est en librairie. */}
-          {state.isInLibrary && (state.isOwned || (state.wasFinished && !state.isWished)) ? (
+          {/* L'emprunt en cours (#164) : jamais « ta bibliothèque » (#160), il est dans les emprunts — et ça d'abord,
+              sans perdre « tu le relis ? » d'un livre réemprunté pour être relu (review #425, N6). */}
+          {state.isLoaned && !state.isOwned ? (
+            <p role="status" className="rounded-card border border-line bg-card2 p-3 text-sm text-ink">
+              {state.wasFinished ? LOAN_COPY.onYourLoansReread : LOAN_COPY.onYourLoans}
+            </p>
+          ) : state.isInLibrary && (state.isOwned || (state.wasFinished && !state.isWished)) ? (
             <p className="rounded-card border border-amber/40 bg-amber/10 p-3 text-sm text-ink">
               {state.wasFinished ? "Tu l'as déjà lu — tu le relis ?" : "Déjà dans ta bibliothèque — tes infos sont pré-remplies."}
             </p>
@@ -173,6 +188,7 @@ export function BookFlowSteps({ flow }: { flow: BookFlow }) {
               performAction(recordOwnedPastReading, input, finishedAt, finishedAt === null ? "Marqué comme lu." : "Lecture enregistrée.")
             }
             onWish={(input, wishedAt) => performAction(wishFrom(flow.door), input, wishedAt, WISHLIST_COPY.saved)}
+            onLoan={(input, borrowedAt) => performAction(recordLoanFromScan, input, borrowedAt, LOAN_COPY.saved)}
             onCancel={() => flow.reset()}
           />
         </div>

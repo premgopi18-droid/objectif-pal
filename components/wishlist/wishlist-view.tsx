@@ -4,10 +4,12 @@ import { useCallback, useState } from "react";
 import { ErrorAlert } from "@/components/error-alert";
 import { BookRow } from "@/components/ui/book-row";
 import { Button } from "@/components/ui/button";
+import { InlineDateForm } from "@/components/ui/inline-date-form";
 import { Toast } from "@/components/ui/toast";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
-import { FUTURE_DATE_MESSAGE, NETWORK_ERROR_MESSAGE } from "@/lib/books/errors";
+import { FUTURE_DATE_MESSAGE } from "@/lib/books/errors";
 import { formatBookSubtitle } from "@/lib/books/format";
+import { settleAction } from "@/lib/books/settle-action";
 import { dropWish, purchaseWish, restoreWish } from "@/lib/books/wishlist-actions";
 import { localToday } from "@/lib/dates";
 import type { WishEntry } from "@/lib/wishlist/derive-wishlist";
@@ -35,56 +37,6 @@ import { wishPurchaseOutcome } from "@/lib/wishlist/purchase-outcome";
 
 type ListToast = { message: string; action?: { label: string; onClick: () => void } };
 
-/** Une Server Action qui rejette (réseau coupé) devient un refus lisible, jamais un geste muet. */
-async function settle<T extends { ok: boolean }>(action: () => Promise<T>): Promise<T | { ok: false; error: string }> {
-  try {
-    return await action();
-  } catch {
-    return { ok: false, error: NETWORK_ERROR_MESSAGE };
-  }
-}
-
-function PurchaseForm({
-  readings,
-  onConfirm,
-  onCancel,
-}: {
-  readings: WishEntry["readings"];
-  onConfirm: (date: string) => void;
-  onCancel: () => void;
-}) {
-  const [date, setDate] = useState(localToday());
-  return (
-    <form
-      className="mt-2 flex flex-wrap items-center gap-2 rounded-card border border-line bg-card2 p-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (date) onConfirm(date);
-      }}
-    >
-      <label className="flex items-center gap-2 text-sm text-ink2">
-        {WISHLIST_COPY.purchaseDateLabel}
-        <input
-          type="date"
-          value={date}
-          max={localToday()}
-          required
-          onChange={(event) => setDate(event.target.value)}
-          className="rounded-xl border border-line bg-card px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
-        />
-      </label>
-      <div className="flex gap-2">
-        <Button type="submit" variant="grad" disabled={!date}>
-          {date ? wishPurchaseConfirmLabel(wishPurchaseOutcome(readings, date)) : WISHLIST_COPY.purchaseConfirm}
-        </Button>
-        <Button type="button" variant="ghost" onClick={onCancel}>
-          {WISHLIST_COPY.cancel}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
 export function WishlistView({ entries }: { entries: WishEntry[] }) {
   /** Les envies sorties de l'écran au tap, en attendant la liste du serveur. */
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
@@ -104,7 +56,7 @@ export function WishlistView({ entries }: { entries: WishEntry[] }) {
   const restore = async (wishId: string) => {
     show(wishId);
     setToast(null);
-    const result = await settle(() => restoreWish(wishId));
+    const result = await settleAction(() => restoreWish(wishId));
     if (!result.ok) {
       hide(wishId);
       setError(result.error);
@@ -115,7 +67,7 @@ export function WishlistView({ entries }: { entries: WishEntry[] }) {
     setError(null);
     hide(wishId);
     setToast({ message: WISHLIST_COPY.dropped, action: { label: WISHLIST_COPY.undo, onClick: () => void restore(wishId) } });
-    const result = await settle(() => dropWish(wishId));
+    const result = await settleAction(() => dropWish(wishId));
     if (!result.ok) {
       show(wishId);
       setToast(null);
@@ -133,7 +85,7 @@ export function WishlistView({ entries }: { entries: WishEntry[] }) {
     setBuyingId(null);
     hide(wishId);
     setToast({ message: wishPurchasedMessage(wishPurchaseOutcome(readings, date)) });
-    const result = await settle(() => purchaseWish(wishId, date));
+    const result = await settleAction(() => purchaseWish(wishId, date));
     if (!result.ok) {
       show(wishId);
       setToast(null);
@@ -195,8 +147,12 @@ export function WishlistView({ entries }: { entries: WishEntry[] }) {
                   }
                 />
                 {buyingId === entry.wishId && (
-                  <PurchaseForm
-                    readings={entry.readings}
+                  <InlineDateForm
+                    dateLabel={WISHLIST_COPY.purchaseDateLabel}
+                    confirmLabel={(date) =>
+                      date ? wishPurchaseConfirmLabel(wishPurchaseOutcome(entry.readings, date)) : WISHLIST_COPY.purchaseConfirm
+                    }
+                    cancelLabel={WISHLIST_COPY.cancel}
                     onConfirm={(date) => void purchase(entry, date)}
                     onCancel={() => setBuyingId(null)}
                   />

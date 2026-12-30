@@ -64,6 +64,8 @@ type BookActionSheetProps = {
   onOwnedPastReading: (input: BookInput, finishedAt: string | null) => void;
   /** « ♡ Envie » (#384) : sur la liste, sans achat — hors pile, hors barème. */
   onWish: (input: BookInput, wishedAt: string) => void;
+  /** « Emprunté — à lire » (#164) : ni possession ni lecture — hors pile, hors barème. Date facultative. */
+  onLoan: (input: BookInput, borrowedAt: string | null) => void;
   onCancel: () => void;
   isSubmitting: boolean;
 };
@@ -78,6 +80,7 @@ export function BookActionSheet({
   onPastReading,
   onOwnedPastReading,
   onWish,
+  onLoan,
   onCancel,
   isSubmitting,
 }: BookActionSheetProps) {
@@ -133,6 +136,9 @@ export function BookActionSheet({
         break;
       case "wish":
         onWish(input, date);
+        break;
+      case "loan":
+        onLoan(input, submittedDate(intent, date, dateUnknown));
         break;
       default:
         intent satisfies never;

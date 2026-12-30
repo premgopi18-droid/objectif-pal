@@ -22,22 +22,24 @@ describe("SHEET_INTENT_ORDER — l'ordre d'affichage", () => {
 });
 
 describe("SHEET_INTENTS — la cohérence avec la rafale", () => {
-  it("réutilise les clés de la rafale (ScanIntent) + start + wish : les deux surfaces ne peuvent plus diverger", () => {
+  it("réutilise les clés de la rafale (ScanIntent) + start + wish + loan : les deux surfaces ne peuvent plus diverger", () => {
     const burstKeys = Object.keys(INTENT_LABELS).sort();
     // `wish` (#384) est propre à la feuille : l'envie se note livre par livre, pas en rafale.
+    // `loan` (#164) : la feuille d'abord, la rafale l'adoptera (PR B).
     const sheetKeys = Object.keys(SHEET_INTENTS)
-      .filter((key) => key !== "start" && key !== "wish")
+      .filter((key) => key !== "start" && key !== "wish" && key !== "loan")
       .sort();
     expect(sheetKeys).toEqual(burstKeys);
   });
 
-  it("la date n'est facultative QUE pour l'étagère d'avant l'app (§4.13)", () => {
+  it("la date n'est facultative QUE pour l'étagère d'avant l'app et l'emprunt (§4.13)", () => {
     expect(SHEET_INTENTS.start.dateOptional).toBe(false);
     expect(SHEET_INTENTS.purchase.dateOptional).toBe(false);
     expect(SHEET_INTENTS.own.dateOptional).toBe(true);
     expect(SHEET_INTENTS.own_read.dateOptional).toBe(true);
     expect(SHEET_INTENTS.read.dateOptional).toBe(true);
     expect(SHEET_INTENTS.wish.dateOptional).toBe(false); // le jour du repérage date « J'ai résisté » (#384)
+    expect(SHEET_INTENTS.loan.dateOptional).toBe(true); // aucun flux ne la lit : on n'en invente pas (#164)
   });
 
   it("seule l'envie a un plancher : le 1ᵉʳ du mois courant (#384 — pas de résistance dans un mois clos)", () => {
@@ -78,6 +80,12 @@ describe("submittedDate — la date réellement soumise", () => {
   it("date facultative renseignée : elle part telle quelle", () => {
     expect(submittedDate("own", date, false)).toBe(date);
     expect(submittedDate("read", date, false)).toBe(date);
+    expect(submittedDate("loan", date, false)).toBe(date);
+  });
+
+  it("l'emprunt sans date : nul, par la case ou par le champ vidé (#164)", () => {
+    expect(submittedDate("loan", date, true)).toBeNull();
+    expect(submittedDate("loan", "", false)).toBeNull();
   });
 
   it("champ vidé à la main sur un geste facultatif : nulle aussi — jamais de CTA bloqué sans cause (review #166)", () => {
@@ -102,6 +110,11 @@ describe("defaultDateUnknown — le défaut du rattrapage (#254)", () => {
   it("décoché sur les gestes à date obligatoire — aujourd'hui y est le bon défaut", () => {
     expect(defaultDateUnknown("start")).toBe(false);
     expect(defaultDateUnknown("purchase")).toBe(false);
+  });
+
+  it("décoché sur l'emprunt, pourtant facultatif : on rentre de la médiathèque, c'est aujourd'hui (#164)", () => {
+    expect(SHEET_INTENTS.loan.dateOptional).toBe(true);
+    expect(defaultDateUnknown("loan")).toBe(false);
   });
 });
 

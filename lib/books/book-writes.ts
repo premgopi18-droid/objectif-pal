@@ -16,6 +16,7 @@ import { canonicalBarcode, RAW_BARCODE_PATTERN } from "@/lib/resolution/barcode-
 import { createCacheProvider } from "@/lib/resolution/providers/cache";
 import { findOrCreateSeriesId } from "@/lib/series/link";
 import type { Database } from "@/lib/supabase/database.types";
+import { closeOpenLoan } from "@/lib/loans/close-loan";
 import { closeActiveWish } from "@/lib/wishlist/close-wish";
 import type { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -372,7 +373,8 @@ export async function purchaseBook(
   const closedOwnership = pileFacts.ownerships.find(
     (ownership) => ownership.deleted_at === null && ownership.disposed_at !== null,
   );
-  // En parallèle : la réouverture et la clôture de l'envie sont indépendantes, et toutes deux non bloquantes.
+  // En parallèle : la réouverture, la clôture de l'envie et celle de l'emprunt (#164 — on n'emprunte
+  // pas ce qu'on possède) sont indépendantes, et toutes non bloquantes.
   await Promise.all([
     closedOwnership
       ? supabase
@@ -390,6 +392,7 @@ export async function purchaseBook(
           })
       : null,
     closeActiveWish(supabase, userId, bookId, { reason: "purchased", purchaseId: inserted.id }),
+    closeOpenLoan(supabase, userId, bookId, "acquired"),
   ]);
 
   revalidatePath("/journal");

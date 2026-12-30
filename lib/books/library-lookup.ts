@@ -1,4 +1,5 @@
 import { classifyScannedCode } from "@/lib/resolution/barcode-router";
+import { isLoanOpen, type LoanEmbedRow } from "@/lib/loans/open-loan";
 import { isWishOpen, type WishEmbedRow } from "@/lib/wishlist/open-wish";
 import { isInInventory, type InventoryFacts } from "@/lib/library/derive-library";
 import type { Database } from "@/lib/supabase/database.types";
@@ -26,9 +27,10 @@ type SessionSupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClien
 // Les embeds portent AUSSI les faits d'inventaire (#160) : « déjà dans ta
 // bibliothèque » se dérive de la règle partagée (isInInventory), plus jamais
 // de la simple existence de la fiche — les deux notions ont divergé en #152.
-// Et l'envie active (#384) : « ♡ sur ta liste » au scan, dans la même requête.
+// Et l'envie active (#384) : « ♡ sur ta liste » au scan, dans la même requête ;
+// l'emprunt en cours aussi (#164) : « dans tes emprunts ».
 const LIBRARY_BOOK_COLUMNS =
-  "title, series_name, issue_number, authors, publisher, page_count, published_date, category, cover_url, barcode_raw, barcode_type, isbn, metadata_source, metadata_source_id, readings (status, started_at, finished_at, deleted_at), purchases (purchased_at, deleted_at), ownerships (owned_since, disposed_at, deleted_at, declared_at, reopened_after), wishlist_items (closed_at, deleted_at)";
+  "title, series_name, issue_number, authors, publisher, page_count, published_date, category, cover_url, barcode_raw, barcode_type, isbn, metadata_source, metadata_source_id, readings (status, started_at, finished_at, deleted_at), purchases (purchased_at, deleted_at), ownerships (owned_since, disposed_at, deleted_at, declared_at, reopened_after), wishlist_items (closed_at, deleted_at), loans (ended_at, deleted_at)";
 
 /**
  * Cherche le code scanné dans la bibliothèque de l'utilisateur. Un livre
@@ -49,6 +51,8 @@ export type LibraryMatch = {
   isOwned: boolean;
   /** Une envie active (#384) : la feuille l'annonce, « ♡ sur ta liste ». */
   isWished: boolean;
+  /** Un emprunt en cours (#164) : la feuille l'annonce, « dans tes emprunts » — jamais « ta bibliothèque ». */
+  isLoaned: boolean;
 };
 
 export async function findBookInLibrary(
@@ -132,6 +136,7 @@ type LibraryBookRow = Pick<
   InventoryFacts & {
     readings: Pick<Database["public"]["Tables"]["readings"]["Row"], "status" | "deleted_at">[] | null;
     wishlist_items: WishEmbedRow[] | null;
+    loans: LoanEmbedRow[] | null;
   };
 
 /** `fallbackBarcodeType` : le type à supposer quand la fiche ne le dit pas (saisie ancienne). */
@@ -162,5 +167,6 @@ function toLibraryMatch(row: LibraryBookRow, fallbackBarcodeType: "isbn" | "upc"
     ),
     isOwned: isInInventory(row),
     isWished: isWishOpen(row.wishlist_items),
+    isLoaned: isLoanOpen(row.loans),
   };
 }

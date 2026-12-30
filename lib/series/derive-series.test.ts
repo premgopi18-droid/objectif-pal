@@ -41,7 +41,7 @@ const declared = (overrides: Partial<SeriesFact>): Partial<SeriesFact> => ({
   ...overrides,
 });
 
-type State = "read" | "pile" | "borrowed-read" | "disposed" | "wish";
+type State = "read" | "pile" | "borrowed-read" | "disposed" | "wish" | "loan";
 
 /** Un tome dans un état donné — les faits sont ceux de la règle de pile (§4.6/§4.13). */
 const volume = (number: string | null, state: State, seriesId = "s1"): SeriesBookFact => ({
@@ -62,7 +62,7 @@ const volume = (number: string | null, state: State, seriesId = "s1"): SeriesBoo
       ? []
       : state === "disposed"
         ? [{ ownedSince: "2026-01-01", disposedAt: "2026-06-01", deletedAt: null, declaredAt: "2026-01-01T12:00:00Z", reopenedAfter: null }]
-        : state === "wish"
+        : state === "wish" || state === "loan"
           ? []
           : [{ ownedSince: "2026-01-01", disposedAt: null, deletedAt: null, declaredAt: "2026-01-01T12:00:00Z", reopenedAfter: null }],
   isWished: state === "wish",
@@ -461,6 +461,25 @@ describe("les envies dans une série (#384, §4.22) — affichées, ni comptées
     expect(progress.isWishOnly).toBe(true);
     expect(progress.isVisible).toBe(false);
     expect(deriveSeries([wishOnly], [volume("1", "wish"), volume("2", "wish")], new Map(), { includeHidden: true })).toEqual([]);
+  });
+
+  it("un emprunt en cours n'est pas un tome : ni série visible, ni manquant compté (review #425, B1)", () => {
+    // One Piece : AniList connaît 107 tomes, j'emprunte le T.5 — la fiche n'a aucune trace.
+    const onePiece = series(declared({ id: "s1", totalVolumes: 107 }));
+    const loanOnly = deriveSeriesProgress(onePiece, [volume("5", "loan")], [{ source: "gcd", value: 107, label: null }]);
+    expect(loanOnly.volumes).toEqual([]);
+    expect(loanOnly.isWishOnly).toBe(true);
+    expect(loanOnly.isVisible).toBe(false);
+    expect(deriveSeries([onePiece], [volume("5", "loan")], new Map(), { includeHidden: true })).toEqual([]);
+    // À côté de tomes à soi, l'emprunt ne s'affiche pas : il ne compte ni ne figure dans la grille.
+    const mixed = deriveSeriesProgress(onePiece, [...volumes([1, 2], "read"), volume("5", "loan")]);
+    expect(mixed.volumes.map((candidate) => candidate.number)).toEqual([1, 2]);
+    expect(mixed.read).toBe(2);
+    expect(mixed.isVisible).toBe(true);
+  });
+
+  it("un tome cédé laisse une trace : il reste un tome de sa série", () => {
+    expect(deriveSeriesProgress(series(), [volume("1", "disposed")]).volumes).toHaveLength(1);
   });
 
   it("la moisson des Stats ne propose jamais une envie comme « à lire ensuite »", () => {
