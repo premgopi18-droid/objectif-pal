@@ -994,6 +994,16 @@ interrompre le scan — la mettre dans la boucle l'arrêterait. Un marqueur « ?
 **devinettes VF** (§5.5) : GCD et Metron portent un vrai `series_type`, la VF n'a que des indices. Signaler
 partout reviendrait à ne rien signaler.
 
+**Le retour non visuel** (#332 item 8, puis #138 le 30/12/2026) — en rafale, les yeux sont sur l'étagère, pas
+sur l'écran. La **vibration** (Android ; réglage « Vibrations en rafale » au Profil) dit « lu », puis ce que
+devient la ligne ; le **bip** (`lib/scan/beep.ts`, généré en Web Audio, aucun fichier) dit « lu » (aigu
+bref), « doublon » (deux brefs) et « erreur » (grave) — « ajouté » et « à compléter » se taisent : un son par
+livre, pas deux. Le bip est **le seul retour sur iPhone** (Apple n'expose pas la vibration au web ; le
+commutateur « silencieux » le coupe aussi, rien à y faire). Il ne part qu'après un **geste** (politique
+d'autoplay) : le tap d'entrée en rafale, puis chaque tap de la rafale (session restaurée, retour
+d'arrière-plan). Réglage « **Bip à chaque livre** » dans la rafale même, actif par défaut — c'est là qu'on
+le coupe, en médiathèque. Tout est best-effort : sans API, silence, jamais une erreur.
+
 **Le livre sans code-barres, dans la boucle** (#108, livré le 20/07/2026) — le neuvième cas de l'étagère.
 Les étagères d'avant l'app sont précisément celles des vieux livres, éditions anciennes et occasions, dont
 beaucoup n'ont aucun code-barres lisible. Un bouton « **Pas de code-barres — photographier** » ouvre la prise
