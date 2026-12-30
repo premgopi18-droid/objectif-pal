@@ -191,8 +191,9 @@ la palette, choisis par hash du titre — stable d'un rendu à l'autre).
   fait en agrandissant **son conteneur**, pas via un utilitaire sur le champ.
 - **Le zoom n'est jamais plafonné** (#169, WCAG 1.4.4) : ni `maximumScale` ni `userScalable` dans le
   viewport. En PWA installée, iOS applique ce plafond au pinch : plus personne ne pourrait agrandir une
-  couverture ou un titre tronqué. Le plafond temporaire de #168 est retiré une fois le plancher 16px vérifié
-  sur iPhone ; le test-contrat interdit de le remettre.
+  couverture ou un titre tronqué. Le plafond temporaire de #168 a été retiré (#169) une fois le plancher 16px
+  vérifié sur iPhone ; le test-contrat interdit d'en poser un dans tout `app/` (viewport d'un layout ou d'une
+  page, balise écrite à la main).
 - **Aucune couleur en dur dans les composants** : tout passe par les tokens (CSS custom properties
   dans `globals.css` + mapping `@theme` Tailwind). La règle « pas de valeur magique » du barème
   s'applique désormais aussi aux couleurs.

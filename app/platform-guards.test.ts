@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -17,7 +17,15 @@ import { describe, expect, it } from "vitest";
 const stripCssComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 
 const globalsCss = stripCssComments(readFileSync(new URL("./globals.css", import.meta.url), "utf8"));
-const layoutSource = readFileSync(new URL("./layout.tsx", import.meta.url), "utf8");
+
+/**
+ * Toutes les sources de l'arbre `app/` (tests exclus) : Next FUSIONNE les
+ * viewports d'un segment à l'autre — un layout ou une page imbriqués qui
+ * remettraient le plafond suffiraient (review #435).
+ */
+const appSources = (readdirSync(new URL("./", import.meta.url), { recursive: true }) as string[])
+  .filter((path) => /\.(tsx?|mts)$/.test(path) && !/\.test\.tsx?$/.test(path))
+  .map((path) => ({ path, source: readFileSync(new URL(`./${path.replaceAll("\\", "/")}`, import.meta.url), "utf8") }));
 
 describe("les garde-fous plateforme (design-specs §6)", () => {
   it("impose un plancher de 16px sur les champs de saisie — sous ce seuil iOS zoome au focus", () => {
@@ -35,12 +43,13 @@ describe("les garde-fous plateforme (design-specs §6)", () => {
     }
   });
 
-  it("ne plafonne JAMAIS le zoom dans le viewport — le pinch reste libre (#169, WCAG 1.4.4)", () => {
+  it("ne plafonne JAMAIS le zoom, nulle part dans app/ — le pinch reste libre (#169, WCAG 1.4.4)", () => {
     // Le plafond de #168 est retiré : le plancher 16px traite la cause. Le
     // remettre « pour régler un zoom iOS » casserait le pinch en PWA installée.
-    // Le CODE, pas les commentaires — celui du layout explique justement pourquoi.
-    const layoutCode = layoutSource.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
-    expect(layoutCode).toMatch(/export const viewport/);
-    expect(layoutCode).not.toMatch(/maximumScale|userScalable/);
+    // La FORME d'un réglage (`maximumScale:` d'un viewport, `maximum-scale` d'une
+    // balise écrite à la main), pas le mot : les commentaires expliquent pourquoi.
+    const ZOOM_CAPS = /\b(maximumScale|userScalable)\s*:|\b(maximum-scale|user-scalable)\s*=/;
+    expect(appSources.length).toBeGreaterThan(10);
+    expect(appSources.filter(({ source }) => ZOOM_CAPS.test(source)).map(({ path }) => path)).toEqual([]);
   });
 });
