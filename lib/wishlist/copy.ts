@@ -42,8 +42,8 @@ export const WISHLIST_COPY = {
   matchCodeTaken: "Ce livre est déjà dans ta bibliothèque, sur une autre fiche — le geste ira sur elle, l'envie reste à part.",
 } as const;
 
-/** La question, avec le titre de l'envie : l'utilisateur reconnaît ce qu'il a noté. */
-export const wishMatchTitle = (title: string): string => `« ${title} »`;
+/** La question, avec le titre de l'envie ou de l'emprunt : l'utilisateur reconnaît ce qu'il a noté. */
+export const codelessMatchTitle = (title: string): string => `« ${title} »`;
 
 /** Le libellé de l'origine d'une envie, sous son titre. */
 export const WISH_ORIGIN_LABELS: Record<"scan" | "title_search" | "manual" | "release" | "import", string> = {

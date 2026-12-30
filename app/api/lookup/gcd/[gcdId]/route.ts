@@ -1,8 +1,8 @@
+import { loadCodelessCandidates } from "@/lib/books/codeless-candidates";
+import { matchCodelessBook } from "@/lib/books/match-codeless";
 import { isLookupAllowed, LOOKUP_RATE_LIMIT_MESSAGE } from "@/lib/resolution/lookup-rate-limit";
 import { resolveGcdIssue } from "@/lib/resolution/resolve";
 import { getSessionOrError } from "@/lib/supabase/server";
-import { loadCodelessWishes } from "@/lib/wishlist/codeless-wishes";
-import { matchCodelessWish } from "@/lib/wishlist/match-wish";
 
 /**
  * GET /api/lookup/gcd/[gcdId] — le second temps des parcours « pick » :
@@ -24,15 +24,15 @@ export async function GET(_request: Request, { params }: { params: Promise<{ gcd
   if (!Number.isInteger(numericId) || numericId <= 0) {
     return Response.json({ kind: "invalid" }, { status: 400 });
   }
-  const [result, codelessWishes] = await Promise.all([
+  const [result, codelessCandidates] = await Promise.all([
     resolveGcdIssue(numericId),
-    loadCodelessWishes(session.supabase, session.user.id),
+    loadCodelessCandidates(session.supabase, session.user.id),
   ]);
   // « Quel numéro ? » est le chemin des fascicules scannés sans supplément : le
-  // rapprochement d'une envie sans code y vaut autant qu'au scan (#393, review
+  // rapprochement d'une envie ou d'un emprunt sans code y vaut autant qu'au scan (#393, #426, review
   // #396 N2) — pourvu que le numéro ait un code-barres à lui donner. Sans code
   // mais avec ISBN, le client repasse par la cascade, qui propose à son tour.
-  const wishMatch =
-    result.kind === "resolved" && result.book.barcode !== null ? matchCodelessWish(result.book, codelessWishes) : null;
-  return Response.json(wishMatch ? { ...result, wishMatch } : result, { status: 200 });
+  const codelessMatch =
+    result.kind === "resolved" && result.book.barcode !== null ? matchCodelessBook(result.book, codelessCandidates) : null;
+  return Response.json(codelessMatch ? { ...result, codelessMatch } : result, { status: 200 });
 }
