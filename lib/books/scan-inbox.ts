@@ -33,19 +33,34 @@ export type CaptureDates = { ownedSince: string | null; finishedAt: string | nul
  * connais pas la date ».
  */
 export function captureDatesOf(intent: ScanIntent, sessionDate: string | null, today: string): CaptureDates {
+  return datesReadBy(intent, {
+    ownedSince: intent === "purchase" ? (sessionDate ?? today) : sessionDate,
+    finishedAt: sessionDate,
+    borrowedAt: sessionDate,
+  });
+}
+
+/**
+ * Les seules dates qu'une intention LIT — les autres sont nulles. Exhaustif par
+ * construction. La capture serveur s'en sert aussi (review #427, N6) : une
+ * capture forgée ne stocke pas une date qu'aucun geste ne rejouera.
+ */
+export function datesReadBy(intent: ScanIntent, dates: CaptureDates): CaptureDates {
   const none: CaptureDates = { ownedSince: null, finishedAt: null, borrowedAt: null };
   switch (intent) {
     case "own":
-      return { ...none, ownedSince: sessionDate };
     case "purchase":
-      return { ...none, ownedSince: sessionDate ?? today };
+      return { ...none, ownedSince: dates.ownedSince };
     case "own_read":
     case "read":
-      return { ...none, finishedAt: sessionDate };
+      return { ...none, finishedAt: dates.finishedAt };
     case "loan":
-      return { ...none, borrowedAt: sessionDate };
+      return { ...none, borrowedAt: dates.borrowedAt };
   }
 }
+
+/** Un achat a TOUJOURS une date (#120) — refusé sans, à la capture comme au geste. */
+export const PURCHASE_NEEDS_DATE_MESSAGE = "Un achat a besoin d'une date.";
 
 /** Ce que la finition pré-remplit — la forme du formulaire de saisie manuelle. */
 export type ScanInboxDraft = {

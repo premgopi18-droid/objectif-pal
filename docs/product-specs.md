@@ -936,9 +936,13 @@ courbe — la stat de l'émission. L'intention explicite absorbe le cas avant qu
   « Déjà là ». Le scan qui ne se résout pas — **livre photographié sans code-barres** compris (#108) — part dans
   la boîte avec l'intention et la date de session, que la finition rejoue par `recordLoan`. La date d'emprunt a
   **sa colonne** (`scan_inbox.borrowed_at`) : ni une acquisition (`owned_since`), ni une fin (`finished_at`) ;
-  « Je connais la date » décoché = date inconnue, comme pour l'étagère. Le « × » d'une ligne efface
-  l'**emprunt seul** (`cancelLoan`), jamais la fiche : un livre réemprunté a un passé que l'erreur de tap ne
-  doit pas emporter.
+  « Je connais la date » décoché = date inconnue, comme pour l'étagère (assumé : la feuille unitaire
+  pré-remplit aujourd'hui, mais en rafale la date est un réglage de session, qu'un changement d'intention ne
+  coche pas en douce). Le « × » d'une ligne (`burstUndoOf`, pur et testé) : sur une fiche que le scan a
+  **créée**, c'est un livre-erreur comme un autre — la fiche part (§4.12) ; sur une fiche qui **existait**
+  (un livre réemprunté pour être relu), l'**emprunt seul** s'efface (`cancelLoan`) — son passé, lectures et
+  points, n'a rien à voir avec l'erreur de tap. Un emprunt commencé entre-temps ne s'efface plus : la ligne
+  le dit et s'en va.
 
 #### Ce qu'une lecture non datée compte quand même
 

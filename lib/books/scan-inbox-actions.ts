@@ -17,7 +17,7 @@ import { isHouseCoverPhotoUrl, isOwnHouseCoverPhotoUrl, isSharedCoverUrl } from 
 import { isKnownCoverImageUrl } from "@/lib/books/cover-repair";
 import type { JournalActionResult } from "@/lib/books/journal-actions";
 import { recordLoan } from "@/lib/books/loan-actions";
-import type { CaptureDates, ScanIntent } from "@/lib/books/scan-inbox";
+import { datesReadBy, PURCHASE_NEEDS_DATE_MESSAGE, type CaptureDates, type ScanIntent } from "@/lib/books/scan-inbox";
 import type { Json } from "@/lib/supabase/database.types";
 
 /**
@@ -75,7 +75,7 @@ export async function addToScanInbox(
   // Un achat a TOUJOURS une date (#120) — la rafale l'envoie (session, défaut
   // aujourd'hui) ; sans elle, la finition ne saurait pas dater le malus.
   if (capture.intent === "purchase" && capture.ownedSince === null) {
-    return { ok: false, error: "Un achat a besoin d'une date." };
+    return { ok: false, error: PURCHASE_NEEDS_DATE_MESSAGE };
   }
   // La cover_url soumise doit venir d'un endroit connu (#180) : soit une photo
   // maison DU DOSSIER DE L'APPELANT (le bucket est public — sans cette garde,
@@ -116,6 +116,7 @@ export async function addToScanInbox(
     if (existing) return { ok: true, id: existing.id, duplicate: true };
   }
 
+  const storedDates = datesReadBy(capture.intent, capture);
   const { data: inserted, error } = await supabase
     .from("scan_inbox")
     .insert({
@@ -125,11 +126,11 @@ export async function addToScanInbox(
       cover_url: capture.coverUrl,
       resolved_metadata: capture.resolvedMetadata,
       intent: capture.intent,
-      owned_since: capture.ownedSince,
-      finished_at: capture.finishedAt,
-      // La date d'emprunt n'a de sens que pour l'intention qui la lit (#164) : la base ne peut pas le
-      // contraindre dans la migration qui crée la valeur d'enum, la capture le garantit.
-      borrowed_at: capture.intent === "loan" ? capture.borrowedAt : null,
+      // Seules les dates que l'intention rejouera (#164, review #427 N6) : la base ne
+      // contraint pas la paire intention/date, la capture le garantit.
+      owned_since: storedDates.ownedSince,
+      finished_at: storedDates.finishedAt,
+      borrowed_at: storedDates.borrowedAt,
     })
     .select("id")
     .single();
@@ -222,7 +223,7 @@ async function replayIntent(
       // Le retour de librairie (#120) : l'achat daté, malus compris. La date
       // vit dans owned_since (une acquisition) — exigée à la capture.
       return item.owned_since === null
-        ? { ok: false, error: "Un achat a besoin d'une date." }
+        ? { ok: false, error: PURCHASE_NEEDS_DATE_MESSAGE }
         : recordPurchase(input, item.owned_since);
     case "loan":
       // Le retour de médiathèque (#164) : emprunté, pas commencé — hors pile, hors barème.

@@ -2,6 +2,7 @@ import { SCORING_SCALE } from "@/lib/scoring/scale";
 import type { ScanIntent } from "@/lib/books/scan-inbox";
 import { formatPoints, formatPointsLabel } from "@/lib/scoring/report-text";
 import { pluralNoun } from "@/lib/locale";
+import { LOAN_COPY } from "@/lib/loans/copy";
 
 /**
  * Les intentions de la feuille d'actions du scan simple (#165, specs §4.1) —
@@ -118,7 +119,7 @@ export const SHEET_INTENTS: Record<SheetIntent, SheetIntentConfig> = {
     cta: "Enregistrer la lecture (emprunt)",
   },
   loan: {
-    label: "Emprunté — à lire",
+    label: LOAN_COPY.intentLabel,
     hint: "Médiathèque, prêt — je le lirai plus tard",
     note: "N'entre ni dans la PAL ni dans la Biblio : il t'attend au segment « Emprunts ».",
     dateLabel: "Emprunté le",

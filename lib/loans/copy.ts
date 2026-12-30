@@ -6,6 +6,10 @@ import { formatDate, pluralize } from "@/lib/locale";
  */
 export const LOAN_COPY = {
   segment: "Emprunts",
+  /** L'intention, à la feuille du scan comme en rafale (#164). */
+  intentLabel: "Emprunté — à lire",
+  /** L'état d'un livre emprunté pas encore commencé — badge de la loupe et de la rafale. */
+  badge: "Emprunté · à lire",
   alreadyOwned: "Il est déjà à toi — pas besoin d'emprunt.",
   alreadyReading: "Tu es déjà en train de le lire.",
   noLongerOpen: "Cet emprunt n'est plus en cours.",

@@ -67,12 +67,12 @@ export async function recordLoan(input: BookInput, borrowedAt: string | null): P
 }
 
 /**
- * « Je me suis trompé de livre » en rafale (#164) : l'emprunt que le scan vient
- * de noter s'efface — suppression douce (§7), la fiche reste (elle n'a pas
- * d'autre trace, elle n'est sur aucune surface). Jamais `softDeleteBook` : un
- * livre réemprunté a un passé (ses lectures), que l'erreur de tap ne doit pas
- * emporter. Seul un emprunt encore OUVERT s'efface — commencé entre-temps, il
- * appartient à la lecture.
+ * « Je me suis trompé de livre » en rafale (#164), sur une fiche qui EXISTAIT
+ * avant le scan (`burstUndoOf`) : l'emprunt que le scan vient de noter
+ * s'efface — suppression douce (§7) —, la fiche et son passé restent. Pas
+ * `softDeleteBook` : un livre réemprunté pour être relu a des lectures et des
+ * points que l'erreur de tap ne doit pas emporter. Seul un emprunt encore
+ * OUVERT s'efface — commencé entre-temps, il appartient à la lecture.
  */
 export async function cancelLoan(loanId: string): Promise<JournalActionResult> {
   const session = await getSessionOrError();

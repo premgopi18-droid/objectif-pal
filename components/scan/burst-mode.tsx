@@ -29,7 +29,8 @@ import { isBooklandCode } from "@/lib/resolution/barcode-router";
 import { isCategoryGuessed } from "@/lib/resolution/guess-category";
 import type { ResolvedBook, ScanLookupResult } from "@/lib/resolution/types";
 import type { BookCategory } from "@/lib/scoring/types";
-import { captureDatesOf, type CaptureDates, type ScanIntent } from "@/lib/books/scan-inbox";
+import { captureDatesOf, PURCHASE_NEEDS_DATE_MESSAGE, type CaptureDates, type ScanIntent } from "@/lib/books/scan-inbox";
+import { burstUndoOf } from "./burst-undo";
 import type { Json } from "@/lib/supabase/database.types";
 import { clearBurstSession, loadBurstSession, saveBurstSession } from "./burst-session";
 import { LOOKUP_RATE_LIMIT_MESSAGE } from "@/lib/resolution/lookup-rate-limit";
@@ -87,11 +88,14 @@ export type BurstItem = {
   /** L'élément de la boîte de finition, quand le scan y a atterri — ce qu'écarte « Retirer ». */
   inboxId: string | null;
   /**
-   * L'emprunt que le scan a noté (#164) — ce qu'efface « Retirer », à la place
-   * de la fiche : un livre réemprunté a un passé que l'erreur de tap ne doit
-   * pas emporter. Optionnel : une session persistée d'avant ce champ n'en a pas.
+   * L'emprunt que le scan a noté (#164) — ce qu'efface « Retirer » sur une
+   * fiche qui existait déjà : un livre réemprunté a un passé que l'erreur de
+   * tap ne doit pas emporter (`burstUndoOf`). Optionnel : une session
+   * persistée d'avant ce champ n'en a pas.
    */
   loanId?: string | null;
+  /** Le scan a CRÉÉ la fiche (elle n'existait pas) — alors le « × » la retire, comme tout livre-erreur. */
+  bookCreated?: boolean;
   message: string | null;
   /**
    * Ligne RESTAURÉE d'une session précédente (#131) : sa capture est déjà dans
@@ -138,22 +142,31 @@ const ADDED_BADGE: Record<ScanIntent, { label: string; state: "done" | "pile" | 
   own_read: { label: "Lu", state: "done" },
   read: { label: "Emprunt lu", state: "done" },
   purchase: { label: `Acheté −${PENALTY_POINTS}`, state: "penalty" },
-  // L'emprunt en cours (#164) : ni pile, ni lu — neutre, comme dans la loupe.
-  loan: { label: "Emprunté · à lire", state: "idle" },
+  // L'emprunt en cours (#164) : ni pile, ni lu — neutre, le même libellé que la loupe.
+  loan: { label: LOAN_COPY.badge, state: "idle" },
 };
 
-const INTENT_OPTIONS: { value: ScanIntent; label: string }[] = [
-  { value: "own", label: "Je possède" },
+/**
+ * Les segments de l'intention de session, dans l'ordre d'affichage. Un
+ * `Record` (review #427, N7) : une intention de rafale sans segment casse le
+ * build, comme `ADDED_BADGE`.
+ */
+const INTENT_OPTION_LABELS: Record<ScanIntent, string> = {
+  own: "Je possède",
   // « Déjà lu » sur une étagère = possédé ET lu (§4.13) — le libellé le dit.
-  { value: "own_read", label: "Possédé, déjà lu" },
+  own_read: "Possédé, déjà lu",
   // L'emprunt (#113) : le retour de médiathèque — lu, jamais possédé.
-  { value: "read", label: "Lu — emprunt" },
+  read: "Lu — emprunt",
   // Le retour de médiathèque (#164) : emprunté, aucun commencé — hors pile, hors barème.
-  { value: "loan", label: "Emprunté — à lire" },
+  loan: LOAN_COPY.intentLabel,
   // Le retour de librairie (#120) : l'achat, MALUS AFFICHÉ avant de scanner —
   // c'est la seule intention de rafale qui touche au barème, et elle le dit.
-  { value: "purchase", label: `J'achète · −${PENALTY_POINTS}/livre` },
-];
+  purchase: `J'achète · −${PENALTY_POINTS}/livre`,
+};
+const INTENT_OPTIONS = (Object.keys(INTENT_OPTION_LABELS) as ScanIntent[]).map((value) => ({
+  value,
+  label: INTENT_OPTION_LABELS[value],
+}));
 
 /**
  * Le geste de l'intention, sur un livre identifié — exhaustif par construction :
@@ -169,8 +182,11 @@ const writeIntent = (intent: ScanIntent, input: BookInput, dates: CaptureDates):
     case "read":
       return recordPastReading(input, dates.finishedAt);
     case "purchase":
-      // `captureDatesOf` date toujours un achat (défaut aujourd'hui, #120).
-      return recordPurchase(input, dates.ownedSince ?? localToday());
+      // `captureDatesOf` date toujours un achat, AU MOMENT de la capture (#120) :
+      // aucun repli ici, qui daterait le malus à la résolution (review #427, N8).
+      return dates.ownedSince === null
+        ? Promise.resolve({ ok: false, error: PURCHASE_NEEDS_DATE_MESSAGE })
+        : recordPurchase(input, dates.ownedSince);
     case "loan":
       return recordLoan(input, dates.borrowedAt);
   }
@@ -419,6 +435,7 @@ export function BurstMode({
               categoryGuessed: isCategoryGuessed(book.source),
               bookId: written.bookId,
               loanId: written.loanId ?? null,
+              bookCreated: !written.bookAlreadyExisted,
             });
             return;
           }
@@ -506,41 +523,35 @@ export function BurstMode({
   const sessionBoxCount = items.filter((item) => item.status === "inbox" && !item.restored).length;
 
   /**
-   * « Je me suis trompé de livre » — on défait ce que le scan vient de créer.
-   *
-   * Pour un livre ajouté, c'est exactement « Retirer de la bibliothèque »
-   * (§4.12) : le livre et ses traces disparaissent de toutes les vues, et
-   * **rescanner le ressuscite avec tout son historique**. Rien n'est effacé en
-   * base (§7) — c'est le geste réversible, pas une destruction.
+   * « Je me suis trompé de livre » — on défait ce que le scan vient de faire
+   * (`burstUndoOf`, pur et testé). Réversible : rien n'est effacé en base (§7).
    */
   const removeItem = (item: BurstItem) => {
-    const undo =
-      item.status === "added" && item.intent === "loan"
-        ? // L'emprunt seul (#164), jamais la fiche : un livre réemprunté garde son passé.
-          item.loanId
-          ? cancelLoan(item.loanId)
-          : null
-        : item.status === "added" && item.bookId !== null
-          ? softDeleteBook(item.bookId)
-          : item.inboxId !== null
-            ? dismissScanInboxItem(item.inboxId)
-            : null;
-
-    // Rien à défaire côté serveur (ligne en erreur, ou capture jamais aboutie) :
-    // on retire juste la ligne.
-    if (undo === null) {
-      setItems((current) => current.filter((entry) => entry.key !== item.key));
+    const plan = burstUndoOf(item);
+    const dropLine = () => setItems((current) => current.filter((entry) => entry.key !== item.key));
+    // Rien à défaire côté serveur (ligne en erreur, ou capture jamais aboutie) : la ligne seule.
+    if (plan.kind === "line-only") {
+      dropLine();
       return;
     }
+    const undo =
+      plan.kind === "remove-book"
+        ? softDeleteBook(plan.bookId)
+        : plan.kind === "cancel-loan"
+          ? cancelLoan(plan.loanId)
+          : dismissScanInboxItem(plan.inboxId);
 
     setRemovingKey(item.key);
     void undo
       .then((result) => {
         if (!result.ok) {
           setError(result.error);
+          // Un emprunt commencé entre-temps (review #427, N3) : il n'y a plus rien à
+          // défaire ici — on le dit une fois, et la ligne périmée s'en va.
+          if (plan.kind === "cancel-loan" && result.error === LOAN_COPY.noLongerOpen) dropLine();
           return;
         }
-        setItems((current) => current.filter((entry) => entry.key !== item.key));
+        dropLine();
       })
       .catch(() => setError(NETWORK_ERROR_MESSAGE))
       .finally(() => setRemovingKey(null));
