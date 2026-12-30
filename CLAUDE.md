@@ -141,6 +141,9 @@ Solo au lancement, modèle de données multi-utilisateur dès le départ.
 > janvier-février et devient l'écran « cercle » de la story. `deriveYearPalmares` (pur, côté serveur, aucune RPC
 > nouvelle) : l'ami 🔒 hors classement, jamais sur onze mois ; lectures, catégorie reine (`topCategoryOf` partagé),
 > « depuis oct. » ; « Révéler mon décembre » ouvre `/bilan?mois=2026-12`.
+> **Le lot D (#373, §4.19 décision 15) livre l'œuvre de l'année** : élue parmi les coups de cœur de l'année sur
+> l'écran des distinctions (`yearly_picks`, une par année, optimiste) — pour l'app seulement : ni texte d'antenne,
+> ni carte, ni cercle. Au passage, « Retirer » une distinction du mois remarche (policy DELETE manquante).
 > **Ton année en direct (#368, §4.7)** : sous le score du mois en cours, pour moi seul, « Ton année 2027 : +14 pts
 > — dont +4 pts ce mois-ci, provisoires » (`computeYearToDate`, la somme des bilans du moteur, jamais partagée).
 > **Le 27/12/2026 aussi, la loupe (epic #381, lot 1 #382, specs §4.20)** : `/recherche` cherche dans TOUS ses

@@ -77,6 +77,53 @@ export type YearReviewBookRecord = {
   }[];
 };
 
+/** Une distinction d'un mois de l'année, nommée. */
+export type YearReviewPick = { month: Month; kind: PickKind; readingId: string; title: string; coverUrl: string | null };
+
+/** L'œuvre de l'année telle qu'elle est enregistrée (#373) : la lecture élue et son mot facultatif. */
+export type YearWorkElection = { readingId: string; comment: string | null };
+
+/** L'œuvre de l'année résolue : la lecture élue, nommée, avec le mois de son coup de cœur. */
+export type YearWork = YearWorkElection & { month: Month; title: string; coverUrl: string | null };
+
+/** La longueur maximale du mot facultatif de l'œuvre de l'année — la même borne que la base (`yearly_picks`). */
+export const YEAR_WORK_COMMENT_MAX_LENGTH = 500;
+
+/** Les années où une œuvre peut être élue — les bornes de la contrainte SQL (`yearly_picks.year`). */
+export const YEAR_WORK_YEAR_RANGE = { min: 2000, max: 2100 } as const;
+
+/** Le type de distinction parmi lequel l'œuvre de l'année s'élit : le coup de cœur (🏆, §4.4). */
+export const YEAR_WORK_PICK_KIND: PickKind = "favorite";
+
+/**
+ * Les candidates à l'œuvre de l'année : les coups de cœur des mois de l'année,
+ * une fois par lecture (review #423). Une lecture coup de cœur de deux mois
+ * (`finished_at` édité après coup) reste UNE candidate, au premier mois : on
+ * élit une œuvre, pas un mois. Suppose les distinctions triées par mois, comme
+ * les sert `deriveYearReview`.
+ */
+export function yearWorkCandidates(picks: readonly YearReviewPick[]): YearReviewPick[] {
+  const seen = new Set<string>();
+  return picks.filter((pick) => {
+    if (pick.kind !== YEAR_WORK_PICK_KIND || seen.has(pick.readingId)) return false;
+    seen.add(pick.readingId);
+    return true;
+  });
+}
+
+/**
+ * L'œuvre de l'année résolue parmi les candidates, ou `null` — pure : la
+ * dérivation l'appelle sur l'élection enregistrée, la story sur l'élection
+ * OPTIMISTE (le tap s'affiche avant la réponse du serveur, epic #330).
+ */
+export function resolveYearWork(picks: readonly YearReviewPick[], election: YearWorkElection | null): YearWork | null {
+  if (election === null) return null;
+  const candidate = yearWorkCandidates(picks).find((pick) => pick.readingId === election.readingId);
+  return candidate === undefined
+    ? null
+    : { readingId: candidate.readingId, comment: election.comment, month: candidate.month, title: candidate.title, coverUrl: candidate.coverUrl };
+}
+
 export type YearReviewFacts = {
   books: YearReviewBookRecord[];
   /** Objectifs par mois `YYYY-MM` (§4.11). */
@@ -85,6 +132,8 @@ export type YearReviewFacts = {
   picks: { month: Month; kind: PickKind; readingId: string }[];
   /** Le journal d'états (abandons, reprises) — vide si son chargement a échoué. */
   readingEvents: ReadingEventFact[];
+  /** L'œuvre de l'année ENREGISTRÉE (#373, `yearly_picks`) — `null` si aucune n'est élue. */
+  yearWork: YearWorkElection | null;
   /**
    * Le mois d'arrivée dans l'app (`profiles.created_at`), `null` si inconnu. Au
    * fuseau de l'APPAREIL, calculé par l'appelant : une inscription le 1ᵉʳ juillet à
@@ -185,7 +234,13 @@ export type YearReviewData = {
   /** Toutes les lectures à la meilleure note de l'année — aucun départage artificiel. */
   topRated: { rating: number; readings: YearReviewReading[] } | null;
   /** Les distinctions des mois de l'année, mois par mois puis dans l'ordre des types. */
-  picks: { month: Month; kind: PickKind; title: string; coverUrl: string | null }[];
+  picks: YearReviewPick[];
+  /**
+   * L'œuvre de l'année (#373) — élue parmi les coups de cœur de l'année ; `null`
+   * si aucune ne l'est, ou si l'élue n'est plus candidate (le coup de cœur de
+   * son mois a changé, sa lecture a disparu) : rien ne se raconte à tort.
+   */
+  yearWork: YearWork | null;
   /** La série qui a gagné le plus de tomes lus dans l'année. */
   series: { name: string; readThisYear: number; readTotal: number } | null;
   rhythm: { abandons: number; resumptions: number };
@@ -436,12 +491,14 @@ export function deriveYearReview(year: string, currentMonth: Month, facts: YearR
   ) as Record<BookCategory, number>;
   const topCategory = topCategoryOf(counts);
 
-  const picks = facts.picks
+  const picks: YearReviewPick[] = facts.picks
     .filter((pick) => yearOf(pick.month) === year)
     .flatMap((pick) => {
       // Une distinction dont la lecture a disparu (livre retiré) ne se raconte plus.
       const reading = readingById.get(pick.readingId);
-      return reading === undefined ? [] : [{ month: pick.month, kind: pick.kind, title: reading.title, coverUrl: reading.coverUrl }];
+      return reading === undefined
+        ? []
+        : [{ month: pick.month, kind: pick.kind, readingId: pick.readingId, title: reading.title, coverUrl: reading.coverUrl }];
     })
     .sort(
       (left, right) =>
@@ -492,6 +549,7 @@ export function deriveYearReview(year: string, currentMonth: Month, facts: YearR
             ),
           },
     picks,
+    yearWork: resolveYearWork(picks, facts.yearWork),
     series:
       topSeries === null
         ? null

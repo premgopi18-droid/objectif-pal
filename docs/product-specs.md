@@ -300,6 +300,10 @@ chiffres : ce qu'on lit à l'antenne, ce n'est pas qu'un décompte.
 > surprise, c'est **l'écart entre ce qu'on attendait et ce qu'on a eu** — et l'attente n'est enregistrée nulle
 > part. Un chef-d'œuvre attendu comme un chef-d'œuvre n'est pas une surprise.
 
+> **Retirer une distinction** (30/12/2026, avec #373) : un choix éditorial se dédit **sans trace** — ce n'est pas de
+> l'historique de lecture, que la suppression douce de §7 protège. La policy de DELETE manquait depuis le
+> découpage du 15/08/2026 (`monthly_picks_delete_own`) : « Retirer » répondait « Distinction introuvable ».
+
 > **Décisions du 18/07/2026** : les distinctions **entrent dans le texte copiable** du bilan, après le score
 > (ce qu'on lit à l'antenne n'est pas qu'un décompte) ; et elles restent **posables/modifiables sur un mois
 > passé** (le choix éditorial se fait souvent après la clôture, en préparant l'émission). L'objectif du mois,
@@ -1547,7 +1551,8 @@ nouveau thème suit la §4.15.
 ### 4.19 La rétrospective de l'année (epic #369, lot A #370, décisions du 27/12/2026)
 
 > Maquette : `docs/protos/proto-year-review.html`. Lots : **A #370** (moteur + story + entrées), B #371 (carte et
-> texte d'antenne de l'année, livré), C #372 (palmarès du cercle, livré — décision 14), D #373 (« œuvre de l'année »).
+> texte d'antenne de l'année, livré), C #372 (palmarès du cercle, livré — décision 14), D #373 (« œuvre de l'année »,
+> livré — décision 15).
 
 **Ce que c'est.** Une story plein écran qui raconte une année **close** : volume, catégorie reine, mois record,
 voyage de la pile, score, mieux notés, distinctions, série, abandons, éditeur, récap. Rien n'est stocké :
@@ -1702,6 +1707,26 @@ abandons et reprises de `summarizeReadingEvents` — le module ne fait que filtr
       clé française gelée, §4.18) et descend jusqu'au bouton. La story montre le badge, pas de bouton (le récap
       reste le seul écran à boutons).
     Jamais les notes ni la pile d'un ami : elles ne sont pas dans les agrégats (§4.14).
+15. **L'œuvre de l'année** (lot D #373, 30/12/2026) — la seule donnée nouvelle de la rétrospective. Un choix
+    éditorial, **facultatif**, modifiable, **une par année** (`yearly_picks`, §7). Les **candidates** sont les
+    **coups de cœur (🏆) des mois de l'année** (`yearWorkCandidates`) : sans coup de cœur dans l'année, rien
+    n'est proposé. Le geste vit sur l'écran « distinctions » de la story, à la place de la liste des coups de
+    cœur (`YearWorkPicker`, maquette `proto-year-review.html`). Un tap élit la candidate, un tap sur l'élue la
+    retire (un bouton bascule), et un mot facultatif l'accompagne (500 caractères au plus, comme en base). Une
+    lecture coup de cœur de deux mois n'est qu'UNE candidate, au premier mois. Le geste est **optimiste**
+    (epic #330) : l'élue s'affiche au tap, un échec (réseau compris) la fait retomber et se dit au toast. Le retrait
+    et le changement d'élue effacent le mot : le toast propose « Annuler » (5 s), qui rend l'élection d'avant avec
+    son mot — un tap égaré dans une story où l'on tape pour avancer se rattrape. La candidature se vérifie dans
+    l'action serveur (`lib/year-review/actions.ts`, un coup de cœur de cette année sur une lecture ET un livre
+    vivants), la propriété de la lecture par la RLS. Une élue qui n'est **plus candidate** (le coup de cœur de son
+    mois a changé, sa lecture a disparu) ne se raconte plus (`resolveYearWork`) : on peut alors en élire une autre.
+    Sa ligne reste en base, sans effet : si le coup de cœur revient à cette lecture, elle reparaît avec son mot
+    (assumé). Si l'élection ne se lit pas, la story se raconte sans elle et l'élection se ferme (pas d'élection
+    par-dessus une élection qu'on ne voit pas). **Elle n'est
+    pas faite pour l'antenne** (décision de Prem, 30/12/2026, qui revient sur le ticket) : elle reste dans l'app,
+    hors du texte d'antenne de l'année (un test le garde), de la carte image (pas de distinctions sur l'image,
+    décision 13) et du cercle (aucune RPC ne la sert ; l'ouvrir sera une décision à part, avec le reveal). Comme
+    l'écran des distinctions, elle n'existe que dans la story complète : « Tes débuts » n'en a pas.
 
 **Dette connue.** Une reprise est datée à `now()` : saisie après coup, elle tombe dans le mois de saisie (§4.5).
 
@@ -2630,6 +2655,11 @@ RLS activée **partout**, `user_id` sur **chaque** table utilisateur.
 > renseigner ; toutes les requêtes de l'app filtrent `deleted_at IS NULL`. **Aucun `DELETE` SQL sur les données
 > utilisateur, jamais** — une lecture enregistrée par erreur se marque, elle ne se détruit pas. L'export (§4.10)
 > inclut aussi les lignes supprimées : ce sont les données de l'utilisateur, toutes.
+> **Le « jamais » vaut pour les FAITS** (livres, lectures, achats, possessions), pas pour les choix qui se
+> dédisent sans trace : les distinctions du mois et l'œuvre de l'année (`monthly_picks`, `yearly_picks`), les
+> liens d'amitié (`friendships`), les agrégats rematérialisables (`monthly_reports`) ont une policy DELETE
+> **voulue**, nommée dans leur entrée ci-dessous. Ne pas la « corriger » : c'est ainsi que le « Retirer » des
+> distinctions s'est cassé en silence (`20260815100000`, #422).
 
 ### Tables utilisateur
 
@@ -2730,7 +2760,14 @@ sinon, un achat actif vaut possession.
 
 **`monthly_picks`** (P1) — les **distinctions du mois** : `user_id`, `month` (1er du mois), `kind` (**enum** :
 `favorite` / `good_surprise` / `bad_surprise`), `reading_id`, `comment`. Une distinction de chaque type par mois
-au maximum (unicité sur `(user_id, month, kind)`).
+au maximum (unicité sur `(user_id, month, kind)`). RLS « own » (la lecture doit être à soi) ; le DELETE est permis
+depuis le 30/12/2026 : retirer une distinction (§4.4).
+
+**`yearly_picks`** (#373, §4.19 décision 15) — **l'œuvre de l'année** : `user_id` (cascade RGPD), `year`
+(smallint, 2000-2100), `reading_id`, `comment` (≤ 500 caractères), `created_at`. Une par année au plus (unicité
+sur `(user_id, year)`). RLS « own » : la lecture élue doit être à soi, et le DELETE est permis (un choix
+éditorial se dédit, comme `monthly_picks` depuis le même jour). Privée : aucune RPC du cercle ne la lit. Exportée
+(§4.10).
 
 **`monthly_objectives`** (P1) — `user_id`, `month` (1er du mois).
 **`objective_targets`** (P1) — `objective_id`, `category`, `target_count`.

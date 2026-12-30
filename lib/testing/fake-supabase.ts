@@ -20,7 +20,7 @@ export type FakeCall = {
   filters: unknown[][];
 };
 
-const FILTER_METHODS = ["eq", "neq", "is", "not", "in", "like", "or", "order", "range", "limit"] as const;
+const FILTER_METHODS = ["eq", "neq", "gte", "lte", "is", "not", "in", "like", "or", "order", "range", "limit"] as const;
 
 export function createFakeSupabase() {
   const calls: FakeCall[] = [];

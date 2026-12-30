@@ -1200,6 +1200,56 @@ export type Database = {
           },
         ]
       }
+      yearly_picks: {
+        Row: {
+          comment: string | null
+          created_at: string
+          id: string
+          reading_id: string
+          user_id: string
+          year: number
+        }
+        ComputedFields: never
+        Insert: {
+          comment?: string | null
+          created_at?: string
+          id?: string
+          reading_id: string
+          user_id: string
+          year: number
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string
+          id?: string
+          reading_id?: string
+          user_id?: string
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "yearly_picks_reading_id_fkey"
+            columns: ["reading_id"]
+            isOneToOne: false
+            referencedRelation: "journal_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "yearly_picks_reading_id_fkey"
+            columns: ["reading_id"]
+            isOneToOne: false
+            referencedRelation: "readings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "yearly_picks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       journal_entries: {

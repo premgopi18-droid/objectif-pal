@@ -56,6 +56,7 @@ function review(overrides: Partial<YearReviewData> = {}): YearReviewData {
     pile: { start: 120, end: 98, entries: 10, exitsRead: 30, disposals: 2, borrowedRead: 4, undatedExits: 0 },
     topRated: { rating: 5, readings: [{ readingId: "r1", title: "Secret noté", coverUrl: null, finishedAt: "2026-05-02" }] },
     picks: [],
+    yearWork: null,
     series: null,
     rhythm: { abandons: 0, resumptions: 0 },
     publisher: null,
@@ -190,6 +191,12 @@ describe("deriveYearShareCardData — la carte image de l'année (#371)", () => 
   it("jamais les notes ni les titres : la carte ne parle que de comptes", () => {
     expect(JSON.stringify(deriveYearShareCardData(review(), "Premou"))).not.toContain("Secret noté");
   });
+
+  it("l'œuvre de l'année n'entre pas sur la carte : élue ou pas, la même carte (#373, review #423)", () => {
+    const yearWork = { readingId: "r1", comment: "Mot secret", month: "2026-05", title: "Œuvre élue", coverUrl: null };
+    const picks = [{ month: "2026-05", kind: "favorite" as const, readingId: "r1", title: "Œuvre élue", coverUrl: null }];
+    expect(deriveYearShareCardData(review({ picks, yearWork }), "Premou")).toEqual(deriveYearShareCardData(review({ picks }), "Premou"));
+  });
 });
 
 /**
@@ -243,6 +250,7 @@ describe("deriveYearShareCardData sur une vraie rétrospective", () => {
       objectivesByMonth: { "2026-03": { manga: 1 } as MonthlyObjective },
       picks: [],
       readingEvents: [],
+      yearWork: null,
       arrivalMonth: null,
     });
     if (result.kind !== "ready") throw new Error(`attendu « ready », reçu « ${result.kind} »`);
