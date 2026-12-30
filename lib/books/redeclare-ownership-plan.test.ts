@@ -7,11 +7,11 @@ describe("planOwnershipRedeclaration — « je possède » sur une déclaration 
   it("déclaration close : un nouvel épisode, rouvert et déclaré maintenant", () => {
     expect(planOwnershipRedeclaration({ owned_since: "2025-01-01", disposed_at: "2026-03-01" }, null, NOW)).toEqual({
       kind: "update",
-      values: { owned_since: null, disposed_at: null, declared_at: NOW },
+      values: { owned_since: null, disposed_at: null, declared_at: NOW, reopened_after: "2026-03-01" },
     });
     expect(planOwnershipRedeclaration({ owned_since: null, disposed_at: "2026-03-01" }, "2026-12-01", NOW)).toEqual({
       kind: "update",
-      values: { owned_since: "2026-12-01", disposed_at: null, declared_at: NOW },
+      values: { owned_since: "2026-12-01", disposed_at: null, declared_at: NOW, reopened_after: "2026-03-01" },
     });
   });
 

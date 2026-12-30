@@ -50,7 +50,7 @@ function movementsFrom(books: BookFacts[]): PalMovements {
         ownedSince: ownership.ownedSince ?? null,
         disposedAt: ownership.disposedAt ?? null,
         deletedAt: ownership.deletedAt ?? null,
-        declaredAt: "2024-01-01T12:00:00Z", // l'étagère déclarée il y a longtemps (#378)
+        declaredAt: "2024-01-01T12:00:00Z", reopenedAfter: null, // l'étagère déclarée il y a longtemps (#378)
       })),
     });
     if (movement === null) continue;

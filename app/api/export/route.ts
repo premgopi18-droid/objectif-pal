@@ -53,7 +53,7 @@ const EXPORT_TABLES: Record<
   // La possession déclarée (#101) : sans elle, l'export ne dirait pas quels
   // livres sont à moi — or « tout » veut dire tout (§4.10).
   ownerships: {
-    columns: "id, book_id, owned_since, disposed_at, declared_at, created_at, deleted_at",
+    columns: "id, book_id, owned_since, disposed_at, declared_at, reopened_after, created_at, deleted_at",
     orderBy: "created_at",
   },
   // Les envies (#384) : ce que je convoite, closes comprises — « tout » veut dire tout.

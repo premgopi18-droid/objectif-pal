@@ -301,7 +301,13 @@ async function endOwnershipCore(
 
   // La sortie ne peut pas précéder l'acquisition (contrainte en base — le
   // message est plus clair ici).
-  if (existing && existing.owned_since !== null && disposedAt < existing.owned_since) {
+  // Ni le début de l'épisode courant (#413) : une cession antérieure à la
+  // frontière d'une possession rouverte daterait d'un épisode déjà clos.
+  if (
+    existing &&
+    ((existing.owned_since !== null && disposedAt < existing.owned_since) ||
+      (existing.reopened_after !== null && disposedAt < existing.reopened_after))
+  ) {
     return { ok: false, error: "La date de sortie ne peut pas précéder l'acquisition." };
   }
 
@@ -475,8 +481,9 @@ export async function recordOwnedPastReading(
   if (plan.kind === "revive") {
     const { error } = await supabase
       .from("ownerships")
-      // Redéclaré « possédé, déjà lu » : la déclaration est d'aujourd'hui, la lecture d'avant (#378).
-      .update({ owned_since: null, disposed_at: null, declared_at: new Date().toISOString() })
+      // Redéclaré « possédé, déjà lu » : la déclaration est d'aujourd'hui, la lecture d'avant (#378) ;
+      // la cession refermée borne le nouvel épisode (#413).
+      .update({ owned_since: null, disposed_at: null, declared_at: new Date().toISOString(), reopened_after: plan.reopenedAfter })
       .eq("id", plan.ownershipId)
       .eq("user_id", user.id);
     if (error) {

@@ -90,7 +90,7 @@ export default async function BilanPage({
             `id, title, category, publisher, series_name, series_id, page_count, issue_number, cover_url, deleted_at,
          purchases (purchased_at, deleted_at),
          readings (status, started_at, finished_at, rating, deleted_at),
-         ownerships (owned_since, disposed_at, deleted_at, declared_at),
+         ownerships (owned_since, disposed_at, deleted_at, declared_at, reopened_after),
          wishlist_items (closed_at, deleted_at)`,
           )
           .eq("user_id", userId)

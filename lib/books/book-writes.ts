@@ -312,7 +312,7 @@ export async function loadPileFacts(
     supabase.from("readings").select("status, started_at, finished_at, deleted_at").eq("user_id", userId).eq("book_id", bookId),
     supabase
       .from("ownerships")
-      .select("id, owned_since, disposed_at, deleted_at, declared_at")
+      .select("id, owned_since, disposed_at, deleted_at, declared_at, reopened_after")
       .eq("user_id", userId)
       .eq("book_id", bookId),
   ]);
@@ -376,8 +376,9 @@ export async function purchaseBook(
     closedOwnership
       ? supabase
           .from("ownerships")
-          // Un nouvel épisode de possession : le jour de sa déclaration repart d'aujourd'hui (#378).
-          .update({ disposed_at: null, declared_at: new Date().toISOString() })
+          // Un nouvel épisode de possession : le jour de sa déclaration repart d'aujourd'hui (#378),
+          // et la cession refermée devient sa frontière — les achats d'avant restent à l'épisode clos (#413).
+          .update({ disposed_at: null, declared_at: new Date().toISOString(), reopened_after: closedOwnership.disposed_at })
           .eq("id", closedOwnership.id)
           .eq("user_id", userId)
           .then(({ error }) => {

@@ -179,7 +179,12 @@ export const seriesVolumeState = (
     purchaseDates: activePurchasesOf(book.purchases).map((purchase) => purchase.purchasedAt),
     // Sans lecture finie (cf. ci-dessus), le jour de déclaration ne décide de rien (#378) : on le passe pour la forme.
     ownership: ownership
-      ? { ownedSince: ownership.ownedSince, disposedAt: ownership.disposedAt, declaredOn: appDateOfTimestamp(ownership.declaredAt) }
+      ? {
+          ownedSince: ownership.ownedSince,
+          disposedAt: ownership.disposedAt,
+          declaredOn: appDateOfTimestamp(ownership.declaredAt),
+          reopenedAfter: ownership.reopenedAfter,
+        }
       : null,
     // Aucune lecture finie ici (retour anticipé ci-dessus) : ni fin, ni lecture du jour.
     finishedDates: [],

@@ -86,6 +86,13 @@ export type PileInput = {
      * comportement d'avant #378, par prudence.
      */
     declaredOn: IsoDate | null;
+    /**
+     * La frontière d'épisode (#413) : la dernière cession refermée par une
+     * RÉOUVERTURE (rachat, « possédé, déjà lu », redéclaration, fusion). Les
+     * acquisitions datées au plus tard ce jour-là appartiennent à l'épisode clos.
+     * `null` = jamais rouverte, ou rouverte avant #413 (pas de rattrapage).
+     */
+    reopenedAfter: IsoDate | null;
   } | null;
   /** Les dates de fin des lectures terminées DATÉES. */
   finishedDates: IsoDate[];
@@ -129,22 +136,87 @@ const neverInPile = (): PileStatus => ({ entered: false, entryDate: null, exited
 /** Dans la pile MAINTENANT : entré et pas encore ressorti. */
 export const isInPileNow = (status: PileStatus): boolean => status.entered && !status.exited;
 
-export function derivePileStatus({
-  purchaseDates,
-  ownership,
-  finishedDates,
-  sameDayReadDates,
-  hasUndatedFinish,
-}: PileInput): PileStatus {
+/**
+ * La frontière de l'épisode de possession COURANT (#413) et sa cession.
+ *
+ * Posée par les portes de réouverture (`reopenedAfter` : le rachat, « possédé,
+ * déjà lu », la redéclaration, la fusion), elle est la cession que la
+ * réouverture a refermée.
+ *
+ * LE FILET (#117) : une possession encore close alors qu'un achat lui est
+ * STRICTEMENT postérieur, c'est une réouverture qui a échoué (ou des faits
+ * passés hors des portes) — le rachat. On la lit comme la porte l'aurait
+ * écrite : la cession devient la frontière, et la possession est ouverte. Le
+ * filet et le chemin nominal donnent ainsi la MÊME pile. À date ÉGALE, la
+ * cession l'emporte : on ne cède que ce qu'on possède, donc l'achat du jour
+ * l'a PRÉCÉDÉE — « acheté puis retiré le même jour » (vu en prod, #162), pas un
+ * rachat. (Seuls les achats peuvent dépasser la cession : `owned_since` lui
+ * est antérieur ou égal, contrainte `ownerships_disposed_after_owned`.)
+ */
+function currentEpisodeOf({ purchaseDates, ownership }: PileInput): { boundary: IsoDate | null; disposedAt: IsoDate | null } {
+  const recordedDisposal = ownership?.disposedAt ?? null;
+  const isFailedReopening = recordedDisposal !== null && purchaseDates.some((acquiredAt) => acquiredAt > recordedDisposal);
+  return isFailedReopening
+    ? { boundary: recordedDisposal, disposedAt: null }
+    : { boundary: ownership?.reopenedAfter ?? null, disposedAt: recordedDisposal };
+}
+
+/**
+ * La règle de pile d'UN livre. On ne modélise qu'UN mouvement par livre (une
+ * entrée, une sortie) : c'est l'épisode de possession COURANT qui le raconte,
+ * s'il a fait entrer le livre — la paire entrée/sortie d'un épisode clos quitte
+ * alors les flux passés (elle s'annulait dans le solde). Sinon (racheter un
+ * déjà-lu, reprendre un livre lu entre-temps en emprunt), c'est l'épisode CLOS
+ * qui le raconte, tel qu'il était avant la réouverture : son entrée et sa
+ * sortie restent dans les flux, et rien ne bouge au jour de la réouverture
+ * (#413 — la lecture d'emprunt n'est pas une sortie, la cession reste).
+ */
+export function derivePileStatus(input: PileInput): PileStatus {
+  const { boundary } = currentEpisodeOf(input);
+  const current = deriveEpisodeStatus(input);
+  if (current.entered || boundary === null || input.ownership === null) return current;
+  // L'épisode clos, comme la base le racontait avant la réouverture : ses
+  // seules acquisitions, close à la frontière. Son jour de déclaration est
+  // perdu (la réouverture l'a remis à neuf) : `null`, la prudence d'avant #378,
+  // dans les DEUX chemins — le filet et le nominal racontent la même chose.
+  const { ownedSince } = input.ownership;
+  return deriveEpisodeStatus({
+    ...input,
+    purchaseDates: input.purchaseDates.filter((acquiredAt) => acquiredAt <= boundary),
+    ownership: {
+      ownedSince: ownedSince !== null && ownedSince <= boundary ? ownedSince : null,
+      disposedAt: boundary,
+      declaredOn: null,
+      reopenedAfter: null,
+    },
+  });
+}
+
+/** La règle de pile de l'épisode COURANT seul — voir `derivePileStatus`. */
+function deriveEpisodeStatus(input: PileInput): PileStatus {
+  const { purchaseDates, ownership, finishedDates, sameDayReadDates, hasUndatedFinish } = input;
   const finished = [...finishedDates].sort();
   const hasAnyFinish = finished.length > 0 || hasUndatedFinish;
 
-  // ACQUISITIONS : les achats actifs et la possession déclarée. Une déclaration
-  // sans `ownedSince` est une acquisition à date INCONNUE (l'étagère d'avant).
-  const datedAcquisitions = [...purchaseDates];
-  if (ownership?.ownedSince != null) datedAcquisitions.push(ownership.ownedSince);
+  // Les acquisitions au plus tard à la frontière appartiennent à l'épisode clos (#413).
+  const { boundary, disposedAt } = currentEpisodeOf(input);
+  const inEpisode = (acquiredAt: IsoDate) => boundary === null || acquiredAt > boundary;
+
+  // ACQUISITIONS de l'épisode : les achats actifs et la possession déclarée,
+  // postérieurs à la frontière. Une déclaration sans `ownedSince` est une
+  // acquisition à date INCONNUE (l'étagère d'avant).
+  const episodePurchases = purchaseDates.filter(inEpisode);
+  const ownedSince = ownership?.ownedSince != null && inEpisode(ownership.ownedSince) ? ownership.ownedSince : null;
+  const datedAcquisitions = [...episodePurchases];
+  if (ownedSince !== null) datedAcquisitions.push(ownedSince);
   datedAcquisitions.sort();
-  const hasUndatedAcquisition = ownership !== null && ownership.ownedSince === null;
+  // Sans frontière, la règle d'avant. Avec : la possession est une acquisition
+  // sans date de l'épisode courant si rien d'autre ne l'ouvre — « possédé, déjà
+  // lu » et la redéclaration sans date la remettent à `null`, déclarée du jour
+  // de la réouverture. Le rachat, lui, garde le vieil `ownedSince` de l'épisode
+  // clos : c'est l'achat qui ouvre l'épisode, pas la vieille déclaration.
+  const hasUndatedAcquisition =
+    ownership !== null && ownedSince === null && (boundary === null ? ownership.ownedSince === null : episodePurchases.length === 0);
 
   // DÉJÀ LU au moment d'une acquisition du jour `day` (§3.3) : une fin
   // antérieure, ou une fin du jour même — à date égale, la fin l'emporte, SAUF
@@ -167,52 +239,16 @@ export function derivePileStatus({
   // Rien qui fasse posséder le livre : une lecture d'emprunt n'entre pas en pile.
   if (datedAcquisitions.length === 0 && !hasUndatedAcquisition) return neverInPile();
 
-  // ENTRÉE : la première acquisition qui n'était pas déjà lue (§3.3) — racheter
-  // (ou déclarer) un livre déjà terminé ne fait pas grossir la pile.
+  // ENTRÉE : la première acquisition de l'épisode qui n'était pas déjà lue
+  // (§3.3) — racheter (ou déclarer) un livre déjà terminé ne fait pas grossir
+  // la pile. Les lectures ne changent pas de sens avec la frontière : une fin
+  // antérieure au rachat le rend « déjà lu » au rachat (#413).
   const entryDate = datedAcquisitions.find((acquiredAt) => !wasReadAtDatedAcquisition(acquiredAt)) ?? null;
-
-  // LE RACHAT (#117) : une acquisition datée STRICTEMENT postérieure à la
-  // cession ROUVRE la pile — la cession close un épisode de possession, elle ne
-  // condamne pas le livre. Sans cette règle, la sortie de possession primait
-  // sur tout : un livre cédé non lu puis racheté était « sorti avant d'être
-  // entré », donc absent d'une pile où il est physiquement.
-  //
-  // À date ÉGALE, la cession l'emporte : on ne cède que ce qu'on possède, donc
-  // l'acquisition du jour a PRÉCÉDÉ la cession — c'est « acheté puis retiré le
-  // même jour » (vu en prod, #162), pas un rachat. Le vrai rachat du jour même
-  // existe, mais il passe par les portes d'écriture (`recordOwnership` comme
-  // `recordPurchase`), qui ROUVRENT la ligne de possession (`disposed_at` remis
-  // à null) : il ne repose jamais sur cette branche.
-  //
-  // On ne modélise qu'UN mouvement par livre : c'est l'épisode COURANT qui
-  // l'emporte (entrée au rachat), et la paire historique entrée/sortie — qui
-  // s'annulait dans le solde — n'alimente plus les flux passés. Cette branche
-  // est le filet pour les faits qui ne seraient pas passés par les portes :
-  // depuis #389, une relecture vécue le jour du rachat la déclenche aussi, et
-  // l'épisode d'avant (entrée, cession) quitte alors les flux passés — le prix
-  // du modèle à un mouvement, quand la réouverture de `recordPurchase` a échoué.
-  const disposedDate = ownership?.disposedAt ?? null;
-  if (disposedDate !== null) {
-    const reacquiredAt =
-      datedAcquisitions.find(
-        (acquiredAt) => acquiredAt > disposedDate && !wasReadAtDatedAcquisition(acquiredAt),
-      ) ?? null;
-    if (reacquiredAt !== null) {
-      const finishExit = finished.find((end) => end >= reacquiredAt) ?? null;
-      // Même convention que l'épisode simple : une fin sans date sort le livre
-      // sans qu'on puisse la placer.
-      if (finishExit === null && hasUndatedFinish) {
-        return { entered: true, entryDate: reacquiredAt, exited: true, exitDate: null, exitVia: "finish" };
-      }
-      return { entered: true, entryDate: reacquiredAt, exited: finishExit !== null, exitDate: finishExit, exitVia: finishExit !== null ? "finish" : null };
-    }
-  }
 
   if (entryDate === null) {
     // Aucune acquisition datable ne fait entrer le livre. Reste l'acquisition
     // SANS date — l'étagère d'avant, déclarée « je possède ».
     if (!hasUndatedAcquisition) return neverInPile();
-    const disposedAt = ownership?.disposedAt ?? null;
     if (!hasAnyFinish) {
       // Jamais terminé : entré, date inconnue. Sa seule sortie possible est une
       // fin de possession.
@@ -248,7 +284,6 @@ export function derivePileStatus({
     return { entered: true, entryDate, exited: true, exitDate: null, exitVia: "finish" };
   }
 
-  const disposedAt = ownership?.disposedAt ?? null;
   const datedExits = [datedFinishExit, disposedAt].filter((date): date is IsoDate => date !== null).sort();
   const exitDate = datedExits[0] ?? null;
   // À date égale, la LECTURE prime sur la cession — on lit un livre avant de
@@ -276,6 +311,8 @@ export type OwnershipFact = {
    * appareil dérivent la même pile, à la même date.
    */
   declaredAt: OwnershipRow["declared_at"];
+  /** La frontière d'épisode d'une possession rouverte (#413) — `null` sinon. */
+  reopenedAfter: OwnershipRow["reopened_after"];
 };
 
 /** La ligne `readings` minimale que la règle de pile lit — la forme des embeds. */
@@ -287,7 +324,7 @@ export function readingFactOf(row: ReadingRow): ReadingFact {
 }
 
 /** La ligne `ownerships` minimale que la règle de pile lit — la forme des embeds. */
-export type OwnershipRow = Pick<Tables["ownerships"]["Row"], "owned_since" | "disposed_at" | "deleted_at" | "declared_at">;
+export type OwnershipRow = Pick<Tables["ownerships"]["Row"], "owned_since" | "disposed_at" | "deleted_at" | "declared_at" | "reopened_after">;
 
 /** L'adaptateur snake_case → fait, écrit UNE fois : chaque surface le passe à la règle de pile. */
 export function ownershipFactOf(row: OwnershipRow): OwnershipFact {
@@ -296,6 +333,7 @@ export function ownershipFactOf(row: OwnershipRow): OwnershipFact {
     disposedAt: row.disposed_at,
     deletedAt: row.deleted_at,
     declaredAt: row.declared_at,
+    reopenedAfter: row.reopened_after,
   };
 }
 
@@ -410,6 +448,7 @@ export function bookToMovement<
             ownedSince: ownership.ownedSince as IsoDate | null,
             disposedAt: ownership.disposedAt as IsoDate | null,
             declaredOn: appDateOfTimestamp(ownership.declaredAt) as IsoDate | null,
+            reopenedAfter: ownership.reopenedAfter as IsoDate | null,
           },
     finishedDates,
     sameDayReadDates: sameDayReadDatesOf(book.readings),

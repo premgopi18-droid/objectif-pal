@@ -27,6 +27,8 @@ function book(options: {
   declaredAt?: string;
   /** La création de la ligne (#388) — par défaut, celle de la déclaration. */
   createdAt?: string;
+  /** La frontière d'une possession rouverte (#413). */
+  reopenedAfter?: string | null;
   readings?: { finishedAt: string | null; rating?: number | null; status?: "finished" | "reading" | "abandoned" }[];
   deletedAt?: string | null;
 }): YearReviewBookRecord {
@@ -60,6 +62,7 @@ function book(options: {
               deletedAt: null,
               declaredAt: options.declaredAt ?? "2025-01-01T12:00:00Z",
               createdAt: options.createdAt ?? options.declaredAt ?? "2025-01-01T12:00:00Z",
+              reopenedAfter: options.reopenedAfter ?? null,
             },
           ],
   };
@@ -287,6 +290,26 @@ describe("deriveYearReview — le voyage de la pile", () => {
     // `declared_at` remis à juin, `created_at` intact — 2026 la garde.
     const reopened = book({ ownedSince: null, createdAt: "2026-08-01T12:00:00Z", declaredAt: "2027-06-10T12:00:00Z" });
     expect(ready(deriveYearReview("2026", "2027-08", facts([...fullYearBooks(), reopened]))).pile).toMatchObject({ start: 1, end: 1 });
+  });
+
+  it("racheté après un emprunt lu (#413) : rien ne bouge en 2026, la cession reste en 2025", () => {
+    // Acheté en 2020, donné le 10/06/2025 (la cession crée la ligne), emprunté et lu le
+    // 15/03/2026, racheté le 10/09/2026 : la porte rouvre la ligne, la cession pour frontière.
+    const rebought = book({
+      purchasedAt: ["2020-01-01", "2026-09-10"],
+      ownedSince: null,
+      reopenedAfter: "2025-06-10",
+      createdAt: "2025-06-10T12:00:00Z",
+      declaredAt: "2026-09-10T12:00:00Z",
+      readings: [{ finishedAt: "2026-03-15" }],
+    });
+    const year2026 = ready(deriveYearReview("2026", "2027-01", facts([...fullYearBooks(), rebought]))).pile;
+    expect(year2026).toMatchObject({ start: 0, entries: 0, exitsRead: 0, disposals: 0, end: 0 });
+    expect(ready(deriveYearReview("2025", "2027-01", facts([...fullYearBooks("2025"), rebought]))).pile).toMatchObject({
+      start: 1,
+      disposals: 1,
+      end: 0,
+    });
   });
 
   it("une fusion garde le plus ancien declared_at sur la ligne conservée : 2026 garde le livre (review #406)", () => {

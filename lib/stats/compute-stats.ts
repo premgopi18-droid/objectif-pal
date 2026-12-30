@@ -65,6 +65,8 @@ export type StatBookRecord = {
     deletedAt: OwnershipRow["deleted_at"];
     /** L'horodatage de la déclaration (#378) — ramené au jour de l'APPAREIL par la règle de pile. */
     declaredAt: string;
+    /** La frontière d'épisode d'une possession rouverte (#413). */
+    reopenedAfter: OwnershipRow["reopened_after"];
   }[];
 };
 

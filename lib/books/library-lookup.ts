@@ -28,7 +28,7 @@ type SessionSupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClien
 // de la simple existence de la fiche — les deux notions ont divergé en #152.
 // Et l'envie active (#384) : « ♡ sur ta liste » au scan, dans la même requête.
 const LIBRARY_BOOK_COLUMNS =
-  "title, series_name, issue_number, authors, publisher, page_count, published_date, category, cover_url, barcode_raw, barcode_type, isbn, metadata_source, metadata_source_id, readings (status, started_at, finished_at, deleted_at), purchases (purchased_at, deleted_at), ownerships (owned_since, disposed_at, deleted_at, declared_at), wishlist_items (closed_at, deleted_at)";
+  "title, series_name, issue_number, authors, publisher, page_count, published_date, category, cover_url, barcode_raw, barcode_type, isbn, metadata_source, metadata_source_id, readings (status, started_at, finished_at, deleted_at), purchases (purchased_at, deleted_at), ownerships (owned_since, disposed_at, deleted_at, declared_at, reopened_after), wishlist_items (closed_at, deleted_at)";
 
 /**
  * Cherche le code scanné dans la bibliothèque de l'utilisateur. Un livre

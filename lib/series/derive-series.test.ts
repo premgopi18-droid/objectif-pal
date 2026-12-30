@@ -61,10 +61,10 @@ const volume = (number: string | null, state: State, seriesId = "s1"): SeriesBoo
     state === "borrowed-read"
       ? []
       : state === "disposed"
-        ? [{ ownedSince: "2026-01-01", disposedAt: "2026-06-01", deletedAt: null, declaredAt: "2026-01-01T12:00:00Z" }]
+        ? [{ ownedSince: "2026-01-01", disposedAt: "2026-06-01", deletedAt: null, declaredAt: "2026-01-01T12:00:00Z", reopenedAfter: null }]
         : state === "wish"
           ? []
-          : [{ ownedSince: "2026-01-01", disposedAt: null, deletedAt: null, declaredAt: "2026-01-01T12:00:00Z" }],
+          : [{ ownedSince: "2026-01-01", disposedAt: null, deletedAt: null, declaredAt: "2026-01-01T12:00:00Z", reopenedAfter: null }],
   isWished: state === "wish",
 });
 

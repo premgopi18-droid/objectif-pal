@@ -56,7 +56,7 @@ function owns(overrides: { ownedSince?: string | null; disposedAt?: string | nul
     ownedSince: overrides.ownedSince ?? null,
     disposedAt: overrides.disposedAt ?? null,
     deletedAt: null,
-    declaredAt: "2024-01-01T12:00:00Z", // l'étagère déclarée il y a longtemps (#378)
+    declaredAt: "2024-01-01T12:00:00Z", reopenedAfter: null, // l'étagère déclarée il y a longtemps (#378)
   };
 }
 
@@ -99,7 +99,7 @@ function toPalRecord(record: StatBookRecord, index: number): PalBookRecord {
       owned_since: ownership.ownedSince,
       disposed_at: ownership.disposedAt,
       deleted_at: ownership.deletedAt,
-      declared_at: ownership.declaredAt,
+      declared_at: ownership.declaredAt, reopened_after: null,
     })),
   };
 }
@@ -835,7 +835,7 @@ describe("les Stats et le segment Séries rangent les mêmes noms dans le même 
     publisher: null,
     purchases: [],
     readings: [{ status: "finished", startedAt: null, finishedAt: "2026-07-01", deletedAt: null }],
-    ownerships: [{ ownedSince: "2026-01-01", disposedAt: null, deletedAt: null, declaredAt: "2026-01-01T12:00:00Z" }],
+    ownerships: [{ ownedSince: "2026-01-01", disposedAt: null, deletedAt: null, declaredAt: "2026-01-01T12:00:00Z", reopenedAfter: null }],
     isWished: false,
   });
 
