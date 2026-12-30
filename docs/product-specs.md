@@ -501,17 +501,16 @@ stockage : les mois clos y valent exactement leur bilan, le mois en cours ce qu'
   et au cercle (#366).
 - Aucune requête nouvelle : le Bilan charge déjà tous les faits ; le mois en cours est celui de l'appareil.
 
-**Le mois courant d'une vue est celui de l'appareil** (#408, 29/12/2026) — Bilan, PAL et carte d'invité (les Stats,
-calculées sur le serveur depuis #333, suivent la même règle par `?jour=`, ci-dessous). Au
+**Le mois courant d'une vue est celui de l'appareil** (#408, 29/12/2026) — PAL et carte d'invité (le Bilan et les
+Stats, calculés sur le serveur depuis #333, suivent la même règle par `?jour=`, ci-dessous). Au
 rendu serveur et à l'hydratation, la date de l'appareil n'est pas encore connue : la vue rend le jour que **la page a
 calculé au fuseau de l'app** (`appToday`, `lib/dates.ts`) et lui transmet en prop (`renderedToday`). Le client
 hydrate donc avec la valeur exacte du serveur — aucun désaccord possible —, jamais l'horloge UTC du serveur (qui, le
 1ᵉʳ entre minuit et 1 h — 2 h l'été — à Paris, rendait encore le mois précédent et cassait l'hydratation). Juste
 après, la vue passe au jour de l'appareil (`useToday`, `useCurrentMonth`, `lib/hooks/use-device-today.ts`), relu
-aussi quand l'app redevient visible. Le **mois affiché du Bilan se fixe une seule fois**, quand l'appareil est connu
-(`openingBilanMonth`, `?mois=` prioritaire) : un appareil hors de Paris à la frontière s'ouvre sur son propre mois,
-mais un minuit franchi en pleine session ne fait pas sauter la vue — le mois regardé reste affiché et devient un mois
-clos. Les dates initiales des feuilles (scan, rafale, envies, lecture groupée) ne se montent qu'après un geste, côté
+aussi quand l'app redevient visible. Le **mois affiché du Bilan ne saute pas** : un appareil hors de Paris à la
+frontière s'ouvre sur son propre mois (`openingBilanMonth`, `?mois=` prioritaire), mais un minuit franchi en pleine
+session ne fait pas sauter la vue — le mois regardé reste affiché et devient un mois clos. Les dates initiales des feuilles (scan, rafale, envies, lecture groupée) ne se montent qu'après un geste, côté
 client : elles lisent l'appareil. La rétrospective et le cercle restent au mois UTC, celui du reveal SQL (#214).
 
 **Les Stats se calculent sur le serveur** (#333 item 11, 30/12/2026). La vue est un composant serveur : le moteur
@@ -525,6 +524,23 @@ rendu (autre fuseau à minuit, ou minuit passé pendant que l'app dormait), `Dev
 retombe sur le jour de l'app ; l'URL portant déjà ce jour, l'appareil ne le renvoie pas (pas de boucle, même au
 rechargement). La bascule Bilan ↔ Stats garde `?jour=` (`keptParams` de `SegmentNav`) : revenir aux Stats ne rend
 pas deux fois.
+
+**Le Bilan aussi** (#333 item 11, PR B, 30/12/2026). La page charge toujours tous les faits — c'est le contrat du
+moteur (l'annulation du malus regarde les mois précédents), et la synchro des mois clos en a besoin — mais seul le
+mois AFFICHÉ descend au navigateur : `deriveBilanMonthView` (`lib/bilan/month-view.ts`, pure) y calcule le bilan,
+le cumul de l'année (mois en cours seulement), « J'ai résisté », les candidates et les lignes des distinctions et
+l'annonce de la rétrospective, au jour de la vue. Sur 500 lectures synthétiques, les props passent d'environ 290 Ko
+à environ 5 Ko. **Changer de mois est une navigation d'URL** (`?mois=`, `replace`, sans défilement) : le titre
+suit au tap (`useOptimistic`), le contenu quitté s'atténue après 150 ms, comme une bascule de volet, et devient
+inerte (le titre annonce déjà le mois suivant : un partage ou un objectif posé là serait un contresens) ; le reste
+de la query (`?jour=`) est gardé. L'objectif posé au tap reste instantané : le client rejoue le bilan servi sous
+l'objectif optimiste (`withObjective`, `lib/scoring/monthly-report.ts` — prouvé égal au bilan recalculé) et le
+cumul de l'année sous ce score (`withCurrentMonthTotal`). **Le mois affiché s'épingle dans l'URL** (`?mois=`, par
+`history.replaceState`, sans aller-retour — `bilanMonthPinQuery`) dès que l'appareil et la vue sont d'accord sur
+le jour : un appareil hors de Paris s'ouvre donc d'abord sur son mois, et aucun rendu serveur ultérieur — la
+revalidation après un geste, le nouveau jour envoyé après minuit — ne fait plus sauter la vue (#409, B1).
+Contrepartie assumée : la page rechargée un autre mois rouvre le mois épinglé ; l'onglet du Bilan mène toujours au
+mois courant.
 
 ### 4.8 Authentification (P0)
 

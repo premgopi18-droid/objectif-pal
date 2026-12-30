@@ -14,6 +14,9 @@ import type { Month } from "@/lib/scoring/types";
  */
 export const BILAN_DAY_PARAM = "jour";
 
+/** Le mois affiché du Bilan (`?mois=YYYY-MM`, #372). */
+export const BILAN_MONTH_PARAM = "mois";
+
 /**
  * La query qui porte le jour de l'appareil au serveur, ou `null` s'il n'y a rien
  * à faire : appareil pas encore connu, déjà d'accord avec la vue, ou l'URL
@@ -29,13 +32,39 @@ export function deviceDayQuery(currentSearch: string, deviceToday: string | null
   return params.toString();
 }
 
+/**
+ * La query qui ÉPINGLE le mois affiché du Bilan dans l'URL, ou `null` : pas
+ * encore d'accord entre l'appareil et la vue (l'appareil hors de Paris doit
+ * d'abord s'ouvrir sur SON mois), ou un mois déjà épinglé. Une fois épinglé,
+ * aucun rendu serveur — revalidation après un geste, nouveau jour envoyé — ne
+ * fait sauter la vue quand minuit passe en session (#409, B1) : le mois regardé
+ * reste affiché et devient un mois clos.
+ */
+export function bilanMonthPinQuery(
+  currentSearch: string,
+  month: Month,
+  deviceToday: string | null,
+  viewToday: string,
+): string | null {
+  if (deviceToday === null || deviceToday !== viewToday) return null;
+  if (new URLSearchParams(currentSearch).has(BILAN_MONTH_PARAM)) return null;
+  return bilanMonthQuery(currentSearch, month);
+}
+
+/** La query d'un autre mois du Bilan — le reste de la query (le jour de l'appareil, le volet) est gardé. */
+export function bilanMonthQuery(currentSearch: string, month: Month): string {
+  const params = new URLSearchParams(currentSearch);
+  params.set(BILAN_MONTH_PARAM, month);
+  return params.toString();
+}
+
 /** L'ancre de la section reveal du Bilan (#243). */
 export const REVEAL_SECTION_ID = "reveler";
 
 const MONTH_PARAM_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export const bilanMonthHref = (month: Month, { toReveal = false }: { toReveal?: boolean } = {}): string =>
-  `/bilan?mois=${month}${toReveal ? `#${REVEAL_SECTION_ID}` : ""}`;
+  `/bilan?${BILAN_MONTH_PARAM}=${month}${toReveal ? `#${REVEAL_SECTION_ID}` : ""}`;
 
 /** Une valeur de `?mois=` → le mois, ou `null` si elle n'en est pas un (on retombe sur le mois courant). */
 export const parseBilanMonth = (value: string | undefined): Month | null =>

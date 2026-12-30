@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { computeMonthlyReport } from "./monthly-report";
 import { SCORING_SCALE } from "./scale";
 import type { BookCategory, PurchaseFact, ReadingFact } from "./types";
-import { computeYearToDate } from "./year-to-date";
+import { computeYearToDate, withCurrentMonthTotal } from "./year-to-date";
 
 let bookCounter = 0;
 const nextBookId = () => `book-${++bookCounter}`;
@@ -94,5 +94,14 @@ describe("computeYearToDate (#368) — ton année en direct", () => {
       { "2026-12": { roman: 1 } },
     );
     expect(result.total).toBe(SCORING_SCALE.pointsByCategory.bd);
+  });
+});
+
+describe("withCurrentMonthTotal (#333, item 11) — le cumul sous un autre score du mois", () => {
+  it("les mois clos ne bougent pas, le total suit le mois en cours", () => {
+    const facts = { readings: [{ bookId: "b", category: "bd" as const, status: "finished" as const, startedAt: "2027-01-10", finishedAt: "2027-01-10" }], purchases: [] };
+    const computed = computeYearToDate("2027-03", facts, {});
+    expect(withCurrentMonthTotal(computed, 5)).toEqual({ ...computed, currentMonthTotal: 5, total: computed.closedTotal + 5 });
+    expect(withCurrentMonthTotal(computed, computed.currentMonthTotal)).toEqual(computed);
   });
 });
