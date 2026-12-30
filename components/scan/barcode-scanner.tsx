@@ -123,8 +123,7 @@ export function BarcodeScanner({ onCode, continuous = false, paused = false }: B
 
   useEffect(() => {
     const video = videoRef.current;
-    const emitter = emitterRef.current;
-    if (!video || !emitter) return;
+    if (!video) return;
 
     let stream: MediaStream | undefined;
     let intervalId: ReturnType<typeof setInterval> | undefined;
@@ -146,8 +145,11 @@ export function BarcodeScanner({ onCode, continuous = false, paused = false }: B
     // identique) : pression GC continue pour rien.
     const context = canvas.getContext("2d", { willReadFrequently: true });
 
+    // La machine est relue à CHAQUE frame (review #433, 6) : jamais une copie
+    // capturée au montage, qui survivrait sourde à une machine recréée.
     const decodeFrame = async () => {
-      if (!isListening(emitter.state) || isDecoding || !context) return;
+      const listening = emitterRef.current !== null && isListening(emitterRef.current.state);
+      if (!listening || isDecoding || !context) return;
       // Le filet (review #346) : une vidéo mise en pause par le navigateur
       // (arrière-plan, masquage) est relancée plutôt que décodée figée.
       if (video.paused && stream) {
@@ -181,7 +183,8 @@ export function BarcodeScanner({ onCode, continuous = false, paused = false }: B
         const digits = result.text.replace(/\D/g, "");
 
         // Émettre, ouvrir la grâce, la suivre, ou se taire : la machine décide (#251).
-        emitter.decoded(digits);
+        // Relue après l'attente du décodeur : démonté entre-temps, plus de machine.
+        emitterRef.current?.decoded(digits);
       } catch (error) {
         // Une frame sans code-barres RÉSOUT (tableau vide) : un rejet ici, c'est
         // le module WASM lui-même. Répété dès la première frame = il ne se

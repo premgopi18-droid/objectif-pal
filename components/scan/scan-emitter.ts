@@ -18,9 +18,10 @@ import { decideEmission } from "./supplement-grace";
  *
  * Les trois bugs de l'audit #249 vivaient dans ces lignes, accrochées à la
  * caméra : code perdu dans la grâce, grâce « zombie » sans timer après une
- * sourdine, indice fantôme. L'invariant qui les interdit est testé sur toutes
- * les suites d'événements courtes : un code en grâce a TOUJOURS un timer armé,
- * et un scanner verrouillé n'a jamais de code en grâce.
+ * sourdine, indice fantôme. Les invariants qui les interdisent sont testés sur
+ * toutes les suites d'événements courtes : un code en grâce a TOUJOURS un timer
+ * armé, un scanner verrouillé n'a jamais de code en grâce, et en rafale un code
+ * ne quitte la grâce qu'émis, muté, ou consommé par la veille ou la reprise.
  */
 
 /**
@@ -91,9 +92,12 @@ function emitCode(state: EmitterState, code: string, now: number, continuous: bo
     state: { ...state, isLocked: true, pending: null, lastEmitted: { code, at: now } },
     effects: [
       { kind: "cancel-grace" },
-      { kind: "emit", code },
       // Le cœur de la rafale : on se réarme au lieu de s'arrêter.
       ...(continuous ? [{ kind: "start-rearm", delay: REARM_DELAY_MILLISECONDS } as const] : []),
+      // L'émission EN DERNIER (review #433, 1) : la machine est entièrement à
+      // jour quand `onEmit` s'exécute — s'il la rappelle (veille) ou s'il lève,
+      // il ne reste aucun effet de la transition à exécuter après lui.
+      { kind: "emit", code },
     ],
   };
 }
@@ -183,9 +187,11 @@ export function createScanEmitter({ isContinuous, onEmit, onPendingChange, now =
   const dispatch = (event: EmitterEvent) => {
     const previousPending = state.pending;
     const step = stepEmitter(state, event, isContinuous());
-    // L'état d'abord, les effets ensuite : un \`onEmit\` qui rappellerait la
-    // machine (veille déclenchée par l'écran) la trouve déjà à jour.
+    // L'état, puis l'indice, puis les effets — dont l'émission, en dernier : un
+    // `onEmit` qui rappellerait la machine (veille déclenchée par l'écran) la
+    // trouve entièrement à jour, et l'indice est déjà éteint s'il lève.
     state = step.state;
+    if (state.pending !== previousPending) onPendingChange(state.pending);
     for (const effect of step.effects) {
       switch (effect.kind) {
         case "emit":
@@ -213,7 +219,6 @@ export function createScanEmitter({ isContinuous, onEmit, onPendingChange, now =
           break;
       }
     }
-    if (state.pending !== previousPending) onPendingChange(state.pending);
   };
 
   return {

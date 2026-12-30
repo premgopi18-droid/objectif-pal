@@ -21,6 +21,7 @@ const ISBN = "9782344036952";
 const UPC_BARE = "0761941300894";
 const UPC_WITH_SUPPLEMENT = "076194130089400111";
 const OTHER_UPC_BARE = "0761941300900";
+const OTHER_ISBN = "9782070612758";
 
 describe("stepEmitter — les transitions", () => {
   it("un ISBN part au premier décodage, et verrouille le scanner", () => {
@@ -122,16 +123,21 @@ describe("les bugs de l'audit #249, en tests", () => {
 });
 
 /**
- * L'invariant qui interdit les trois bugs, vérifié sur TOUTES les suites
+ * Les invariants qui interdisent les trois bugs, vérifiés sur TOUTES les suites
  * d'événements jusqu'à 6, dans les deux modes. Les timers sont simulés : un
- * timer ne tire que s'il est armé (un timer annulé ne tire jamais).
+ * timer ne tire que s'il est armé (un timer annulé ne tire jamais). Le pas
+ * d'horloge laisse la sourdine EXPIRER dans l'exploration (review #433, 4) :
+ * une sourdine éternelle perdrait des codes, et l'invariant de rafale le verrait.
  */
-describe("l'invariant de la machine, sur toutes les suites courtes", () => {
+describe("les invariants de la machine, sur toutes les suites courtes", () => {
   type Simulation = { state: EmitterState; isGraceArmed: boolean; isRearmArmed: boolean; now: number };
   type Move = "upc" | "upc-full" | "other-upc" | "isbn" | "grace" | "rearm" | "pause" | "resume";
   const MOVES: Move[] = ["upc", "upc-full", "other-upc", "isbn", "grace", "rearm", "pause", "resume"];
   const DIGITS: Partial<Record<Move, string>> = { upc: UPC_BARE, "upc-full": UPC_WITH_SUPPLEMENT, "other-upc": OTHER_UPC_BARE, isbn: ISBN };
-  const STEP_MILLISECONDS = 700;
+  const STEP_MILLISECONDS = 900;
+  const EXPLORATION_DEPTH = 6;
+  // La dernière frame de l'exploration tombe après la fin de la sourdine d'une émission à 0.
+  expect((EXPLORATION_DEPTH - 1) * STEP_MILLISECONDS).toBeGreaterThan(SAME_CODE_MUTE_MILLISECONDS);
 
   const eventOf = (move: Move, simulation: Simulation): EmitterEvent | null => {
     const digits = DIGITS[move];
@@ -141,7 +147,26 @@ describe("l'invariant de la machine, sur toutes les suites courtes", () => {
     return { type: move === "pause" ? "paused" : "resumed" };
   };
 
-  const play = (simulation: Simulation, move: Move, continuous: boolean): Simulation | null => {
+  type Played = { simulation: Simulation; lostCode: string | null };
+
+  /**
+   * Le bug 1 de #249, en invariant (review #433, 2) : en rafale, un code ne
+   * quitte la grâce que de quatre façons — émis (lui, ou complété par son
+   * supplément), muté (le livre resté dans le cadre), ou consommé par la veille
+   * ou la reprise. Autrement, il est PERDU.
+   */
+  const lostCodeOf = (before: Simulation, event: EmitterEvent, after: EmitterState, emittedCodes: string[]): string | null => {
+    const left = before.state.pending;
+    if (left === null || after.pending === left) return null;
+    if (event.type === "paused" || event.type === "resumed") return null;
+    if (emittedCodes.some((code) => code.startsWith(left))) return null;
+    // Muté : le code en grâce, ou le code complet qu'il est devenu, est celui qu'on vient d'émettre.
+    const last = before.state.lastEmitted;
+    const isMuted = last !== null && last.code.startsWith(left) && before.now - last.at < SAME_CODE_MUTE_MILLISECONDS;
+    return isMuted ? null : left;
+  };
+
+  const play = (simulation: Simulation, move: Move, continuous: boolean): Played | null => {
     const event = eventOf(move, simulation);
     if (event === null) return null;
     const fired = { isGraceArmed: simulation.isGraceArmed && move !== "grace", isRearmArmed: simulation.isRearmArmed && move !== "rearm" };
@@ -153,7 +178,11 @@ describe("l'invariant de la machine, sur toutes les suites courtes", () => {
       if (effect.kind === "start-rearm") isRearmArmed = true;
       if (effect.kind === "cancel-rearm") isRearmArmed = false;
     }
-    return { state, isGraceArmed, isRearmArmed, now: simulation.now + STEP_MILLISECONDS };
+    const emittedCodes = effects.flatMap((effect) => (effect.kind === "emit" ? [effect.code] : []));
+    return {
+      simulation: { state, isGraceArmed, isRearmArmed, now: simulation.now + STEP_MILLISECONDS },
+      lostCode: continuous ? lostCodeOf(simulation, event, state, emittedCodes) : null,
+    };
   };
 
   const violationsOf = (simulation: Simulation, continuous: boolean): string[] => {
@@ -173,16 +202,17 @@ describe("l'invariant de la machine, sur toutes les suites courtes", () => {
       const start: Simulation = { state: INITIAL_EMITTER_STATE, isGraceArmed: false, isRearmArmed: false, now: 0 };
       let frontier: { simulation: Simulation; path: Move[] }[] = [{ simulation: start, path: [] }];
       let explored = 0;
-      for (let depth = 0; depth < 6; depth += 1) {
+      for (let depth = 0; depth < EXPLORATION_DEPTH; depth += 1) {
         const next: typeof frontier = [];
         for (const { simulation, path } of frontier) {
           for (const move of MOVES) {
             const played = play(simulation, move, continuous);
             if (played === null) continue;
             explored += 1;
-            const violations = violationsOf(played, continuous);
+            const violations = violationsOf(played.simulation, continuous);
+            if (played.lostCode !== null) violations.push(`code perdu (${played.lostCode})`);
             if (violations.length > 0) throw new Error(`${violations.join(", ")} après ${[...path, move].join(" → ")}`);
-            next.push({ simulation: played, path: [...path, move] });
+            next.push({ simulation: played.simulation, path: [...path, move] });
           }
         }
         frontier = next;
@@ -239,8 +269,8 @@ describe("createScanEmitter — la machine en marche, sous des timers simulés",
     emitter.decoded(UPC_BARE);
     advance(SUPPLEMENT_GRACE_MILLISECONDS);
     advance(REARM_DELAY_MILLISECONDS);
-    emitter.decoded("9782070612758");
-    expect(emitted).toEqual([ISBN, UPC_BARE, "9782070612758"]);
+    emitter.decoded(OTHER_ISBN);
+    expect(emitted).toEqual([ISBN, UPC_BARE, OTHER_ISBN]);
   });
 
   it("la veille annule la grâce en vol : rien ne part pendant la feuille", () => {
@@ -259,11 +289,43 @@ describe("createScanEmitter — la machine en marche, sous des timers simulés",
     continuous = false;
     emitter.decoded(ISBN);
     advance(REARM_DELAY_MILLISECONDS * 10);
-    emitter.decoded("9782070612758");
+    emitter.decoded(OTHER_ISBN);
     expect(emitted).toEqual([ISBN]);
     emitter.resume();
-    emitter.decoded("9782070612758");
-    expect(emitted).toEqual([ISBN, "9782070612758"]);
+    emitter.decoded(OTHER_ISBN);
+    expect(emitted).toEqual([ISBN, OTHER_ISBN]);
+  });
+
+  it("un onEmit qui met en veille sur-le-champ : aucun réarmement ne survit (review #433, 1)", () => {
+    const reentrant = createScanEmitter({
+      isContinuous: () => true,
+      onEmit: (code) => {
+        emitted.push(code);
+        reentrant.pause();
+      },
+      onPendingChange: (code) => hints.push(code),
+      now: () => clock,
+    });
+    reentrant.decoded(ISBN);
+    advance(REARM_DELAY_MILLISECONDS * 2);
+    expect(reentrant.state).toMatchObject({ isPaused: true, isLocked: true });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("un onEmit qui lève : l'indice est déjà éteint et la rafale se réarme quand même", () => {
+    const throwing = createScanEmitter({
+      isContinuous: () => true,
+      onEmit: () => {
+        throw new Error("écran parti");
+      },
+      onPendingChange: (code) => hints.push(code),
+      now: () => clock,
+    });
+    throwing.decoded(UPC_BARE);
+    expect(() => advance(SUPPLEMENT_GRACE_MILLISECONDS)).toThrow("écran parti");
+    expect(hints).toEqual([UPC_BARE, null]);
+    advance(REARM_DELAY_MILLISECONDS);
+    expect(isListening(throwing.state)).toBe(true);
   });
 
   it("le mode est relu à chaque événement : basculer en rafale ne redémarre rien", () => {
