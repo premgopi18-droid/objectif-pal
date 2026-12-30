@@ -33,6 +33,7 @@ import { captureDatesOf, PURCHASE_NEEDS_DATE_MESSAGE, type CaptureDates, type Sc
 import { burstUndoOf } from "./burst-undo";
 import type { Json } from "@/lib/supabase/database.types";
 import { clearBurstSession, loadBurstSession, saveBurstSession } from "./burst-session";
+import { createSessionCodes } from "./session-codes";
 import { LOOKUP_RATE_LIMIT_MESSAGE } from "@/lib/resolution/lookup-rate-limit";
 import { isSoundEnabled, setSoundEnabled, SOUND_UNLOCK_EVENTS, suspendSound, unlockSound } from "@/lib/scan/beep";
 import { scanFeedback } from "@/lib/scan/feedback";
@@ -230,6 +231,8 @@ export function BurstMode({
   const [dateKnown, setDateKnown] = useState(restored?.dateKnown ?? false);
   const [date, setDate] = useState(restored?.date ?? localToday());
   const [items, setItems] = useState<BurstItem[]>(restored?.items ?? []);
+  // Les codes de la session (#430) : un objet stable, muté hors du rendu (scan, « Retirer »).
+  const [sessionCodes] = useState(() => createSessionCodes((restored?.items ?? []).map((item) => item.code)));
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ key: number; bookId: string; category: BookCategory } | null>(null);
   /** La ligne en cours de retrait — évite le double tap pendant l'aller-retour. */
@@ -338,27 +341,22 @@ export function BurstMode({
       // seconde ligne : on signale sur celle qui existe déjà. Le scanner filtre
       // les relectures immédiates (livre encore dans le cadre), mais pas celui
       // qu'on reprend dix minutes après — et deux lignes pour un livre feraient
-      // douter de ce qui a réellement été enregistré.
-      let isDuplicateOfVisibleLine = false;
-      setItems((current) => {
-        const existing = current.find((item) => item.code === code);
-        if (existing) {
-          isDuplicateOfVisibleLine = true;
-          return current.map((item) =>
-            item.code === code ? { ...item, message: "Déjà scanné dans cette session." } : item,
-          );
-        }
-        // La ligne apparaît AVANT toute requête : c'est ce qui rend la main
-        // immédiatement et permet d'enchaîner. Le reste se met à jour après.
-        return [
-          { key, code, status: "resolving", title: null, category: null, categoryGuessed: false, bookId: null, inboxId: null, message: null, intent: capturedIntent },
-          ...current,
-        ];
-      });
-      if (isDuplicateOfVisibleLine) {
+      // douter de ce qui a réellement été enregistré. Décidé SUR-LE-CHAMP
+      // (`sessionCodes`, #430), jamais dans l'updater de `setItems` : React ne
+      // l'exécute tout de suite que sans mise à jour en attente.
+      if (!sessionCodes.claim(code)) {
+        setItems((current) =>
+          current.map((item) => (item.code === code ? { ...item, message: "Déjà scanné dans cette session." } : item)),
+        );
         scanFeedback("duplicate"); // le même livre relu plus tard dans la session (#332 item 8)
         return;
       }
+      // La ligne apparaît AVANT toute requête : c'est ce qui rend la main
+      // immédiatement et permet d'enchaîner. Le reste se met à jour après.
+      setItems((current) => [
+        { key, code, status: "resolving", title: null, category: null, categoryGuessed: false, bookId: null, inboxId: null, message: null, intent: capturedIntent },
+        ...current,
+      ]);
 
       // Volontairement NON attendu : la chaîne continue pendant que ça tourne.
       // Mais EN FILE (#193) : 3 résolutions en vol max — chaque lookup tient
@@ -483,7 +481,7 @@ export function BurstMode({
         }
       });
     },
-    [patch],
+    [patch, sessionCodes],
   );
 
   /**
@@ -552,7 +550,11 @@ export function BurstMode({
    */
   const removeItem = (item: BurstItem) => {
     const plan = burstUndoOf(item);
-    const dropLine = () => setItems((current) => current.filter((entry) => entry.key !== item.key));
+    const dropLine = () => {
+      // Le code redevient neuf (#430) : le rescanner crée une ligne neuve.
+      sessionCodes.release(item.code);
+      setItems((current) => current.filter((entry) => entry.key !== item.key));
+    };
     // Rien à défaire côté serveur (ligne en erreur, ou capture jamais aboutie) : la ligne seule.
     if (plan.kind === "line-only") {
       dropLine();
