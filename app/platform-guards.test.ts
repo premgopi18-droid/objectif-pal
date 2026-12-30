@@ -35,9 +35,12 @@ describe("les garde-fous plateforme (design-specs §6)", () => {
     }
   });
 
-  it("plafonne le zoom à 1 dans le viewport — retrait prévu et EXPLICITE (#169)", () => {
-    // Ce test tombera le jour du retrait : c'est le but. Il force la décision à
-    // être prise, plutôt que de laisser traîner un plafond a11y indéfiniment.
-    expect(layoutSource).toMatch(/maximumScale:\s*1/);
+  it("ne plafonne JAMAIS le zoom dans le viewport — le pinch reste libre (#169, WCAG 1.4.4)", () => {
+    // Le plafond de #168 est retiré : le plancher 16px traite la cause. Le
+    // remettre « pour régler un zoom iOS » casserait le pinch en PWA installée.
+    // Le CODE, pas les commentaires — celui du layout explique justement pourquoi.
+    const layoutCode = layoutSource.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+    expect(layoutCode).toMatch(/export const viewport/);
+    expect(layoutCode).not.toMatch(/maximumScale|userScalable/);
   });
 });
