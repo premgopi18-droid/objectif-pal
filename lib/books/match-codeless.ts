@@ -32,14 +32,18 @@ import { normalizeSeriesName } from "@/lib/series/normalize";
  *    (l'ordre, la ponctuation et un coauteur de plus ne comptent pas).
  *
  * Plusieurs candidates possibles (deux fiches pour le même tome, une envie ET
- * un emprunt) : la PREMIÈRE dans l'ordre donné l'emporte, et UNE seule
- * proposition part — le chargeur met les emprunts d'abord (le livre qu'on tient
- * est plus sûrement celui qu'on a emprunté que celui qu'on convoitait), chacun
- * de la plus ancienne à la plus récente.
+ * un emprunt) : UNE seule proposition part. L'EMPRUNT d'abord
+ * (`CODELESS_KIND_PRIORITY`, review #432 S1 — décidé ici, pas par l'ordre du
+ * chargeur) : le livre qu'on tient est plus sûrement celui qu'on a emprunté
+ * que celui qu'on convoitait. Dans une même nature, la PREMIÈRE dans l'ordre
+ * donné — le chargeur les trie de la plus ancienne à la plus récente.
  */
 
 /** La nature d'une candidate — elle choisit la question posée et la porte qui donne le code. */
 export type CodelessKind = "wish" | "loan";
+
+/** L'ordre de préférence quand plusieurs natures ressemblent (#426). */
+export const CODELESS_KIND_PRIORITY: readonly CodelessKind[] = ["loan", "wish"];
 
 /** Une envie ou un emprunt ouvert dont le livre n'a ni code-barres ni ISBN — les seules candidates. */
 export type CodelessCandidate = {
@@ -110,11 +114,12 @@ export function matchCodelessBook(
   scanned: ScannedBookIdentity,
   candidates: readonly CodelessCandidate[],
 ): CodelessMatch | null {
-  const match = candidates.find(
-    (candidate) =>
-      !isVetoed(scanned, candidate) &&
-      (isSameSeriesVolume(scanned, candidate) || (isSameTitle(scanned, candidate) && hasCandidateAuthors(scanned, candidate))),
-  );
+  const isMatch = (candidate: CodelessCandidate): boolean =>
+    !isVetoed(scanned, candidate) &&
+    (isSameSeriesVolume(scanned, candidate) || (isSameTitle(scanned, candidate) && hasCandidateAuthors(scanned, candidate)));
+  const match = CODELESS_KIND_PRIORITY.map((kind) =>
+    candidates.find((candidate) => candidate.kind === kind && isMatch(candidate)),
+  ).find((candidate) => candidate !== undefined);
   if (!match) return null;
   const { kind, id, bookId, title, seriesName, issueNumber } = match;
   return { kind, id, bookId, title, seriesName, issueNumber };

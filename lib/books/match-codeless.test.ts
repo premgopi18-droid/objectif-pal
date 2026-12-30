@@ -128,10 +128,16 @@ describe("l'emprunt sans code (#426)", () => {
     expect(matchCodelessBook(scanned({ issueNumber: "6" }), [loan()])).toBeNull();
   });
 
-  it("une envie ET un emprunt qui ressemblent : UNE proposition, la première dans l'ordre donné", () => {
+  it("une envie ET un emprunt qui ressemblent : UNE proposition, l'emprunt d'abord, quel que soit l'ordre (review #432, S1)", () => {
     const wished = wish({ id: "wish-1", bookId: "book-wish" });
     expect(matchCodelessBook(scanned(), [loan(), wished])?.kind).toBe("loan");
-    expect(matchCodelessBook(scanned(), [wished, loan()])?.kind).toBe("wish");
+    expect(matchCodelessBook(scanned(), [wished, loan()])?.kind).toBe("loan");
+  });
+
+  it("dans une même nature, la première dans l'ordre donné", () => {
+    const older = loan({ id: "older" });
+    const newer = loan({ id: "newer" });
+    expect(matchCodelessBook(scanned(), [wish(), older, newer])?.id).toBe("older");
   });
 
   it("l'emprunt qui ne ressemble pas laisse passer l'envie qui ressemble", () => {

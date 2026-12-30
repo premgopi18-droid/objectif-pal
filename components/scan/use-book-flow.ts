@@ -7,9 +7,6 @@ import type { BookInput, ScanActionResult } from "@/lib/books/actions";
 import { adoptResolvedCover, adoptResolvedPublishedDate } from "@/lib/books/cover-adopt-actions";
 import { FUTURE_DATE_MESSAGE, NETWORK_ERROR_MESSAGE } from "@/lib/books/errors";
 import type { CodelessAttachResult } from "@/lib/books/codeless-attach";
-import { attachScanToLoan } from "@/lib/books/loan-actions";
-import type { CodelessKind } from "@/lib/books/match-codeless";
-import { attachScanToWish } from "@/lib/books/wishlist-actions";
 import { CATALOG_COPY } from "@/lib/catalog/copy";
 import type { CatalogSeries } from "@/lib/catalog/types";
 import { localToday } from "@/lib/dates";
@@ -21,11 +18,13 @@ import {
   manualValuesOf,
   stepAfterLookup,
   stepAfterCodelessAttach,
+  toastSaysAlreadyInLibrary,
   type BookFlowDoor,
   type BookFlowState,
   type ManualStep,
   type SheetStep,
 } from "./book-flow-state";
+import { ATTACH_SCAN_TO } from "./attach-scan-doors";
 
 export type { BookFlowState, ManualStep, SheetStep } from "./book-flow-state";
 
@@ -38,12 +37,6 @@ export type { BookFlowState, ManualStep, SheetStep } from "./book-flow-state";
  * plusieurs portes) : un résultat choisi passe par EXACTEMENT les mêmes
  * étapes qu'un code scanné. Le hook tient l'état ; `BookFlowSteps` le rend.
  */
-
-/** La porte qui donne le code scanné à la fiche sans code — une par nature (#393, #426). */
-const ATTACH_SCAN_TO: Record<CodelessKind, (id: string, input: BookInput) => Promise<CodelessAttachResult>> = {
-  wish: attachScanToWish,
-  loan: attachScanToLoan,
-};
 
 /** Le toast du parcours : la confirmation d'un geste, avec son action (#332 item 6). */
 export type BookFlowToast = { message: string; action?: { label: string; onClick: () => void } };
@@ -441,7 +434,7 @@ export function useBookFlow({ onSaved, door = "scan" }: { onSaved?: () => void; 
 
     const detail = result.isRereading
       ? "Tu l'avais déjà terminé — relecture !"
-      : result.bookAlreadyExisted
+      : toastSaysAlreadyInLibrary(sheetToReopen, result.bookAlreadyExisted)
         ? "Il était déjà dans ta bibliothèque."
         : null;
     // La couverture se change depuis le toast (#275) — le livre est dans la

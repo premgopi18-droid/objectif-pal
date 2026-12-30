@@ -7,7 +7,6 @@ import type { IssueCandidate, ResolvedBook, ScanLookupResult, SeriesCandidate } 
 import type { BookCategory } from "@/lib/scoring/types";
 import type { SheetWishOrigin } from "@/lib/wishlist/copy";
 
-
 /**
  * Les étapes du parcours d'un livre (`useBookFlow`) et la décision qui suit
  * une réponse de la cascade — pure, testée sans DOM ni réseau.
@@ -165,6 +164,16 @@ export function stepAfterCodelessAttach(previous: SheetStep, match: LibraryMatch
   const coverUrl = match.book.coverUrl ?? previous.book.coverUrl;
   return { ...state, book: { ...state.book, coverUrl }, coverPending: previous.coverPending === true && coverUrl === null };
 }
+
+/**
+ * Le toast ne dit « il était déjà dans ta bibliothèque » que d'un livre qui y
+ * ÉTAIT (#160 : la bibliothèque est l'inventaire, pas l'existence d'une fiche ;
+ * review #432, S3). Une feuille qui l'a trouvé hors inventaire — l'emprunt ou
+ * l'envie, rapprochés (#426, #393) ou par leur code — ne le dit jamais ; une
+ * feuille de scan s'en remet au serveur, qui a pu trouver la fiche entre-temps.
+ */
+export const toastSaysAlreadyInLibrary = (sheet: SheetStep | null, bookAlreadyExisted: boolean): boolean =>
+  bookAlreadyExisted && (sheet?.isInLibrary !== true || sheet.isOwned === true);
 
 /**
  * Le titre proposé par la feuille : celui du livre, sinon la série et son

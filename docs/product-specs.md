@@ -941,7 +941,16 @@ courbe — la stat de l'émission. L'intention explicite absorbe le cas avant qu
   - **« Non »**, ou un geste choisi sans répondre : une fiche à part, l'emprunt intact.
   - **Une envie ET un emprunt** qui ressemblent : **une seule** proposition (un seul champ `codelessMatch` sur la
     réponse, par construction), **l'emprunt d'abord** — le livre qu'on tient est plus sûrement celui qu'on a
-    emprunté que celui qu'on convoitait. Jamais de fusion silencieuse ; la rafale ne pose pas la question.
+    emprunté que celui qu'on convoitait. La préférence est dans la décision pure (`CODELESS_KIND_PRIORITY`), pas
+    dans l'ordre du chargeur. Jamais de fusion silencieuse ; la rafale ne pose pas la question.
+  - **Le toast ne ment pas** (review #432, S3) : après « oui » puis le geste, la fiche existait mais n'était pas
+    dans l'inventaire — « Il était déjà dans ta bibliothèque » ne se dit que d'un livre qui y était
+    (`toastSaysAlreadyInLibrary`, #160), pour un emprunt ou une envie rapprochés comme trouvés par leur code.
+  - **Limite assumée** (review #432, S4) : un emprunt ET une envie sans code du même tome, sur **deux fiches**
+    différentes — seule la question de l'emprunt est posée. « Non » ne propose pas l'envie ensuite, et « Oui »
+    puis l'achat laisse l'envie ouverte sur sa fiche : la fusion de doublons (§4.12) réunit les deux fiches et
+    clôt l'envie. Deux fiches pour un même livre sans code sont déjà un doublon ; une seconde question en
+    chaîne alourdirait la feuille pour ce cas rare.
 - **La rafale et la boîte de finition** (PR B, 30/12/2026) : le retour de médiathèque, cinq livres d'un coup.
   « **Emprunté — à lire** » est la 5ᵉ intention de session (badge neutre « Emprunté · à lire », comme la
   loupe) ; un livre déjà à soi ou en lecture est refusé doucement, un livre déjà dans les emprunts est un

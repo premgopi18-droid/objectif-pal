@@ -1,10 +1,8 @@
 import "server-only";
 
+import type { SessionSupabaseClient } from "@/lib/books/book-writes";
 import type { CodelessCandidate } from "@/lib/books/match-codeless";
 import { fetchAllRowsOrError } from "@/lib/supabase/pagination";
-import type { createServerSupabaseClient } from "@/lib/supabase/server";
-
-type SessionSupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>;
 
 /** Ce que la candidate montre et compare : les champs du livre embarqué. */
 type CodelessBookRow = {
@@ -85,10 +83,9 @@ async function loadCodelessLoans(supabase: SessionSupabaseClient, userId: string
 }
 
 /**
- * Les candidates du rapprochement au scan (#393, #426), les EMPRUNTS D'ABORD :
- * le rapprochement propose la première qui ressemble (`matchCodelessBook`), et
- * le livre qu'on tient est plus sûrement celui qu'on a emprunté que celui qu'on
- * convoitait. Deux requêtes en parallèle, chacune jamais bloquante.
+ * Les candidates du rapprochement au scan (#393, #426) — deux requêtes en
+ * parallèle, chacune jamais bloquante. La préférence entre natures est
+ * décidée par `matchCodelessBook`, pas par cet ordre.
  */
 export async function loadCodelessCandidates(supabase: SessionSupabaseClient, userId: string): Promise<CodelessCandidate[]> {
   const [loans, wishes] = await Promise.all([loadCodelessLoans(supabase, userId), loadCodelessWishes(supabase, userId)]);

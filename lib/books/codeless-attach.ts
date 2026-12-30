@@ -2,12 +2,9 @@ import "server-only";
 
 import { revalidatePath } from "next/cache";
 import type { BookInput } from "@/lib/books/actions";
-import { adoptScannedCode } from "@/lib/books/book-writes";
+import { adoptScannedCode, type SessionSupabaseClient } from "@/lib/books/book-writes";
 import { GENERIC_ERROR_MESSAGE } from "@/lib/books/errors";
 import { findLibraryBookById, type LibraryMatch } from "@/lib/books/library-lookup";
-import type { createServerSupabaseClient } from "@/lib/supabase/server";
-
-type SessionSupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>;
 
 export type CodelessAttachResult = { ok: true; match: LibraryMatch } | { ok: false; error: string };
 

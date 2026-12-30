@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 import { catalogBookToResolvedBook } from "@/lib/catalog/choose";
 import type { CatalogBook } from "@/lib/catalog/types";
 import type { ResolvedBook } from "@/lib/resolution/types";
-import { bookInputOf, defaultTitleOf, manualValuesOf, stepAfterLookup, stepAfterCodelessAttach, wishOriginOf } from "./book-flow-state";
+import {
+  bookInputOf,
+  defaultTitleOf,
+  manualValuesOf,
+  stepAfterCodelessAttach,
+  stepAfterLookup,
+  toastSaysAlreadyInLibrary,
+  wishOriginOf,
+} from "./book-flow-state";
 
 const resolved: ResolvedBook = {
   title: "Blacksad",
@@ -215,6 +223,26 @@ describe("l'envie ou l'emprunt sans code rapproché au scan (#393, #426)", () =>
     // Une image à lui (choisie, photographiée) n'est jamais remplacée.
     const own = { ...match, book: { ...resolved, coverUrl: "https://example.test/own.webp" } };
     expect(stepAfterCodelessAttach(previous, own, "9782205050172").book.coverUrl).toBe("https://example.test/own.webp");
+  });
+});
+
+describe("toastSaysAlreadyInLibrary — le toast ne ment pas sur la bibliothèque (#160, review #432 S3)", () => {
+  const sheet = { step: "sheet" as const, book: resolved, scannedCode: null, isInLibrary: true };
+
+  it("un livre de l'inventaire : « il était déjà dans ta bibliothèque »", () => {
+    expect(toastSaysAlreadyInLibrary({ ...sheet, isOwned: true }, true)).toBe(true);
+  });
+
+  it("l'emprunt ou l'envie retrouvé (rapproché ou par son code) n'y était pas", () => {
+    expect(toastSaysAlreadyInLibrary({ ...sheet, isOwned: false, isLoaned: true }, true)).toBe(false);
+    expect(toastSaysAlreadyInLibrary({ ...sheet, isOwned: false, isWished: true }, true)).toBe(false);
+  });
+
+  it("une feuille de scan s'en remet au serveur ; une fiche neuve ne dit rien", () => {
+    const scanSheet = { step: "sheet" as const, book: resolved, scannedCode: "9782205050172" };
+    expect(toastSaysAlreadyInLibrary(scanSheet, true)).toBe(true);
+    expect(toastSaysAlreadyInLibrary(scanSheet, false)).toBe(false);
+    expect(toastSaysAlreadyInLibrary({ ...sheet, isOwned: true }, false)).toBe(false);
   });
 });
 

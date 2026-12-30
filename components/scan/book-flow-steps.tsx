@@ -193,7 +193,7 @@ export function BookFlowSteps({ flow }: { flow: BookFlow }) {
             )
           )}
           <BookActionSheet
-            // Le livre de l'envie remplace le livre scanné (#393) : la feuille
+            // Le livre de l'envie ou de l'emprunt remplace le livre scanné (#393, #426) : la feuille
             // repart de SES valeurs (titre, catégorie), pas de celles du scan.
             key={state.isInLibrary ? "library" : "scan"}
             book={state.book}

@@ -37,7 +37,8 @@ export const LOAN_COPY = {
   matchDecline: "Non",
   matchDeclineLabel: "Non, ce n'est pas cet emprunt",
   matchUnavailable: "Cet emprunt a changé entre-temps — ce livre sera noté à part.",
-  matchCodeTaken: "Ce livre est déjà dans ta bibliothèque, sur une autre fiche — le geste ira sur elle, l'emprunt reste à part.",
+  // « Une autre fiche » et pas « ta bibliothèque » (#160) : celle qui porte le code peut être une envie ou un emprunt (review #432).
+  matchCodeTaken: "Ce livre a déjà une autre fiche chez toi — le geste ira sur elle, l'emprunt reste à part.",
 } as const;
 
 /** « Emprunté le 12 déc. 2026 », ou la date inconnue (§4.13 : on n'invente pas une date). */
