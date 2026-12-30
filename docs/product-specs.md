@@ -501,7 +501,8 @@ stockage : les mois clos y valent exactement leur bilan, le mois en cours ce qu'
   et au cercle (#366).
 - Aucune requête nouvelle : le Bilan charge déjà tous les faits ; le mois en cours est celui de l'appareil.
 
-**Le mois courant d'une vue est celui de l'appareil** (#408, 29/12/2026) — Bilan, PAL, Stats et carte d'invité. Au
+**Le mois courant d'une vue est celui de l'appareil** (#408, 29/12/2026) — Bilan, PAL et carte d'invité (les Stats,
+calculées sur le serveur depuis #333, suivent la même règle par `?jour=`, ci-dessous). Au
 rendu serveur et à l'hydratation, la date de l'appareil n'est pas encore connue : la vue rend le jour que **la page a
 calculé au fuseau de l'app** (`appToday`, `lib/dates.ts`) et lui transmet en prop (`renderedToday`). Le client
 hydrate donc avec la valeur exacte du serveur — aucun désaccord possible —, jamais l'horloge UTC du serveur (qui, le
@@ -515,12 +516,15 @@ client : elles lisent l'appareil. La rétrospective et le cercle restent au mois
 
 **Les Stats se calculent sur le serveur** (#333 item 11, 30/12/2026). La vue est un composant serveur : le moteur
 (`computeStats`) tourne une seule fois, et le navigateur ne reçoit plus les livres, seulement le rendu et les points
-de la courbe. Sur un parc de 500 livres, les données envoyées passent d'environ 232 Ko à environ 25 Ko, et le bundle
+de la courbe. Sur un parc synthétique de 500 livres, les props sérialisées passaient de 160 à 230 Ko (selon le
+jeu) ; le rendu fait environ 25 Ko (estimation sur le HTML, pas le flux RSC lui-même). Le bundle
 de `/bilan` perd 24 Ko. Le jour de l'appareil reste la règle : si le jour de l'appareil diffère de celui que la vue a
 rendu (autre fuseau à minuit, ou minuit passé pendant que l'app dormait), `DeviceDaySync` le renvoie au serveur par
 `?jour=YYYY-MM-DD` et la vue est recalculée — un aller-retour, rare. Le serveur ne croit ce jour que s'il est un
 « aujourd'hui » possible quelque part sur Terre, d'UTC−12 à UTC+14 (`viewDayOf`, `lib/dates.ts`) ; sinon il
-retombe sur le jour de l'app, et l'appareil ne réessaie pas le même jour (pas de boucle).
+retombe sur le jour de l'app ; l'URL portant déjà ce jour, l'appareil ne le renvoie pas (pas de boucle, même au
+rechargement). La bascule Bilan ↔ Stats garde `?jour=` (`keptParams` de `SegmentNav`) : revenir aux Stats ne rend
+pas deux fois.
 
 ### 4.8 Authentification (P0)
 

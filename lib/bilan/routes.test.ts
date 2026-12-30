@@ -19,20 +19,20 @@ describe("les adresses du Bilan (#372)", () => {
 
 describe("deviceDayQuery (#333, item 11) — le jour de l'appareil rejoint le serveur", () => {
   it("rien à faire tant que l'appareil n'est pas connu, ou qu'il est d'accord avec la vue", () => {
-    expect(deviceDayQuery("?vue=stats", null, "2026-12-31", null)).toBeNull();
-    expect(deviceDayQuery("?vue=stats", "2026-12-31", "2026-12-31", null)).toBeNull();
+    expect(deviceDayQuery("?vue=stats", null, "2026-12-31")).toBeNull();
+    expect(deviceDayQuery("?vue=stats", "2026-12-31", "2026-12-31")).toBeNull();
   });
 
   it("un appareil dans un autre jour pose ?jour=, en gardant la query", () => {
-    expect(deviceDayQuery("?vue=stats", "2027-01-01", "2026-12-31", null)).toBe("vue=stats&jour=2027-01-01");
+    expect(deviceDayQuery("?vue=stats", "2027-01-01", "2026-12-31")).toBe("vue=stats&jour=2027-01-01");
     // Un ?jour= périmé (lien gardé) est remplacé, pas doublé.
-    expect(deviceDayQuery("?vue=stats&jour=2026-11-02", "2027-01-01", "2026-12-31", null)).toBe("vue=stats&jour=2027-01-01");
+    expect(deviceDayQuery("?vue=stats&jour=2026-11-02", "2027-01-01", "2026-12-31")).toBe("vue=stats&jour=2027-01-01");
   });
 
-  it("un jour déjà tenté n'est pas renvoyé : le serveur l'a refusé, pas de boucle", () => {
-    expect(deviceDayQuery("?vue=stats&jour=1999-01-01", "1999-01-01", "2026-12-31", "1999-01-01")).toBeNull();
+  it("un jour que l'URL porte déjà n'est pas renvoyé : le serveur l'a refusé, pas de boucle (rechargement compris)", () => {
+    expect(deviceDayQuery("?vue=stats&jour=1999-01-01", "1999-01-01", "2026-12-31")).toBeNull();
     // Minuit passé depuis : le nouveau jour se tente.
-    expect(deviceDayQuery("?vue=stats", "2027-01-01", "2026-12-31", "2026-12-30")).toBe("vue=stats&jour=2027-01-01");
+    expect(deviceDayQuery("?vue=stats&jour=2026-12-30", "2027-01-01", "2026-12-31")).toBe("vue=stats&jour=2027-01-01");
   });
 });
 

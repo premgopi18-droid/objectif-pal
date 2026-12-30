@@ -1,5 +1,4 @@
 import "server-only";
-import "server-only";
 import { PalCurve } from "@/components/stats/pal-curve";
 import { Card } from "@/components/ui/card";
 import { StatTile } from "@/components/ui/stat-tile";

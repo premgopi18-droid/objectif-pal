@@ -5,7 +5,7 @@ import type { ResistWish } from "@/lib/wishlist/derive-resisted";
 import type { BilanReading, MonthlyPickRecord } from "@/components/bilan/monthly-report-view";
 import { DeviceDaySync } from "@/components/bilan/device-day-sync";
 import { PageLoadError } from "@/components/page-load-error";
-import { parseBilanMonth } from "@/lib/bilan/routes";
+import { BILAN_DAY_PARAM, parseBilanMonth } from "@/lib/bilan/routes";
 import { StatsView } from "@/components/stats/stats-view";
 import { SegmentNav } from "@/components/ui/segment-nav";
 import { readFactVersion, syncMonthlyReports } from "@/lib/bilan/report-sync";
@@ -40,9 +40,9 @@ type ReportViewKey = (typeof REPORT_VIEWS)[number]["value"];
 export default async function BilanPage({
   searchParams,
 }: {
-  searchParams: Promise<{ vue?: string; mois?: string; jour?: string }>;
+  searchParams: Promise<{ vue?: string; mois?: string; [BILAN_DAY_PARAM]?: string }>;
 }) {
-  const { vue, mois, jour } = await searchParams;
+  const { vue, mois, [BILAN_DAY_PARAM]: jour } = await searchParams;
   // Défaut « bilan » : le volet le plus fréquent (§3). Toute valeur inconnue y retombe.
   const view: ReportViewKey = vue === "stats" ? "stats" : "bilan";
   const supabase = await createServerSupabaseClient();
@@ -51,7 +51,7 @@ export default async function BilanPage({
   // l'atténue pendant la navigation vers le volet suivant.
   const withSegments = (panel: React.ReactNode) => (
     <div className="mt-4">
-      <SegmentNav label="Bilan ou statistiques" options={REPORT_VIEWS} value={view}>
+      <SegmentNav label="Bilan ou statistiques" options={REPORT_VIEWS} value={view} keptParams={[BILAN_DAY_PARAM]}>
         {panel}
       </SegmentNav>
     </div>

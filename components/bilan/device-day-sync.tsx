@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { deviceDayQuery } from "@/lib/bilan/routes";
 import { useDeviceToday } from "@/lib/hooks/use-device-today";
 
@@ -12,21 +12,19 @@ import { useDeviceToday } from "@/lib/hooks/use-device-today";
  * minuit), ou quand minuit passe pendant que l'app dort en arrière-plan, ce
  * composant repose `?jour=` et le serveur recalcule — un aller-retour, rare.
  *
- * UNE tentative par jour d'appareil : si le serveur refuse le jour (une horloge
- * déréglée, hors de tout fuseau), on n'insiste pas — pas de boucle de
- * navigations, la vue reste au jour de l'app.
+ * Si le serveur refuse le jour (une horloge déréglée, hors de tout fuseau),
+ * l'URL le porte déjà et on n'insiste pas (`deviceDayQuery`) — pas de boucle,
+ * la vue reste au jour de l'app.
  */
 export function DeviceDaySync({ viewToday }: { viewToday: string }) {
   const deviceToday = useDeviceToday();
   const router = useRouter();
   const pathname = usePathname();
-  const attemptedDay = useRef<string | null>(null);
 
   useEffect(() => {
     // La query du moment (pas celle du rendu) : un paramètre posé entre-temps est gardé.
-    const query = deviceDayQuery(window.location.search, deviceToday, viewToday, attemptedDay.current);
+    const query = deviceDayQuery(window.location.search, deviceToday, viewToday);
     if (query === null) return;
-    attemptedDay.current = deviceToday;
     router.replace(`${pathname}?${query}`, { scroll: false });
   }, [deviceToday, viewToday, pathname, router]);
 
