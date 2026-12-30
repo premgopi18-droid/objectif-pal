@@ -8,6 +8,7 @@ import { BarcodeScanner } from "./barcode-scanner";
 import { BookFlowSteps } from "./book-flow-steps";
 import { BurstMode } from "./burst-mode";
 import { hasBurstSession } from "./burst-session";
+import { unlockSound } from "@/lib/scan/beep";
 import { PendingInboxLink } from "./pending-inbox-link";
 import { GradientWord, ScreenTitle } from "./screen-title";
 import { useBookFlow } from "./use-book-flow";
@@ -121,7 +122,16 @@ export function ScanScreen({ pendingInboxCount = 0 }: { pendingInboxCount?: Prom
 
         {/* L'entrée du scan d'étagère (#101 lot C) — un mode à part, pas un
             réglage du scan normal : l'intention y vaut pour toute la session. */}
-        <Button type="button" variant="ghost" block onClick={() => setIsBurst(true)}>
+        {/* Le tap d'entrée est le geste qui réveille le bip de la rafale (#138, politique d'autoplay). */}
+        <Button
+          type="button"
+          variant="ghost"
+          block
+          onClick={() => {
+            unlockSound();
+            setIsBurst(true);
+          }}
+        >
           Scanner une étagère (rafale)
         </Button>
 

@@ -34,7 +34,8 @@ import { burstUndoOf } from "./burst-undo";
 import type { Json } from "@/lib/supabase/database.types";
 import { clearBurstSession, loadBurstSession, saveBurstSession } from "./burst-session";
 import { LOOKUP_RATE_LIMIT_MESSAGE } from "@/lib/resolution/lookup-rate-limit";
-import { vibrate } from "@/lib/scan/haptics";
+import { isSoundEnabled, setSoundEnabled, SOUND_UNLOCK_EVENTS, suspendSound, unlockSound } from "@/lib/scan/beep";
+import { scanFeedback } from "@/lib/scan/feedback";
 import { pluralNoun } from "@/lib/locale";
 
 /**
@@ -239,6 +240,28 @@ export function BurstMode({
    * sortie relance une caméra fraîche : c'est la reprise « toute seule ».
    */
   const [photoMode, setPhotoMode] = useState(false);
+  /** Le bip (#138) — BurstMode ne monte que côté client : localStorage est lisible dès l'initialisation. */
+  const [soundOn, setSoundOn] = useState(isSoundEnabled);
+
+  // Le son ne part qu'après un GESTE (politique d'autoplay) : chaque tap de la
+  // rafale réveille le contexte audio — la session restaurée au chargement
+  // (#131), qui n'a pas eu le tap d'entrée, et l'app revenue d'arrière-plan sur
+  // iOS (contexte « interrompu »). Un tap avant le premier code suffit. Les
+  // événements qui ACTIVENT la page, pas `pointerdown` : au doigt, il n'en est
+  // pas un (review #429, B1).
+  // `isMountedRef` : les résolutions encore en vol après « Terminer » ou une
+  // navigation ne sonnent ni ne vibrent sur l'écran d'après (review #429, S3) ;
+  // et le contexte audio retourne au repos (batterie).
+  const isMountedRef = useRef(false);
+  useEffect(() => {
+    isMountedRef.current = true;
+    for (const type of SOUND_UNLOCK_EVENTS) window.addEventListener(type, unlockSound, { capture: true });
+    return () => {
+      isMountedRef.current = false;
+      for (const type of SOUND_UNLOCK_EVENTS) window.removeEventListener(type, unlockSound, { capture: true });
+      suspendSound();
+    };
+  }, []);
 
   const nextKeyRef = useRef(restored?.nextKey ?? 0);
 
@@ -294,7 +317,8 @@ export function BurstMode({
     setItems((current) => current.map((item) => (item.key === key ? { ...item, ...changes } : item)));
     // L'haptique (#332 item 8) : le statut TERMINAL d'une ligne se sent au
     // poignet — les yeux sont sur l'étagère, pas sur la liste.
-    if (changes.status && changes.status !== "resolving") vibrate(changes.status);
+    // Le bip aussi (#138) : sur iPhone, c'est le seul retour qui existe.
+    if (changes.status && changes.status !== "resolving" && isMountedRef.current) scanFeedback(changes.status);
   }, []);
   /** Jusqu'à quand la file attend après un 429 (item 9) — partagé par toutes les résolutions en vol. */
   const rateLimitPausedUntilRef = useRef(0);
@@ -302,7 +326,7 @@ export function BurstMode({
   const handleCode = useCallback(
     (code: string) => {
       // « Lu » (#332 item 8) : la secousse courte qui dit que le code est pris.
-      vibrate("read");
+      scanFeedback("read");
       const key = nextKeyRef.current++;
       const { intent: capturedIntent, dateKnown: capturedDateKnown, date: capturedDate } = settingsRef.current;
       const shelfDate = capturedDateKnown ? capturedDate : null;
@@ -332,7 +356,7 @@ export function BurstMode({
         ];
       });
       if (isDuplicateOfVisibleLine) {
-        vibrate("duplicate"); // le même livre relu plus tard dans la session (#332 item 8)
+        scanFeedback("duplicate"); // le même livre relu plus tard dans la session (#332 item 8)
         return;
       }
 
@@ -605,7 +629,24 @@ export function BurstMode({
           ))}
         </div>
 
-        <label className="flex items-center gap-2.5 text-sm text-ink2">
+        {/* Le bip (#138) : coupé en médiathèque, ici même — c'est là qu'on en a besoin.
+            Cibles de 44 px, comme les réglages du Profil (review #429, N9). */}
+        <label className="flex min-h-11 items-center gap-2.5 text-sm text-ink2">
+          <input
+            type="checkbox"
+            role="switch"
+            checked={soundOn}
+            onChange={(event) => {
+              setSoundOn(event.target.checked);
+              setSoundEnabled(event.target.checked);
+              // Le geste qui le rallume est aussi celui qui réveille le son.
+              if (event.target.checked) unlockSound();
+            }}
+            className="size-4 rounded border-line bg-card2 accent-cyan"
+          />
+          Bip à chaque livre
+        </label>
+        <label className="flex min-h-11 items-center gap-2.5 text-sm text-ink2">
           <input
             type="checkbox"
             checked={dateKnown}

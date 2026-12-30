@@ -2,7 +2,7 @@
  * L'haptique de la rafale (fluidité #332, item 8) : en scan d'étagère, les
  * yeux sont sur les livres, pas sur l'écran — une vibration courte dit « lu »,
  * une autre dit ce qu'est devenue la ligne (ajouté, doublon, à compléter,
- * erreur). Aucun son.
+ * erreur). Le son, c'est `lib/scan/beep.ts` (#138) — les deux partent par `scanFeedback`.
  *
  * Réglage « Vibrations » (Profil › Réglages), actif par défaut, en
  * `localStorage` : donnée d'UX, pas métier (même patron que la série
