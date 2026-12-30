@@ -2379,7 +2379,7 @@ Rappel technique : **`BarcodeDetector` natif ne renvoie pas le supplément de 5 
 avec deux particularités mesurées : il rend l'UPC-A sous forme EAN-13 (zéro de tête, retiré par le routeur) et
 ne cherche le supplément que dans une fenêtre d'écart stricte (~9-10 modules — les codes réels sont conformes).
 Un test de non-régression sur codes synthétiques verrouille tout ça. Le supplément reste une lecture
-opportuniste : on ne peut jamais compter dessus — d'où cette cascade. La fenêtre de grâce d'1,5 s du scanner ne vaut que pour les **UPC** (fascicules), où le supplément porte le numéro d'issue ; un **ISBN part au premier décodage**, son supplément étant le prix (fluidité #331, 23/09/2026).
+opportuniste : on ne peut jamais compter dessus — d'où cette cascade. La fenêtre de grâce d'1,5 s du scanner ne vaut que pour les **UPC** (fascicules), où le supplément porte le numéro d'issue ; un **ISBN part au premier décodage**, son supplément étant le prix (fluidité #331, 23/09/2026). Quand un code part (grâce, verrou après émission, réarmement et sourdine de rafale, veille) est décidé par une machine pure, `components/scan/scan-emitter.ts` (#251, 30/12/2026), le composant caméra n'en exécute que les effets ; son invariant (un code en grâce a toujours un timer, un scanner sourd n'en a jamais) est vérifié sur toutes les suites d'événements courtes. L'indice « cadre aussi les petits chiffres » montre le code en grâce **courant** : en scan unitaire, celui qui a remplacé le premier.
 
 ### 5.4 Les couvertures — la photo est la vraie réponse
 
