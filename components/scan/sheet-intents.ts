@@ -15,10 +15,10 @@ import { pluralNoun } from "@/lib/locale";
 /**
  * `wish` (#384) : « ♡ Envie » — la feuille seulement. La rafale capte une
  * étagère qu'on a déjà ; l'envie se note livre par livre, en librairie.
- * `loan` (#164) : « Emprunté — à lire » — la feuille d'abord ; la rafale
- * l'adoptera (le retour de médiathèque, cinq livres d'un coup).
+ * `loan` (#164) est une intention de rafale comme les autres (le retour de
+ * médiathèque, cinq livres d'un coup) : elle vient de `ScanIntent`.
  */
-export type SheetIntent = ScanIntent | "start" | "wish" | "loan";
+export type SheetIntent = ScanIntent | "start" | "wish";
 
 /** Le malus affiché vient du barème — jamais recopié en dur (CLAUDE.md). */
 const PENALTY_POINTS = Math.abs(SCORING_SCALE.unreadPurchasePenalty);

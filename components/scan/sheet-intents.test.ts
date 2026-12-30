@@ -22,12 +22,12 @@ describe("SHEET_INTENT_ORDER — l'ordre d'affichage", () => {
 });
 
 describe("SHEET_INTENTS — la cohérence avec la rafale", () => {
-  it("réutilise les clés de la rafale (ScanIntent) + start + wish + loan : les deux surfaces ne peuvent plus diverger", () => {
+  it("réutilise les clés de la rafale (ScanIntent) + start + wish : les deux surfaces ne peuvent plus diverger", () => {
     const burstKeys = Object.keys(INTENT_LABELS).sort();
     // `wish` (#384) est propre à la feuille : l'envie se note livre par livre, pas en rafale.
-    // `loan` (#164) : la feuille d'abord, la rafale l'adoptera (PR B).
+    // `loan` (#164) est des deux : la rafale l'a adopté (PR B).
     const sheetKeys = Object.keys(SHEET_INTENTS)
-      .filter((key) => key !== "start" && key !== "wish" && key !== "loan")
+      .filter((key) => key !== "start" && key !== "wish")
       .sort();
     expect(sheetKeys).toEqual(burstKeys);
   });

@@ -21,6 +21,32 @@ export type ScanInboxItem = Pick<
   "id" | "barcode_raw" | "barcode_type" | "cover_url" | "resolved_metadata" | "intent" | "owned_since" | "finished_at" | "created_at"
 >;
 
+/** Les dates qu'une capture de la boîte porte — chacune dans SA colonne. */
+export type CaptureDates = { ownedSince: string | null; finishedAt: string | null; borrowedAt: string | null };
+
+/**
+ * La date de la session de rafale, rangée selon l'intention (#164 — écrit une
+ * fois pour le scan ET la photo) : une date d'ACQUISITION pour « je possède »
+ * et « j'achète » (un achat en a TOUJOURS une, défaut `today` — on rentre de
+ * la librairie, #120), une date de FIN pour les deux intentions de lecture,
+ * une date d'EMPRUNT pour « Emprunté — à lire ». `sessionDate` nul = « je ne
+ * connais pas la date ».
+ */
+export function captureDatesOf(intent: ScanIntent, sessionDate: string | null, today: string): CaptureDates {
+  const none: CaptureDates = { ownedSince: null, finishedAt: null, borrowedAt: null };
+  switch (intent) {
+    case "own":
+      return { ...none, ownedSince: sessionDate };
+    case "purchase":
+      return { ...none, ownedSince: sessionDate ?? today };
+    case "own_read":
+    case "read":
+      return { ...none, finishedAt: sessionDate };
+    case "loan":
+      return { ...none, borrowedAt: sessionDate };
+  }
+}
+
 /** Ce que la finition pré-remplit — la forme du formulaire de saisie manuelle. */
 export type ScanInboxDraft = {
   title: string;
@@ -109,6 +135,8 @@ export const INTENT_LABELS: Record<ScanIntent, string> = {
   read: "À marquer comme lu — emprunt",
   // Le retour de librairie (#120) : un achat, avec son malus.
   purchase: "À enregistrer comme achat (−1)",
+  // Le retour de médiathèque (#164) : emprunté, pas encore commencé — hors pile, hors barème.
+  loan: "À noter dans mes emprunts — à lire",
 };
 
 /**

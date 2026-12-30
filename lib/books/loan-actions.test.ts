@@ -4,7 +4,7 @@ import { GENERIC_ERROR_MESSAGE } from "./errors";
 import { LOAN_COPY } from "@/lib/loans/copy";
 import { closeLoanReadInThePast, closeOpenLoan } from "@/lib/loans/close-loan";
 import type { BookInput } from "./actions";
-import { recordLoan, restoreLoan, returnLoan } from "./loan-actions";
+import { cancelLoan, recordLoan, restoreLoan, returnLoan } from "./loan-actions";
 import { purchaseBook } from "./book-writes";
 
 let fake = createFakeSupabase();
@@ -49,14 +49,16 @@ afterEach(() => {
 describe("recordLoan — « Emprunté — à lire » (#164)", () => {
   it("note l'emprunt avec sa date, et dit la vérité sur la fiche", async () => {
     bookAlreadyExisted = true;
+    fake.queue("loans", "insert", { data: { id: "loan-1" } });
     const result = await recordLoan(input, "2026-12-20");
-    expect(result).toEqual({ ok: true, bookId: "book-1", bookAlreadyExisted: true });
+    expect(result).toEqual({ ok: true, bookId: "book-1", bookAlreadyExisted: true, loanId: "loan-1" });
     expect(fake.callsTo("loans", "insert")[0].values).toEqual({ user_id: "user-1", book_id: "book-1", borrowed_at: "2026-12-20" });
   });
 
   it("re-noter un livre déjà dans les emprunts est idempotent (l'index unique refuse le second)", async () => {
     fake.queue("loans", "insert", { error: { message: "duplicate key", code: "23505" } });
-    expect(await recordLoan(input, null)).toMatchObject({ ok: true });
+    // `loanId: null` : rien de neuf — la rafale en fait un doublon, que son « × » ne défait pas.
+    expect(await recordLoan(input, null)).toMatchObject({ ok: true, loanId: null });
   });
 
   it("une autre erreur d'écriture n'est PAS masquée par l'idempotence", async () => {
@@ -73,6 +75,29 @@ describe("recordLoan — « Emprunté — à lire » (#164)", () => {
   it("refuse une date invalide avant toute écriture", async () => {
     expect(await recordLoan(input, "2026-13-45")).toMatchObject({ ok: false });
     expect(fake.calls).toHaveLength(0);
+  });
+});
+
+describe("cancelLoan — le « × » de la rafale (#164, PR B)", () => {
+  it("efface l'emprunt OUVERT, à soi — jamais la fiche", async () => {
+    fake.queue("loans", "update", { count: 1 });
+    expect(await cancelLoan("loan-1")).toEqual({ ok: true });
+    const [call] = fake.callsTo("loans", "update");
+    expect(call.values).toEqual({ deleted_at: expect.any(String) });
+    expect(call.filters).toEqual(
+      expect.arrayContaining([
+        ["eq", "id", "loan-1"],
+        ["eq", "user_id", "user-1"],
+        ["is", "ended_at", null],
+        ["is", "deleted_at", null],
+      ]),
+    );
+    expect(fake.callsTo("books", "update")).toHaveLength(0);
+  });
+
+  it("un emprunt commencé entre-temps ne s'efface plus : il appartient à la lecture", async () => {
+    fake.queue("loans", "update", { count: 0 });
+    expect(await cancelLoan("loan-1")).toEqual({ ok: false, error: LOAN_COPY.noLongerOpen });
   });
 });
 

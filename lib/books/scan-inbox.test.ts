@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDismissOutcome, sortByCompletionEffort, toScanInboxDraft, type ScanInboxItem } from "./scan-inbox";
+import { captureDatesOf, formatDismissOutcome, sortByCompletionEffort, toScanInboxDraft, type ScanInboxItem } from "./scan-inbox";
 
 /**
  * La boîte de finition lit du **jsonb non typé** : `resolved_metadata` est un
@@ -169,5 +169,26 @@ describe("l'ISBN reconstitué du code (review #107)", () => {
   it("un ISBN donné par la source l'emporte sur la reconstitution", () => {
     const draft = toScanInboxDraft(item({ resolved_metadata: { isbn: "9781234567897" } }));
     expect(draft.isbn).toBe("9781234567897");
+  });
+});
+
+describe("captureDatesOf — la date de session, rangée selon l'intention (#164)", () => {
+  const today = "2026-12-30";
+
+  it("une acquisition pour « je possède », facultative ; toujours une date pour l'achat (#120)", () => {
+    expect(captureDatesOf("own", "2026-12-01", today)).toEqual({ ownedSince: "2026-12-01", finishedAt: null, borrowedAt: null });
+    expect(captureDatesOf("own", null, today)).toEqual({ ownedSince: null, finishedAt: null, borrowedAt: null });
+    expect(captureDatesOf("purchase", null, today)).toEqual({ ownedSince: today, finishedAt: null, borrowedAt: null });
+    expect(captureDatesOf("purchase", "2026-12-01", today).ownedSince).toBe("2026-12-01");
+  });
+
+  it("une fin de lecture pour les deux intentions de lecture", () => {
+    expect(captureDatesOf("own_read", "2026-12-01", today)).toEqual({ ownedSince: null, finishedAt: "2026-12-01", borrowedAt: null });
+    expect(captureDatesOf("read", null, today)).toEqual({ ownedSince: null, finishedAt: null, borrowedAt: null });
+  });
+
+  it("une date d'emprunt pour « Emprunté — à lire » — facultative, jamais inventée (§4.13)", () => {
+    expect(captureDatesOf("loan", "2026-12-28", today)).toEqual({ ownedSince: null, finishedAt: null, borrowedAt: "2026-12-28" });
+    expect(captureDatesOf("loan", null, today)).toEqual({ ownedSince: null, finishedAt: null, borrowedAt: null });
   });
 });

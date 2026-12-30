@@ -29,6 +29,7 @@ const SUBMIT_LABELS: Record<ScanIntent, string> = {
   own_read: "Marquer comme lu",
   read: "Marquer comme lu (emprunt)",
   purchase: "Enregistrer l'achat (−1)",
+  loan: "Noter l'emprunt",
 };
 
 /**

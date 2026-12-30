@@ -9,6 +9,7 @@ export const LOAN_COPY = {
   alreadyOwned: "Il est déjà à toi — pas besoin d'emprunt.",
   alreadyReading: "Tu es déjà en train de le lire.",
   noLongerOpen: "Cet emprunt n'est plus en cours.",
+  alreadyOnLoans: "Déjà dans tes emprunts.",
   saved: "📚 Dans tes emprunts — il t'attend dans la Biblio.",
   returned: "Rendu — il sort de tes emprunts.",
   undo: "Annuler",

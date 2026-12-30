@@ -8,11 +8,20 @@ import { CategoryDrawer } from "./category-drawer";
 import { BarcodeScanner } from "./barcode-scanner";
 import { BurstPhotoCapture } from "./burst-photo-capture";
 import { PendingInboxLink } from "./pending-inbox-link";
-import { recordOwnership, recordOwnedPastReading, recordPastReading, recordPurchase, type BookInput } from "@/lib/books/actions";
+import {
+  recordOwnership,
+  recordOwnedPastReading,
+  recordPastReading,
+  recordPurchase,
+  type BookInput,
+  type ScanActionResult,
+} from "@/lib/books/actions";
 import { createTaskQueue } from "@/lib/books/repair-queue";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
 import { addToScanInbox, dismissScanInboxItem } from "@/lib/books/scan-inbox-actions";
 import { softDeleteBook } from "@/lib/books/library-actions";
+import { cancelLoan, recordLoan } from "@/lib/books/loan-actions";
+import { LOAN_COPY } from "@/lib/loans/copy";
 import { NETWORK_ERROR_MESSAGE } from "@/lib/books/errors";
 import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { localToday } from "@/lib/dates";
@@ -20,7 +29,7 @@ import { isBooklandCode } from "@/lib/resolution/barcode-router";
 import { isCategoryGuessed } from "@/lib/resolution/guess-category";
 import type { ResolvedBook, ScanLookupResult } from "@/lib/resolution/types";
 import type { BookCategory } from "@/lib/scoring/types";
-import type { ScanIntent } from "@/lib/books/scan-inbox";
+import { captureDatesOf, type CaptureDates, type ScanIntent } from "@/lib/books/scan-inbox";
 import type { Json } from "@/lib/supabase/database.types";
 import { clearBurstSession, loadBurstSession, saveBurstSession } from "./burst-session";
 import { LOOKUP_RATE_LIMIT_MESSAGE } from "@/lib/resolution/lookup-rate-limit";
@@ -77,6 +86,12 @@ export type BurstItem = {
   bookId: string | null;
   /** L'élément de la boîte de finition, quand le scan y a atterri — ce qu'écarte « Retirer ». */
   inboxId: string | null;
+  /**
+   * L'emprunt que le scan a noté (#164) — ce qu'efface « Retirer », à la place
+   * de la fiche : un livre réemprunté a un passé que l'erreur de tap ne doit
+   * pas emporter. Optionnel : une session persistée d'avant ce champ n'en a pas.
+   */
+  loanId?: string | null;
   message: string | null;
   /**
    * Ligne RESTAURÉE d'une session précédente (#131) : sa capture est déjà dans
@@ -116,13 +131,15 @@ const runResolution = createTaskQueue(3);
  * d'intention en cours de session, « Ajouté » ne disait plus rien. Mêmes
  * couleurs que les états de la Biblio (design-specs §4) : un livre a la même
  * couleur d'état sur toutes les surfaces. Exhaustif par construction
- * (`Record<ScanIntent, …>`) : une 5ᵉ intention sans badge casserait le build.
+ * (`Record<ScanIntent, …>`) : une intention de plus sans badge casserait le build.
  */
-const ADDED_BADGE: Record<ScanIntent, { label: string; state: "done" | "pile" | "penalty" }> = {
+const ADDED_BADGE: Record<ScanIntent, { label: string; state: "done" | "pile" | "penalty" | "idle" }> = {
   own: { label: "Dans la PAL", state: "pile" },
   own_read: { label: "Lu", state: "done" },
   read: { label: "Emprunt lu", state: "done" },
   purchase: { label: `Acheté −${PENALTY_POINTS}`, state: "penalty" },
+  // L'emprunt en cours (#164) : ni pile, ni lu — neutre, comme dans la loupe.
+  loan: { label: "Emprunté · à lire", state: "idle" },
 };
 
 const INTENT_OPTIONS: { value: ScanIntent; label: string }[] = [
@@ -131,10 +148,33 @@ const INTENT_OPTIONS: { value: ScanIntent; label: string }[] = [
   { value: "own_read", label: "Possédé, déjà lu" },
   // L'emprunt (#113) : le retour de médiathèque — lu, jamais possédé.
   { value: "read", label: "Lu — emprunt" },
+  // Le retour de médiathèque (#164) : emprunté, aucun commencé — hors pile, hors barème.
+  { value: "loan", label: "Emprunté — à lire" },
   // Le retour de librairie (#120) : l'achat, MALUS AFFICHÉ avant de scanner —
   // c'est la seule intention de rafale qui touche au barème, et elle le dit.
   { value: "purchase", label: `J'achète · −${PENALTY_POINTS}/livre` },
 ];
+
+/**
+ * Le geste de l'intention, sur un livre identifié — exhaustif par construction :
+ * une intention de plus sans geste casse le build. Les dates viennent de
+ * `captureDatesOf`, la même règle que la capture dans la boîte.
+ */
+const writeIntent = (intent: ScanIntent, input: BookInput, dates: CaptureDates): Promise<ScanActionResult> => {
+  switch (intent) {
+    case "own":
+      return recordOwnership(input, dates.ownedSince);
+    case "own_read":
+      return recordOwnedPastReading(input, dates.finishedAt);
+    case "read":
+      return recordPastReading(input, dates.finishedAt);
+    case "purchase":
+      // `captureDatesOf` date toujours un achat (défaut aujourd'hui, #120).
+      return recordPurchase(input, dates.ownedSince ?? localToday());
+    case "loan":
+      return recordLoan(input, dates.borrowedAt);
+  }
+};
 
 /** Un livre résolu → l'entrée d'écriture, catégorie proposée acceptée telle quelle. */
 const resolvedToInput = (book: ResolvedBook, scannedCode: string | null): BookInput => ({
@@ -252,7 +292,7 @@ export function BurstMode({
       const shelfDate = capturedDateKnown ? capturedDate : null;
       // Un achat a TOUJOURS une date (#120) : celle de la session si cochée,
       // sinon aujourd'hui — le cas réel, on rentre de la librairie.
-      const purchaseDate = shelfDate ?? localToday();
+      const captureDates = captureDatesOf(capturedIntent, shelfDate, localToday());
 
       // Le même livre rescanné plus tard dans la session ne crée PAS une
       // seconde ligne : on signale sur celle qui existe déjà. Le scanner filtre
@@ -298,12 +338,7 @@ export function BurstMode({
             coverUrl,
             resolvedMetadata: metadata,
             intent: capturedIntent,
-            // La date de la session est une date d'ACQUISITION pour « je
-            // possède » et « j'achète » (l'achat l'exige — défaut aujourd'hui),
-            // une date de FIN pour les deux intentions de lecture.
-            ownedSince:
-              capturedIntent === "own" ? shelfDate : capturedIntent === "purchase" ? purchaseDate : null,
-            finishedAt: capturedIntent === "own_read" || capturedIntent === "read" ? shelfDate : null,
+            ...captureDates,
           });
           if (!result.ok) {
             patch(key, { status: "error", message: result.error });
@@ -358,15 +393,9 @@ export function BurstMode({
             // PRÉCISÉMENT cet emprunt : lecture seule, aucune possession.
             // « J'achète » (#120) : l'achat daté, malus compris — la garde
             // « déjà dans ta PAL » refuse doucement le −2 silencieux, traité
-            // comme un doublon ci-dessous.
-            const written =
-              capturedIntent === "own_read"
-                ? await recordOwnedPastReading(input, shelfDate)
-                : capturedIntent === "read"
-                  ? await recordPastReading(input, shelfDate)
-                  : capturedIntent === "purchase"
-                    ? await recordPurchase(input, purchaseDate)
-                    : await recordOwnership(input, shelfDate);
+            // comme un doublon ci-dessous. « Emprunté — à lire » (#164) : la
+            // fiche et l'emprunt, sans lecture ni possession.
+            const written = await writeIntent(capturedIntent, input, captureDates);
             if (!written.ok) {
               // « Déjà dans ta bibliothèque » n'est pas un échec en rafale :
               // c'est le livre qu'on a déjà rangé. On continue, sans bruit.
@@ -377,12 +406,19 @@ export function BurstMode({
               });
               return;
             }
+            // Déjà dans les emprunts (re-noter est idempotent, #164) : rien de
+            // neuf n'a été écrit — un doublon, que « Retirer » ne doit pas défaire.
+            if (capturedIntent === "loan" && written.loanId === null) {
+              patch(key, { status: "duplicate", title: book.title ?? book.seriesName, message: LOAN_COPY.alreadyOnLoans });
+              return;
+            }
             patch(key, {
               status: "added",
               title: book.title ?? book.seriesName,
               category: book.suggestedCategory,
               categoryGuessed: isCategoryGuessed(book.source),
               bookId: written.bookId,
+              loanId: written.loanId ?? null,
             });
             return;
           }
@@ -423,7 +459,7 @@ export function BurstMode({
       const { intent: capturedIntent, dateKnown: capturedDateKnown, date: capturedDate } = settingsRef.current;
       const shelfDate = capturedDateKnown ? capturedDate : null;
       // Même règle que le scan : un achat a toujours une date (#120).
-      const purchaseDate = shelfDate ?? localToday();
+      const captureDates = captureDatesOf(capturedIntent, shelfDate, localToday());
 
       setItems((current) => [
         { key, code: null, status: "resolving", title: "Livre photographié", category: null, categoryGuessed: false, bookId: null, inboxId: null, message: null, intent: capturedIntent },
@@ -438,12 +474,7 @@ export function BurstMode({
             coverUrl,
             resolvedMetadata: null,
             intent: capturedIntent,
-            // La date de la session est une date d'ACQUISITION pour « je
-            // possède » et « j'achète » (l'achat l'exige — défaut aujourd'hui),
-            // une date de FIN pour les deux intentions de lecture.
-            ownedSince:
-              capturedIntent === "own" ? shelfDate : capturedIntent === "purchase" ? purchaseDate : null,
-            finishedAt: capturedIntent === "own_read" || capturedIntent === "read" ? shelfDate : null,
+            ...captureDates,
           });
           if (!result.ok) {
             patch(key, { status: "error", message: result.error });
@@ -484,11 +515,16 @@ export function BurstMode({
    */
   const removeItem = (item: BurstItem) => {
     const undo =
-      item.status === "added" && item.bookId !== null
-        ? softDeleteBook(item.bookId)
-        : item.inboxId !== null
-          ? dismissScanInboxItem(item.inboxId)
-          : null;
+      item.status === "added" && item.intent === "loan"
+        ? // L'emprunt seul (#164), jamais la fiche : un livre réemprunté garde son passé.
+          item.loanId
+          ? cancelLoan(item.loanId)
+          : null
+        : item.status === "added" && item.bookId !== null
+          ? softDeleteBook(item.bookId)
+          : item.inboxId !== null
+            ? dismissScanInboxItem(item.inboxId)
+            : null;
 
     // Rien à défaire côté serveur (ligne en erreur, ou capture jamais aboutie) :
     // on retire juste la ligne.
@@ -541,14 +577,15 @@ export function BurstMode({
       {/* L'intention vaut pour toute la session : on range une étagère de
           possédés, puis une de déjà-lus — pas un livre sur deux. */}
       <div className="flex flex-col gap-3 rounded-card border border-line bg-card p-3">
-        <div role="group" aria-label="Ce que je fais de ces livres" className="flex gap-2">
+        {/* Cinq intentions (#164) : deux rangées plutôt que des libellés écrasés sur trois lignes. */}
+        <div role="group" aria-label="Ce que je fais de ces livres" className="flex flex-wrap gap-2">
           {INTENT_OPTIONS.map((option) => (
             <button
               key={option.value}
               type="button"
               aria-pressed={intent === option.value}
               onClick={() => setIntent(option.value)}
-              className={`flex-1 rounded-xl px-3 py-2 text-sm font-medium ${
+              className={`min-w-[30%] flex-1 rounded-xl px-3 py-2 text-sm font-medium ${
                 intent === option.value ? "bg-cyan/15 text-ink ring-1 ring-cyan" : "bg-card2 text-ink2"
               }`}
             >
