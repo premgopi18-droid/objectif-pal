@@ -2,6 +2,7 @@ import { SCORING_SCALE } from "@/lib/scoring/scale";
 import type { ScanIntent } from "@/lib/books/scan-inbox";
 import { formatPoints, formatPointsLabel } from "@/lib/scoring/report-text";
 import { pluralNoun } from "@/lib/locale";
+import { LOAN_COPY } from "@/lib/loans/copy";
 
 /**
  * Les intentions de la feuille d'actions du scan simple (#165, specs §4.1) —
@@ -15,10 +16,10 @@ import { pluralNoun } from "@/lib/locale";
 /**
  * `wish` (#384) : « ♡ Envie » — la feuille seulement. La rafale capte une
  * étagère qu'on a déjà ; l'envie se note livre par livre, en librairie.
- * `loan` (#164) : « Emprunté — à lire » — la feuille d'abord ; la rafale
- * l'adoptera (le retour de médiathèque, cinq livres d'un coup).
+ * `loan` (#164) est une intention de rafale comme les autres (le retour de
+ * médiathèque, cinq livres d'un coup) : elle vient de `ScanIntent`.
  */
-export type SheetIntent = ScanIntent | "start" | "wish" | "loan";
+export type SheetIntent = ScanIntent | "start" | "wish";
 
 /** Le malus affiché vient du barème — jamais recopié en dur (CLAUDE.md). */
 const PENALTY_POINTS = Math.abs(SCORING_SCALE.unreadPurchasePenalty);
@@ -118,7 +119,7 @@ export const SHEET_INTENTS: Record<SheetIntent, SheetIntentConfig> = {
     cta: "Enregistrer la lecture (emprunt)",
   },
   loan: {
-    label: "Emprunté — à lire",
+    label: LOAN_COPY.intentLabel,
     hint: "Médiathèque, prêt — je le lirai plus tard",
     note: "N'entre ni dans la PAL ni dans la Biblio : il t'attend au segment « Emprunts ».",
     dateLabel: "Emprunté le",

@@ -49,7 +49,11 @@ export async function recordLoan(input: BookInput, borrowedAt: string | null): P
   const refusal = loanRefusalOf(facts);
   if (refusal) return { ok: false, error: refusal };
 
-  const { error } = await supabase.from("loans").insert({ user_id: user.id, book_id: book.bookId, borrowed_at: date });
+  const { data: inserted, error } = await supabase
+    .from("loans")
+    .insert({ user_id: user.id, book_id: book.bookId, borrowed_at: date })
+    .select("id")
+    .single();
   // Déjà dans les emprunts : l'index unique refuse le second — c'est le même fait, le geste a réussi.
   if (error && error.code !== UNIQUE_VIOLATION) {
     console.error("[loans] recordLoan:", error.message);
@@ -59,7 +63,35 @@ export async function recordLoan(input: BookInput, borrowedAt: string | null): P
   revalidatePath("/bibliotheque");
   // La vérité de la fiche (review #425, N8) : c'est l'écran qui choisit de ne pas
   // dire « déjà dans ta bibliothèque » d'un livre qui n'y est pas (`asNewToLibrary`).
-  return { ok: true, bookId: book.bookId, bookAlreadyExisted: book.alreadyExisted };
+  return { ok: true, bookId: book.bookId, bookAlreadyExisted: book.alreadyExisted, loanId: inserted?.id ?? null };
+}
+
+/**
+ * « Je me suis trompé de livre » en rafale (#164), sur une fiche qui EXISTAIT
+ * avant le scan (`burstUndoOf`) : l'emprunt que le scan vient de noter
+ * s'efface — suppression douce (§7) —, la fiche et son passé restent. Pas
+ * `softDeleteBook` : un livre réemprunté pour être relu a des lectures et des
+ * points que l'erreur de tap ne doit pas emporter. Seul un emprunt encore
+ * OUVERT s'efface — commencé entre-temps, il appartient à la lecture.
+ */
+export async function cancelLoan(loanId: string): Promise<JournalActionResult> {
+  const session = await getSessionOrError();
+  if (!session) return { ok: false, error: "Authentification requise." };
+
+  const { error, count } = await session.supabase
+    .from("loans")
+    .update({ deleted_at: new Date().toISOString() }, { count: "exact" })
+    .eq("id", loanId)
+    .eq("user_id", session.user.id)
+    .is("ended_at", null)
+    .is("deleted_at", null);
+  if (error) {
+    console.error("[loans] cancelLoan:", error.message);
+    return { ok: false, error: GENERIC_ERROR_MESSAGE };
+  }
+  if (!count) return { ok: false, error: LOAN_COPY.noLongerOpen };
+  revalidatePath("/bibliotheque");
+  return { ok: true };
 }
 
 /** « Rendu sans le lire » — l'emprunt se ferme, la fiche reste (« Annuler » le rouvre). */

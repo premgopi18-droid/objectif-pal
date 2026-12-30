@@ -16,7 +16,8 @@ import {
 import { isHouseCoverPhotoUrl, isOwnHouseCoverPhotoUrl, isSharedCoverUrl } from "@/lib/books/cover-photo";
 import { isKnownCoverImageUrl } from "@/lib/books/cover-repair";
 import type { JournalActionResult } from "@/lib/books/journal-actions";
-import type { ScanIntent } from "@/lib/books/scan-inbox";
+import { recordLoan } from "@/lib/books/loan-actions";
+import { datesReadBy, PURCHASE_NEEDS_DATE_MESSAGE, type CaptureDates, type ScanIntent } from "@/lib/books/scan-inbox";
 import type { Json } from "@/lib/supabase/database.types";
 
 /**
@@ -43,13 +44,12 @@ export type ScanInboxCapture = {
    */
   resolvedMetadata: Json | null;
   intent: ScanIntent;
-  ownedSince: string | null;
-  finishedAt: string | null;
-};
+} & CaptureDates;
 
 const validateCaptureDates = (capture: ScanInboxCapture): string | null => {
   if (capture.ownedSince !== null && !isValidIsoDate(capture.ownedSince)) return "Date d'acquisition invalide.";
   if (capture.finishedAt !== null && !isValidIsoDate(capture.finishedAt)) return "Date de fin invalide.";
+  if (capture.borrowedAt !== null && !isValidIsoDate(capture.borrowedAt)) return "Date d'emprunt invalide.";
   return null;
 };
 
@@ -75,7 +75,7 @@ export async function addToScanInbox(
   // Un achat a TOUJOURS une date (#120) — la rafale l'envoie (session, défaut
   // aujourd'hui) ; sans elle, la finition ne saurait pas dater le malus.
   if (capture.intent === "purchase" && capture.ownedSince === null) {
-    return { ok: false, error: "Un achat a besoin d'une date." };
+    return { ok: false, error: PURCHASE_NEEDS_DATE_MESSAGE };
   }
   // La cover_url soumise doit venir d'un endroit connu (#180) : soit une photo
   // maison DU DOSSIER DE L'APPELANT (le bucket est public — sans cette garde,
@@ -116,6 +116,7 @@ export async function addToScanInbox(
     if (existing) return { ok: true, id: existing.id, duplicate: true };
   }
 
+  const storedDates = datesReadBy(capture.intent, capture);
   const { data: inserted, error } = await supabase
     .from("scan_inbox")
     .insert({
@@ -125,8 +126,11 @@ export async function addToScanInbox(
       cover_url: capture.coverUrl,
       resolved_metadata: capture.resolvedMetadata,
       intent: capture.intent,
-      owned_since: capture.ownedSince,
-      finished_at: capture.finishedAt,
+      // Seules les dates que l'intention rejouera (#164, review #427 N6) : la base ne
+      // contraint pas la paire intention/date, la capture le garantit.
+      owned_since: storedDates.ownedSince,
+      finished_at: storedDates.finishedAt,
+      borrowed_at: storedDates.borrowedAt,
     })
     .select("id")
     .single();
@@ -163,7 +167,7 @@ export async function completeScanInboxItem(itemId: string, input: BookInput): P
 
   const { data: item, error: readError } = await supabase
     .from("scan_inbox")
-    .select("id, intent, owned_since, finished_at, status")
+    .select("id, intent, owned_since, finished_at, borrowed_at, status")
     .eq("id", itemId)
     .eq("user_id", user.id)
     .is("deleted_at", null)
@@ -175,23 +179,7 @@ export async function completeScanInboxItem(itemId: string, input: BookInput): P
   if (!item) return { ok: false, error: "Élément introuvable." };
   if (item.status === "completed") return { ok: false, error: "Cet élément est déjà finalisé." };
 
-  // On rejoue EXACTEMENT les gestes du lot B — pas une écriture parallèle :
-  // toutes leurs gardes (doublon de pile, lecture en cours, dates) valent ici.
-  const result =
-    item.intent === "own_read"
-      ? // Possédé ET lu — les deux, comme en rafale (§4.13) : la boîte
-        // rejoue l'intention à l'identique, sans la réinterpréter.
-        await recordOwnedPastReading(input, item.finished_at)
-      : item.intent === "read"
-        ? // L'emprunt (#113) : lu, jamais possédé — aucune possession fabriquée.
-          await recordPastReading(input, item.finished_at)
-        : item.intent === "purchase"
-          ? // Le retour de librairie (#120) : l'achat daté, malus compris. La
-            // date vit dans owned_since (une acquisition) — exigée à la capture.
-            item.owned_since === null
-            ? { ok: false as const, error: "Un achat a besoin d'une date." }
-            : await recordPurchase(input, item.owned_since)
-          : await recordOwnership(input, item.owned_since);
+  const result = await replayIntent(item, input);
   if (!result.ok) return result;
 
   const { error: updateError } = await supabase
@@ -210,6 +198,37 @@ export async function completeScanInboxItem(itemId: string, input: BookInput): P
   revalidatePath("/");
   revalidatePath("/finition");
   return result;
+}
+
+/**
+ * On rejoue EXACTEMENT les gestes du scan — pas une écriture parallèle : toutes
+ * leurs gardes (doublon de pile, lecture en cours, dates) valent ici. Exhaustif
+ * par construction : une intention de plus sans geste casse le build.
+ */
+async function replayIntent(
+  item: { intent: ScanIntent; owned_since: string | null; finished_at: string | null; borrowed_at: string | null },
+  input: BookInput,
+): Promise<ScanActionResult> {
+  switch (item.intent) {
+    case "own":
+      return recordOwnership(input, item.owned_since);
+    case "own_read":
+      // Possédé ET lu — les deux, comme en rafale (§4.13) : la boîte rejoue
+      // l'intention à l'identique, sans la réinterpréter.
+      return recordOwnedPastReading(input, item.finished_at);
+    case "read":
+      // L'emprunt lu (#113) : lu, jamais possédé — aucune possession fabriquée.
+      return recordPastReading(input, item.finished_at);
+    case "purchase":
+      // Le retour de librairie (#120) : l'achat daté, malus compris. La date
+      // vit dans owned_since (une acquisition) — exigée à la capture.
+      return item.owned_since === null
+        ? { ok: false, error: PURCHASE_NEEDS_DATE_MESSAGE }
+        : recordPurchase(input, item.owned_since);
+    case "loan":
+      // Le retour de médiathèque (#164) : emprunté, pas commencé — hors pile, hors barème.
+      return recordLoan(input, item.borrowed_at);
+  }
 }
 
 /** La borne de l'écart groupé (#258) — même esprit que MAX_BULK_BOOKS : un lot n'est pas un import. */

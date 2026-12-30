@@ -1,4 +1,5 @@
 import { formatNumber, pluralize } from "@/lib/locale";
+import { LOAN_COPY } from "@/lib/loans/copy";
 import type { OwnBookState, SeriesSummary } from "@/lib/search/library-search";
 
 /**
@@ -57,7 +58,7 @@ export const OWN_BOOK_STATE_BADGES: Record<
   pile: { label: "Dans ta pile", badge: "pile" },
   read: { label: "Lu", badge: "done" },
   owned: { label: "Dans ta biblio", badge: "idle" },
-  "on-loan": { label: "Emprunté · à lire", badge: "idle" },
+  "on-loan": { label: LOAN_COPY.badge, badge: "idle" },
   wish: { label: "♡ Envie", badge: "wish" },
   "borrowed-read": { label: "Lu · emprunt", badge: "abandoned" },
   borrowed: { label: "Emprunt", badge: "abandoned" },

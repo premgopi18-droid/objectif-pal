@@ -21,6 +21,47 @@ export type ScanInboxItem = Pick<
   "id" | "barcode_raw" | "barcode_type" | "cover_url" | "resolved_metadata" | "intent" | "owned_since" | "finished_at" | "created_at"
 >;
 
+/** Les dates qu'une capture de la boîte porte — chacune dans SA colonne. */
+export type CaptureDates = { ownedSince: string | null; finishedAt: string | null; borrowedAt: string | null };
+
+/**
+ * La date de la session de rafale, rangée selon l'intention (#164 — écrit une
+ * fois pour le scan ET la photo) : une date d'ACQUISITION pour « je possède »
+ * et « j'achète » (un achat en a TOUJOURS une, défaut `today` — on rentre de
+ * la librairie, #120), une date de FIN pour les deux intentions de lecture,
+ * une date d'EMPRUNT pour « Emprunté — à lire ». `sessionDate` nul = « je ne
+ * connais pas la date ».
+ */
+export function captureDatesOf(intent: ScanIntent, sessionDate: string | null, today: string): CaptureDates {
+  return datesReadBy(intent, {
+    ownedSince: intent === "purchase" ? (sessionDate ?? today) : sessionDate,
+    finishedAt: sessionDate,
+    borrowedAt: sessionDate,
+  });
+}
+
+/**
+ * Les seules dates qu'une intention LIT — les autres sont nulles. Exhaustif par
+ * construction. La capture serveur s'en sert aussi (review #427, N6) : une
+ * capture forgée ne stocke pas une date qu'aucun geste ne rejouera.
+ */
+export function datesReadBy(intent: ScanIntent, dates: CaptureDates): CaptureDates {
+  const none: CaptureDates = { ownedSince: null, finishedAt: null, borrowedAt: null };
+  switch (intent) {
+    case "own":
+    case "purchase":
+      return { ...none, ownedSince: dates.ownedSince };
+    case "own_read":
+    case "read":
+      return { ...none, finishedAt: dates.finishedAt };
+    case "loan":
+      return { ...none, borrowedAt: dates.borrowedAt };
+  }
+}
+
+/** Un achat a TOUJOURS une date (#120) — refusé sans, à la capture comme au geste. */
+export const PURCHASE_NEEDS_DATE_MESSAGE = "Un achat a besoin d'une date.";
+
 /** Ce que la finition pré-remplit — la forme du formulaire de saisie manuelle. */
 export type ScanInboxDraft = {
   title: string;
@@ -109,6 +150,8 @@ export const INTENT_LABELS: Record<ScanIntent, string> = {
   read: "À marquer comme lu — emprunt",
   // Le retour de librairie (#120) : un achat, avec son malus.
   purchase: "À enregistrer comme achat (−1)",
+  // Le retour de médiathèque (#164) : emprunté, pas encore commencé — hors pile, hors barème.
+  loan: "À noter dans mes emprunts — à lire",
 };
 
 /**

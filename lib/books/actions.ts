@@ -84,6 +84,11 @@ export type ScanActionResult =
       purchaseId?: string;
       /** L'id de la possession déclarée — ce qu'annule « je ne le possède plus » (#101). */
       ownershipId?: string;
+      /**
+       * L'emprunt noté (#164) — ce qu'annule le « × » de la rafale. `null` : il
+       * était DÉJÀ dans les emprunts (re-noter est idempotent), rien de neuf à défaire.
+       */
+      loanId?: string | null;
     }
   | { ok: false; error: string };
 

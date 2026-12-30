@@ -915,6 +915,7 @@ export type Database = {
         Row: {
           barcode_raw: string | null
           barcode_type: string | null
+          borrowed_at: string | null
           completed_at: string | null
           cover_url: string | null
           created_at: string
@@ -931,6 +932,7 @@ export type Database = {
         Insert: {
           barcode_raw?: string | null
           barcode_type?: string | null
+          borrowed_at?: string | null
           completed_at?: string | null
           cover_url?: string | null
           created_at?: string
@@ -946,6 +948,7 @@ export type Database = {
         Update: {
           barcode_raw?: string | null
           barcode_type?: string | null
+          borrowed_at?: string | null
           completed_at?: string | null
           cover_url?: string | null
           created_at?: string
@@ -1504,7 +1507,7 @@ export type Database = {
       pick_kind: "favorite" | "good_surprise" | "bad_surprise"
       reading_status: "reading" | "finished" | "abandoned"
       scan_inbox_status: "pending" | "completed"
-      scan_intent: "own" | "own_read" | "read" | "purchase"
+      scan_intent: "own" | "own_read" | "read" | "purchase" | "loan"
       wishlist_close_reason: "purchased" | "owned" | "dropped"
       wishlist_origin: "scan" | "title_search" | "manual" | "release" | "import"
     }
@@ -1648,7 +1651,7 @@ export const Constants = {
       pick_kind: ["favorite", "good_surprise", "bad_surprise"],
       reading_status: ["reading", "finished", "abandoned"],
       scan_inbox_status: ["pending", "completed"],
-      scan_intent: ["own", "own_read", "read", "purchase"],
+      scan_intent: ["own", "own_read", "read", "purchase", "loan"],
       wishlist_close_reason: ["purchased", "owned", "dropped"],
       wishlist_origin: ["scan", "title_search", "manual", "release", "import"],
     },

@@ -930,8 +930,19 @@ courbe — la stat de l'émission. L'intention explicite absorbe le cas avant qu
   emprunt noté SANS code-barres (étiquette de médiathèque collée dessus, saisie manuelle) puis acheté au scan
   donne deux fiches — l'achat ne trouve pas l'emprunt à fermer ; la fusion de doublons (§4.12) le ferme, et
   le rapprochement au scan des envies (#393) reste à étendre aux emprunts.
-- **La rafale et la boîte de finition** adoptent l'intention dans un second temps (PR B) : le retour de
-  médiathèque, cinq livres d'un coup.
+- **La rafale et la boîte de finition** (PR B, 30/12/2026) : le retour de médiathèque, cinq livres d'un coup.
+  « **Emprunté — à lire** » est la 5ᵉ intention de session (badge neutre « Emprunté · à lire », comme la
+  loupe) ; un livre déjà à soi ou en lecture est refusé doucement, un livre déjà dans les emprunts est un
+  « Déjà là ». Le scan qui ne se résout pas — **livre photographié sans code-barres** compris (#108) — part dans
+  la boîte avec l'intention et la date de session, que la finition rejoue par `recordLoan`. La date d'emprunt a
+  **sa colonne** (`scan_inbox.borrowed_at`) : ni une acquisition (`owned_since`), ni une fin (`finished_at`) ;
+  « Je connais la date » décoché = date inconnue, comme pour l'étagère (assumé : la feuille unitaire
+  pré-remplit aujourd'hui, mais en rafale la date est un réglage de session, qu'un changement d'intention ne
+  coche pas en douce). Le « × » d'une ligne (`burstUndoOf`, pur et testé) : sur une fiche que le scan a
+  **créée**, c'est un livre-erreur comme un autre — la fiche part (§4.12) ; sur une fiche qui **existait**
+  (un livre réemprunté pour être relu), l'**emprunt seul** s'efface (`cancelLoan`) — son passé, lectures et
+  points, n'a rien à voir avec l'erreur de tap. Un emprunt commencé entre-temps ne s'efface plus : la ligne
+  le dit et s'en va.
 
 #### Ce qu'une lecture non datée compte quand même
 
@@ -961,7 +972,8 @@ Déclarer un livre à la fois ne tient pas à l'échelle d'une étagère : le ge
   dans la **boîte de finition** (`scan_inbox`) **avec l'intention déjà déclarée**, qui n'est donc jamais
   redemandée. On scanne à la cave, on complète le soir : la boîte survit aux sessions.
 - **L'intention vaut pour toute la session** — on range une étagère de possédés, puis une de déjà-lus, puis
-  le retour de médiathèque, puis celui de librairie. **Quatre intentions** (#113/#120, 20/07/2026) :
+  le retour de médiathèque, puis celui de librairie. **Quatre intentions** (#113/#120, 20/07/2026 — une
+  cinquième depuis, « Emprunté — à lire », #164) :
   « Je possède » (possession seule), « **Possédé, déjà lu** » (les deux faits — sans la possession, le livre
   serait indiscernable d'un emprunt), « **Lu — emprunt** » (lecture seule, **aucune possession fabriquée** :
   médiathèque, prêt d'un ami — le livre n'entre jamais dans la pile §4.5, et sa lecture datée crédite son
