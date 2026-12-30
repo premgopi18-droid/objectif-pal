@@ -2733,7 +2733,7 @@ Titan, Zenescope, Valiant, Avatar Press, Action Lab… **6 issues sur 10 ne sont
 `/api/issue/{id}/`) sert la série (nom, années, fascicules actifs, descripteurs « 2 - Le fils du démon ») et le
 fascicule (numéro, titre, `key_date`, ISBN avec tirets, code-barres, pages en décimal) — sans clé, sans
 recherche (les filtres `?name=` sont ignorés, `/api/issue/?isbn=` = 404), derrière Cloudflare. Le dump reste
-la référence (rechargé à la main, une fois par mois) ; l'API rafraîchit chaque nuit ce qui est relié (§4.17-4).
+la référence (rechargé à la main, trimestriellement — `npm run gcd:refresh`, ci-dessous) ; l'API rafraîchit toutes les heures ce qui est relié (§4.17-4).
 
 **4. Le préfixe UPC-A identifie bien la série.** Sur 41 425 préfixes distincts : **93,9 % ne pointent que vers
 une seule série** (81,7 % si on raisonne en issues). Les 6 % ambigus sont **structurels** — les éditeurs
@@ -2743,14 +2743,29 @@ propre.**
 
 ### Import et rafraîchissement
 
-- **Source** : le dump sur [comics.org/download](https://www.comics.org/download/) — **MySQL compressé**,
-  régénéré **toutes les 2 semaines**, **compte gratuit requis**. Pas d'API, donc **pas de quota**.
-- **Téléchargement** : `scripts/gcd-download.mjs` — rejoue le **cookie de session** d'un compte comics.org
-  (`GCD_SESSION_COOKIE`), lit la page et y **cherche le lien du `.zip`** (donc résistant à un renommage).
-- **Export** : `scripts/gcd-export.mjs` → `data/gcd_issues.csv` (559 516 lignes, 38 Mo) et `data/gcd_series.csv`
-  (121 308 séries, 6,2 Mo). `data/` est **gitignoré** (régénérable en ~3 min).
-- **Chargement** : `COPY` vers Supabase, **dans une transaction** : on vide et on recharge `gcd_issues` d'un
-  bloc. C'est une **table jetable**, entièrement reconstructible depuis le dump.
+- **Source** : le dump sur [comics.org/download](https://www.comics.org/download/) — une base **SQLite** (`.db`,
+  7,4 Go décompressée, depuis décembre 2026 ; l'ancien dump MySQL `.sql` se lit toujours, #359), régénérée
+  **toutes les 2 semaines**, **compte gratuit requis**.
+- **Téléchargement : MANUEL** (#360, 30/12/2026). comics.org est un site bénévole derrière Cloudflare : on ne
+  le contourne pas (le rejeu d'un cookie de session prenait des 403, les IP des runners sont les premières
+  bloquées). Un clic sur « Download » dans le navigateur, vers `~/Downloads/current.zip`.
+- **Tout le reste en une commande : `npm run gcd:refresh`** (`scripts/gcd-refresh.mts`, `--zip <chemin>` pour
+  une autre archive). Dans l'ordre, et **rien n'est chargé si un contrôle échoue** :
+  - le dump est lu dans l'archive **sans la décompresser** (`tar -tf`), exactement un `AAAA-MM-JJ.db` ;
+  - **fraîcheur** : sa date doit être **strictement postérieure** au dernier chargé (`gcd_imports`) — `--force`
+    passe outre ;
+  - décompression sous `os.tmpdir()` (jamais dans le dépôt), puis l'**export** `scripts/gcd-export.mjs` →
+    `data/gcd_issues.csv` (584 222 lignes) et `data/gcd_series.csv` (124 950 séries), `data/` gitignoré ;
+  - **rien ne se perd** : chaque fascicule inséré en direct par l'API (#308) depuis le dernier dump (`gcd_id`
+    au-delà de son `max_gcd_id`) doit figurer dans le nouveau CSV — sinon la commande liste les manquants
+    et s'arrête ;
+  - le **chargement** (`npm run gcd:load`) : staging pendant que la prod sert, garde à 90 % des lignes, bascule
+    en une transaction courte, puis les faits de série. C'est une **table jetable**, reconstructible depuis
+    le dump ;
+  - sa **trace** dans `gcd_imports` (§7), et le dossier décompressé supprimé, **même après un échec**.
+- **Le rappel** : un job mensuel (`gcd-dump-reminder.yml`, le 2 du mois) lit le dernier `gcd_imports`. Au-delà
+  de **90 jours**, il ouvre une issue « Dump GCD à rafraîchir » avec la marche à suivre, jamais une seconde tant
+  que la première est ouverte ; le reste du temps, il ne fait rien.
 
 ### Le rafraîchissement n'est pas un problème — et voici pourquoi
 
@@ -2774,9 +2789,10 @@ Le rafraîchissement du dump devient un **confort, pas une nécessité** : **tri
 > `gcd_issues`, **chaque rafraîchissement les détruirait** — et on perdrait du terrain à chaque fois qu'on croit
 > en gagner.
 
-**Automatisation** : une **commande locale** (`npm run gcd:refresh`), lancée quand ça arrange. Pas de GitHub
-Action : monter une CI pour un job qu'on fait **quatre fois par an**, avec un cookie de session qui **expirera**,
-c'est de l'ingénierie pour l'ingénierie — et une CI cassée est plus pénible qu'un clic trimestriel.
+**Automatisation** : une **commande locale** (`npm run gcd:refresh`, livrée par #360), lancée quand ça arrange.
+Le chargement n'est pas une GitHub Action : il commence par un téléchargement qu'on ne scripte pas (Cloudflare),
+et une CI pour un job **quatre fois par an** serait de l'ingénierie pour l'ingénierie. La CI ne fait que s'en
+**souvenir** (le rappel à 90 jours).
 
 ### Licence — obligation, pas option
 
@@ -2985,6 +3001,13 @@ ISBN** (donc la BD franco-belge, indexée par ISBN).
 58 526 séries — le total d'une série close, §4.17-4). 121 308 lignes.
 
 Ces deux tables sont **jetables** : écrasées à chaque rafraîchissement du dump, entièrement reconstructibles.
+
+**`gcd_imports`** (#360) — la trace des chargements, **en ajout seul** (update, delete et truncate révoqués) :
+`dump_date` (lue dans le nom du `.db`), `loaded_at`, et les comptes **du dump** `issue_count`, `series_count`,
+`max_gcd_id`. Le dernier donne la fraîcheur à `gcd:refresh` et l'âge au rappel ; au-delà de son `max_gcd_id`,
+les fascicules de `gcd_issues` sont les insertions en direct (#308). Une table **à part**, jamais une colonne de
+`gcd_issues` : le staging naît par `CREATE TABLE LIKE` et la bascule la remplacerait. RLS **sans policy** :
+le script et le job y accèdent en service role. Amorcée avec le dump du 01/12/2026 (chargé le 06/12).
 
 **`barcode_cache`** — **notre** table, celle qui grossit toute seule : les résolutions obtenues **auprès de la
 BnF, de Metron ou de Google Books** (tout ce que GCD n'a pas). `barcode` (UPC ou ISBN), métadonnées normalisées,

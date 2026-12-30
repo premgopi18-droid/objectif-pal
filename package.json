@@ -12,6 +12,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "gcd:load": "node scripts/gcd-load.mjs && npm run series:gcd-facts",
+    "gcd:refresh": "node --conditions=react-server --import tsx scripts/gcd-refresh.mts",
+    "gcd:dump-age": "node --conditions=react-server --import tsx scripts/gcd-dump-age.mts",
     "db:types": "supabase gen types typescript --project-id reqtckmawllprisvrzlb --schema public > lib/supabase/database.types.ts",
     "postinstall": "node scripts/copy-zxing-wasm.mjs",
     "covers:internalize": "node --conditions=react-server --import tsx scripts/covers-internalize.mts",

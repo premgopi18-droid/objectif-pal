@@ -187,12 +187,14 @@ Solo au lancement, modèle de données multi-utilisateur dès le départ.
 
 ## Les données GCD
 
-- Dump source : `C:\Users\premg\Downloads\current\2026-07-01.sql` (3,76 Go, régénéré tous les 15 jours sur
-  comics.org — téléchargement sous cookie de session, `scripts/gcd-download.mjs`). **Rechargement à la main,
-  une fois par mois** (`npm run gcd:load`) : entre deux, l'**API REST publique de comics.org** (anonyme,
+- Dump source : `current.zip` de comics.org/download (une base SQLite `AAAA-MM-JJ.db`, 7,4 Go décompressée,
+  régénérée tous les 15 jours), **téléchargé à la main** dans le navigateur (Cloudflare : on ne le contourne
+  pas). **Rechargement trimestriel en une commande** : `npm run gcd:refresh` (#360 — fraîcheur, « rien ne se
+  perd », chargement, trace dans `gcd_imports`, nettoyage ; un job mensuel rappelle au-delà de 90 jours).
+  Entre deux, l'**API REST publique de comics.org** (anonyme,
   ~20 appels par heure glissante mesurés) relit **toutes les heures** 10 séries ou fascicules reliés au référentiel
   (`series:gcd-live`, #308) — fin, dernier numéro, fascicules nouveaux avec ISBN et code-barres.
-- `scripts/gcd-export.mjs` → `data/gcd_issues.csv` (559 516 lignes) + `data/gcd_series.csv` (121 308 séries).
+- `scripts/gcd-export.mjs` → `data/gcd_issues.csv` (584 222 lignes) + `data/gcd_series.csv` (124 950 séries).
   **`data/` est gitignoré** : les CSV se régénèrent depuis le dump en ~3 min.
 - `scripts/gcd-inspect.mjs` et `scripts/gcd-barcodes.mjs` : les parseurs en flux qui ont produit les mesures
   citées dans les specs. À rejouer à chaque nouveau dump.
