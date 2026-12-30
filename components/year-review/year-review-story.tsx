@@ -21,6 +21,7 @@ import { ShareSheetDialog } from "@/components/share/share-sheet-dialog";
 import { useShareText } from "@/components/share/use-share-text";
 import { YearCardComposer } from "@/components/year-review/year-card-composer";
 import { Toast } from "@/components/ui/toast";
+import { NETWORK_ERROR_MESSAGE } from "@/lib/books/errors";
 import type { YearPalmares } from "@/lib/circle/year-palmares";
 import { localMonthOfTimestamp } from "@/lib/dates";
 import type { CardName } from "@/lib/profile/display-name";
@@ -57,6 +58,9 @@ const LINK_CLASSES =
   "inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-3 text-[15px] font-bold transition active:scale-[0.97] " +
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan";
 
+/** Le toast « Annuler » de l'œuvre de l'année reste le temps de se raviser. */
+const UNDO_TOAST_DURATION_MS = 5000;
+
 const FOCUS_BUTTON_CLASSES =
   "rounded-lg bg-card2 px-3 py-2 text-sm font-bold text-ink focus-visible:outline-2 focus-visible:outline-cyan";
 
@@ -78,6 +82,12 @@ type YearReviewStoryProps = {
    * montrer, ou pour une année pas encore écoulée : l'écran ne s'empile pas.
    */
   palmares: YearPalmares | null;
+  /**
+   * L'élection de l'œuvre de l'année est-elle ouverte (#373) ? Non quand sa
+   * lecture a échoué : on ne propose pas d'élire par-dessus une élection qu'on
+   * ne voit pas — l'écran retombe sur la liste des coups de cœur.
+   */
+  canElectYearWork: boolean;
 };
 
 export function YearReviewStory({
@@ -88,6 +98,7 @@ export function YearReviewStory({
   avatarUrl,
   returnHref,
   palmares,
+  canElectYearWork,
 }: YearReviewStoryProps) {
   const today = useDeviceToday();
   const review = useMemo(() => {
@@ -159,6 +170,7 @@ export function YearReviewStory({
       returnHref={returnHref}
       isLatestClosedYear={isLatestClosedYear}
       palmares={palmares}
+      canElectYearWork={canElectYearWork}
     />
   );
 }
@@ -244,6 +256,7 @@ function StoryPlayer({
   returnHref,
   isLatestClosedYear,
   palmares,
+  canElectYearWork,
 }: {
   data: YearReviewData;
   cardName: CardName;
@@ -251,12 +264,23 @@ function StoryPlayer({
   returnHref: string;
   isLatestClosedYear: boolean;
   palmares: YearPalmares | null;
+  canElectYearWork: boolean;
 }) {
   // Le partage (#371) : la feuille Texte / Image depuis le récap. La feuille,
   // le toast et le repli de copie vivent DANS le calque — le reste du document
   // est `inert`, ils y seraient inaccessibles.
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // Le seul toast à geste : « Annuler » après un retrait ou un changement d'élue.
+  const [toastUndo, setToastUndo] = useState<(() => void) | null>(null);
+  const showToast = useCallback((message: string, undo: (() => void) | null = null) => {
+    setToastMessage(message);
+    setToastUndo(() => undo);
+  }, []);
+  const dismissToast = useCallback(() => {
+    setToastMessage(null);
+    setToastUndo(null);
+  }, []);
 
   // L'œuvre de l'année (#373) : le tap s'affiche AVANT la réponse du serveur
   // (optimisme = règle, epic #330) ; la revalidation ramène l'élection
@@ -269,21 +293,38 @@ function StoryPlayer({
   const shownData = useMemo(() => ({ ...data, yearWork: resolveYearWork(data.picks, election) }), [data, election]);
   const candidates = useMemo(() => yearWorkCandidates(data.picks), [data.picks]);
 
+  // `undoTo` : l'élection à rendre si l'on se ravise — présente quand le geste
+  // efface quelque chose (retrait, changement d'élue). Un tap égaré dans une
+  // story où l'on tape pour avancer se rattrape ainsi (review #423).
   const changeElection = useCallback(
-    (next: YearWorkElection | null, success: string) =>
+    function change(next: YearWorkElection | null, success: string, undoTo?: YearWorkElection | null) {
       startElection(async () => {
         setOptimisticElection(next);
-        const result =
-          next === null ? await removeYearWork(data.year) : await electYearWork(data.year, next.readingId, next.comment);
-        setToastMessage(result.ok ? success : result.error);
-      }),
-    [data.year, setOptimisticElection],
+        try {
+          const result =
+            next === null ? await removeYearWork(data.year) : await electYearWork(data.year, next.readingId, next.comment);
+          if (!result.ok) showToast(result.error);
+          else if (undoTo === undefined) showToast(success);
+          else showToast(success, () => change(undoTo, COPY.yearWork.restored));
+        } catch {
+          // Serveur injoignable : la Server Action rejette. Sans ce catch,
+          // l'erreur de la transition remonterait à l'error boundary globale et
+          // emporterait l'app (review #423) — l'élection optimiste retombe seule.
+          showToast(NETWORK_ERROR_MESSAGE);
+        }
+      });
+    },
+    [data.year, setOptimisticElection, showToast],
   );
   const toggleYearWork = useCallback(
     (candidate: YearReviewPick) =>
       election?.readingId === candidate.readingId
-        ? changeElection(null, COPY.yearWork.retracted)
-        : changeElection({ readingId: candidate.readingId, comment: null }, COPY.yearWork.elected(candidate.title)),
+        ? changeElection(null, COPY.yearWork.retracted, election)
+        : changeElection(
+            { readingId: candidate.readingId, comment: null },
+            COPY.yearWork.elected(candidate.title),
+            election ?? undefined,
+          ),
     [election, changeElection],
   );
   const saveYearWorkComment = useCallback(
@@ -294,7 +335,7 @@ function StoryPlayer({
 
   const yearWorkPicker = useMemo(
     () =>
-      candidates.length === 0 ? null : (
+      !canElectYearWork || candidates.length === 0 ? null : (
         <YearWorkPicker
           candidates={candidates}
           elected={shownData.yearWork}
@@ -302,7 +343,7 @@ function StoryPlayer({
           onSaveComment={saveYearWorkComment}
         />
       ),
-    [candidates, shownData.yearWork, toggleYearWork, saveYearWorkComment],
+    [canElectYearWork, candidates, shownData.yearWork, toggleYearWork, saveYearWorkComment],
   );
   const slides = useMemo(
     () => buildYearReviewSlides(shownData, { isLatestClosedYear, palmares, yearWorkPicker }),
@@ -310,7 +351,7 @@ function StoryPlayer({
   );
   const [index, setIndex] = useState(0);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const { shareText, fallbackText } = useShareText(setToastMessage);
+  const { shareText, fallbackText } = useShareText(showToast);
   const closeShare = useCallback(() => setIsShareOpen(false), []);
   const isFirst = index === 0;
   const isLast = index === slides.length - 1;
@@ -501,12 +542,18 @@ function StoryPlayer({
         >
           <CardNameGate cardName={cardName}>
             {(name) => (
-              <YearCard data={data} name={name} avatarUrl={avatarUrl} onToast={setToastMessage} onShared={closeShare} />
+              <YearCard data={data} name={name} avatarUrl={avatarUrl} onToast={showToast} onShared={closeShare} />
             )}
           </CardNameGate>
         </ShareSheetDialog>
       )}
-      <Toast message={toastMessage} onDismiss={() => setToastMessage(null)} />
+      <Toast
+        message={toastMessage}
+        onDismiss={dismissToast}
+        action={toastUndo === null ? undefined : { label: COPY.yearWork.undo, onClick: toastUndo }}
+        // Le temps de se raviser : plus long qu'une simple confirmation.
+        duration={toastUndo === null ? undefined : UNDO_TOAST_DURATION_MS}
+      />
     </ModalShell>
   );
 }

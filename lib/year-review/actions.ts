@@ -10,10 +10,14 @@ import { yearReviewHref } from "./routes";
 /**
  * L'œuvre de l'année (#373, specs §4.19) — élire, changer d'avis, retirer.
  * Un choix ÉDITORIAL, comme les distinctions du mois (§4.4) : la base ne garde
- * que le fait (\`yearly_picks\`), le récit se dérive. Privée en v1 : aucune RPC
+ * que le fait (`yearly_picks`), le récit se dérive. Privée en v1 : aucune RPC
  * du cercle ne la sert. Pas de RPC non plus : la RLS garde la propriété de la
  * lecture, et la candidature (un coup de cœur de l'année) se vérifie ici, avec
- * un message clair — le patron de \`saveMonthlyPick\`.
+ * un message clair — le patron de `saveMonthlyPick`.
+ *
+ * `revalidatePath`, comme les distinctions du mois et les objectifs : le geste
+ * est rare (quelques taps par an) et c'est lui qui garde honnête le cache du
+ * routeur — un retour arrière servirait sinon l'élection d'avant.
  */
 
 export type YearWorkActionResult = { ok: true } | { ok: false; error: string };
@@ -44,16 +48,19 @@ export async function electYearWork(year: string, readingId: string, comment: st
   }
 
   // La candidature : un coup de cœur d'un mois de CETTE année, sur une lecture
-  // vivante. La RLS garantit déjà que la distinction et la lecture sont à moi.
+  // vivante d'un livre vivant — les mêmes exclusions que la dérivation, sinon
+  // l'élection serait enregistrée mais invisible (review #423). La RLS garantit
+  // déjà que la distinction et la lecture sont à moi.
   const { data: candidate, error: candidateError } = await session.supabase
     .from("monthly_picks")
-    .select("id, reading:readings!inner (deleted_at)")
+    .select("id, reading:readings!inner (deleted_at, book:books!inner (deleted_at))")
     .eq("user_id", session.user.id)
     .eq("kind", YEAR_WORK_PICK_KIND)
     .eq("reading_id", readingId)
     .gte("month", `${year}-01-01`)
     .lte("month", `${year}-12-01`)
     .is("reading.deleted_at", null)
+    .is("reading.book.deleted_at", null)
     .limit(1)
     .maybeSingle();
   if (candidateError) {

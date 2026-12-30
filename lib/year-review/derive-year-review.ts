@@ -95,9 +95,21 @@ export const YEAR_WORK_YEAR_RANGE = { min: 2000, max: 2100 } as const;
 /** Le type de distinction parmi lequel l'œuvre de l'année s'élit : le coup de cœur (🏆, §4.4). */
 export const YEAR_WORK_PICK_KIND: PickKind = "favorite";
 
-/** Les candidates à l'œuvre de l'année : les coups de cœur des mois de l'année. */
-export const yearWorkCandidates = (picks: readonly YearReviewPick[]): YearReviewPick[] =>
-  picks.filter((pick) => pick.kind === YEAR_WORK_PICK_KIND);
+/**
+ * Les candidates à l'œuvre de l'année : les coups de cœur des mois de l'année,
+ * une fois par lecture (review #423). Une lecture coup de cœur de deux mois
+ * (`finished_at` édité après coup) reste UNE candidate, au premier mois : on
+ * élit une œuvre, pas un mois. Suppose les distinctions triées par mois, comme
+ * les sert `deriveYearReview`.
+ */
+export function yearWorkCandidates(picks: readonly YearReviewPick[]): YearReviewPick[] {
+  const seen = new Set<string>();
+  return picks.filter((pick) => {
+    if (pick.kind !== YEAR_WORK_PICK_KIND || seen.has(pick.readingId)) return false;
+    seen.add(pick.readingId);
+    return true;
+  });
+}
 
 /**
  * L'œuvre de l'année résolue parmi les candidates, ou `null` — pure : la

@@ -1712,11 +1712,17 @@ abandons et reprises de `summarizeReadingEvents` — le module ne fait que filtr
     **coups de cœur (🏆) des mois de l'année** (`yearWorkCandidates`) : sans coup de cœur dans l'année, rien
     n'est proposé. Le geste vit sur l'écran « distinctions » de la story, à la place de la liste des coups de
     cœur (`YearWorkPicker`, maquette `proto-year-review.html`). Un tap élit la candidate, un tap sur l'élue la
-    retire, et un mot facultatif l'accompagne (500 caractères au plus, comme en base). Le geste est **optimiste**
-    (epic #330) : l'élue s'affiche au tap, un échec la fait retomber et se dit au toast. La candidature se vérifie
-    dans l'action serveur (`lib/year-review/actions.ts`, un coup de cœur de cette année sur une lecture vivante), la
-    propriété de la lecture par la RLS. Une élue qui n'est **plus candidate** (le coup de cœur de son mois a changé,
-    sa lecture a disparu) ne se raconte plus (`resolveYearWork`) : on peut alors en élire une autre. **Elle n'est
+    retire (un bouton bascule), et un mot facultatif l'accompagne (500 caractères au plus, comme en base). Une
+    lecture coup de cœur de deux mois n'est qu'UNE candidate, au premier mois. Le geste est **optimiste**
+    (epic #330) : l'élue s'affiche au tap, un échec (réseau compris) la fait retomber et se dit au toast. Le retrait
+    et le changement d'élue effacent le mot : le toast propose « Annuler » (5 s), qui rend l'élection d'avant avec
+    son mot — un tap égaré dans une story où l'on tape pour avancer se rattrape. La candidature se vérifie dans
+    l'action serveur (`lib/year-review/actions.ts`, un coup de cœur de cette année sur une lecture ET un livre
+    vivants), la propriété de la lecture par la RLS. Une élue qui n'est **plus candidate** (le coup de cœur de son
+    mois a changé, sa lecture a disparu) ne se raconte plus (`resolveYearWork`) : on peut alors en élire une autre.
+    Sa ligne reste en base, sans effet : si le coup de cœur revient à cette lecture, elle reparaît avec son mot
+    (assumé). Si l'élection ne se lit pas, la story se raconte sans elle et l'élection se ferme (pas d'élection
+    par-dessus une élection qu'on ne voit pas). **Elle n'est
     pas faite pour l'antenne** (décision de Prem, 30/12/2026, qui revient sur le ticket) : elle reste dans l'app,
     hors du texte d'antenne de l'année (un test le garde), de la carte image (pas de distinctions sur l'image,
     décision 13) et du cercle (aucune RPC ne la sert ; l'ouvrir sera une décision à part, avec le reveal). Comme
@@ -2649,6 +2655,11 @@ RLS activée **partout**, `user_id` sur **chaque** table utilisateur.
 > renseigner ; toutes les requêtes de l'app filtrent `deleted_at IS NULL`. **Aucun `DELETE` SQL sur les données
 > utilisateur, jamais** — une lecture enregistrée par erreur se marque, elle ne se détruit pas. L'export (§4.10)
 > inclut aussi les lignes supprimées : ce sont les données de l'utilisateur, toutes.
+> **Le « jamais » vaut pour les FAITS** (livres, lectures, achats, possessions), pas pour les choix qui se
+> dédisent sans trace : les distinctions du mois et l'œuvre de l'année (`monthly_picks`, `yearly_picks`), les
+> liens d'amitié (`friendships`), les agrégats rematérialisables (`monthly_reports`) ont une policy DELETE
+> **voulue**, nommée dans leur entrée ci-dessous. Ne pas la « corriger » : c'est ainsi que le « Retirer » des
+> distinctions s'est cassé en silence (`20260815100000`, #422).
 
 ### Tables utilisateur
 

@@ -110,6 +110,7 @@ export default async function YearReviewPage({
         .gte("month", firstMonth)
         .lte("month", lastMonth),
       // L'œuvre de l'année (#373) : une ligne au plus (`unique (user_id, year)`).
+      // Facultative : son échec n'emporte pas la page (voir plus bas).
       supabase.from("yearly_picks").select("reading_id, comment").eq("user_id", userId).eq("year", Number(year)).maybeSingle(),
       // Son échec n'emporte pas la page : l'écran « abandons » se masque.
       fetchReadingEventFacts(supabase, userId),
@@ -138,8 +139,8 @@ export default async function YearReviewPage({
     return <PageLoadError title={`Ton année ${year}`} message="Impossible de charger ta rétrospective — réessaie." />;
   }
 
-  if (objectivesResult.error || picksResult.error || yearWorkResult.error) {
-    console.error("[annee] objectifs/distinctions:", objectivesResult.error ?? picksResult.error ?? yearWorkResult.error);
+  if (objectivesResult.error || picksResult.error) {
+    console.error("[annee] objectifs/distinctions:", objectivesResult.error ?? picksResult.error);
     return <PageLoadError title={`Ton année ${year}`} message="Impossible de charger ta rétrospective — réessaie." />;
   }
 
@@ -180,6 +181,9 @@ export default async function YearReviewPage({
   // Le profil n'est pas indispensable (pseudo et mois d'arrivée ont un repli) :
   // son échec ne bloque pas la story, mais il se dit dans les logs.
   if (profileResult.error) console.error("[annee] profil:", profileResult.error);
+  // L'œuvre de l'année illisible : la story se raconte sans elle, et l'élection
+  // se ferme (on n'élirait pas par-dessus une élection qu'on ne voit pas).
+  if (yearWorkResult.error) console.error("[annee] œuvre de l'année:", yearWorkResult.error);
 
   // Le mois d'arrivée se calcule côté client (fuseau de l'appareil) : le
   // serveur ne transmet que l'horodatage.
@@ -193,7 +197,7 @@ export default async function YearReviewPage({
     })),
     readingEvents: readingEvents ?? [],
     yearWork:
-      yearWorkResult.data === null ? null : { readingId: yearWorkResult.data.reading_id, comment: yearWorkResult.data.comment },
+      yearWorkResult.error || yearWorkResult.data === null ? null : { readingId: yearWorkResult.data.reading_id, comment: yearWorkResult.data.comment },
   };
 
   // Seules les lignes du palmarès partent au client — jamais les agrégats
@@ -218,6 +222,7 @@ export default async function YearReviewPage({
       avatarUrl={profileResult.data?.avatar_url ?? null}
       returnHref={yearReviewReturnHref(parseYearReviewOrigin(depuis))}
       palmares={palmares !== null && hasCircleContent(palmares) ? palmares : null}
+      canElectYearWork={!yearWorkResult.error}
     />
   );
 }

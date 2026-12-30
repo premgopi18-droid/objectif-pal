@@ -144,10 +144,14 @@ export const YEAR_REVIEW_COPY = {
   yearWork: {
     hint: "Touche un coup de cœur pour l'élire œuvre de l'année.",
     badge: "👑 Œuvre de l'année",
-    electLabel: (title: string) => `Élire « ${title} » œuvre de l'année`,
-    retractLabel: (title: string) => `Retirer « ${title} », ton œuvre de l'année`,
+    // Un libellé FIXE : `aria-pressed` dit seul l'état du bouton bascule (ARIA APG, review #423).
+    electLabel: (title: string) => `« ${title} », œuvre de l'année`,
     elected: (title: string) => `« ${title} » élue œuvre de l'année 👑`,
     retracted: "Œuvre de l'année retirée",
+    // Le retrait ou le changement d'élue efface le mot : le toast le rattrape.
+    undo: "Annuler",
+    restored: "Œuvre de l'année rétablie",
+    quotedComment: (comment: string) => `« ${comment} »`,
     addComment: "Ajouter un mot",
     editComment: "Modifier le mot",
     commentLabel: "Un mot sur ton œuvre de l'année (facultatif)",

@@ -401,6 +401,12 @@ describe("deriveYearReview — goûts, distinctions, série, éditeur, rythme", 
     expect(resolveYearWork([], null)).toBeNull();
   });
 
+  it("une lecture coup de cœur de deux mois reste UNE candidate, au premier mois (review #423)", () => {
+    const pick = (month: string, readingId: string) => ({ month, kind: "favorite" as const, readingId, title: readingId, coverUrl: null });
+    const candidates = yearWorkCandidates([pick("2026-02", "a"), pick("2026-03", "b"), pick("2026-05", "a")]);
+    expect(candidates.map(({ month, readingId }) => `${month}:${readingId}`)).toEqual(["2026-02:a", "2026-03:b"]);
+  });
+
   it("la série : celle qui gagne le plus de tomes (livres, pas relectures), au-dessus du seuil", () => {
     const books = [
       ...fullYearBooks(),

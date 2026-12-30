@@ -299,32 +299,36 @@ describe.runIf(shouldRun)("les distinctions se retirent, chacun les siennes (#37
     const a = await signIn(process.env.ISOLATION_TEST_USER_A_EMAIL as string, process.env.ISOLATION_TEST_USER_A_PASSWORD as string);
     const b = await signIn(process.env.ISOLATION_TEST_USER_B_EMAIL as string, process.env.ISOLATION_TEST_USER_B_PASSWORD as string);
 
-    // Le livre-témoin de A et SA lecture-témoin (retrouvée, sinon créée : rien ne s'accumule).
-    const { data: bookA } = await a.client
-      .from("books")
-      .upsert(
-        { user_id: a.userId, title: "Témoin de cloisonnement", category: "roman", barcode_raw: SENTINEL_BARCODE },
-        { onConflict: "user_id,barcode_raw" },
-      )
-      .select("id")
-      .single();
-    if (!bookA) throw new Error("livre-témoin non créé");
-    const { data: existingReading } = await a.client
-      .from("readings")
-      .select("id")
-      .eq("book_id", bookA.id)
-      .eq("finished_at", "2020-06-15")
-      .is("deleted_at", null)
-      .limit(1)
-      .maybeSingle();
-    const readingA =
-      existingReading ??
-      (await a.client
-        .from("readings")
-        .insert({ user_id: a.userId, book_id: bookA.id, status: "finished", started_at: "2020-06-01", finished_at: "2020-06-15" })
+    // Le livre-témoin d'un compte et SA lecture-témoin (retrouvée, sinon créée : rien ne s'accumule).
+    const sentinelReadingOf = async (account: typeof a) => {
+      const { data: book } = await account.client
+        .from("books")
+        .upsert(
+          { user_id: account.userId, title: "Témoin de cloisonnement", category: "roman", barcode_raw: SENTINEL_BARCODE },
+          { onConflict: "user_id,barcode_raw" },
+        )
         .select("id")
-        .single()).data;
-    if (!readingA) throw new Error("lecture-témoin non créée");
+        .single();
+      if (!book) throw new Error("livre-témoin non créé");
+      const { data: existing } = await account.client
+        .from("readings")
+        .select("id")
+        .eq("book_id", book.id)
+        .eq("finished_at", "2020-06-15")
+        .is("deleted_at", null)
+        .limit(1)
+        .maybeSingle();
+      const reading =
+        existing ??
+        (await account.client
+          .from("readings")
+          .insert({ user_id: account.userId, book_id: book.id, status: "finished", started_at: "2020-06-01", finished_at: "2020-06-15" })
+          .select("id")
+          .single()).data;
+      if (!reading) throw new Error("lecture-témoin non créée");
+      return reading;
+    };
+    const readingA = await sentinelReadingOf(a);
 
     // A pose sa distinction et son œuvre de l'année.
     const { error: monthlyError } = await a.client
@@ -350,6 +354,24 @@ describe.runIf(shouldRun)("les distinctions se retirent, chacun les siennes (#37
       .from("yearly_picks")
       .insert({ user_id: b.userId, year: SENTINEL_YEAR, reading_id: readingA.id });
     expect(crossYearly).not.toBeNull();
+    // …ni par l'UPDATE : sa propre ligne, rebasculée sur la lecture de A (le with check de l'update refuse, review #423).
+    const readingB = await sentinelReadingOf(b);
+    const { error: ownYearlyError } = await b.client
+      .from("yearly_picks")
+      .upsert({ user_id: b.userId, year: SENTINEL_YEAR, reading_id: readingB.id }, { onConflict: "user_id,year" });
+    expect(ownYearlyError).toBeNull();
+    const { error: crossUpdate } = await b.client
+      .from("yearly_picks")
+      .update({ reading_id: readingA.id })
+      .eq("user_id", b.userId)
+      .eq("year", SENTINEL_YEAR);
+    expect(crossUpdate).not.toBeNull();
+    const { count: ownYearlyDeleted } = await b.client
+      .from("yearly_picks")
+      .delete({ count: "exact" })
+      .eq("user_id", b.userId)
+      .eq("year", SENTINEL_YEAR);
+    expect(ownYearlyDeleted).toBe(1);
 
     // A retire les deux : le DELETE est permis sur ses lignes (le « Retirer » des distinctions du mois remarche).
     const { count: yearlyDeletedByA } = await a.client

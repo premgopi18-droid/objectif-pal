@@ -191,6 +191,12 @@ describe("deriveYearShareCardData — la carte image de l'année (#371)", () => 
   it("jamais les notes ni les titres : la carte ne parle que de comptes", () => {
     expect(JSON.stringify(deriveYearShareCardData(review(), "Premou"))).not.toContain("Secret noté");
   });
+
+  it("l'œuvre de l'année n'entre pas sur la carte : élue ou pas, la même carte (#373, review #423)", () => {
+    const yearWork = { readingId: "r1", comment: "Mot secret", month: "2026-05", title: "Œuvre élue", coverUrl: null };
+    const picks = [{ month: "2026-05", kind: "favorite" as const, readingId: "r1", title: "Œuvre élue", coverUrl: null }];
+    expect(deriveYearShareCardData(review({ picks, yearWork }), "Premou")).toEqual(deriveYearShareCardData(review({ picks }), "Premou"));
+  });
 });
 
 /**

@@ -18,16 +18,18 @@ describe("YearWorkPicker (#373)", () => {
   it("sans élue : chaque coup de cœur s'élit d'un tap, l'invitation est dite", () => {
     const html = render(null);
     expect(html.match(/aria-pressed="false"/g)?.length).toBe(2);
-    expect(html).toContain("Élire « Monster » œuvre de l&#x27;année");
+    expect(html).toContain("« Monster », œuvre de l&#x27;année");
     expect(html).toContain("Touche un coup de cœur pour l&#x27;élire œuvre de l&#x27;année.");
     // La story ne tourne pas d'écran sous un tap d'élection.
     expect(html).toContain("data-no-tap");
   });
 
-  it("avec une élue : elle est marquée, se retire d'un tap, et son mot s'affiche", () => {
+  it("avec une élue : elle est marquée, son libellé ne change pas (aria-pressed dit l'état), et son mot s'affiche", () => {
     const html = render({ readingId: "r-monster", comment: "Un choc", month: "2026-03", title: "Monster", coverUrl: null });
-    expect(html).toContain('aria-pressed="true"');
-    expect(html).toContain("Retirer « Monster », ton œuvre de l&#x27;année");
+    expect(html.match(/aria-pressed="true"/g)?.length).toBe(1);
+    // Le libellé d'un bouton bascule reste fixe (ARIA APG, review #423).
+    expect(html).toContain("« Monster », œuvre de l&#x27;année");
+    expect(html).not.toContain("Retirer");
     expect(html).toContain("👑 Œuvre de l&#x27;année");
     expect(html).toContain("« Un choc »");
     expect(html).toContain("Modifier le mot");
