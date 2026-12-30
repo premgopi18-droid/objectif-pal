@@ -301,6 +301,34 @@ export type Database = {
           },
         ]
       }
+      gcd_imports: {
+        Row: {
+          dump_date: string
+          id: number
+          issue_count: number
+          loaded_at: string
+          max_gcd_id: number
+          series_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          dump_date: string
+          id?: never
+          issue_count: number
+          loaded_at?: string
+          max_gcd_id: number
+          series_count: number
+        }
+        Update: {
+          dump_date?: string
+          id?: never
+          issue_count?: number
+          loaded_at?: string
+          max_gcd_id?: number
+          series_count?: number
+        }
+        Relationships: []
+      }
       gcd_issues: {
         Row: {
           barcode: string | null

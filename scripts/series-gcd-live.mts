@@ -2,8 +2,8 @@
  * GCD en direct (#308, suivi de séries §4.17-4) — toutes les heures, suivi de
  * la synchronisation des faits (`series:gcd-facts`).
  *
- * Le dump GCD (3,76 Go, cookie de session exigé) se recharge à la main, une
- * fois par mois. Entre deux, l'API REST publique de comics.org dit pour une
+ * Le dump GCD (téléchargé à la main, 7,4 Go décompressé) se recharge chaque
+ * trimestre (`npm run gcd:refresh`, #360). Entre deux, l'API REST publique de comics.org dit pour une
  * série DÉJÀ RELIÉE à notre référentiel : sa fin, ses fascicules parus, et pour
  * chaque fascicule nouveau son ISBN et son code-barres. Ce job relit ces
  * séries (en cours d'abord, closes une fois par mois) et pose :

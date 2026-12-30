@@ -1,0 +1,55 @@
+# Le rappel trimestriel du dump GCD (#360, specs §5) — une fois par mois.
+#
+# Le chargement reste local (`npm run gcd:refresh`, téléchargement manuel :
+# on ne contourne pas Cloudflare) ; ce job ne fait que s'en SOUVENIR. Au-delà
+# de 90 jours depuis le dernier dump chargé (`gcd_imports`), il ouvre UNE issue
+# « Dump GCD à rafraîchir » avec la marche à suivre — jamais une seconde tant
+# que la première est ouverte. Le reste du temps, il ne fait rien.
+name: GCD dump reminder
+
+on:
+  schedule:
+    # Le 2 de chaque mois à 06:15 UTC : à l'écart de la maintenance et des bilans du 1er, et des couvertures (06:00).
+    - cron: "15 6 2 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - id: age
+        run: npm run gcd:dump-age
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - if: steps.age.outputs.due == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DUMP_DATE: ${{ steps.age.outputs.dump_date }}
+          AGE_DAYS: ${{ steps.age.outputs.age_days }}
+          # Par l'environnement, jamais interpolées dans le script (injection).
+          TITLE: ${{ steps.age.outputs.title }}
+        run: |
+          # Une seule à la fois : le titre exact d'une issue OUVERTE fait foi.
+          open=$(gh issue list --state open --search "\"$TITLE\" in:title" --json title --jq 'map(select(.title == env.TITLE)) | length')
+          if [ "$open" -gt 0 ]; then
+            echo "Une issue « $TITLE » est déjà ouverte — rien de plus."
+            exit 0
+          fi
+          body=$(printf '%s\n' \
+            "Le dernier dump GCD chargé date du **${DUMP_DATE:-inconnu}** (${AGE_DAYS:-?} jours) : trimestriel suffit, c'est le moment (specs §5)." \
+            "" \
+            "1. Télécharger \`current.zip\` depuis https://www.comics.org/download/ (connecté, dans le navigateur) vers \`~/Downloads/\`." \
+            "2. Lancer \`npm run gcd:refresh\` — fraîcheur, « rien ne se perd », chargement et trace, tout est contrôlé." \
+            "3. Fermer cette issue.")
+          gh issue create --title "$TITLE" --body "$body" --label type:chore --label area:data
