@@ -26,13 +26,16 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - id: age
+      - name: Installer les dépendances
+        run: npm ci
+      - name: Âge du dernier dump chargé
+        id: age
         run: npm run gcd:dump-age
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      - if: steps.age.outputs.due == 'true'
+      - name: Ouvrir l'issue de rappel (dump trop vieux)
+        if: steps.age.outputs.due == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           DUMP_DATE: ${{ steps.age.outputs.dump_date }}
