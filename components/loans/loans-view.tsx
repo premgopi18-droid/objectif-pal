@@ -14,6 +14,8 @@ import { formatBookSubtitle } from "@/lib/books/format";
 import { startReadingForBook } from "@/lib/books/journal-actions";
 import { extendLoan, restoreLoan, returnLoan, updateLoanDetails, type LoanEditInput } from "@/lib/books/loan-actions";
 import { settleAction } from "@/lib/books/settle-action";
+import { recordWishFromBook } from "@/lib/books/wishlist-actions";
+import { WISHLIST_COPY } from "@/lib/wishlist/copy";
 import { localToday } from "@/lib/dates";
 import {
   borrowedOnLabel,
@@ -46,7 +48,8 @@ import { useIdSet } from "@/lib/hooks/use-id-set";
  * « Prolonger » pour une médiathèque datée, et la petite feuille d'édition.
  */
 
-type ListToast = { message: string; action?: { label: string; onClick: () => void } };
+type ToastAction = { label: string; onClick: () => void };
+type ListToast = { message: string; action?: ToastAction; secondaryAction?: ToastAction };
 
 /**
  * La petite feuille d'édition (#439) en import DYNAMIQUE, comme la feuille de
@@ -129,10 +132,20 @@ export function LoansView({ entries }: { entries: LoanEntry[] }) {
     }
   };
 
-  const giveBack = async (loanId: string) => {
+  /** « ♡ Je veux l'avoir » au toast du rendu (#439) : rendu faute de temps, à acheter plus tard. */
+  const wish = async (bookId: string) => {
+    const result = await settleAction(() => recordWishFromBook(bookId, localToday()));
+    setToast({ message: result.ok ? WISHLIST_COPY.saved : `⚠️ ${result.error}` });
+  };
+
+  const giveBack = async ({ loanId, bookId }: LoanEntry) => {
     setError(null);
     hide(loanId);
-    setToast({ message: LOAN_COPY.returned, action: { label: LOAN_COPY.undo, onClick: () => void restore(loanId) } });
+    setToast({
+      message: LOAN_COPY.returned,
+      action: { label: LOAN_COPY.undo, onClick: () => void restore(loanId) },
+      secondaryAction: { label: LOAN_COPY.wishCta, onClick: () => void wish(bookId) },
+    });
     const result = await settleAction(() => returnLoan(loanId));
     if (!result.ok) {
       show(loanId);
@@ -217,7 +230,7 @@ export function LoansView({ entries }: { entries: LoanEntry[] }) {
                       )}
                       <button
                         type="button"
-                        onClick={() => void giveBack(entry.loanId)}
+                        onClick={() => void giveBack(entry)}
                         aria-label={loanReturnAriaLabel(entry.title)}
                         className="min-h-11 px-2 text-xs text-ink3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
                       >
@@ -243,7 +256,13 @@ export function LoansView({ entries }: { entries: LoanEntry[] }) {
           </ul>
         </>
       )}
-      <Toast message={toast?.message ?? null} action={toast?.action} duration={toast?.action ? 5000 : 2600} onDismiss={dismissToast} />
+      <Toast
+        message={toast?.message ?? null}
+        action={toast?.action}
+        secondaryAction={toast?.secondaryAction}
+        duration={toast?.action ? 5000 : 2600}
+        onDismiss={dismissToast}
+      />
     </div>
   );
 }

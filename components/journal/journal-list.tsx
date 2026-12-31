@@ -47,6 +47,12 @@ import {
 import { SortSelect } from "@/components/ui/sort-select";
 import { ENTRY_SORT_LABELS, isPublicationSort } from "@/lib/sort/entry-sort";
 import { PublishedDateMeta } from "@/components/ui/published-date-meta";
+import { recordWishFromBook } from "@/lib/books/wishlist-actions";
+import { settleAction } from "@/lib/books/settle-action";
+import { useIdSet } from "@/lib/hooks/use-id-set";
+import { journalLoanLabel, LOAN_COPY, loanWishHint } from "@/lib/loans/copy";
+import type { JournalLoan } from "@/lib/loans/journal-loans";
+import { WISHLIST_COPY } from "@/lib/wishlist/copy";
 
 /**
  * Le délai avant d'envoyer la recherche au serveur (#222) : assez long pour ne
@@ -106,6 +112,8 @@ export type JournalEntry = {
     /** La date de parution de l'édition (#357), ISO partiel. */
     publishedDate: string | null;
   };
+  /** La lecture vient d'un emprunt (#439) : sa source, et si « ♡ Je veux l'avoir » s'y propose. */
+  loan?: JournalLoan | null;
 };
 
 const STATUS_FILTERS = [
@@ -161,6 +169,21 @@ export function JournalList({
 }) {
   // Un seul Toast pour toute la liste — la célébration de « Terminé ✓ » (#73).
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  /**
+   * « ♡ Je veux l'avoir » (#439), optimiste : le bouton disparaît au tap, de
+   * toutes les lectures du livre (une relecture d'emprunt en a deux), et
+   * revient si le serveur refuse.
+   */
+  const [wishedBookIds, markWished, unmarkWished] = useIdSet();
+  const wishFor = async (bookId: string) => {
+    markWished(bookId);
+    setToastMessage(WISHLIST_COPY.saved);
+    const result = await settleAction(() => recordWishFromBook(bookId, localToday()));
+    if (!result.ok) {
+      unmarkWished(bookId);
+      setToastMessage(`⚠️ ${result.error}`);
+    }
+  };
   /**
    * La correction de catégorie AU JOURNAL (#152) : la catégorie détermine les
    * points de la lecture, et le Journal est l'écran des points — indispensable
@@ -425,6 +448,8 @@ export function JournalList({
                     onEditCategory={setEditingCategory}
                     onEditCover={setCoverSheetBook}
                     showPublishedDate={isPublicationSort(sort)}
+                    canWish={entry.loan?.canWish === true && !wishedBookIds.has(entry.book.bookId)}
+                    onWish={() => void wishFor(entry.book.bookId)}
                   />
                 </Fragment>
               );
@@ -486,6 +511,8 @@ function JournalItem({
   onEditCategory,
   onEditCover,
   showPublishedDate,
+  canWish,
+  onWish,
 }: {
   entry: JournalEntry;
   run: RunGesture;
@@ -499,6 +526,9 @@ function JournalItem({
   onEditCover: (book: CoverSheetBook) => void;
   /** Trié par parution (#357) : la date explique l'ordre, la ligne l'affiche. */
   showPublishedDate: boolean;
+  /** « ♡ Je veux l'avoir » s'y propose (#439) : un emprunt, d'un livre pas à soi, sans envie ouverte. */
+  canWish: boolean;
+  onWish: () => void;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const badge = STATUS_BADGES[entry.status];
@@ -523,6 +553,7 @@ function JournalItem({
               {entry.rating !== null && <Stars rating={entry.rating} />}
             </div>
             {showPublishedDate && <PublishedDateMeta date={entry.book.publishedDate} />}
+            {entry.loan && <div className="mt-0.5 truncate">{journalLoanLabel(entry.loan.lender.kind, entry.loan.lender.name)}</div>}
           </>
         }
         action={
@@ -596,6 +627,13 @@ function JournalItem({
             }
           >
             Repasser en cours
+          </Button>
+        )}
+        {canWish && (
+          <Button type="button" variant="ghost" onClick={onWish}>
+            {LOAN_COPY.wishCta}
+            {/* Le nom accessible commence par le texte visible (WCAG 2.5.3) ; le titre distingue les lignes. */}
+            <span className="sr-only">{loanWishHint(entry.book.title)}</span>
           </Button>
         )}
         {/* La catégorie se corrige ICI (#152) : elle détermine les points de

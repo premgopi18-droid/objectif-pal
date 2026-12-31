@@ -15,7 +15,7 @@ import {
 import { GENERIC_ERROR_MESSAGE } from "@/lib/books/errors";
 import type { JournalActionResult } from "@/lib/books/journal-actions";
 import { isInInventory } from "@/lib/library/derive-library";
-import { earliestCurrentMonth } from "@/lib/dates";
+import { compareIsoDates, earliestCurrentMonth } from "@/lib/dates";
 import { getSessionOrError } from "@/lib/supabase/server";
 import { SHEET_WISH_ORIGINS, WISHLIST_COPY, type SheetWishOrigin } from "@/lib/wishlist/copy";
 
@@ -67,6 +67,46 @@ export async function recordWish(input: BookInput, wishedAt: string, origin: She
 
   revalidatePath("/bibliotheque");
   return { ok: true, bookId: book.bookId, bookAlreadyExisted: book.alreadyExisted };
+}
+
+/**
+ * « ♡ Je veux l'avoir » (#439) — un emprunt qui a plu devient une envie, au
+ * Journal ou au toast de « Rendu sans le lire ». La fiche existe déjà (aucun
+ * `BookInput`) ; l'origine est `loan`, posée ici et jamais par le client.
+ * Mêmes refus doux que `recordWish` : un livre à soi, une envie déjà ouverte,
+ * un repérage hors du mois courant.
+ */
+export async function recordWishFromBook(bookId: string, wishedAt: string): Promise<JournalActionResult> {
+  const session = await getSessionOrError();
+  if (!session) return { ok: false, error: "Authentification requise." };
+  const { supabase, user } = session;
+
+  const date = validateDate(wishedAt);
+  if (!date) return { ok: false, error: "Date invalide." };
+  if (compareIsoDates(date, `${earliestCurrentMonth()}-01`) < 0) return { ok: false, error: WISHLIST_COPY.wishedAtOutOfMonth };
+
+  // La fiche doit être à soi et vivante : la RLS refuserait l'insert, mais sans dire pourquoi.
+  const [{ data: book, error: bookError }, facts] = await Promise.all([
+    supabase.from("books").select("id").eq("id", bookId).eq("user_id", user.id).is("deleted_at", null).maybeSingle(),
+    loadPileFacts(supabase, user.id, bookId),
+  ]);
+  if (bookError) {
+    console.error("[wishlist] recordWishFromBook (fiche):", bookError.message);
+    return { ok: false, error: GENERIC_ERROR_MESSAGE };
+  }
+  if (!book) return { ok: false, error: GENERIC_ERROR_MESSAGE };
+  if ("error" in facts) return { ok: false, error: facts.error };
+  if (isInInventory(facts)) return { ok: false, error: WISHLIST_COPY.alreadyOwned };
+
+  const { error } = await supabase.from("wishlist_items").insert({ user_id: user.id, book_id: bookId, origin: "loan", wished_at: date });
+  if (error) {
+    if (error.code === UNIQUE_VIOLATION) return { ok: false, error: WISHLIST_COPY.alreadyWished };
+    console.error("[wishlist] recordWishFromBook:", error.message);
+    return { ok: false, error: GENERIC_ERROR_MESSAGE };
+  }
+  revalidatePath("/bibliotheque");
+  revalidatePath("/journal");
+  return { ok: true };
 }
 
 /** « Retirer » — l'envie quitte la liste (« Annuler » la remet). */

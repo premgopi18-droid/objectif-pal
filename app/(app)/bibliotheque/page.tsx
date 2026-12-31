@@ -1,12 +1,9 @@
-import { LibraryView } from "@/components/library/library-view";
+import { LibrarySegment, LoansSegment, SeriesSegment, WishlistSegment } from "@/components/library/library-segments";
 import { PageLoadError } from "@/components/page-load-error";
 import { PalView } from "@/components/pal/pal-view";
 import { appToday } from "@/lib/dates";
 import { TitleWithSearch } from "@/components/search/search-entry-link";
-import { SeriesView } from "@/components/series/series-view";
-import { LoansView } from "@/components/loans/loans-view";
 import { SegmentNav } from "@/components/ui/segment-nav";
-import { WishlistView } from "@/components/wishlist/wishlist-view";
 import { deriveLibrary } from "@/lib/library/derive-library";
 import { derivePal } from "@/lib/pal/derive-pal";
 import { loadSeriesNextInPile, loadSeriesSegment } from "@/lib/series/queries";
@@ -93,7 +90,7 @@ export default async function BibliothequePage({
     return (
       <section className="py-6">
         <TitleWithSearch title="Bibliothèque" from="bibliotheque" />
-        {withSegments(<WishlistView entries={deriveWishlist(data)} />)}
+        {withSegments(<WishlistSegment entries={deriveWishlist(data)} />)}
       </section>
     );
   }
@@ -121,7 +118,7 @@ export default async function BibliothequePage({
     return (
       <section className="py-6">
         <TitleWithSearch title="Bibliothèque" from="bibliotheque" />
-        {withSegments(<LoansView entries={deriveLoans(data)} />)}
+        {withSegments(<LoansSegment entries={deriveLoans(data)} />)}
       </section>
     );
   }
@@ -137,7 +134,7 @@ export default async function BibliothequePage({
         <TitleWithSearch title="Bibliothèque" from="bibliotheque" />
         {withSegments(
           // `key` : un autre `?serie=` sans remontage rejoue l'ouverture de fiche (même patron que `?livre=`).
-          <SeriesView key={serie ?? ""} data={data} focusSeriesId={typeof serie === "string" ? serie : null} />,
+          <SeriesSegment key={serie ?? ""} data={data} focusSeriesId={typeof serie === "string" ? serie : null} />,
         )}
       </section>
     );
@@ -183,7 +180,7 @@ export default async function BibliothequePage({
         <TitleWithSearch title="Bibliothèque" from="bibliotheque" />
         {withSegments(
           // `key` (review #280) : un autre `?livre=` sans remontage rejoue l'ouverture de fiche.
-          <LibraryView key={livre ?? ""} entries={entries} focusBookId={typeof livre === "string" ? livre : null} />,
+          <LibrarySegment key={livre ?? ""} entries={entries} focusBookId={typeof livre === "string" ? livre : null} />,
         )}
       </section>
     );

@@ -147,12 +147,14 @@ describe.runIf(shouldRun)("cloisonnement inter-utilisateurs (RLS)", () => {
     expect(loanDirect).toEqual([]);
     const { data: loanUpdated } = await b.client
       .from("loans")
-      .update({ ended_at: new Date().toISOString(), end_reason: "returned" })
+      // La source aussi (#439) : B ne réécrit pas à qui A emprunte.
+      .update({ ended_at: new Date().toISOString(), end_reason: "returned", lender_kind: "person", lender_name: "piraté" })
       .eq("id", loanA.id)
       .select("id");
     expect(loanUpdated).toEqual([]);
-    const { data: loanIntact } = await a.client.from("loans").select("ended_at").eq("id", loanA.id).single();
+    const { data: loanIntact } = await a.client.from("loans").select("ended_at, lender_name").eq("id", loanA.id).single();
     expect(loanIntact?.ended_at).toBeNull();
+    expect(loanIntact?.lender_name).not.toBe("piraté");
 
     for (const table of ["readings", "purchases", "ownerships", "wishlist_items", "loans", "scan_inbox", "monthly_picks", "yearly_picks", "monthly_reports"] as const) {
       const { data: rows, error } = await b.client.from(table).select("user_id").neq("user_id", b.userId);

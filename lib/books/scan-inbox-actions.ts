@@ -17,8 +17,10 @@ import { isHouseCoverPhotoUrl, isOwnHouseCoverPhotoUrl, isSharedCoverUrl } from 
 import { isKnownCoverImageUrl } from "@/lib/books/cover-repair";
 import type { JournalActionResult } from "@/lib/books/journal-actions";
 import { recordLoan } from "@/lib/books/loan-actions";
-import { datesReadBy, PURCHASE_NEEDS_DATE_MESSAGE, type CaptureDates, type ScanIntent } from "@/lib/books/scan-inbox";
-import type { Json } from "@/lib/supabase/database.types";
+import { datesReadBy, loanDetailsReadBy, PURCHASE_NEEDS_DATE_MESSAGE, type CaptureDates, type ScanIntent } from "@/lib/books/scan-inbox";
+import type { Database, Json } from "@/lib/supabase/database.types";
+import type { LoanDetails } from "@/lib/loans/lender";
+import { validateLoanDetails } from "@/lib/loans/loan-details";
 
 /**
  * La boîte de finition (#101 lot C) — le corollaire de « la rafale ne s'arrête
@@ -44,6 +46,8 @@ export type ScanInboxCapture = {
    */
   resolvedMetadata: Json | null;
   intent: ScanIntent;
+  /** La source et l'échéance de la session (#439) — seules celles que l'intention lit sont gardées. */
+  loan: LoanDetails;
 } & CaptureDates;
 
 const validateCaptureDates = (capture: ScanInboxCapture): string | null => {
@@ -117,6 +121,9 @@ export async function addToScanInbox(
   }
 
   const storedDates = datesReadBy(capture.intent, capture);
+  // Les mêmes gardes que le geste qui les rejouera (#439) : une capture forgée ne stocke pas une source invalide.
+  const storedLoan = validateLoanDetails(loanDetailsReadBy(capture.intent, capture.loan), storedDates.borrowedAt);
+  if ("error" in storedLoan) return { ok: false, error: storedLoan.error };
   const { data: inserted, error } = await supabase
     .from("scan_inbox")
     .insert({
@@ -131,6 +138,9 @@ export async function addToScanInbox(
       owned_since: storedDates.ownedSince,
       finished_at: storedDates.finishedAt,
       borrowed_at: storedDates.borrowedAt,
+      lender_kind: storedLoan.lender.kind,
+      lender_name: storedLoan.lender.name,
+      due_at: storedLoan.dueAt,
     })
     .select("id")
     .single();
@@ -167,7 +177,7 @@ export async function completeScanInboxItem(itemId: string, input: BookInput): P
 
   const { data: item, error: readError } = await supabase
     .from("scan_inbox")
-    .select("id, intent, owned_since, finished_at, borrowed_at, status")
+    .select("id, intent, owned_since, finished_at, borrowed_at, lender_kind, lender_name, due_at, status")
     .eq("id", itemId)
     .eq("user_id", user.id)
     .is("deleted_at", null)
@@ -205,10 +215,13 @@ export async function completeScanInboxItem(itemId: string, input: BookInput): P
  * leurs gardes (doublon de pile, lecture en cours, dates) valent ici. Exhaustif
  * par construction : une intention de plus sans geste casse le build.
  */
-async function replayIntent(
-  item: { intent: ScanIntent; owned_since: string | null; finished_at: string | null; borrowed_at: string | null },
-  input: BookInput,
-): Promise<ScanActionResult> {
+type StoredCapture = Pick<
+  Database["public"]["Tables"]["scan_inbox"]["Row"],
+  "intent" | "owned_since" | "finished_at" | "borrowed_at" | "lender_kind" | "lender_name" | "due_at"
+>;
+
+async function replayIntent(item: StoredCapture, input: BookInput): Promise<ScanActionResult> {
+  const lender = { kind: item.lender_kind, name: item.lender_name };
   switch (item.intent) {
     case "own":
       return recordOwnership(input, item.owned_since);
@@ -218,7 +231,7 @@ async function replayIntent(
       return recordOwnedPastReading(input, item.finished_at);
     case "read":
       // L'emprunt lu (#113) : lu, jamais possédé — aucune possession fabriquée.
-      return recordPastReading(input, item.finished_at);
+      return recordPastReading(input, item.finished_at, undefined, lender);
     case "purchase":
       // Le retour de librairie (#120) : l'achat daté, malus compris. La date
       // vit dans owned_since (une acquisition) — exigée à la capture.
@@ -227,7 +240,7 @@ async function replayIntent(
         : recordPurchase(input, item.owned_since);
     case "loan":
       // Le retour de médiathèque (#164) : emprunté, pas commencé — hors pile, hors barème.
-      return recordLoan(input, item.borrowed_at);
+      return recordLoan(input, item.borrowed_at, { lender, dueAt: item.due_at });
   }
 }
 

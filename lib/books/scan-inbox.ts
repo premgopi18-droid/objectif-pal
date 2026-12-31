@@ -5,6 +5,7 @@ import { normalizePartialDate } from "@/lib/books/published-date";
 import type { BookCategory } from "@/lib/scoring/types";
 import { compareIsoDates } from "@/lib/dates";
 import { formatNumber, pluralNoun, pluralize } from "@/lib/locale";
+import { defaultDueDateOf, NO_LOAN_DETAILS, type LoanDetails, type LoanLender } from "@/lib/loans/lender";
 
 /**
  * La boîte de finition — la partie PURE (#101 lot C). Les server actions
@@ -57,6 +58,44 @@ export function datesReadBy(intent: ScanIntent, dates: CaptureDates): CaptureDat
     case "loan":
       return { ...none, borrowedAt: dates.borrowedAt };
   }
+}
+
+/**
+ * La source et l'échéance de session qu'une intention LIT (#439) : la source
+ * pour les deux emprunts (« Lu — emprunt », « Emprunté — à lire »),
+ * l'échéance pour l'emprunt en cours seul. Les autres intentions n'en gardent
+ * rien : une capture ne stocke pas ce qu'aucun geste ne rejouera.
+ */
+export function loanDetailsReadBy(intent: ScanIntent, details: LoanDetails): LoanDetails {
+  switch (intent) {
+    case "loan":
+      return details;
+    case "read":
+      return { lender: details.lender, dueAt: null };
+    case "own":
+    case "own_read":
+    case "purchase":
+      return NO_LOAN_DETAILS;
+  }
+}
+
+/**
+ * La source et l'échéance de la session de rafale (#439), choisies une fois.
+ * `chosenDueAt` nul : l'échéance n'a pas été touchée, elle suit la source
+ * (médiathèque = emprunt + 21 jours, `defaultDueDateOf`) — comme la feuille du
+ * scan à l'unité.
+ */
+export type SessionLoanSettings = { lender: LoanLender; chosenDueAt: { value: string | null } | null };
+
+/** Ce qu'une capture emporte de la session, au moment du scan — la même règle pour le geste et la boîte. */
+export function captureLoanDetailsOf(
+  intent: ScanIntent,
+  session: SessionLoanSettings,
+  borrowedAt: string | null,
+  today: string,
+): LoanDetails {
+  const dueAt = session.chosenDueAt === null ? defaultDueDateOf(session.lender.kind, borrowedAt, today) : session.chosenDueAt.value;
+  return loanDetailsReadBy(intent, { lender: session.lender, dueAt });
 }
 
 /** Un achat a TOUJOURS une date (#120) — refusé sans, à la capture comme au geste. */

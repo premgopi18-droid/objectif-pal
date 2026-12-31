@@ -3,14 +3,18 @@ import { createFakeSupabase } from "@/lib/testing/fake-supabase";
 import { addToScanInbox, completeScanInboxItem, type ScanInboxCapture } from "./scan-inbox-actions";
 import type { BookInput, ScanActionResult } from "./actions";
 import { PURCHASE_NEEDS_DATE_MESSAGE } from "./scan-inbox";
+import { LOAN_SERVER_COPY } from "@/lib/loans/server-copy";
+import { NO_LENDER, NO_LOAN_DETAILS, type LoanDetails } from "@/lib/loans/lender";
 
-const recordLoan = vi.fn<(input: BookInput, borrowedAt: string | null) => Promise<ScanActionResult>>(async () => ({
+const recordLoan = vi.fn<(input: BookInput, borrowedAt: string | null, details?: LoanDetails) => Promise<ScanActionResult>>(async () => ({
   ok: true,
   bookId: "book-1",
   bookAlreadyExisted: false,
   loanId: "loan-1",
 }));
-vi.mock("./loan-actions", () => ({ recordLoan: (input: BookInput, borrowedAt: string | null) => recordLoan(input, borrowedAt) }));
+vi.mock("./loan-actions", () => ({
+  recordLoan: (input: BookInput, borrowedAt: string | null, details?: LoanDetails) => recordLoan(input, borrowedAt, details),
+}));
 
 // Les gestes du scan, observés : la finition doit leur passer LA bonne date (review #427, S5).
 const gestures = vi.hoisted(() => {
@@ -37,7 +41,11 @@ const capture = (barcodeRaw: string | null): ScanInboxCapture => ({
   ownedSince: null,
   finishedAt: null,
   borrowedAt: null,
+  loan: NO_LOAN_DETAILS,
 });
+
+/** Les colonnes de source d'une ligne de la boîte (#439) — « non précisé » par défaut. */
+const noLender = { lender_kind: null, lender_name: null, due_at: null };
 
 describe("addToScanInbox — la boîte stocke la forme du routeur (#397)", () => {
   beforeEach(() => {
@@ -98,28 +106,80 @@ describe("l'emprunt dans la boîte de finition (#164, PR B)", () => {
 
   it("finaliser rejoue « Emprunté — à lire » avec la date captée, puis clôt l'élément", async () => {
     fake.queue("scan_inbox", "select", {
-      data: { id: "inbox-1", intent: "loan", owned_since: null, finished_at: null, borrowed_at: "2026-12-28", status: "pending" },
+      data: { id: "inbox-1", intent: "loan", owned_since: null, finished_at: null, borrowed_at: "2026-12-28", ...noLender, status: "pending" },
     });
     const input = { title: "Le Petit Prince" } as BookInput;
     expect(await completeScanInboxItem("inbox-1", input)).toMatchObject({ ok: true, loanId: "loan-1" });
-    expect(recordLoan).toHaveBeenCalledWith(input, "2026-12-28");
+    expect(recordLoan).toHaveBeenCalledWith(input, "2026-12-28", NO_LOAN_DETAILS);
     expect(fake.callsTo("scan_inbox", "update")[0].values).toMatchObject({ status: "completed" });
   });
 
   it("un refus de l'emprunt (livre déjà à soi) laisse l'élément en attente", async () => {
     recordLoan.mockResolvedValueOnce({ ok: false, error: "Il est déjà à toi — pas besoin d'emprunt." });
     fake.queue("scan_inbox", "select", {
-      data: { id: "inbox-1", intent: "loan", owned_since: null, finished_at: null, borrowed_at: null, status: "pending" },
+      data: { id: "inbox-1", intent: "loan", owned_since: null, finished_at: null, borrowed_at: null, ...noLender, status: "pending" },
     });
     expect(await completeScanInboxItem("inbox-1", { title: "X" } as BookInput)).toMatchObject({ ok: false });
     expect(fake.callsTo("scan_inbox", "update")).toHaveLength(0);
+  });
+
+  it("la capture garde la source et l'échéance de la session — celles que l'intention lit (#439)", async () => {
+    const loan = { lender: { kind: "library" as const, name: " Faidherbe " }, dueAt: "2027-01-18" };
+    fake.queue("scan_inbox", "insert", { data: { id: "inbox-1" } });
+    await addToScanInbox({ ...capture("9782205087246"), intent: "loan", borrowedAt: "2026-12-28", loan });
+    expect(fake.callsTo("scan_inbox", "insert")[0].values).toMatchObject({ lender_kind: "library", lender_name: "Faidherbe", due_at: "2027-01-18" });
+
+    fake.queue("scan_inbox", "insert", { data: { id: "inbox-2" } });
+    await addToScanInbox({ ...capture("9782205087247"), intent: "read", loan });
+    expect(fake.callsTo("scan_inbox", "insert")[1].values).toMatchObject({ lender_kind: "library", due_at: null });
+
+    fake.queue("scan_inbox", "insert", { data: { id: "inbox-3" } });
+    await addToScanInbox({ ...capture("9782205087248"), intent: "own", loan });
+    expect(fake.callsTo("scan_inbox", "insert")[2].values).toMatchObject({ lender_kind: null, lender_name: null, due_at: null });
+  });
+
+  it("une source invalide ou une échéance avant l'emprunt sont refusées avant toute écriture", async () => {
+    const forged = { ...capture("9782205087246"), intent: "loan" as const, loan: { lender: { kind: null, name: "Léna" }, dueAt: null } };
+    expect(await addToScanInbox(forged)).toEqual({ ok: false, error: LOAN_SERVER_COPY.invalidLender });
+    const early = { ...capture("9782205087246"), intent: "loan" as const, borrowedAt: "2026-12-28", loan: { lender: NO_LENDER, dueAt: "2026-12-01" } };
+    expect(await addToScanInbox(early)).toMatchObject({ ok: false });
+    expect(fake.callsTo("scan_inbox", "insert")).toHaveLength(0);
+  });
+
+  it("finaliser rejoue la source et l'échéance captées", async () => {
+    fake.queue("scan_inbox", "select", {
+      data: {
+        id: "inbox-1",
+        intent: "loan",
+        owned_since: null,
+        finished_at: null,
+        borrowed_at: "2026-12-28",
+        lender_kind: "person",
+        lender_name: "Léna",
+        due_at: "2027-01-10",
+        status: "pending",
+      },
+    });
+    const input = { title: "Le Petit Prince" } as BookInput;
+    await completeScanInboxItem("inbox-1", input);
+    expect(recordLoan).toHaveBeenCalledWith(input, "2026-12-28", { lender: { kind: "person", name: "Léna" }, dueAt: "2027-01-10" });
   });
 });
 
 describe("replayIntent — la finition rejoue chaque intention avec SA date (review #427, S5)", () => {
   const input = { title: "Blacksad" } as BookInput;
   const pending = (intent: string) => ({
-    data: { id: "inbox-1", intent, owned_since: "2026-03-01", finished_at: "2026-04-01", borrowed_at: "2026-05-01", status: "pending" },
+    data: {
+      id: "inbox-1",
+      intent,
+      owned_since: "2026-03-01",
+      finished_at: "2026-04-01",
+      borrowed_at: "2026-05-01",
+      lender_kind: "library",
+      lender_name: "Faidherbe",
+      due_at: null,
+      status: "pending",
+    },
   });
 
   beforeEach(() => {
@@ -135,9 +195,15 @@ describe("replayIntent — la finition rejoue chaque intention avec SA date (rev
   ] as const)("« %s » → %s, daté du %s", async (intent, gesture, date) => {
     fake.queue("scan_inbox", "select", pending(intent));
     expect(await completeScanInboxItem("inbox-1", input)).toMatchObject({ ok: true });
-    expect(gestures[gesture]).toHaveBeenCalledWith(input, date);
+    expect(gestures[gesture].mock.calls[0].slice(0, 2)).toEqual([input, date]);
     const others = Object.entries(gestures).filter(([name]) => name !== gesture);
     others.forEach(([, other]) => expect(other).not.toHaveBeenCalled());
+  });
+
+  it("« Lu — emprunt » rejoue aussi la source captée (#439)", async () => {
+    fake.queue("scan_inbox", "select", pending("read"));
+    await completeScanInboxItem("inbox-1", input);
+    expect(gestures.recordPastReading).toHaveBeenCalledWith(input, "2026-04-01", undefined, { kind: "library", name: "Faidherbe" });
   });
 
   it("un achat sans date n'est jamais rejoué : l'élément reste en attente", async () => {

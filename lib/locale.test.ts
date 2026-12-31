@@ -3,6 +3,7 @@ import {
   compareNames,
   compareText,
   formatDate,
+  formatList,
   formatMonth,
   formatMonthName,
   formatNumber,
@@ -28,6 +29,14 @@ describe("pluralize — la règle de la locale, jamais un `> 1` à la main", () 
 
   it("le pluriel irrégulier se passe explicitement", () => {
     expect(pluralize(3, "tome lu", "tomes lus")).toBe("3 tomes lus");
+  });
+});
+
+describe("formatList (#439) — la conjonction de la locale", () => {
+  it("un, deux ou trois éléments", () => {
+    expect(formatList(["2 à la médiathèque"])).toBe("2 à la médiathèque");
+    expect(formatList(["2 à la médiathèque", "1 prêtée par quelqu'un"])).toBe("2 à la médiathèque et 1 prêtée par quelqu'un");
+    expect(formatList(["a", "b", "c"])).toBe("a, b et c");
   });
 });
 

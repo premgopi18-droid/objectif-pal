@@ -20,6 +20,7 @@ import { finishedDatesOf } from "@/lib/pal/derive-pal";
 import { listReviewYears } from "@/lib/year-review/availability";
 import { YEAR_REVIEW_COPY } from "@/lib/year-review/copy";
 import { formatMonth, formatNumber, pluralize, pluralNoun } from "@/lib/locale";
+import { lenderBreakdownLabel } from "@/lib/loans/copy";
 
 /**
  * La vue Stats — les quatre sections dans l'ordre de lecture antenne (specs
@@ -151,6 +152,8 @@ export function StatsView({ records, readingEvents, seriesSummary = null, today 
   const currentMonth = today.slice(0, 7);
   const report = computeStats(records, currentMonth, { today, readingEvents });
   const curvePoints = fillMonthGaps(report.pal.cumulativeByMonth);
+  // « dont 2 à la médiathèque et 1 prêtée par quelqu'un » (#439) : la source des emprunts, jamais un nom.
+  const lenderBreakdown = lenderBreakdownLabel(report.pal.readOutsidePalByLender);
   // « Mes années » (#370, §4.19) : une puce par année close avec des lectures
   // datées — au mois courant de la vue (#408) : au réveillon, l'année est close
   // dès minuit chez l'appareil, quand l'horloge UTC du serveur ne l'a pas encore close.
@@ -219,7 +222,7 @@ export function StatsView({ records, readingEvents, seriesSummary = null, today 
         {pal.readOutsidePalCount > 0 && (
           <p className="mt-2 text-sm text-ink2">
             {pluralize(pal.readOutsidePalCount, "lecture")} hors PAL ({pluralNoun(pal.readOutsidePalCount, "emprunt")} — livres
-            jamais possédés).
+            jamais possédés){lenderBreakdown === null ? "" : `, ${lenderBreakdown}`}.
           </p>
         )}
       </section>

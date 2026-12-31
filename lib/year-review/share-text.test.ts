@@ -39,7 +39,7 @@ function review(overrides: Partial<YearReviewData> = {}): YearReviewData {
       objectivesAchieved: 4,
       objectiveBonus: 12,
     },
-    pile: { start: 120, end: 98, entries: 10, exitsRead: 30, disposals: 2, borrowedRead: 4, undatedExits: 0 },
+    pile: { start: 120, end: 98, entries: 10, exitsRead: 30, disposals: 2, borrowedRead: 4, borrowedFromLibrary: 0, topLender: null, undatedExits: 0 },
     topRated: { rating: 5, readings: [{ readingId: "r1", title: "Secret noté", coverUrl: null, finishedAt: "2026-05-02" }] },
     picks: [
       { month: "2026-01", kind: "favorite", readingId: "r-blacksad", title: "Blacksad", coverUrl: null },
@@ -54,6 +54,21 @@ function review(overrides: Partial<YearReviewData> = {}): YearReviewData {
     ...overrides,
   };
 }
+
+describe("yearReviewToText — les emprunts de l'année (#439)", () => {
+  it("dit le décompte médiathèque, jamais le prêteur de l'année", () => {
+    const base = review().pile;
+    const lines = yearReviewToText(review({ pile: { ...base, borrowedFromLibrary: 2, topLender: { name: "Léna", bookCount: 3 } } })).split("\n");
+    expect(lines).toContain("Lectures d'emprunt : 4, dont 2 à la médiathèque");
+    expect(lines.join("\n")).not.toContain("Léna");
+    expect(lines.indexOf("Lectures d'emprunt : 4, dont 2 à la médiathèque")).toBe(lines.indexOf("PAL : 120 au départ → 98 fin décembre (−22)") + 1);
+  });
+
+  it("sans médiathèque, aucune ligne : le texte d'avant ne bouge pas", () => {
+    const base = review().pile;
+    expect(yearReviewToText(review({ pile: { ...base, topLender: { name: "Léna", bookCount: 3 } } }))).toBe(yearReviewToText(review()));
+  });
+});
 
 describe("yearReviewToText — l'œuvre de l'année (#373)", () => {
   it("n'entre jamais dans le texte d'antenne : élue ou non, le texte est le même", () => {

@@ -353,8 +353,9 @@ export function buildYearReviewSlides(
         </dl>
         <Honest title={COPY.pile.honestTitle}>
           {COPY.pile.honest(year)}
-          {pile.borrowedRead > 0 && <> {COPY.pile.borrowed(pile.borrowedRead)}</>}
+          {pile.borrowedRead > 0 && <> {COPY.pile.borrowed(pile.borrowedRead, pile.borrowedFromLibrary)}</>}
         </Honest>
+        {pile.topLender !== null && <Para>{COPY.pile.topLender(pile.topLender.name, pile.topLender.bookCount)}</Para>}
         {pile.undatedExits > 0 && <Para>{COPY.pile.undatedExits(pile.undatedExits)}</Para>}
       </>
     ),

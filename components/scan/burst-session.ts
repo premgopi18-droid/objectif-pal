@@ -1,5 +1,6 @@
 import type { BurstItem } from "./burst-mode";
-import type { ScanIntent } from "@/lib/books/scan-inbox";
+import type { ScanIntent, SessionLoanSettings } from "@/lib/books/scan-inbox";
+import { isLoanLenderKind, NO_LENDER } from "@/lib/loans/lender";
 
 /**
  * La session de rafale survit à la navigation (#131).
@@ -21,9 +22,23 @@ export type BurstSessionSnapshot = {
   intent: ScanIntent;
   dateKnown: boolean;
   date: string;
+  /** La source et l'échéance de session (#439) — absentes d'une session d'avant : « non précisé ». */
+  loanSettings?: SessionLoanSettings;
   items: BurstItem[];
   nextKey: number;
 };
+
+/** Une valeur lue du stockage → des réglages d'emprunt exploitables, « non précisé » sinon. Jamais une erreur. */
+function loanSettingsOf(value: unknown): SessionLoanSettings {
+  const fallback: SessionLoanSettings = { lender: NO_LENDER, chosenDueAt: null };
+  if (value === null || typeof value !== "object") return fallback;
+  const { lender, chosenDueAt } = value as { lender?: { kind?: unknown; name?: unknown }; chosenDueAt?: { value?: unknown } | null };
+  const kind = isLoanLenderKind(lender?.kind) ? lender.kind : null;
+  const name = kind !== null && typeof lender?.name === "string" ? lender.name : null;
+  const due =
+    chosenDueAt && (chosenDueAt.value === null || typeof chosenDueAt.value === "string") ? { value: chosenDueAt.value } : null;
+  return { lender: { kind, name }, chosenDueAt: due };
+}
 
 export function saveBurstSession(snapshot: BurstSessionSnapshot): void {
   try {
@@ -42,6 +57,7 @@ export function loadBurstSession(): BurstSessionSnapshot | null {
     if (!Array.isArray(parsed.items) || typeof parsed.nextKey !== "number") return null;
     return {
       ...parsed,
+      loanSettings: loanSettingsOf(parsed.loanSettings),
       // Une ligne « resolving » interrompue en plein vol ne tournera plus
       // jamais : sa continuation async est morte avec la page. Le serveur a
       // peut-être capté le scan (la boîte fait foi) — on la marque « À

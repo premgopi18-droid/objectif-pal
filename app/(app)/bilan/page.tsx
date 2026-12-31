@@ -16,6 +16,7 @@ import { fetchAllRows, fetchAllRowsOrError } from "@/lib/supabase/pagination";
 import { summarizeSeries } from "@/lib/series/derive-series";
 import { loadSeriesProgress } from "@/lib/series/queries";
 import type { StatBookRecord } from "@/lib/stats/compute-stats";
+import { attachedLenderOf } from "@/lib/loans/lender";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { MonthlyObjective, PurchaseFact } from "@/lib/scoring/types";
 import { cardNameOf } from "@/lib/profile/display-name";
@@ -89,7 +90,7 @@ export default async function BilanPage({
             // dérivation des séries sans relire la table (fluidité #333, item 3).
             `id, title, category, publisher, series_name, series_id, page_count, issue_number, cover_url, deleted_at,
          purchases (purchased_at, deleted_at),
-         readings (status, started_at, finished_at, rating, deleted_at),
+         readings (status, started_at, finished_at, rating, deleted_at, loans (lender_kind, lender_name, deleted_at)),
          ownerships (owned_since, disposed_at, deleted_at, declared_at, reopened_after),
          wishlist_items (closed_at, deleted_at)`,
           )
@@ -134,6 +135,8 @@ export default async function BilanPage({
         finishedAt: reading.finished_at,
         rating: reading.rating,
         deletedAt: reading.deleted_at,
+        // La source de l'emprunt rattaché (#439) : la ventilation des lectures hors PAL.
+        lender: attachedLenderOf(reading.loans),
       })),
       // La possession déclarée (#101) : sans elle, la PAL des stats ignorerait
       // les livres possédés sans achat et divergerait du volet Pile (§4.5).

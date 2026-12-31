@@ -72,7 +72,7 @@ const EXPORT_TABLES: Record<
   // même titre que le reste. Le jsonb passe en JSON dans le CSV (escapeField).
   scan_inbox: {
     columns:
-      "id, barcode_raw, barcode_type, cover_url, resolved_metadata, intent, owned_since, finished_at, borrowed_at, status, created_at, completed_at, deleted_at",
+      "id, barcode_raw, barcode_type, cover_url, resolved_metadata, intent, owned_since, finished_at, borrowed_at, lender_kind, lender_name, due_at, status, created_at, completed_at, deleted_at",
     orderBy: "created_at",
   },
   monthly_objectives: { columns: "id, month, created_at", orderBy: "month" },

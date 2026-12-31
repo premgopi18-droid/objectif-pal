@@ -18,7 +18,8 @@ const TEXT = YEAR_REVIEW_COPY.shareText;
  * pour élire un record), le voyage de la pile, les distinctions mois par mois,
  * et les « déjà lu » sans date, nommés à part (§4.13). Jamais les notes : elles
  * restent à leur auteur (§4.19) ; jamais l'œuvre de l'année non plus (#373) :
- * elle n'est pas faite pour l'antenne, elle reste dans l'app.
+ * elle n'est pas faite pour l'antenne, elle reste dans l'app. Ni le prêteur de
+ * l'année (#439) : un nom de personne ne part pas à l'antenne.
  */
 export function yearReviewToText(review: YearReviewData): string {
   const { volume, categories, score, pile } = review;
@@ -55,6 +56,8 @@ export function yearReviewToText(review: YearReviewData): string {
   }
 
   lines.push(TEXT.pile(pile.start, pile.end));
+  // La médiathèque à l'antenne (#439) — et elle seule : le prêteur de l'année reste dans l'app.
+  if (pile.borrowedFromLibrary > 0) lines.push(TEXT.borrowed(pile.borrowedRead, pile.borrowedFromLibrary));
 
   // Les distinctions déjà triées par mois (dérivation) : regroupées par type, dans l'ordre éditorial.
   for (const kind of ALL_PICK_KINDS) {

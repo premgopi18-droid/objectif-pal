@@ -22,9 +22,14 @@ type ToastProps = {
    * confirmation, il doit porter le geste qui y vivait.
    */
   action?: { label: string; onClick: () => void };
+  /**
+   * Un second geste, plus discret (#439) : « ♡ Je veux l'avoir » à côté
+   * d'« Annuler » quand un emprunt est rendu. Seulement avec `action`.
+   */
+  secondaryAction?: { label: string; onClick: () => void };
 };
 
-export function Toast({ message, onDismiss, duration = 2200, action }: ToastProps) {
+export function Toast({ message, onDismiss, duration = 2200, action, secondaryAction }: ToastProps) {
   useEffect(() => {
     if (!message) return;
     const timer = setTimeout(onDismiss, duration);
@@ -41,9 +46,21 @@ export function Toast({ message, onDismiss, duration = 2200, action }: ToastProp
         // Avec une action, le toast porte une phrase : deux lignes valent mieux
         // qu'une coupure (review #346). Sans, la pill d'une ligne historique.
         action ? "rounded-2xl" : "whitespace-nowrap rounded-full"
-      }`}
+      }${secondaryAction ? " flex-wrap justify-end" : ""}`}
     >
       <span className={action ? "min-w-0" : "truncate"}>{message}</span>
+      {action && secondaryAction && (
+        <button
+          type="button"
+          onClick={() => {
+            onDismiss();
+            secondaryAction.onClick();
+          }}
+          className="shrink-0 whitespace-nowrap rounded-full border border-line px-3 py-1 text-xs font-bold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
+        >
+          {secondaryAction.label}
+        </button>
+      )}
       {action && (
         <button
           type="button"

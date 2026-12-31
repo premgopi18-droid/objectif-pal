@@ -23,6 +23,7 @@ const nameCollator = new Intl.Collator(APP_LOCALE, { sensitivity: "base" });
 const numberFormat = new Intl.NumberFormat(APP_LOCALE);
 const pluralRules = new Intl.PluralRules(APP_LOCALE);
 const ordinalRules = new Intl.PluralRules(APP_LOCALE, { type: "ordinal" });
+const conjunctionFormat = new Intl.ListFormat(APP_LOCALE, { type: "conjunction" });
 // Les dates s'écrivent en UTC : une date calendaire (`YYYY-MM-DD`, `YYYY-MM`) n'a
 // pas de fuseau, et minuit UTC reste dans son jour et son mois partout.
 const shortMonthFormat = new Intl.DateTimeFormat(APP_LOCALE, { month: "short", timeZone: "UTC" });
@@ -35,6 +36,9 @@ export const compareText = (left: string, right: string): number => textCollator
 
 /** Compare deux noms en ignorant casse et accents (pseudos) — « élodie » = « Elodie ». */
 export const compareNames = (left: string, right: string): number => nameCollator.compare(left, right);
+
+/** `["a", "b", "c"]` → « a, b et c » — la conjonction et ses virgules viennent de la locale (#439). */
+export const formatList = (items: readonly string[]): string => conjunctionFormat.format(items);
 
 /** `12345` → `12 345`, `7.5` → `7,5` — séparateurs de la locale. */
 export const formatNumber = (value: number): string => numberFormat.format(value);
