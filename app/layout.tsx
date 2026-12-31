@@ -15,7 +15,9 @@ import { NONCE_REQUEST_HEADER } from "@/lib/security/content-security-policy";
 // code d'avant-hydratation (docs locales : guides/preventing-flash-before-hydration).
 // Purement additif : ne touche ni au service worker ni au scan (post-mortem #60).
 // Il porte le nonce de la CSP (#216) : Next pose le sien sur ses propres
-// scripts, mais pas sur celui-ci.
+// scripts, mais pas sur celui-ci. `suppressHydrationWarning` : le navigateur
+// masque l'attribut `nonce` une fois la page chargée (getAttribute rend ""),
+// et React signalerait en dev une différence avec le rendu serveur.
 const installPromptBootScript =
   "window.__deferredInstallPrompt=null;" +
   "addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__deferredInstallPrompt=e})";
@@ -71,7 +73,7 @@ export default async function RootLayout({
         {/* En tête de <body>, pas dans un <head> manuel : Next gère le <head>
             lui-même (meta theme-color du viewport) — et parser le script avant
             tout contenu suffit à capter l'event. */}
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: installPromptBootScript }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: installPromptBootScript }} />
         {children}
         <SplashScreen />
         <ServiceWorkerRegistration />

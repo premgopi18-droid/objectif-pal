@@ -3,16 +3,18 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isPublicPath } from "@/lib/auth/public-paths";
 import {
   buildContentSecurityPolicy,
+  CLIENT_SUPPLIED_POLICY_HEADERS,
+  CONTENT_SECURITY_POLICY_HEADER,
+  cspReportEndpointOf,
   CSP_REPORT_SAMPLE_RATE,
   generateNonce,
   NONCE_REQUEST_HEADER,
   reportingEndpointsOf,
-  sentrySecurityReportUrlOf,
 } from "@/lib/security/content-security-policy";
 
 // Calculé une fois par instance : le DSN et l'environnement ne changent pas
-// d'une requête à l'autre.
-const CSP_REPORT_ENDPOINT = sentrySecurityReportUrlOf(
+// d'une requête à l'autre. Il vaut null hors de Vercel (le dev local).
+const CSP_REPORT_ENDPOINT = cspReportEndpointOf(
   process.env.NEXT_PUBLIC_SENTRY_DSN ?? null,
   process.env.VERCEL_ENV ?? null,
 );
@@ -58,8 +60,9 @@ export async function proxy(request: NextRequest) {
   const forwardRequest = () => {
     if (nonce === null || contentSecurityPolicy === null) return NextResponse.next({ request });
     const headers = new Headers(request.headers);
+    for (const name of CLIENT_SUPPLIED_POLICY_HEADERS) headers.delete(name);
     headers.set(NONCE_REQUEST_HEADER, nonce);
-    headers.set("Content-Security-Policy-Report-Only", contentSecurityPolicy);
+    headers.set(CONTENT_SECURITY_POLICY_HEADER, contentSecurityPolicy);
     return NextResponse.next({ request: { headers } });
   };
 
@@ -117,7 +120,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (contentSecurityPolicy !== null) {
-    supabaseResponse.headers.set("Content-Security-Policy-Report-Only", contentSecurityPolicy);
+    supabaseResponse.headers.set(CONTENT_SECURITY_POLICY_HEADER, contentSecurityPolicy);
     if (reportEndpoint) supabaseResponse.headers.set("Reporting-Endpoints", reportingEndpointsOf(reportEndpoint));
   }
   return supabaseResponse;

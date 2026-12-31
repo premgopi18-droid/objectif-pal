@@ -44,6 +44,24 @@
  */
 export const CSP_REPORT_SAMPLE_RATE = 0.25;
 
+/**
+ * L'en-tête qui porte la politique, sur la requête comme sur la réponse. La
+ * bascule en mode strict (specs §8) changera cette ligne pour
+ * `Content-Security-Policy`, et ajoutera `frame-ancestors` et
+ * `upgrade-insecure-requests` à la politique.
+ */
+export const CONTENT_SECURITY_POLICY_HEADER = "Content-Security-Policy-Report-Only";
+
+/**
+ * Les en-têtes que le proxy réécrit sur la requête. Ceux qu'enverrait le
+ * client sont supprimés : Next lit l'en-tête `content-security-policy` AVANT
+ * la variante Report-Only pour y trouver le nonce.
+ */
+export const CLIENT_SUPPLIED_POLICY_HEADERS = [
+  "content-security-policy",
+  "content-security-policy-report-only",
+] as const;
+
 /** Le nom du point de rapport, partagé par `report-to` et `Reporting-Endpoints`. */
 export const CSP_REPORT_GROUP = "csp-endpoint";
 
@@ -115,6 +133,18 @@ export function sentrySecurityReportUrlOf(dsn: string | null, environment: strin
   return `${parsed.protocol}//${parsed.host}${pathPrefix}/api/${projectId}/security/?${query}`;
 }
 
+/**
+ * Le point de rapport d'un déploiement Vercel, ou null ailleurs. En local, le
+ * DSN de `.env.local` enverrait des rapports de dev qui compteraient dans le
+ * quota. L'environnement reprend le nom que le SDK Sentry donne aux erreurs
+ * (`vercel-production`, `vercel-preview`, cf. `getVercelEnv` de
+ * `@sentry/nextjs`), pour que violations et erreurs se filtrent ensemble.
+ */
+export function cspReportEndpointOf(dsn: string | null, vercelEnvironment: string | null): string | null {
+  if (!vercelEnvironment) return null;
+  return sentrySecurityReportUrlOf(dsn, `vercel-${vercelEnvironment}`);
+}
+
 /** La politique Report-Only, en une ligne prête pour l'en-tête. */
 export function buildContentSecurityPolicy(input: ContentSecurityPolicyInput): string {
   const connectSources = ["'self'", originOf(input.supabaseUrl), originOf(input.sentryDsn)].filter(
@@ -135,7 +165,6 @@ export function buildContentSecurityPolicy(input: ContentSecurityPolicyInput): s
     "font-src 'self'",
     `connect-src ${connectSources.join(" ")}`,
     "worker-src 'self'",
-    "media-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

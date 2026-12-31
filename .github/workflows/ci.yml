@@ -28,6 +28,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # Le lint porte des contrats que rien d'autre ne vérifie : la langue
+      # (specs §4.18) et le nonce des scripts inline (#216). Le build de Next 16
+      # ne lance plus ESLint.
+      - run: npm run lint
       # Le build attrape ce que les tests ne voient pas (types, config,
       # favicon RGBA de #171…). Les clés externes ne sont pas nécessaires :
       # les providers se déclarent muets sans elles.

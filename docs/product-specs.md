@@ -3181,10 +3181,18 @@ profondeur contre l'injection de script, sans vecteur connu aujourd'hui.
   Supabase et Sentry.
 - **Le prix : toutes les pages sont dynamiques.** Une page prérendue n'aurait pas de nonce ; seules /login et
   la 404 étaient statiques.
-- **Un contrat de test.** Il vérifie que chaque `<script>` des sources porte le nonce.
+- **Un contrat dans ESLint.** Chaque `<script>` des sources porte le nonce, un script ne s'injecte pas par
+  `createElement`, et `next/script` se justifie sur place. Le lint tourne désormais en CI : le build de Next 16
+  ne le lance plus.
 - **Elle est servie en `Content-Security-Policy-Report-Only`.** Elle ne bloque rien.
   - **Un quart** des documents envoie ses violations à Sentry (`CSP_REPORT_SAMPLE_RATE`) : le quota gratuit
-    est de 5 000 erreurs par mois. Les previews se distinguent par `sentry_environment`.
+    est de 5 000 erreurs par mois.
+  - **Les rapports portent l'environnement que le SDK donne aux erreurs** (`vercel-production`,
+    `vercel-preview`). Il n'y a aucun rapport hors de Vercel, même avec le DSN de `.env.local`.
+  - **À 100 comptes**, une violation systématique coûterait ~6 000 rapports par mois même échantillonnée (8 documents par jour et par compte), au-delà du quota. Il faudra revoir le taux,
+    ou donner aux rapports CSP une clé DSN à part, limitée en débit côté Sentry.
+  - **Les previews ne font pas foi.** La Vercel Toolbar y injecte un script sans nonce (`vercel.live`) : ce
+    bruit est attendu. Seul `vercel-production` compte pour la période muette.
   - **La bascule en mode strict** se fait quand Sentry reste muet pendant un mois d'usage. Elle change
     d'en-tête et ajoute `frame-ancestors 'none'` et `upgrade-insecure-requests`, que le Report-Only ignore.
 - **Deux en-têtes sont appliqués dès maintenant**, sans phase d'observation, dans `next.config.ts` :

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildContentSecurityPolicy,
+  cspReportEndpointOf,
   CSP_REPORT_GROUP,
   generateNonce,
   PERMISSIONS_POLICY,
@@ -118,6 +119,19 @@ describe("sentrySecurityReportUrlOf", () => {
     expect(sentrySecurityReportUrlOf("pas une url")).toBeNull();
     expect(sentrySecurityReportUrlOf("https://o456.ingest.de.sentry.io/789")).toBeNull();
     expect(sentrySecurityReportUrlOf("https://key@o456.ingest.de.sentry.io/")).toBeNull();
+  });
+});
+
+describe("cspReportEndpointOf", () => {
+  it("reprend le nom d'environnement du SDK Sentry sur Vercel", () => {
+    expect(cspReportEndpointOf(DSN, "production")).toBe(
+      "https://o456.ingest.de.sentry.io/api/789/security/?sentry_key=abc123&sentry_environment=vercel-production",
+    );
+  });
+
+  it("n'envoie aucun rapport hors de Vercel, même avec un DSN (le dev local)", () => {
+    expect(cspReportEndpointOf(DSN, null)).toBeNull();
+    expect(cspReportEndpointOf(DSN, "")).toBeNull();
   });
 });
 
