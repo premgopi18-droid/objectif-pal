@@ -1,6 +1,21 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isPublicPath } from "@/lib/auth/public-paths";
+import {
+  buildContentSecurityPolicy,
+  CSP_REPORT_SAMPLE_RATE,
+  generateNonce,
+  NONCE_REQUEST_HEADER,
+  reportingEndpointsOf,
+  sentrySecurityReportUrlOf,
+} from "@/lib/security/content-security-policy";
+
+// Calculé une fois par instance : le DSN et l'environnement ne changent pas
+// d'une requête à l'autre.
+const CSP_REPORT_ENDPOINT = sentrySecurityReportUrlOf(
+  process.env.NEXT_PUBLIC_SENTRY_DSN ?? null,
+  process.env.VERCEL_ENV ?? null,
+);
 
 /**
  * Le proxy (l'ex-middleware, renommé en Next 16) : rafraîchit la session
@@ -13,9 +28,42 @@ import { isPublicPath } from "@/lib/auth/public-paths";
  *   navigateur les récupère sans cookies, une redirection rendrait l'app
  *   non installable. Exclues par le matcher ET par isPublicPath (défense en
  *   profondeur, piège vécu sur f1-pronostics).
+ * - Pages : la CSP Report-Only (#216), avec un nonce neuf. Il est posé sur la
+ *   REQUÊTE, où Next le lit pour ses propres scripts et où le layout racine le
+ *   lit pour le sien, et sur la RÉPONSE, que le navigateur applique.
  */
 export async function proxy(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request });
+  const path = request.nextUrl.pathname;
+  const isApi = path.startsWith("/api");
+
+  // Les APIs ne rendent pas de HTML : elles n'ont pas besoin de CSP.
+  const nonce = isApi ? null : generateNonce();
+  // Seule une partie des documents envoie ses rapports (le quota Sentry, cf.
+  // CSP_REPORT_SAMPLE_RATE). La console du navigateur affiche quand même
+  // toutes les violations.
+  const reportEndpoint = CSP_REPORT_ENDPOINT && Math.random() < CSP_REPORT_SAMPLE_RATE ? CSP_REPORT_ENDPOINT : null;
+  const contentSecurityPolicy =
+    nonce === null
+      ? null
+      : buildContentSecurityPolicy({
+          nonce,
+          supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? null,
+          sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN ?? null,
+          isDevelopment: process.env.NODE_ENV === "development",
+          reportEndpoint,
+        });
+
+  // Les en-têtes sont relus de `request` à chaque appel : setAll ci-dessous
+  // réécrit les cookies de la requête, et une copie faite d'avance les perdrait.
+  const forwardRequest = () => {
+    if (nonce === null || contentSecurityPolicy === null) return NextResponse.next({ request });
+    const headers = new Headers(request.headers);
+    headers.set(NONCE_REQUEST_HEADER, nonce);
+    headers.set("Content-Security-Policy-Report-Only", contentSecurityPolicy);
+    return NextResponse.next({ request: { headers } });
+  };
+
+  let supabaseResponse = forwardRequest();
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -27,7 +75,7 @@ export async function proxy(request: NextRequest) {
         },
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          supabaseResponse = NextResponse.next({ request });
+          supabaseResponse = forwardRequest();
           cookiesToSet.forEach(({ name, value, options }) => supabaseResponse.cookies.set(name, value, options));
         },
       },
@@ -46,10 +94,9 @@ export async function proxy(request: NextRequest) {
 
   // La liste des chemins publics vit dans lib/auth/public-paths.ts — pure et
   // TESTÉE (le contrat anti-régression de l'issue #60).
-  const path = request.nextUrl.pathname;
 
   // Les APIs se gardent elles-mêmes (401) : on ne les redirige jamais.
-  if (path.startsWith("/api")) return supabaseResponse;
+  if (isApi) return supabaseResponse;
 
   // Les redirections repartent d'une réponse neuve : on y recopie les cookies
   // de session que getUser() vient éventuellement de rafraîchir, sinon le
@@ -69,6 +116,10 @@ export async function proxy(request: NextRequest) {
     return redirectPreservingSession("/");
   }
 
+  if (contentSecurityPolicy !== null) {
+    supabaseResponse.headers.set("Content-Security-Policy-Report-Only", contentSecurityPolicy);
+    if (reportEndpoint) supabaseResponse.headers.set("Reporting-Endpoints", reportingEndpointsOf(reportEndpoint));
+  }
   return supabaseResponse;
 }
 

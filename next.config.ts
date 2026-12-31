@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { PERMISSIONS_POLICY } from "./lib/security/content-security-policy";
 
 // L'hôte Supabase du projet — les photos de couverture maison (bucket public
 // `covers`, specs §5.4) passent par next/image comme les couvertures externes.
@@ -31,8 +32,10 @@ const nextConfig: NextConfig = {
   },
   // Les en-têtes de sécurité de base : anti-clickjacking (l'app n'a aucune
   // raison d'être embarquée dans une iframe), anti-sniffing de type MIME, et
-  // un referrer sobre. La CSP complète est un ticket séparé (risque de casser
-  // la prod) : ici, seul `frame-ancestors`.
+  // un referrer sobre, et les fonctionnalités du navigateur fermées sauf la
+  // caméra. La CSP complète (#216) est posée par proxy.ts, qui tire un nonce
+  // par requête, et elle n'y est pour l'instant qu'en Report-Only. Ici,
+  // `frame-ancestors` reste APPLIQUÉ : le Report-Only l'ignore.
   async headers() {
     return [
       {
@@ -42,6 +45,7 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: PERMISSIONS_POLICY },
         ],
       },
       {
