@@ -64,7 +64,7 @@ const EXPORT_TABLES: Record<
   },
   // Les emprunts (#164) : en cours et fermés (commencés, rendus, acquis) — « tout » veut dire tout.
   loans: {
-    columns: "id, book_id, borrowed_at, ended_at, end_reason, created_at, deleted_at",
+    columns: "id, book_id, borrowed_at, lender_kind, lender_name, due_at, reading_id, ended_at, end_reason, created_at, deleted_at",
     orderBy: "created_at",
   },
   // La boîte de finition (#101 lot C) : des scans captés avec leur intention,

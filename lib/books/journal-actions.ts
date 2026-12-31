@@ -114,18 +114,23 @@ export async function startReadingForBook(bookId: string, startedAt: string): Pr
   const inProgressError = await getReadingInProgressError(session.supabase, session.user.id, bookId);
   if (inProgressError) return { ok: false, error: inProgressError };
 
-  const { error } = await session.supabase.from("readings").insert({
-    user_id: session.user.id,
-    book_id: bookId,
-    status: "reading",
-    started_at: startedAt,
-  });
+  const { data: reading, error } = await session.supabase
+    .from("readings")
+    .insert({
+      user_id: session.user.id,
+      book_id: bookId,
+      status: "reading",
+      started_at: startedAt,
+    })
+    .select("id")
+    .single();
   if (error) {
     console.error("[journal] startReadingForBook:", error.message);
     return { ok: false, error: GENERIC_ERROR_MESSAGE };
   }
-  // « Je commence » depuis le segment « Emprunts » (#164), ou un livre emprunté : la lecture le sort des emprunts.
-  await closeOpenLoan(session.supabase, session.user.id, bookId, "started");
+  // « Je commence » depuis le segment « Emprunts » (#164), ou un livre emprunté : la lecture le sort des
+  // emprunts, et l'emprunt s'y rattache (#439).
+  await closeOpenLoan(session.supabase, session.user.id, bookId, "started", reading.id);
 
   revalidatePath("/journal");
   revalidatePath("/bibliotheque");
@@ -219,7 +224,7 @@ export async function resumeReading(readingId: string): Promise<JournalActionRes
   }
   if (!count) return { ok: false, error: "Seule une lecture abandonnée peut être reprise." };
   // Une lecture de nouveau en cours sort le livre des emprunts (#164), comme une lecture qui commence.
-  if (await closeOpenLoan(session.supabase, session.user.id, current.book_id, "started")) revalidatePath("/bibliotheque");
+  if (await closeOpenLoan(session.supabase, session.user.id, current.book_id, "started", readingId)) revalidatePath("/bibliotheque");
 
   revalidatePath("/journal");
   return { ok: true };
@@ -264,7 +269,7 @@ export async function reopenReading(readingId: string): Promise<JournalActionRes
   }
   if (!count) return { ok: false, error: "Seule une lecture terminée peut repasser en cours." };
   // Une lecture de nouveau en cours sort le livre des emprunts (#164), comme une lecture qui commence.
-  if (await closeOpenLoan(session.supabase, session.user.id, current.book_id, "started")) revalidatePath("/bibliotheque");
+  if (await closeOpenLoan(session.supabase, session.user.id, current.book_id, "started", readingId)) revalidatePath("/bibliotheque");
 
   revalidatePath("/journal");
   revalidatePath("/bilan");

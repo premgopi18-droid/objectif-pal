@@ -1,4 +1,5 @@
 import { pluralize } from "@/lib/locale";
+import type { Database } from "@/lib/supabase/database.types";
 import { formatPointsLabel } from "@/lib/scoring/report-text";
 import { SCORING_SCALE } from "@/lib/scoring/scale";
 import type { WishPurchaseOutcome } from "@/lib/wishlist/purchase-outcome";
@@ -46,12 +47,14 @@ export const WISHLIST_COPY = {
 export const codelessMatchTitle = (title: string): string => `« ${title} »`;
 
 /** Le libellé de l'origine d'une envie, sous son titre. */
-export const WISH_ORIGIN_LABELS: Record<"scan" | "title_search" | "manual" | "release" | "import", string> = {
+export const WISH_ORIGIN_LABELS: Record<Database["public"]["Enums"]["wishlist_origin"], string> = {
   scan: "📷 Scannée",
   title_search: "🔎 Trouvée par recherche",
   manual: "✍️ Saisie à la main",
   release: "🗓 Sortie annoncée",
   import: "📥 Importée",
+  // « ♡ Je veux l'avoir » après un emprunt (#439).
+  loan: "📚 Après un emprunt",
 };
 
 /** « 3 envies » — le compte du segment. */

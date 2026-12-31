@@ -1,7 +1,9 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useState } from "react";
 import { ErrorAlert } from "@/components/error-alert";
+import { Badge } from "@/components/ui/badge";
 import { BookRow } from "@/components/ui/book-row";
 import { Button } from "@/components/ui/button";
 import { InlineDateForm } from "@/components/ui/inline-date-form";
@@ -10,11 +12,23 @@ import { CATEGORY_LABELS } from "@/lib/books/categories";
 import { FUTURE_DATE_MESSAGE } from "@/lib/books/errors";
 import { formatBookSubtitle } from "@/lib/books/format";
 import { startReadingForBook } from "@/lib/books/journal-actions";
-import { restoreLoan, returnLoan } from "@/lib/books/loan-actions";
+import { extendLoan, restoreLoan, returnLoan, updateLoanDetails, type LoanEditInput } from "@/lib/books/loan-actions";
 import { settleAction } from "@/lib/books/settle-action";
 import { localToday } from "@/lib/dates";
-import { borrowedOnLabel, LOAN_COPY, loanCountLabel, loanReturnAriaLabel, loanStartAriaLabel } from "@/lib/loans/copy";
+import {
+  borrowedOnLabel,
+  dueStatusLabel,
+  lenderLabel,
+  LOAN_COPY,
+  loanCountLabel,
+  loanEditAriaLabel,
+  loanExtendAriaLabel,
+  loanReturnAriaLabel,
+  loanStartAriaLabel,
+} from "@/lib/loans/copy";
 import type { LoanEntry } from "@/lib/loans/derive-loans";
+import { dueStatusOf, extendedDueDateOf, type LoanDueStatus } from "@/lib/loans/lender";
+import { useDeviceToday } from "@/lib/hooks/use-device-today";
 
 /**
  * Le segment « Emprunts » de la Biblio (#164, specs §4.13) : les livres
@@ -25,9 +39,29 @@ import type { LoanEntry } from "@/lib/loans/derive-loans";
  * OPTIMISTE, comme le reste de l'app (#330) : la ligne disparaît au tap et
  * revient si le serveur refuse ; l'action revalide la page, la liste serveur
  * prend ensuite le relais.
+ *
+ * À qui, et jusqu'à quand (#439) : la source sous le titre, le badge relatif de
+ * l'échéance (calculé sur le jour de l'APPAREIL, donc après l'hydratation),
+ * « Prolonger » pour une médiathèque datée, et la petite feuille d'édition.
  */
 
 type ListToast = { message: string; action?: { label: string; onClick: () => void } };
+
+/**
+ * La petite feuille d'édition (#439) en import DYNAMIQUE, comme la feuille de
+ * couverture (fluidité #332, item 11) : un geste rare, qui faisait passer la
+ * Biblio au-dessus de son budget de premier chargement. Le chunk ne part qu'au
+ * premier tap sur la ligne de détails.
+ */
+const LoanEditForm = dynamic(() => import("@/components/loans/loan-edit-form").then((module) => module.LoanEditForm), {
+  ssr: false,
+});
+
+/** Le ton du badge : l'alerte en retard et le jour même, l'ambre quand ça approche. */
+const DUE_BADGE_STATE = { overdue: "penalty", today: "penalty", soon: "idle", later: "abandoned" } as const satisfies Record<
+  LoanDueStatus["kind"],
+  string
+>;
 
 export function LoansView({ entries }: { entries: LoanEntry[] }) {
   /** Les emprunts sortis de l'écran au tap, en attendant la liste du serveur. */
@@ -36,6 +70,42 @@ export function LoansView({ entries }: { entries: LoanEntry[] }) {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<ListToast | null>(null);
   const dismissToast = useCallback(() => setToast(null), []);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  /** Les détails changés au tap (édition, prolongation), en attendant la liste du serveur. */
+  const [patched, setPatched] = useState<ReadonlyMap<string, Partial<LoanEntry>>>(new Map());
+  const today = useDeviceToday();
+
+  const patch = (loanId: string, change: Partial<LoanEntry> | null) =>
+    setPatched((previous) => {
+      const next = new Map(previous);
+      if (change === null) next.delete(loanId);
+      else next.set(loanId, { ...next.get(loanId), ...change });
+      return next;
+    });
+
+  const saveDetails = async (loanId: string, edit: LoanEditInput) => {
+    setError(null);
+    setEditingId(null);
+    patch(loanId, { lender: edit.lender, borrowedAt: edit.borrowedAt, dueAt: edit.dueAt });
+    setToast({ message: LOAN_COPY.edited });
+    const result = await settleAction(() => updateLoanDetails(loanId, edit));
+    if (!result.ok) {
+      patch(loanId, null);
+      setToast(null);
+      setError(result.error);
+    }
+  };
+
+  const extend = async (entry: LoanEntry) => {
+    if (entry.dueAt === null) return;
+    setError(null);
+    patch(entry.loanId, { dueAt: extendedDueDateOf(entry.dueAt) });
+    const result = await settleAction(() => extendLoan(entry.loanId));
+    if (!result.ok) {
+      patch(entry.loanId, null);
+      setError(result.error);
+    }
+  };
 
   const hide = (loanId: string) => setHidden((previous) => new Set(previous).add(loanId));
   const show = (loanId: string) =>
@@ -85,7 +155,9 @@ export function LoansView({ entries }: { entries: LoanEntry[] }) {
     }
   };
 
-  const visible = entries.filter((entry) => !hidden.has(entry.loanId));
+  const visible = entries
+    .filter((entry) => !hidden.has(entry.loanId))
+    .map((entry) => ({ ...entry, ...patched.get(entry.loanId) }));
 
   return (
     <div className="flex flex-col gap-3">
@@ -114,6 +186,7 @@ export function LoansView({ entries }: { entries: LoanEntry[] }) {
                         <div className="truncate">{[entry.authors, entry.publisher].filter(Boolean).join(" · ")}</div>
                       )}
                       <div className="truncate text-ink3">{borrowedOnLabel(entry.borrowedAt)}</div>
+                      <LoanDetailsLine entry={entry} today={today} onEdit={() => setEditingId((current) => (current === entry.loanId ? null : entry.loanId))} isEditing={editingId === entry.loanId} />
                     </>
                   }
                   action={
@@ -127,6 +200,16 @@ export function LoansView({ entries }: { entries: LoanEntry[] }) {
                       >
                         {LOAN_COPY.startCta}
                       </Button>
+                      {entry.lender.kind === "library" && entry.dueAt !== null && (
+                        <button
+                          type="button"
+                          onClick={() => void extend(entry)}
+                          aria-label={loanExtendAriaLabel(entry.title)}
+                          className="min-h-11 px-2 text-xs text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
+                        >
+                          {LOAN_COPY.extendCta}
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => void giveBack(entry.loanId)}
@@ -138,6 +221,9 @@ export function LoansView({ entries }: { entries: LoanEntry[] }) {
                     </>
                   }
                 />
+                {editingId === entry.loanId && (
+                  <LoanEditForm entry={entry} onSave={(edit) => void saveDetails(entry.loanId, edit)} onCancel={() => setEditingId(null)} />
+                )}
                 {startingId === entry.loanId && (
                   <InlineDateForm
                     dateLabel={LOAN_COPY.startDateLabel}
@@ -154,5 +240,37 @@ export function LoansView({ entries }: { entries: LoanEntry[] }) {
       )}
       <Toast message={toast?.message ?? null} action={toast?.action} duration={toast?.action ? 5000 : 2600} onDismiss={dismissToast} />
     </div>
+  );
+}
+
+/**
+ * La source et l'échéance d'un emprunt, en un bouton qui ouvre l'édition : la
+ * ligne dit ce qu'on sait, et un emprunt noté sans détails invite à les donner.
+ */
+function LoanDetailsLine({
+  entry,
+  today,
+  isEditing,
+  onEdit,
+}: {
+  entry: LoanEntry;
+  today: string | null;
+  isEditing: boolean;
+  onEdit: () => void;
+}) {
+  const source = lenderLabel(entry.lender.kind, entry.lender.name);
+  const status = today === null ? null : dueStatusOf(entry.dueAt, today);
+  return (
+    <button
+      type="button"
+      onClick={onEdit}
+      aria-expanded={isEditing}
+      aria-label={loanEditAriaLabel(entry.title)}
+      className="mt-1 flex min-h-8 max-w-full items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
+    >
+      {source !== null && <span className="truncate text-ink2">{source}</span>}
+      {status !== null && <Badge state={DUE_BADGE_STATE[status.kind]}>{dueStatusLabel(status)}</Badge>}
+      {source === null && entry.dueAt === null && <span className="text-xs text-cyan">{LOAN_COPY.editCta}</span>}
+    </button>
   );
 }

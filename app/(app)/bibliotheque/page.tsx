@@ -105,7 +105,7 @@ export default async function BibliothequePage({
       supabase
         .from("loans")
         .select(
-          `id, borrowed_at, created_at, ended_at, deleted_at,
+          `id, borrowed_at, created_at, ended_at, deleted_at, lender_kind, lender_name, due_at,
            books!inner (id, title, series_name, issue_number, category, cover_url, authors, publisher, deleted_at,
              readings (status, deleted_at))`,
         )

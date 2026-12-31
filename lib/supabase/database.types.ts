@@ -440,9 +440,13 @@ export type Database = {
           borrowed_at: string | null
           created_at: string
           deleted_at: string | null
+          due_at: string | null
           end_reason: Database["public"]["Enums"]["loan_end_reason"] | null
           ended_at: string | null
           id: string
+          lender_kind: Database["public"]["Enums"]["loan_lender_kind"] | null
+          lender_name: string | null
+          reading_id: string | null
           user_id: string
         }
         ComputedFields: never
@@ -451,9 +455,13 @@ export type Database = {
           borrowed_at?: string | null
           created_at?: string
           deleted_at?: string | null
+          due_at?: string | null
           end_reason?: Database["public"]["Enums"]["loan_end_reason"] | null
           ended_at?: string | null
           id?: string
+          lender_kind?: Database["public"]["Enums"]["loan_lender_kind"] | null
+          lender_name?: string | null
+          reading_id?: string | null
           user_id: string
         }
         Update: {
@@ -461,9 +469,13 @@ export type Database = {
           borrowed_at?: string | null
           created_at?: string
           deleted_at?: string | null
+          due_at?: string | null
           end_reason?: Database["public"]["Enums"]["loan_end_reason"] | null
           ended_at?: string | null
           id?: string
+          lender_kind?: Database["public"]["Enums"]["loan_lender_kind"] | null
+          lender_name?: string | null
+          reading_id?: string | null
           user_id?: string
         }
         Relationships: [
@@ -480,6 +492,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "journal_entries"
             referencedColumns: ["book_id"]
+          },
+          {
+            foreignKeyName: "loans_reading_id_fkey"
+            columns: ["reading_id"]
+            isOneToOne: false
+            referencedRelation: "journal_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loans_reading_id_fkey"
+            columns: ["reading_id"]
+            isOneToOne: false
+            referencedRelation: "readings"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "loans_user_id_fkey"
@@ -948,9 +974,12 @@ export type Database = {
           cover_url: string | null
           created_at: string
           deleted_at: string | null
+          due_at: string | null
           finished_at: string | null
           id: string
           intent: Database["public"]["Enums"]["scan_intent"]
+          lender_kind: Database["public"]["Enums"]["loan_lender_kind"] | null
+          lender_name: string | null
           owned_since: string | null
           resolved_metadata: Json | null
           status: Database["public"]["Enums"]["scan_inbox_status"]
@@ -965,9 +994,12 @@ export type Database = {
           cover_url?: string | null
           created_at?: string
           deleted_at?: string | null
+          due_at?: string | null
           finished_at?: string | null
           id?: string
           intent: Database["public"]["Enums"]["scan_intent"]
+          lender_kind?: Database["public"]["Enums"]["loan_lender_kind"] | null
+          lender_name?: string | null
           owned_since?: string | null
           resolved_metadata?: Json | null
           status?: Database["public"]["Enums"]["scan_inbox_status"]
@@ -981,9 +1013,12 @@ export type Database = {
           cover_url?: string | null
           created_at?: string
           deleted_at?: string | null
+          due_at?: string | null
           finished_at?: string | null
           id?: string
           intent?: Database["public"]["Enums"]["scan_intent"]
+          lender_kind?: Database["public"]["Enums"]["loan_lender_kind"] | null
+          lender_name?: string | null
           owned_since?: string | null
           resolved_metadata?: Json | null
           status?: Database["public"]["Enums"]["scan_inbox_status"]
@@ -1525,6 +1560,7 @@ export type Database = {
       barcode_type: "isbn" | "upc"
       book_category: "issue" | "manga" | "bd" | "comics" | "omnibus" | "roman"
       loan_end_reason: "started" | "returned" | "acquired"
+      loan_lender_kind: "library" | "person"
       metadata_source:
         | "gcd"
         | "bnf"
@@ -1537,7 +1573,13 @@ export type Database = {
       scan_inbox_status: "pending" | "completed"
       scan_intent: "own" | "own_read" | "read" | "purchase" | "loan"
       wishlist_close_reason: "purchased" | "owned" | "dropped"
-      wishlist_origin: "scan" | "title_search" | "manual" | "release" | "import"
+      wishlist_origin:
+        | "scan"
+        | "title_search"
+        | "manual"
+        | "release"
+        | "import"
+        | "loan"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1668,6 +1710,7 @@ export const Constants = {
       barcode_type: ["isbn", "upc"],
       book_category: ["issue", "manga", "bd", "comics", "omnibus", "roman"],
       loan_end_reason: ["started", "returned", "acquired"],
+      loan_lender_kind: ["library", "person"],
       metadata_source: [
         "gcd",
         "bnf",
@@ -1681,7 +1724,14 @@ export const Constants = {
       scan_inbox_status: ["pending", "completed"],
       scan_intent: ["own", "own_read", "read", "purchase", "loan"],
       wishlist_close_reason: ["purchased", "owned", "dropped"],
-      wishlist_origin: ["scan", "title_search", "manual", "release", "import"],
+      wishlist_origin: [
+        "scan",
+        "title_search",
+        "manual",
+        "release",
+        "import",
+        "loan",
+      ],
     },
   },
 } as const

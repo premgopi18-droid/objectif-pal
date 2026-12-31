@@ -3,11 +3,15 @@
 import { useState } from "react";
 import { BookCover } from "@/components/book-cover";
 import { CategoryPicker } from "@/components/category-picker";
+import { LenderFields } from "@/components/loans/lender-fields";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { formatBookSubtitle } from "@/lib/books/format";
 import { localToday } from "@/lib/dates";
+import type { LoanDetailsInput } from "@/lib/books/loan-actions";
+import { defaultDueDateOf, NO_LENDER, type LoanLender } from "@/lib/loans/lender";
 import { WISHLIST_COPY } from "@/lib/wishlist/copy";
+import { LOAN_COPY } from "@/lib/loans/copy";
 import {
   ctaLabel,
   dateFloorOf,
@@ -59,13 +63,13 @@ type BookActionSheetProps = {
    * « Lu — emprunt » (#113) : lecture seule, aucune possession — le livre de
    * médiathèque, le prêt d'un ami.
    */
-  onPastReading: (input: BookInput, finishedAt: string | null) => void;
+  onPastReading: (input: BookInput, finishedAt: string | null, lender: LoanLender) => void;
   /** « Possédé, déjà lu » (#113, §4.13) : les deux faits — aligné sur la rafale. */
   onOwnedPastReading: (input: BookInput, finishedAt: string | null) => void;
   /** « ♡ Envie » (#384) : sur la liste, sans achat — hors pile, hors barème. */
   onWish: (input: BookInput, wishedAt: string) => void;
   /** « Emprunté — à lire » (#164) : ni possession ni lecture — hors pile, hors barème. Date facultative. */
-  onLoan: (input: BookInput, borrowedAt: string | null) => void;
+  onLoan: (input: BookInput, borrowedAt: string | null, details: LoanDetailsInput) => void;
   onCancel: () => void;
   isSubmitting: boolean;
 };
@@ -96,6 +100,15 @@ export function BookActionSheet({
   const [dateUnknown, setDateUnknown] = useState(defaultDateUnknown(INITIAL_INTENT));
   const [intent, setIntent] = useState<SheetIntent>(INITIAL_INTENT);
   const config = SHEET_INTENTS[intent];
+  // À qui j'emprunte (#439) : « Lu — emprunt » et « Emprunté — à lire ».
+  const [lender, setLender] = useState<LoanLender>(NO_LENDER);
+  // L'échéance suit la source et la date d'emprunt tant qu'on n'y a pas touché :
+  // une médiathèque propose +21 jours, une personne rien.
+  const [chosenDueAt, setChosenDueAt] = useState<{ value: string | null } | null>(null);
+  const today = localToday();
+  const borrowedAt = submittedDate("loan", date, dateUnknown);
+  const dueAt = chosenDueAt === null ? defaultDueDateOf(lender.kind, borrowedAt, today) : chosenDueAt.value;
+  const dueBeforeBorrowed = intent === "loan" && dueAt !== null && borrowedAt !== null && dueAt < borrowedAt;
 
   // Changer d'intention remet « Je ne sais plus quand » au défaut du geste
   // choisi (#254) : pas d'état caché reporté d'un geste à l'autre (#165) —
@@ -132,13 +145,13 @@ export function BookActionSheet({
         onOwnedPastReading(input, submittedDate(intent, date, dateUnknown));
         break;
       case "read":
-        onPastReading(input, submittedDate(intent, date, dateUnknown));
+        onPastReading(input, submittedDate(intent, date, dateUnknown), lender);
         break;
       case "wish":
         onWish(input, date);
         break;
       case "loan":
-        onLoan(input, submittedDate(intent, date, dateUnknown));
+        onLoan(input, submittedDate(intent, date, dateUnknown), { lender, dueAt });
         break;
       default:
         intent satisfies never;
@@ -257,6 +270,20 @@ export function BookActionSheet({
         </div>
       </fieldset>
 
+      {/* À qui, et jusqu'à quand (#439) : sous les choix, pour les deux gestes d'emprunt seulement. */}
+      {(intent === "read" || intent === "loan") && (
+        <LenderFields
+          lender={lender}
+          onLenderChange={setLender}
+          due={
+            intent === "loan"
+              ? { value: dueAt, onChange: (value) => setChosenDueAt({ value }), min: borrowedAt }
+              : undefined
+          }
+        />
+      )}
+      {dueBeforeBorrowed && <p className="text-sm text-amber">{LOAN_COPY.dueBeforeBorrowed}</p>}
+
       {/* Chaque intention a sa note. min-h-15 = 3 lignes de text-sm : sur un
           écran ≤ 360 px les notes wrappent sur 3 lignes (review #166) — la
           hauteur ne saute pas en changeant d'intention. */}
@@ -269,7 +296,7 @@ export function BookActionSheet({
           type="button"
           variant="grad"
           block
-          disabled={isSubmitting || !title.trim() || dateMissing || dateTooEarly}
+          disabled={isSubmitting || !title.trim() || dateMissing || dateTooEarly || dueBeforeBorrowed}
           onClick={submit}
         >
           {ctaLabel(intent, isRereadingPrompt)}

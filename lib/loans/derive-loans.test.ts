@@ -11,6 +11,9 @@ const loan = (overrides: Partial<LoanRow> = {}, title = `Livre ${counter + 1}`):
     created_at: "2026-12-20T15:00:00Z",
     ended_at: null,
     deleted_at: null,
+    lender_kind: null,
+    lender_name: null,
+    due_at: null,
     books: {
       id: `book-${counter}`,
       title,
@@ -67,6 +70,27 @@ describe("deriveLoans — le segment « Emprunts » (#164)", () => {
   it("la date d'emprunt passe telle quelle, nulle comprise — jamais inventée (§4.13)", () => {
     expect(deriveLoans([loan({ borrowed_at: null })])[0].borrowedAt).toBeNull();
     expect(deriveLoans([loan({ borrowed_at: "2026-12-01" })])[0].borrowedAt).toBe("2026-12-01");
+  });
+
+  it("les emprunts à échéance d'abord, la plus proche en tête (un retard passe devant), puis les autres (#439)", () => {
+    const later = loan({ due_at: "2027-02-01" }, "Plus tard");
+    const overdue = loan({ due_at: "2026-12-28" }, "En retard");
+    const soon = loan({ due_at: "2027-01-03" }, "Bientôt");
+    const noDueRecent = loan({ borrowed_at: "2026-12-30" }, "Récent sans échéance");
+    const noDueOld = loan({ borrowed_at: "2026-11-01" }, "Ancien sans échéance");
+    expect(deriveLoans([noDueOld, later, noDueRecent, soon, overdue]).map((entry) => entry.title)).toEqual([
+      "En retard",
+      "Bientôt",
+      "Plus tard",
+      "Récent sans échéance",
+      "Ancien sans échéance",
+    ]);
+  });
+
+  it("la source et l'échéance passent telles quelles (#439)", () => {
+    const [entry] = deriveLoans([loan({ lender_kind: "library", lender_name: "Médiathèque de Roubaix", due_at: "2027-01-10" })]);
+    expect(entry.lender).toEqual({ kind: "library", name: "Médiathèque de Roubaix" });
+    expect(entry.dueAt).toBe("2027-01-10");
   });
 });
 

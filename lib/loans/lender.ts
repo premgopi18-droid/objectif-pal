@@ -1,0 +1,99 @@
+import { addDays, compareIsoDates, daysBetween } from "@/lib/dates";
+import { compareNames } from "@/lib/locale";
+
+/**
+ * À qui j'emprunte, et jusqu'à quand (#439, specs §4.13) — pur, testé.
+ *
+ * La source est facultative : « non précisé » est le défaut, et ne coûte aucun
+ * tap. Le cercle attend le lot C de l'epic #438 (le consentement) : ici, un
+ * nom libre.
+ */
+
+export const LOAN_LENDER_KINDS = ["library", "person"] as const;
+export type LoanLenderKind = (typeof LOAN_LENDER_KINDS)[number];
+
+/** La durée d'un prêt de médiathèque, et de sa prolongation. */
+export const LIBRARY_LOAN_DAYS = 21;
+
+/** La borne du nom libre, la même que la contrainte SQL `loans_lender_name_coherent`. */
+export const LENDER_NAME_MAX_LENGTH = 80;
+
+/** Combien de noms passés la feuille propose, par source. */
+export const LENDER_SUGGESTION_LIMIT = 20;
+
+/** Une échéance se dit « bientôt » à 3 jours ou moins. */
+export const LOAN_DUE_SOON_DAYS = 3;
+
+export type LoanLender = { kind: LoanLenderKind | null; name: string | null };
+
+export const NO_LENDER: LoanLender = { kind: null, name: null };
+
+export const isLoanLenderKind = (value: unknown): value is LoanLenderKind =>
+  typeof value === "string" && (LOAN_LENDER_KINDS as readonly string[]).includes(value);
+
+/**
+ * La source telle que le serveur l'écrit : le nom nettoyé (espaces de bord
+ * retirés, espaces multiples réduits), un nom vide devient « pas de nom ».
+ * Rend null si la source est invalide : une source inconnue, un nom sans
+ * source, ou un nom trop long.
+ */
+export function normalizeLender(kind: unknown, name: unknown): LoanLender | null {
+  if (kind !== null && !isLoanLenderKind(kind)) return null;
+  if (name !== null && typeof name !== "string") return null;
+  const cleaned = typeof name === "string" ? name.replace(/\s+/g, " ").trim() : "";
+  if (cleaned === "") return { kind, name: null };
+  if (kind === null || cleaned.length > LENDER_NAME_MAX_LENGTH) return null;
+  return { kind, name: cleaned };
+}
+
+/**
+ * L'échéance proposée : 21 jours après l'emprunt pour une médiathèque (ou
+ * après aujourd'hui, si le jour de l'emprunt est inconnu), rien sinon. Une
+ * personne ne fixe pas de date.
+ */
+export function defaultDueDateOf(kind: LoanLenderKind | null, borrowedAt: string | null, today: string): string | null {
+  return kind === "library" ? addDays(borrowedAt ?? today, LIBRARY_LOAN_DAYS) : null;
+}
+
+/** « Prolonger » : 21 jours de plus, comptés depuis la date prévue. */
+export const extendedDueDateOf = (dueAt: string): string => addDays(dueAt, LIBRARY_LOAN_DAYS);
+
+export type LoanDueStatus =
+  | { kind: "overdue"; days: number }
+  | { kind: "today" }
+  | { kind: "soon"; days: number }
+  | { kind: "later"; days: number };
+
+/** Où en est l'échéance, vue d'aujourd'hui (date locale de l'appareil). */
+export function dueStatusOf(dueAt: string | null, today: string): LoanDueStatus | null {
+  if (dueAt === null) return null;
+  const days = daysBetween(today, dueAt);
+  if (days < 0) return { kind: "overdue", days: -days };
+  if (days === 0) return { kind: "today" };
+  return days <= LOAN_DUE_SOON_DAYS ? { kind: "soon", days } : { kind: "later", days };
+}
+
+export type LenderHistoryRow = {
+  lender_kind: LoanLenderKind | null;
+  lender_name: string | null;
+  created_at: string;
+};
+
+/**
+ * Les noms déjà donnés à une source, le plus récent d'abord, sans doublon
+ * (« médiathèque de Roubaix » = « Médiathèque de Roubaix » : casse et accents
+ * ignorés, la forme la plus récente l'emporte), bornés à LENDER_SUGGESTION_LIMIT.
+ */
+export function lenderSuggestionsOf(rows: readonly LenderHistoryRow[], kind: LoanLenderKind): string[] {
+  const suggestions: string[] = [];
+  const recentFirst = rows
+    .filter((row) => row.lender_kind === kind && row.lender_name !== null)
+    .sort((left, right) => compareIsoDates(right.created_at, left.created_at));
+  for (const row of recentFirst) {
+    const name = row.lender_name as string;
+    if (suggestions.some((known) => compareNames(known, name) === 0)) continue;
+    suggestions.push(name);
+    if (suggestions.length === LENDER_SUGGESTION_LIMIT) break;
+  }
+  return suggestions;
+}

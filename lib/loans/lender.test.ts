@@ -1,0 +1,119 @@
+import { describe, expect, it } from "vitest";
+import { addDays } from "@/lib/dates";
+import { dueStatusLabel, lenderLabel } from "./copy";
+import {
+  defaultDueDateOf,
+  dueStatusOf,
+  extendedDueDateOf,
+  LENDER_NAME_MAX_LENGTH,
+  LENDER_SUGGESTION_LIMIT,
+  lenderSuggestionsOf,
+  LIBRARY_LOAN_DAYS,
+  normalizeLender,
+  type LenderHistoryRow,
+} from "./lender";
+
+describe("addDays", () => {
+  it("décale une date calendaire, mois et années franchis, années bissextiles comprises", () => {
+    expect(addDays("2026-12-20", 21)).toBe("2027-01-10");
+    expect(addDays("2028-02-20", 10)).toBe("2028-03-01");
+    expect(addDays("2027-03-01", -1)).toBe("2027-02-28");
+    // Le changement d'heure ne décale pas d'un jour (UTC de bout en bout).
+    expect(addDays("2027-03-20", 14)).toBe("2027-04-03");
+  });
+});
+
+describe("normalizeLender — la source telle que le serveur l'écrit (#439)", () => {
+  it("nettoie le nom : bords et espaces multiples", () => {
+    expect(normalizeLender("library", "  Médiathèque   de  Roubaix ")).toEqual({ kind: "library", name: "Médiathèque de Roubaix" });
+  });
+
+  it("une source sans nom est valide, un nom vide devient « pas de nom »", () => {
+    expect(normalizeLender("library", null)).toEqual({ kind: "library", name: null });
+    expect(normalizeLender("person", "   ")).toEqual({ kind: "person", name: null });
+    expect(normalizeLender(null, null)).toEqual({ kind: null, name: null });
+    expect(normalizeLender(null, "  ")).toEqual({ kind: null, name: null });
+  });
+
+  it("refuse un nom sans source, une source inconnue, un nom trop long ou d'un autre type", () => {
+    expect(normalizeLender(null, "Léna")).toBeNull();
+    expect(normalizeLender("friend", "Léna")).toBeNull();
+    expect(normalizeLender("person", "x".repeat(LENDER_NAME_MAX_LENGTH + 1))).toBeNull();
+    expect(normalizeLender("person", "x".repeat(LENDER_NAME_MAX_LENGTH))).toEqual({
+      kind: "person",
+      name: "x".repeat(LENDER_NAME_MAX_LENGTH),
+    });
+    expect(normalizeLender("person", 42)).toBeNull();
+  });
+});
+
+describe("defaultDueDateOf et extendedDueDateOf — l'échéance d'une médiathèque", () => {
+  it("21 jours après l'emprunt, ou après aujourd'hui si sa date est inconnue", () => {
+    expect(LIBRARY_LOAN_DAYS).toBe(21);
+    expect(defaultDueDateOf("library", "2026-12-20", "2026-12-31")).toBe("2027-01-10");
+    expect(defaultDueDateOf("library", null, "2026-12-31")).toBe("2027-01-21");
+  });
+
+  it("aucune échéance pour une personne, ni sans source", () => {
+    expect(defaultDueDateOf("person", "2026-12-20", "2026-12-31")).toBeNull();
+    expect(defaultDueDateOf(null, "2026-12-20", "2026-12-31")).toBeNull();
+  });
+
+  it("« Prolonger » compte depuis la date prévue", () => {
+    expect(extendedDueDateOf("2027-01-10")).toBe("2027-01-31");
+  });
+});
+
+describe("dueStatusOf — le badge relatif", () => {
+  const today = "2027-01-10";
+  it("en retard, aujourd'hui, bientôt (3 jours ou moins), plus tard", () => {
+    expect(dueStatusOf("2027-01-08", today)).toEqual({ kind: "overdue", days: 2 });
+    expect(dueStatusOf("2027-01-10", today)).toEqual({ kind: "today" });
+    expect(dueStatusOf("2027-01-13", today)).toEqual({ kind: "soon", days: 3 });
+    expect(dueStatusOf("2027-01-14", today)).toEqual({ kind: "later", days: 4 });
+    expect(dueStatusOf(null, today)).toBeNull();
+  });
+
+  it("se dit au pluriel de la locale", () => {
+    expect(dueStatusLabel({ kind: "overdue", days: 1 })).toBe("En retard de 1 jour");
+    expect(dueStatusLabel({ kind: "overdue", days: 2 })).toBe("En retard de 2 jours");
+    expect(dueStatusLabel({ kind: "today" })).toBe("À rendre aujourd'hui");
+    expect(dueStatusLabel({ kind: "soon", days: 3 })).toBe("À rendre dans 3 jours");
+  });
+});
+
+describe("lenderLabel — la source sous le titre", () => {
+  it("le nom s'il est connu, la source sinon, rien si non précisée", () => {
+    expect(lenderLabel("library", "Médiathèque de Roubaix")).toBe("🏛️ Médiathèque de Roubaix");
+    expect(lenderLabel("library", null)).toBe("🏛️ Médiathèque");
+    expect(lenderLabel("person", "Léna")).toBe("👤 Léna");
+    expect(lenderLabel(null, null)).toBeNull();
+  });
+});
+
+describe("lenderSuggestionsOf — les noms déjà donnés à une source", () => {
+  const row = (lender_kind: LenderHistoryRow["lender_kind"], lender_name: string | null, created_at: string): LenderHistoryRow => ({
+    lender_kind,
+    lender_name,
+    created_at,
+  });
+
+  it("le plus récent d'abord, sans doublon de casse ni d'accent, pour la seule source demandée", () => {
+    const rows = [
+      row("library", "Médiathèque de Roubaix", "2026-10-01T10:00:00+00:00"),
+      row("library", "médiathèque de roubaix", "2026-12-01T10:00:00+00:00"),
+      row("library", "Bibliothèque Faidherbe", "2026-11-01T10:00:00+00:00"),
+      row("person", "Léna", "2026-12-15T10:00:00+00:00"),
+      row("library", null, "2026-12-20T10:00:00+00:00"),
+    ];
+    expect(lenderSuggestionsOf(rows, "library")).toEqual(["médiathèque de roubaix", "Bibliothèque Faidherbe"]);
+    expect(lenderSuggestionsOf(rows, "person")).toEqual(["Léna"]);
+  });
+
+  it("borne la liste", () => {
+    const rows = Array.from({ length: LENDER_SUGGESTION_LIMIT + 5 }, (_, index) =>
+      row("person", `Ami ${index}`, `2026-12-${String((index % 28) + 1).padStart(2, "0")}T10:00:00+00:00`),
+    );
+    expect(lenderSuggestionsOf(rows, "person")).toHaveLength(LENDER_SUGGESTION_LIMIT);
+  });
+});

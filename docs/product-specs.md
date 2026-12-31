@@ -965,6 +965,57 @@ courbe — la stat de l'émission. L'intention explicite absorbe le cas avant qu
   points, n'a rien à voir avec l'erreur de tap. Un emprunt commencé entre-temps ne s'efface plus : la ligne
   le dit et s'en va.
 
+#### À qui j'emprunte, et jusqu'à quand (#439, lot A de l'epic #438, 31/12/2026)
+
+Un emprunt ne disait ni à qui ni jusqu'à quand, et « Lu — emprunt » ne laissait aucune ligne d'emprunt. La
+stat d'antenne manquait (« dont 2 à la médiathèque »), et l'échéance de la médiathèque aussi. **Rien de ce qui
+suit n'est un fait de pile** : barème, PAL, courbe et flux ne lisent toujours pas `loans`.
+
+- **La source** : 🏛️ **Médiathèque**, 👤 **Une personne**, ou **non précisé**, le défaut, qui ne coûte aucun
+  tap.
+  - Chaque source prend un **nom libre facultatif** (80 caractères au plus, nettoyé côté serveur).
+  - Le nom est proposé d'après **mes** emprunts passés de la même source : les 20 plus récents, sans doublon
+    de casse ni d'accent (`lenderSuggestionsOf`, chargés au premier choix d'une source).
+  - Un nom sans source, non.
+  - **Le cercle n'y est pas** : choisir un ami comme prêteur pose la question du consentement, que tranchera
+    le lot C de #438. D'ici là, « Léna » en nom libre fait le travail, et le lot C proposera de rattacher ces
+    noms à un pseudo.
+- **Tout emprunt est une ligne de `loans`**, ouverte ou close.
+  - « **Lu — emprunt** » sur un livre qui n'est pas à soi (`isInInventory`) crée un emprunt **aussitôt
+    clos** (`started`). Il est rattaché à la lecture (`reading_id`), avec une date d'emprunt inconnue : on
+    n'invente pas.
+  - L'emprunt en cours qu'une lecture ferme (« Je commence », la reprise, le retour en cours, « Lu —
+    emprunt ») se **rattache à cette lecture**. S'il n'avait pas de source, il prend celle de la feuille.
+  - « Possédé, déjà lu » n'en crée jamais.
+  - Les anciens « Lu — emprunt » restent sans ligne : leur source est non précisée, aucun rattrapage
+    n'invente rien.
+- **La date de retour prévue**, facultative, pour un emprunt **en cours** seulement.
+  - **Médiathèque** : elle est pré-remplie à la date d'emprunt + **21 jours** (`LIBRARY_LOAN_DAYS`), ou
+    aujourd'hui + 21 si la date d'emprunt est inconnue. Elle suit la source et la date tant qu'on n'y a pas
+    touché.
+  - **Personne** : rien.
+  - Elle ne précède pas la date d'emprunt (contrainte `loans_due_after_borrowed`), mais elle peut être
+    passée : on note parfois un emprunt déjà en retard.
+- **Le segment « Emprunts »** :
+  - **le tri** : les emprunts à échéance d'abord, la plus proche en tête (un retard passe donc devant), puis
+    les autres, le plus récent d'abord ;
+  - **la source** sous le titre (« 🏛️ Médiathèque de Roubaix ») ;
+  - **le badge relatif**, calculé sur le jour de l'**appareil** (après l'hydratation, comme la
+    rétrospective) : « En retard de 2 jours » et « À rendre aujourd'hui » en rouge, « À rendre dans 3 jours »
+    en ambre jusqu'à 3 jours, en neutre au-delà ;
+  - **« Prolonger »**, pour une médiathèque datée : 21 jours de plus, **comptés depuis la date prévue**.
+    L'écriture est filtrée par l'échéance lue, si bien que deux taps simultanés n'en font qu'un ;
+  - **un tap sur la ligne de détails** ouvre la petite feuille d'édition (source, nom, date d'emprunt,
+    échéance). Un emprunt sans détails y invite (« Modifier l'emprunt »).
+  - Pas de pastille sur l'onglet Biblio, ni de notification : hors de l'epic, le push viendra à part si le
+    badge ne suffit pas.
+- **Re-noter** un livre déjà dans les emprunts reste idempotent ; s'il apporte une source ou une échéance, il
+  **complète** l'emprunt ouvert sans rien effacer.
+- **La fusion de doublons** (§4.12) garde la source, le nom et l'échéance du survivant, et les complète par
+  ceux du fusionné. La source se prend **en paire** : un nom de médiathèque ne passe pas sous une personne.
+- **Le deuxième temps du lot A** suivra : la source en rafale (une fois par session), « ♡ Je veux l'avoir »,
+  et la ventilation dans les Stats et la rétrospective.
+
 #### Ce qu'une lecture non datée compte quand même
 
 Elle pèse dans les totaux qui **ne se datent pas** — volume total lu, répartition par catégorie, pages, et
@@ -2931,11 +2982,16 @@ sinon, un achat actif vaut possession.
 - RLS « own » : le livre et l'achat liés doivent être à soi, et pas de DELETE.
 - Ni la règle de pile ni le moteur de score ne lisent cette table : une envie n'est pas de l'inventaire.
 
-**`loans`** (§4.13, #164) — un **emprunt en cours** : `user_id`, `book_id`, `borrowed_at` (date **facultative**),
-puis `ended_at` et `end_reason` (`started`/`returned`/`acquired`), `created_at`, soft delete.
+**`loans`** (§4.13, #164, #439) — **tout emprunt**, en cours ou clos : `user_id`, `book_id`, `borrowed_at`
+(date **facultative**), puis `ended_at` et `end_reason` (`started`/`returned`/`acquired`), `created_at`, soft
+delete. Depuis #439 : `lender_kind` (`library`/`person`, null = non précisé), `lender_name` (1 à 80 caractères),
+`due_at` (date de retour prévue) et `reading_id` (la lecture que l'emprunt est devenu).
 
 - Un seul emprunt **ouvert** par livre (index unique partiel) ; `ended_at` et `end_reason` vont ensemble (CHECK).
-- RLS « own » : le livre lié doit être à soi (et vivant pour un nouvel emprunt), et pas de DELETE.
+- CHECK : un nom jamais sans source ; l'échéance jamais avant la date d'emprunt ; `reading_id` seulement pour
+  `started`.
+- RLS « own » : le livre lié doit être à soi (et vivant pour un nouvel emprunt), la lecture rattachée doit être
+  du même livre et du même compte (#439), et pas de DELETE.
 - Ni la règle de pile ni le moteur de score ne lisent cette table : un emprunt n'est pas de l'inventaire.
 
 **`monthly_picks`** (P1) — les **distinctions du mois** : `user_id`, `month` (1er du mois), `kind` (**enum** :
