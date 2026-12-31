@@ -47,9 +47,19 @@ export async function closeOpenLoan(
 }
 
 /**
+ * Ce que la lecture passée a fait de l'emprunt en cours (review #440, S7) :
+ *  - `closed` : il y en avait un, il est fermé et rattaché à la lecture ;
+ *  - `none` : il n'y en avait pas ;
+ *  - `kept` : il y en a un, mais la lecture le précède — il reste ouvert, et
+ *    la lecture vient d'un emprunt d'AVANT ;
+ *  - `failed` : la base a toussé, on ne sait pas — l'appelant n'invente rien.
+ */
+export type PastReadingLoanOutcome = "closed" | "none" | "kept" | "failed";
+
+/**
  * La lecture passée déclarée (« Lu — emprunt ») ferme l'emprunt en cours, sauf
- * une lecture d'AVANT l'emprunt (`pastReadingEndsLoan`). Même contrat que
- * `closeOpenLoan` : jamais bloquant, vrai s'il en a fermé un.
+ * une lecture d'AVANT l'emprunt (`pastReadingEndsLoan`). Jamais bloquant,
+ * comme `closeOpenLoan`.
  *
  * L'emprunt fermé se rattache à la lecture (#439). Il garde sa source ; s'il
  * n'en avait pas, il prend celle que la feuille vient de donner.
@@ -61,7 +71,7 @@ export async function closeLoanReadInThePast(
   finishedAt: string | null,
   readingId: string,
   lender: LoanLender,
-): Promise<boolean> {
+): Promise<PastReadingLoanOutcome> {
   const { data: loan, error } = await supabase
     .from("loans")
     .select("id, borrowed_at, created_at, lender_kind")
@@ -72,9 +82,10 @@ export async function closeLoanReadInThePast(
     .maybeSingle();
   if (error) {
     console.error("[loans] closeLoanReadInThePast:", error.message);
-    return false;
+    return "failed";
   }
-  if (!loan || !pastReadingEndsLoan({ borrowedAt: loan.borrowed_at, createdAt: loan.created_at }, finishedAt)) return false;
+  if (!loan) return "none";
+  if (!pastReadingEndsLoan({ borrowedAt: loan.borrowed_at, createdAt: loan.created_at }, finishedAt)) return "kept";
   const adoptsLender = loan.lender_kind === null && lender.kind !== null;
   const { error: closeError, count } = await supabase
     .from("loans")
@@ -93,7 +104,9 @@ export async function closeLoanReadInThePast(
     .is("deleted_at", null);
   if (closeError) {
     console.error("[loans] closeLoanReadInThePast:", closeError.message);
-    return false;
+    return "failed";
   }
-  return (count ?? 0) > 0;
+  // Zéro ligne : un autre geste l'a fermé entre-temps (rendu, lu ailleurs).
+  // On ne sait plus ce qu'il est devenu : rien à ajouter.
+  return (count ?? 0) > 0 ? "closed" : "failed";
 }

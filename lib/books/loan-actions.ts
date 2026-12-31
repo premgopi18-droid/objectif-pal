@@ -15,13 +15,16 @@ import { attachScanToCodelessBook, type CodelessAttachResult } from "@/lib/books
 import { GENERIC_ERROR_MESSAGE } from "@/lib/books/errors";
 import type { JournalActionResult } from "@/lib/books/journal-actions";
 import { LOAN_COPY } from "@/lib/loans/copy";
+import { LOAN_SERVER_COPY } from "@/lib/loans/server-copy";
 import { loanRefusalOf } from "@/lib/loans/loan-guard";
 import {
   extendedDueDateOf,
+  isDueBeforeBorrowed,
   lenderSuggestionsOf,
-  LOAN_LENDER_KINDS,
+  loanCompletionOf,
   NO_LENDER,
   normalizeLender,
+  type LenderHistoryRow,
   type LoanLender,
   type LoanLenderKind,
 } from "@/lib/loans/lender";
@@ -52,10 +55,10 @@ type ValidatedLoanDetails = { lender: LoanLender; dueAt: string | null };
  */
 function validateLoanDetails(details: LoanDetailsInput, borrowedAt: string | null): ValidatedLoanDetails | { error: string } {
   const lender = normalizeLender(details.lender.kind, details.lender.name);
-  if (lender === null) return { error: LOAN_COPY.invalidLender };
+  if (lender === null) return { error: LOAN_SERVER_COPY.invalidLender };
   const dueAt = details.dueAt === null ? null : validateFutureAllowedDate(details.dueAt);
-  if (details.dueAt !== null && dueAt === null) return { error: LOAN_COPY.invalidDueDate };
-  if (dueAt !== null && borrowedAt !== null && dueAt < borrowedAt) return { error: LOAN_COPY.dueBeforeBorrowed };
+  if (details.dueAt !== null && dueAt === null) return { error: LOAN_SERVER_COPY.invalidDueDate };
+  if (isDueBeforeBorrowed(dueAt, borrowedAt)) return { error: LOAN_COPY.dueBeforeBorrowed };
   return { lender, dueAt };
 }
 
@@ -164,7 +167,7 @@ export async function attachScanToLoan(loanId: string, input: BookInput): Promis
   const invalid = validateBook(input);
   if (invalid) return { ok: false, error: invalid };
   const { barcodeRaw } = input;
-  if (barcodeRaw === null) return { ok: false, error: LOAN_COPY.matchUnavailable };
+  if (barcodeRaw === null) return { ok: false, error: LOAN_SERVER_COPY.matchUnavailable };
 
   const { data: loan, error } = await supabase
     .from("loans")
@@ -178,18 +181,19 @@ export async function attachScanToLoan(loanId: string, input: BookInput): Promis
     console.error("[loans] attachScanToLoan:", error.message);
     return { ok: false, error: GENERIC_ERROR_MESSAGE };
   }
-  if (!loan) return { ok: false, error: LOAN_COPY.matchUnavailable };
+  if (!loan) return { ok: false, error: LOAN_SERVER_COPY.matchUnavailable };
 
   return attachScanToCodelessBook(supabase, user.id, loan.book_id, { ...input, barcodeRaw }, {
-    unavailable: LOAN_COPY.matchUnavailable,
-    codeTaken: LOAN_COPY.matchCodeTaken,
+    unavailable: LOAN_SERVER_COPY.matchUnavailable,
+    codeTaken: LOAN_SERVER_COPY.matchCodeTaken,
   });
 }
 
 /**
  * Le même emprunt re-noté avec plus de détails (#439) : la source et
- * l'échéance données complètent l'emprunt ouvert, jamais ne l'effacent.
- * Jamais bloquant : le geste a réussi, l'emprunt est dans la liste.
+ * l'échéance données complètent l'emprunt ouvert, jamais ne l'effacent
+ * (`loanCompletionOf`, pur et testé : review #440). Jamais bloquant : le geste
+ * a réussi, l'emprunt est dans la liste.
  */
 async function completeOpenLoan(
   supabase: SessionSupabaseClient,
@@ -197,16 +201,27 @@ async function completeOpenLoan(
   bookId: string,
   details: ValidatedLoanDetails,
 ): Promise<void> {
-  const patch = {
-    ...(details.lender.kind !== null ? { lender_kind: details.lender.kind, lender_name: details.lender.name } : {}),
-    ...(details.dueAt !== null ? { due_at: details.dueAt } : {}),
-  };
+  if (details.lender.kind === null && details.dueAt === null) return;
+  const { data: loan, error: readError } = await supabase
+    .from("loans")
+    .select("id, borrowed_at, lender_kind, lender_name, due_at")
+    .eq("user_id", userId)
+    .eq("book_id", bookId)
+    .is("ended_at", null)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (readError) {
+    console.error("[loans] completeOpenLoan (lecture):", readError.message);
+    return;
+  }
+  if (!loan) return;
+  const patch = loanCompletionOf(loan, details.lender, details.dueAt);
   if (Object.keys(patch).length === 0) return;
   const { error } = await supabase
     .from("loans")
     .update(patch)
+    .eq("id", loan.id)
     .eq("user_id", userId)
-    .eq("book_id", bookId)
     .is("ended_at", null)
     .is("deleted_at", null);
   if (error) console.error("[loans] completeOpenLoan:", error.message);
@@ -255,10 +270,15 @@ export async function updateLoanDetails(loanId: string, edit: LoanEditInput): Pr
 
 /**
  * « Prolonger » (#439) : 21 jours de plus, comptés depuis la date prévue. Seul
- * un emprunt en cours ET daté se prolonge ; la nouvelle échéance est rendue
- * pour que l'écran l'affiche sans relire.
+ * un emprunt en cours ET daté se prolonge. `expectedDueAt` est l'échéance que
+ * l'écran affichait : si la base en a une autre (un premier tap déjà passé),
+ * rien ne bouge et l'échéance réelle est rendue (review #440). La nouvelle
+ * échéance est rendue pour que l'écran l'affiche sans relire.
  */
-export async function extendLoan(loanId: string): Promise<{ ok: true; dueAt: string } | { ok: false; error: string }> {
+export async function extendLoan(
+  loanId: string,
+  expectedDueAt: string,
+): Promise<{ ok: true; dueAt: string } | { ok: false; error: string; dueAt?: string | null }> {
   const session = await getSessionOrError();
   if (!session) return { ok: false, error: "Authentification requise." };
 
@@ -275,7 +295,10 @@ export async function extendLoan(loanId: string): Promise<{ ok: true; dueAt: str
     return { ok: false, error: GENERIC_ERROR_MESSAGE };
   }
   if (!loan) return { ok: false, error: LOAN_COPY.noLongerOpen };
-  if (loan.due_at === null) return { ok: false, error: LOAN_COPY.extendWithoutDueDate };
+  if (loan.due_at === null) return { ok: false, error: LOAN_SERVER_COPY.extendWithoutDueDate };
+  // L'échéance de l'écran et celle de la base doivent être la même : sinon, un
+  // premier « Prolonger » est déjà passé (ou l'emprunt a été modifié ailleurs).
+  if (loan.due_at !== expectedDueAt) return { ok: false, error: LOAN_SERVER_COPY.extendConflict, dueAt: loan.due_at };
 
   const dueAt = extendedDueDateOf(loan.due_at);
   // L'échéance lue fait partie du filtre : deux « Prolonger » simultanés n'en font qu'un.
@@ -291,7 +314,7 @@ export async function extendLoan(loanId: string): Promise<{ ok: true; dueAt: str
     console.error("[loans] extendLoan:", error.message);
     return { ok: false, error: GENERIC_ERROR_MESSAGE };
   }
-  if (!count) return { ok: false, error: LOAN_COPY.noLongerOpen };
+  if (!count) return { ok: false, error: LOAN_SERVER_COPY.extendConflict };
   revalidatePath("/bibliotheque");
   return { ok: true, dueAt };
 }
@@ -304,7 +327,12 @@ const LENDER_HISTORY_LIMIT = 200;
  * seulement (RLS + filtre), les plus récents d'abord, sans doublon.
  */
 export async function loadLenderSuggestions(): Promise<Record<LoanLenderKind, string[]>> {
-  const empty = Object.fromEntries(LOAN_LENDER_KINDS.map((kind) => [kind, []])) as unknown as Record<LoanLenderKind, string[]>;
+  const suggestionsOf = (rows: LenderHistoryRow[]) =>
+    ({ library: lenderSuggestionsOf(rows, "library"), person: lenderSuggestionsOf(rows, "person") }) satisfies Record<
+      LoanLenderKind,
+      string[]
+    >;
+  const empty = suggestionsOf([]);
   const session = await getSessionOrError();
   if (!session) return empty;
 
@@ -320,9 +348,7 @@ export async function loadLenderSuggestions(): Promise<Record<LoanLenderKind, st
     console.error("[loans] loadLenderSuggestions:", error.message);
     return empty;
   }
-  return Object.fromEntries(
-    LOAN_LENDER_KINDS.map((kind) => [kind, lenderSuggestionsOf(data ?? [], kind)]),
-  ) as unknown as Record<LoanLenderKind, string[]>;
+  return suggestionsOf(data ?? []);
 }
 
 /** « Rendu sans le lire » — l'emprunt se ferme, la fiche reste (« Annuler » le rouvre). */

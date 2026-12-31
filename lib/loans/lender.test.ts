@@ -5,12 +5,15 @@ import {
   defaultDueDateOf,
   dueStatusOf,
   extendedDueDateOf,
+  isDueBeforeBorrowed,
   LENDER_NAME_MAX_LENGTH,
   LENDER_SUGGESTION_LIMIT,
   lenderSuggestionsOf,
   LIBRARY_LOAN_DAYS,
+  loanCompletionOf,
   normalizeLender,
   type LenderHistoryRow,
+  type StoredLoanDetails,
 } from "./lender";
 
 describe("addDays", () => {
@@ -79,6 +82,37 @@ describe("dueStatusOf — le badge relatif", () => {
     expect(dueStatusLabel({ kind: "overdue", days: 2 })).toBe("En retard de 2 jours");
     expect(dueStatusLabel({ kind: "today" })).toBe("À rendre aujourd'hui");
     expect(dueStatusLabel({ kind: "soon", days: 3 })).toBe("À rendre dans 3 jours");
+  });
+});
+
+describe("loanCompletionOf — re-noter complète, n'efface jamais (review #440, B2)", () => {
+  const blank: StoredLoanDetails = { borrowed_at: "2026-12-01", lender_kind: null, lender_name: null, due_at: null };
+  const lena = { kind: "person" as const, name: "Léna" };
+
+  it("un emprunt qui ne savait rien prend la source et l'échéance", () => {
+    expect(loanCompletionOf(blank, lena, "2026-12-22")).toEqual({ lender_kind: "person", lender_name: "Léna", due_at: "2026-12-22" });
+  });
+
+  it("une source connue ne se remplace pas ; même source sans nom, le nom se complète", () => {
+    expect(loanCompletionOf({ ...blank, lender_kind: "library" }, lena, null)).toEqual({});
+    expect(loanCompletionOf({ ...blank, lender_kind: "person", lender_name: "Léna" }, { kind: "person", name: null }, null)).toEqual({});
+    expect(loanCompletionOf({ ...blank, lender_kind: "person", lender_name: "Léna" }, { kind: "person", name: "Paul" }, null)).toEqual({});
+    expect(loanCompletionOf({ ...blank, lender_kind: "person" }, lena, null)).toEqual({ lender_name: "Léna" });
+  });
+
+  it("une échéance connue ne recule pas ; une échéance avant SA date d'emprunt est ignorée", () => {
+    expect(loanCompletionOf({ ...blank, due_at: "2027-01-12" }, lena, "2026-12-22")).not.toHaveProperty("due_at");
+    expect(loanCompletionOf(blank, { kind: null, name: null }, "2026-11-30")).toEqual({});
+    expect(loanCompletionOf({ ...blank, borrowed_at: null }, { kind: null, name: null }, "2026-11-30")).toEqual({ due_at: "2026-11-30" });
+  });
+});
+
+describe("isDueBeforeBorrowed", () => {
+  it("vrai seulement si les deux dates sont connues et dans le mauvais ordre", () => {
+    expect(isDueBeforeBorrowed("2026-12-01", "2026-12-02")).toBe(true);
+    expect(isDueBeforeBorrowed("2026-12-02", "2026-12-02")).toBe(false);
+    expect(isDueBeforeBorrowed(null, "2026-12-02")).toBe(false);
+    expect(isDueBeforeBorrowed("2026-12-01", null)).toBe(false);
   });
 });
 

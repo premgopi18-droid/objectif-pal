@@ -12,6 +12,7 @@ import { formatBookSubtitle } from "@/lib/books/format";
 import { settleAction } from "@/lib/books/settle-action";
 import { dropWish, purchaseWish, restoreWish } from "@/lib/books/wishlist-actions";
 import { localToday } from "@/lib/dates";
+import { useIdSet } from "@/lib/hooks/use-id-set";
 import type { WishEntry } from "@/lib/wishlist/derive-wishlist";
 import {
   WISH_ORIGIN_LABELS,
@@ -39,19 +40,11 @@ type ListToast = { message: string; action?: { label: string; onClick: () => voi
 
 export function WishlistView({ entries }: { entries: WishEntry[] }) {
   /** Les envies sorties de l'écran au tap, en attendant la liste du serveur. */
-  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const [hidden, hide, show] = useIdSet();
   const [buyingId, setBuyingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<ListToast | null>(null);
   const dismissToast = useCallback(() => setToast(null), []);
-
-  const hide = (wishId: string) => setHidden((previous) => new Set(previous).add(wishId));
-  const show = (wishId: string) =>
-    setHidden((previous) => {
-      const next = new Set(previous);
-      next.delete(wishId);
-      return next;
-    });
 
   const restore = async (wishId: string) => {
     show(wishId);

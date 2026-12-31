@@ -13,7 +13,8 @@ import { LENDER_NAME_MAX_LENGTH, LOAN_LENDER_KINDS, type LoanLender, type LoanLe
  *
  * « Non précisé » est le défaut et ne coûte aucun tap. Les noms passés de la
  * source choisie sont proposés par une `<datalist>` : on les charge au premier
- * choix d'une source, une seule fois.
+ * choix d'une source ou au premier focus du nom (un emprunt qui a déjà sa
+ * source, en édition), une seule fois.
  */
 
 const NO_KIND = "none";
@@ -39,18 +40,22 @@ export function LenderFields({ lender, onLenderChange, due }: LenderFieldsProps)
   const [suggestions, setSuggestions] = useState<Record<LoanLenderKind, string[]> | null>(null);
   const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false);
 
+  const ensureSuggestions = () => {
+    if (suggestions !== null || isLoadingSuggestions) return;
+    setIsLoadingSuggestions(true);
+    // Jamais bloquant : sans suggestions, le champ reste un champ libre.
+    loadLenderSuggestions()
+      .then(setSuggestions)
+      .catch(() => undefined)
+      .finally(() => setIsLoadingSuggestions(false));
+  };
+
   const chooseKind = (choice: KindChoice) => {
     const kind = choice === NO_KIND ? null : choice;
-    // Changer de source garde le nom tapé, sauf pour « non précisé » : un nom sans source n'existe pas.
-    onLenderChange({ kind, name: kind === null ? null : lender.name });
-    if (kind !== null && suggestions === null && !isLoadingSuggestions) {
-      setIsLoadingSuggestions(true);
-      // Jamais bloquant : sans suggestions, le champ reste un champ libre.
-      loadLenderSuggestions()
-        .then(setSuggestions)
-        .catch(() => undefined)
-        .finally(() => setIsLoadingSuggestions(false));
-    }
+    if (kind === lender.kind) return;
+    // Changer de source vide le nom : « Léna » n'est pas une médiathèque.
+    onLenderChange({ kind, name: null });
+    if (kind !== null) ensureSuggestions();
   };
 
   return (
@@ -60,7 +65,7 @@ export function LenderFields({ lender, onLenderChange, due }: LenderFieldsProps)
         options={KIND_OPTIONS}
         value={lender.kind ?? NO_KIND}
         onChange={chooseKind}
-        label={LOAN_COPY.lenderLegend}
+        label={LOAN_COPY.lenderKindGroupLabel}
       />
       {lender.kind !== null && (
         <label className="flex flex-col gap-1.5 text-sm">
@@ -70,6 +75,7 @@ export function LenderFields({ lender, onLenderChange, due }: LenderFieldsProps)
             maxLength={LENDER_NAME_MAX_LENGTH}
             list={datalistId}
             autoComplete="off"
+            onFocus={ensureSuggestions}
             placeholder={LOAN_COPY.lenderNamePlaceholder[lender.kind]}
             onChange={(event) => onLenderChange({ kind: lender.kind, name: event.target.value === "" ? null : event.target.value })}
             className={INPUT_CLASS}
@@ -85,7 +91,7 @@ export function LenderFields({ lender, onLenderChange, due }: LenderFieldsProps)
         <label className="flex items-center justify-between gap-3 text-sm">
           <span className="font-medium text-ink2">
             {LOAN_COPY.dueLabel}
-            <span className="font-normal text-ink3"> (facultatif)</span>
+            <span className="font-normal text-ink3"> {LOAN_COPY.optional}</span>
           </span>
           <input
             type="date"

@@ -986,6 +986,15 @@ suit n'est un fait de pile** : barème, PAL, courbe et flux ne lisent toujours p
     n'invente pas.
   - L'emprunt en cours qu'une lecture ferme (« Je commence », la reprise, le retour en cours, « Lu —
     emprunt ») se **rattache à cette lecture**. S'il n'avait pas de source, il prend celle de la feuille.
+  - Une lecture passée d'**avant** l'emprunt en cours (on réemprunte pour relire) ne le ferme pas : elle
+    vient d'un emprunt d'avant, noté **clos à part** avec la source de la feuille, et l'emprunt en cours
+    reste ouvert.
+  - Si l'emprunt en cours n'a pas pu être lu (panne), aucun emprunt clos n'est ajouté : on n'invente pas.
+  - Un emprunt **en cours** ne porte jamais de lecture (contrainte `loans_reading_when_started`), et la
+    lecture rattachée est toujours du même compte et du même livre (policy).
+  - Une lecture **supprimée** garde son emprunt, dont `reading_id` pointe alors une ligne supprimée : les
+    Stats à venir ne compteront que les emprunts dont la lecture est **vivante** (`readings.deleted_at is
+    null`).
   - « Possédé, déjà lu » n'en crée jamais.
   - Les anciens « Lu — emprunt » restent sans ligne : leur source est non précisée, aucun rattrapage
     n'invente rien.
@@ -1004,15 +1013,24 @@ suit n'est un fait de pile** : barème, PAL, courbe et flux ne lisent toujours p
     rétrospective) : « En retard de 2 jours » et « À rendre aujourd'hui » en rouge, « À rendre dans 3 jours »
     en ambre jusqu'à 3 jours, en neutre au-delà ;
   - **« Prolonger »**, pour une médiathèque datée : 21 jours de plus, **comptés depuis la date prévue**.
-    L'écriture est filtrée par l'échéance lue, si bien que deux taps simultanés n'en font qu'un ;
+    L'écran envoie l'échéance qu'il affiche, et l'écriture est filtrée par elle : deux taps n'en font qu'un.
+    Le bouton est désactivé pendant l'envoi, et si l'échéance a bougé ailleurs, l'écran prend l'échéance
+    réelle et le dit ;
   - **un tap sur la ligne de détails** ouvre la petite feuille d'édition (source, nom, date d'emprunt,
     échéance). Un emprunt sans détails y invite (« Modifier l'emprunt »).
   - Pas de pastille sur l'onglet Biblio, ni de notification : hors de l'epic, le push viendra à part si le
     badge ne suffit pas.
 - **Re-noter** un livre déjà dans les emprunts reste idempotent ; s'il apporte une source ou une échéance, il
-  **complète** l'emprunt ouvert sans rien effacer.
+  **complète** l'emprunt ouvert sans rien effacer (`loanCompletionOf`) :
+  - la source se pose si l'emprunt n'en avait pas ; le nom se pose si la source est la même et qu'il n'en
+    avait pas. Une autre source ne remplace pas la sienne : la petite feuille d'édition est là pour ça ;
+  - l'échéance se pose si l'emprunt n'en avait pas, et seulement si elle ne précède pas **sa** date
+    d'emprunt. Une échéance prolongée ne recule donc pas au rescan, même pré-remplie à J+21.
 - **La fusion de doublons** (§4.12) garde la source, le nom et l'échéance du survivant, et les complète par
   ceux du fusionné. La source se prend **en paire** : un nom de médiathèque ne passe pas sous une personne.
+  - Une échéance qui précéderait la date d'emprunt fusionnée (la plus ancienne des deux) est abandonnée.
+  - Un emprunt rattaché à une lecture que la fusion dédoublonne suit la lecture **survivante** ; un emprunt
+    fermé en `started` par la fusion se rattache à la lecture en cours du livre conservé.
 - **Le deuxième temps du lot A** suivra : la source en rafale (une fois par session), « ♡ Je veux l'avoir »,
   et la ventilation dans les Stats et la rétrospective.
 

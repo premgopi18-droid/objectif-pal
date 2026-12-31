@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createFakeSupabase } from "@/lib/testing/fake-supabase";
-import { LOAN_COPY } from "@/lib/loans/copy";
+import { LOAN_SERVER_COPY } from "@/lib/loans/server-copy";
 import type { BookInput } from "./actions";
 import { recordPastReading, startReading } from "./actions";
 
@@ -87,10 +87,25 @@ describe("recordPastReading — « Lu — emprunt » (#439)", () => {
     expect(fake.callsTo("loans", "insert")).toHaveLength(0);
   });
 
+  it("une lecture d'AVANT l'emprunt en cours vient d'un emprunt d'avant : il est noté clos, l'emprunt en cours reste ouvert (review #440, Q8)", async () => {
+    fake.queue("readings", "insert", { data: { id: "reading-1" } });
+    fake.queue("loans", "select", { data: { id: "loan-1", borrowed_at: "2026-12-10", created_at: "2026-12-10T09:00:00Z", lender_kind: "person" } });
+    await recordPastReading(input, "2009-06-01", undefined, { kind: "library", name: "Faidherbe" });
+    expect(fake.callsTo("loans", "update")).toHaveLength(0);
+    expect(fake.callsTo("loans", "insert")[0].values).toMatchObject({ reading_id: "reading-1", end_reason: "started", lender_kind: "library" });
+  });
+
+  it("si l'emprunt en cours n'a pas pu être lu, rien n'est inventé (review #440, S7)", async () => {
+    fake.queue("readings", "insert", { data: { id: "reading-1" } });
+    fake.queue("loans", "select", { error: { message: "boom" } });
+    expect(await recordPastReading(input, "2026-12-28")).toMatchObject({ ok: true });
+    expect(fake.callsTo("loans", "insert")).toHaveLength(0);
+  });
+
   it("refuse une source invalide avant toute écriture", async () => {
     expect(await recordPastReading(input, null, undefined, { kind: null, name: "Léna" })).toEqual({
       ok: false,
-      error: LOAN_COPY.invalidLender,
+      error: LOAN_SERVER_COPY.invalidLender,
     });
     expect(fake.calls).toHaveLength(0);
   });

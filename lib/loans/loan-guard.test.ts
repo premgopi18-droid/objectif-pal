@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { derivePal } from "@/lib/pal/derive-pal";
 import { isInInventory } from "@/lib/library/derive-library";
-import { LOAN_COPY } from "./copy";
+import { LOAN_SERVER_COPY } from "./server-copy";
 import { loanRefusalOf } from "./loan-guard";
 import { pastReadingEndsLoan } from "./open-loan";
 
@@ -31,14 +31,14 @@ describe("loanRefusalOf — « Emprunté — à lire » est-il possible ? (#164)
   });
 
   it("un livre à soi (LA règle d'inventaire partagée) : refus doux", () => {
-    expect(loanRefusalOf({ readings: [], purchases: [], ownerships: [ownership()] })).toBe(LOAN_COPY.alreadyOwned);
+    expect(loanRefusalOf({ readings: [], purchases: [], ownerships: [ownership()] })).toBe(LOAN_SERVER_COPY.alreadyOwned);
     expect(loanRefusalOf({ readings: [], purchases: [{ purchased_at: "2026-12-01", deleted_at: null }], ownerships: [] })).toBe(
-      LOAN_COPY.alreadyOwned,
+      LOAN_SERVER_COPY.alreadyOwned,
     );
   });
 
   it("une lecture en cours : refus doux ; supprimée, elle ne compte pas", () => {
-    expect(loanRefusalOf({ readings: [reading("reading")], purchases: [], ownerships: [] })).toBe(LOAN_COPY.alreadyReading);
+    expect(loanRefusalOf({ readings: [reading("reading")], purchases: [], ownerships: [] })).toBe(LOAN_SERVER_COPY.alreadyReading);
     expect(loanRefusalOf({ readings: [reading("reading", null, "2026-12-02T10:00:00Z")], purchases: [], ownerships: [] })).toBeNull();
   });
 });

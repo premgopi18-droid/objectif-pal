@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card";
 import { formatBookSubtitle } from "@/lib/books/format";
 import { localToday } from "@/lib/dates";
 import type { LoanDetailsInput } from "@/lib/books/loan-actions";
-import { defaultDueDateOf, NO_LENDER, type LoanLender } from "@/lib/loans/lender";
+import { defaultDueDateOf, isDueBeforeBorrowed, NO_LENDER, type LoanLender } from "@/lib/loans/lender";
 import { WISHLIST_COPY } from "@/lib/wishlist/copy";
 import { LOAN_COPY } from "@/lib/loans/copy";
 import {
@@ -108,7 +108,7 @@ export function BookActionSheet({
   const today = localToday();
   const borrowedAt = submittedDate("loan", date, dateUnknown);
   const dueAt = chosenDueAt === null ? defaultDueDateOf(lender.kind, borrowedAt, today) : chosenDueAt.value;
-  const dueBeforeBorrowed = intent === "loan" && dueAt !== null && borrowedAt !== null && dueAt < borrowedAt;
+  const dueBeforeBorrowed = intent === "loan" && isDueBeforeBorrowed(dueAt, borrowedAt);
 
   // Changer d'intention remet « Je ne sais plus quand » au défaut du geste
   // choisi (#254) : pas d'état caché reporté d'un geste à l'autre (#165) —

@@ -21,7 +21,7 @@ import {
   lenderLabel,
   LOAN_COPY,
   loanCountLabel,
-  loanEditAriaLabel,
+  loanEditHint,
   loanExtendAriaLabel,
   loanReturnAriaLabel,
   loanStartAriaLabel,
@@ -29,6 +29,7 @@ import {
 import type { LoanEntry } from "@/lib/loans/derive-loans";
 import { dueStatusOf, extendedDueDateOf, type LoanDueStatus } from "@/lib/loans/lender";
 import { useDeviceToday } from "@/lib/hooks/use-device-today";
+import { useIdSet } from "@/lib/hooks/use-id-set";
 
 /**
  * Le segment « Emprunts » de la Biblio (#164, specs §4.13) : les livres
@@ -65,7 +66,7 @@ const DUE_BADGE_STATE = { overdue: "penalty", today: "penalty", soon: "idle", la
 
 export function LoansView({ entries }: { entries: LoanEntry[] }) {
   /** Les emprunts sortis de l'écran au tap, en attendant la liste du serveur. */
-  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const [hidden, hide, show] = useIdSet();
   const [startingId, setStartingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<ListToast | null>(null);
@@ -73,47 +74,50 @@ export function LoansView({ entries }: { entries: LoanEntry[] }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   /** Les détails changés au tap (édition, prolongation), en attendant la liste du serveur. */
   const [patched, setPatched] = useState<ReadonlyMap<string, Partial<LoanEntry>>>(new Map());
+  /** Les « Prolonger » en vol : un second tap attend le premier (review #440, S9). */
+  const [extendingIds, startExtending, stopExtending] = useIdSet();
   const today = useDeviceToday();
 
-  const patch = (loanId: string, change: Partial<LoanEntry> | null) =>
+  const patch = (loanId: string, change: Partial<LoanEntry>) =>
+    setPatched((previous) => new Map(previous).set(loanId, { ...previous.get(loanId), ...change }));
+  /** Le retour en arrière remet le patch d'AVANT le geste, pas la liste du serveur, peut-être plus vieille. */
+  const restorePatch = (loanId: string, before: Partial<LoanEntry> | undefined) =>
     setPatched((previous) => {
       const next = new Map(previous);
-      if (change === null) next.delete(loanId);
-      else next.set(loanId, { ...next.get(loanId), ...change });
+      if (before === undefined) next.delete(loanId);
+      else next.set(loanId, before);
       return next;
     });
 
   const saveDetails = async (loanId: string, edit: LoanEditInput) => {
     setError(null);
     setEditingId(null);
+    const before = patched.get(loanId);
     patch(loanId, { lender: edit.lender, borrowedAt: edit.borrowedAt, dueAt: edit.dueAt });
     setToast({ message: LOAN_COPY.edited });
     const result = await settleAction(() => updateLoanDetails(loanId, edit));
     if (!result.ok) {
-      patch(loanId, null);
+      restorePatch(loanId, before);
       setToast(null);
       setError(result.error);
     }
   };
 
   const extend = async (entry: LoanEntry) => {
-    if (entry.dueAt === null) return;
+    const shownDueAt = entry.dueAt;
+    if (shownDueAt === null || extendingIds.has(entry.loanId)) return;
     setError(null);
-    patch(entry.loanId, { dueAt: extendedDueDateOf(entry.dueAt) });
-    const result = await settleAction(() => extendLoan(entry.loanId));
-    if (!result.ok) {
-      patch(entry.loanId, null);
-      setError(result.error);
-    }
+    startExtending(entry.loanId);
+    const before = patched.get(entry.loanId);
+    patch(entry.loanId, { dueAt: extendedDueDateOf(shownDueAt) });
+    const result = await settleAction(() => extendLoan(entry.loanId, shownDueAt));
+    stopExtending(entry.loanId);
+    if (result.ok) return;
+    // Conflit : l'écran prend l'échéance réelle de la base, plutôt que de reculer.
+    if ("dueAt" in result && result.dueAt !== undefined) patch(entry.loanId, { dueAt: result.dueAt });
+    else restorePatch(entry.loanId, before);
+    setError(result.error);
   };
-
-  const hide = (loanId: string) => setHidden((previous) => new Set(previous).add(loanId));
-  const show = (loanId: string) =>
-    setHidden((previous) => {
-      const next = new Set(previous);
-      next.delete(loanId);
-      return next;
-    });
 
   const restore = async (loanId: string) => {
     show(loanId);
@@ -204,8 +208,9 @@ export function LoansView({ entries }: { entries: LoanEntry[] }) {
                         <button
                           type="button"
                           onClick={() => void extend(entry)}
+                          disabled={extendingIds.has(entry.loanId)}
                           aria-label={loanExtendAriaLabel(entry.title)}
-                          className="min-h-11 px-2 text-xs text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
+                          className="min-h-11 px-2 text-xs text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan disabled:opacity-50"
                         >
                           {LOAN_COPY.extendCta}
                         </button>
@@ -265,12 +270,13 @@ function LoanDetailsLine({
       type="button"
       onClick={onEdit}
       aria-expanded={isEditing}
-      aria-label={loanEditAriaLabel(entry.title)}
       className="mt-1 flex min-h-8 max-w-full items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
     >
       {source !== null && <span className="truncate text-ink2">{source}</span>}
       {status !== null && <Badge state={DUE_BADGE_STATE[status.kind]}>{dueStatusLabel(status)}</Badge>}
       {source === null && entry.dueAt === null && <span className="text-xs text-cyan">{LOAN_COPY.editCta}</span>}
+      {/* Le nom accessible commence par ce qu'on voit (WCAG 2.5.3) ; le complément dit ce que fait le bouton. */}
+      <span className="sr-only">, {loanEditHint(entry.title)}</span>
     </button>
   );
 }

@@ -13,6 +13,7 @@ import { loadSeriesNextInPile, loadSeriesSegment } from "@/lib/series/queries";
 import { fetchAllRowsOrError } from "@/lib/supabase/pagination";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { LOAN_COPY } from "@/lib/loans/copy";
+import { LOAN_SERVER_COPY } from "@/lib/loans/server-copy";
 import { deriveLoans } from "@/lib/loans/derive-loans";
 import { WISHLIST_COPY } from "@/lib/wishlist/copy";
 import { deriveWishlist } from "@/lib/wishlist/derive-wishlist";
@@ -116,7 +117,7 @@ export default async function BibliothequePage({
         .order("id", { ascending: true })
         .range(from, to),
     );
-    if (error) return <PageLoadError title="Bibliothèque" message={LOAN_COPY.loadError} />;
+    if (error) return <PageLoadError title="Bibliothèque" message={LOAN_SERVER_COPY.loadError} />;
     return (
       <section className="py-6">
         <TitleWithSearch title="Bibliothèque" from="bibliotheque" />

@@ -73,6 +73,45 @@ export function dueStatusOf(dueAt: string | null, today: string): LoanDueStatus 
   return days <= LOAN_DUE_SOON_DAYS ? { kind: "soon", days } : { kind: "later", days };
 }
 
+/** Ce qu'un emprunt ouvert sait déjà, tel que la base le rend. */
+export type StoredLoanDetails = {
+  borrowed_at: string | null;
+  lender_kind: LoanLenderKind | null;
+  lender_name: string | null;
+  due_at: string | null;
+};
+
+export type LoanDetailsPatch = Partial<Pick<StoredLoanDetails, "lender_kind" | "lender_name" | "due_at">>;
+
+/**
+ * Re-noter le même emprunt avec plus de détails (#439, review #440) : ce que
+ * l'emprunt sait déjà ne s'efface JAMAIS.
+ *  - La source se complète si l'emprunt n'en avait pas. Le nom se complète si
+ *    la source est la même et qu'il n'avait pas de nom ; une autre source ne
+ *    remplace pas la sienne.
+ *  - L'échéance se complète si l'emprunt n'en avait pas, et seulement si elle
+ *    ne précède pas SA date d'emprunt, celle de la base : la médiathèque
+ *    pré-remplit J+21 à chaque scan, et une échéance prolongée ne doit pas
+ *    reculer.
+ */
+export function loanCompletionOf(stored: StoredLoanDetails, lender: LoanLender, dueAt: string | null): LoanDetailsPatch {
+  const patch: LoanDetailsPatch = {};
+  if (stored.lender_kind === null && lender.kind !== null) {
+    patch.lender_kind = lender.kind;
+    patch.lender_name = lender.name;
+  } else if (stored.lender_kind !== null && stored.lender_kind === lender.kind && stored.lender_name === null && lender.name !== null) {
+    patch.lender_name = lender.name;
+  }
+  if (stored.due_at === null && dueAt !== null && (stored.borrowed_at === null || compareIsoDates(dueAt, stored.borrowed_at) >= 0)) {
+    patch.due_at = dueAt;
+  }
+  return patch;
+}
+
+/** Vrai si l'échéance précède la date d'emprunt — les deux connues. */
+export const isDueBeforeBorrowed = (dueAt: string | null, borrowedAt: string | null): boolean =>
+  dueAt !== null && borrowedAt !== null && compareIsoDates(dueAt, borrowedAt) < 0;
+
 export type LenderHistoryRow = {
   lender_kind: LoanLenderKind | null;
   lender_name: string | null;

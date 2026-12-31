@@ -7,6 +7,7 @@ import type { LoanEditInput } from "@/lib/books/loan-actions";
 import { localToday } from "@/lib/dates";
 import { LOAN_COPY } from "@/lib/loans/copy";
 import type { LoanEntry } from "@/lib/loans/derive-loans";
+import { isDueBeforeBorrowed } from "@/lib/loans/lender";
 
 /**
  * La petite feuille d'un emprunt en cours (#439) : sa source, sa date
@@ -25,7 +26,7 @@ export function LoanEditForm({
   const [lender, setLender] = useState(entry.lender);
   const [borrowedAt, setBorrowedAt] = useState(entry.borrowedAt);
   const [dueAt, setDueAt] = useState(entry.dueAt);
-  const dueBeforeBorrowed = dueAt !== null && borrowedAt !== null && dueAt < borrowedAt;
+  const dueBeforeBorrowed = isDueBeforeBorrowed(dueAt, borrowedAt);
 
   return (
     <form
@@ -38,7 +39,7 @@ export function LoanEditForm({
       <LenderFields lender={lender} onLenderChange={setLender} due={{ value: dueAt, onChange: setDueAt, min: borrowedAt }} />
       <label className="flex items-center justify-between gap-3 text-sm">
         <span className="font-medium text-ink2">
-          {LOAN_COPY.borrowedAtLabel}<span className="font-normal text-ink3"> (facultatif)</span>
+          {LOAN_COPY.borrowedAtLabel}<span className="font-normal text-ink3"> {LOAN_COPY.optional}</span>
         </span>
         <input
           type="date"

@@ -27,7 +27,7 @@ import {
 } from "@/lib/books/bulk-read-plan";
 import { isInInventory } from "@/lib/library/derive-library";
 import { closeLoanReadInThePast, closeOpenLoan } from "@/lib/loans/close-loan";
-import { LOAN_COPY } from "@/lib/loans/copy";
+import { LOAN_SERVER_COPY } from "@/lib/loans/server-copy";
 import { NO_LENDER, normalizeLender, type LoanLender } from "@/lib/loans/lender";
 import { closeActiveWish } from "@/lib/wishlist/close-wish";
 import type { MetadataSource, SeriesExternalRef } from "@/lib/resolution/types";
@@ -391,7 +391,7 @@ export async function recordPastReading(
     return { ok: false, error: "Date de fin invalide." };
   }
   const lender = normalizeLender(lenderInput.kind, lenderInput.name);
-  if (lender === null) return { ok: false, error: LOAN_COPY.invalidLender };
+  if (lender === null) return { ok: false, error: LOAN_SERVER_COPY.invalidLender };
 
   const book = await findOrCreateBook(supabase, user.id, input);
   if ("error" in book) return { ok: false, error: book.error };
@@ -455,11 +455,14 @@ export async function recordPastReading(
     return { ok: false, error: GENERIC_ERROR_MESSAGE };
   }
   // L'emprunt en cours est lu (#164) : il sort des emprunts — sauf une lecture d'avant l'emprunt (review #425, S2).
-  const closedOpenLoan = await closeLoanReadInThePast(supabase, user.id, book.bookId, finishedAt, reading.id, lender);
-  // Pas d'emprunt en cours, et le livre n'est pas à soi : c'est un emprunt quand
-  // même (#439), noté clos et rattaché à la lecture. Sa date d'emprunt reste
-  // inconnue : on n'invente pas (§4.13). Jamais bloquant : la lecture compte déjà.
-  if (!closedOpenLoan && !isInInventory(facts)) {
+  const loanOutcome = await closeLoanReadInThePast(supabase, user.id, book.bookId, finishedAt, reading.id, lender);
+  // Pas d'emprunt en cours (`none`), ou un emprunt en cours que la lecture
+  // précède (`kept` : elle vient d'un emprunt d'avant, qui ne se confond pas
+  // avec celui-ci), et le livre n'est pas à soi : c'est un emprunt quand même
+  // (#439), noté clos et rattaché à la lecture. Sa date d'emprunt reste
+  // inconnue : on n'invente pas (§4.13). Sur `failed`, on ne sait pas : rien
+  // n'est ajouté (review #440, S7). Jamais bloquant : la lecture compte déjà.
+  if ((loanOutcome === "none" || loanOutcome === "kept") && !isInInventory(facts)) {
     const { error: loanError } = await supabase.from("loans").insert({
       user_id: user.id,
       book_id: book.bookId,
