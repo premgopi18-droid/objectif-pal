@@ -28,6 +28,10 @@ describe("recordWishFromBook (#439)", () => {
     expect(await recordWishFromBook("book-1", today)).toEqual({ ok: true });
     const [insert] = fake.callsTo("wishlist_items", "insert");
     expect(insert.values).toEqual({ user_id: "user-1", book_id: "book-1", origin: "loan", wished_at: today });
+    // La fiche est cherchée chez SOI seulement (review #441) : la RLS n'est pas le seul rempart.
+    const [lookup] = fake.callsTo("books", "select");
+    expect(lookup.filters).toContainEqual(["eq", "user_id", "user-1"]);
+    expect(lookup.filters).toContainEqual(["is", "deleted_at", null]);
   });
 
   it("refuse un livre à soi, sans rien écrire", async () => {

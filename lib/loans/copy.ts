@@ -41,6 +41,8 @@ export const LOAN_COPY = {
   dueLabel: "À rendre le",
   borrowedAtLabel: "Emprunté le",
   dueBeforeBorrowed: "La date de retour précède la date d'emprunt.",
+  /** En rafale, l'échéance invalide n'arrête rien : elle est remplacée à la capture (review #441). */
+  dueBeforeBorrowedIgnored: "La date de retour précède la date d'emprunt : elle ne sera pas retenue.",
   extendCta: "Prolonger",
   optional: "(facultatif)",
   lenderKindGroupLabel: "Source de l'emprunt",

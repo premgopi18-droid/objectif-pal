@@ -32,6 +32,8 @@ import type { BookCategory } from "@/lib/scoring/types";
 import {
   captureDatesOf,
   captureLoanDetailsOf,
+  sessionDueOf,
+  withSessionBorrowedAt,
   PURCHASE_NEEDS_DATE_MESSAGE,
   type CaptureDates,
   type ScanIntent,
@@ -560,7 +562,14 @@ export function BurstMode({
   const addedCount = items.filter((item) => item.status === "added").length;
   // Ce que la session affiche de l'emprunt (#439) — la même règle que la capture au scan.
   const sessionBorrowedAt = dateKnown ? date : null;
-  const sessionLoan = captureLoanDetailsOf("loan", loanSettings, sessionBorrowedAt, localToday());
+  // L'échéance AFFICHÉE est celle choisie, même invalide (l'avertissement le dit) ; la capture, elle, ne l'emporte pas.
+  const sessionDue = sessionDueOf(loanSettings, sessionBorrowedAt, localToday());
+  /** La date de session change : l'échéance choisie qu'elle dépasse est oubliée (review #441). */
+  const changeSessionDate = (known: boolean, value: string) => {
+    setDateKnown(known);
+    setDate(value);
+    setLoanSettings((current) => withSessionBorrowedAt(current, known ? value : null));
+  };
   const toCompleteCount = items.filter((item) => item.status === "inbox" || item.status === "error").length;
   /**
    * Ce que le bandeau vers /finition annonce : UNIQUEMENT ce qui est réellement
@@ -666,7 +675,7 @@ export function BurstMode({
             due={
               intent === "loan"
                 ? {
-                    value: sessionLoan.dueAt,
+                    value: sessionDue,
                     onChange: (value) => setLoanSettings((current) => ({ ...current, chosenDueAt: { value } })),
                     min: sessionBorrowedAt,
                   }
@@ -674,8 +683,8 @@ export function BurstMode({
             }
           />
         )}
-        {intent === "loan" && isDueBeforeBorrowed(sessionLoan.dueAt, sessionBorrowedAt) && (
-          <p className="text-sm text-amber">{LOAN_COPY.dueBeforeBorrowed}</p>
+        {intent === "loan" && isDueBeforeBorrowed(sessionDue, sessionBorrowedAt) && (
+          <p className="text-sm text-amber">{LOAN_COPY.dueBeforeBorrowedIgnored}</p>
         )}
 
         {/* Le bip (#138) : coupé en médiathèque, ici même — c'est là qu'on en a besoin.
@@ -699,7 +708,7 @@ export function BurstMode({
           <input
             type="checkbox"
             checked={dateKnown}
-            onChange={(event) => setDateKnown(event.target.checked)}
+            onChange={(event) => changeSessionDate(event.target.checked, date)}
             className="size-4 rounded border-line bg-card2 accent-cyan"
           />
           Je connais la date
@@ -710,7 +719,7 @@ export function BurstMode({
             aria-label="Date"
             value={date}
             max={localToday()}
-            onChange={(event) => setDate(event.target.value)}
+            onChange={(event) => changeSessionDate(dateKnown, event.target.value)}
             className="rounded-xl border border-line bg-card2 px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
           />
         )}

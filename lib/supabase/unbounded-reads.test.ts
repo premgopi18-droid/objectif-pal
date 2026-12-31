@@ -74,7 +74,7 @@ const BOUNDED_BY_DESIGN: Record<string, { count: number; reason: string }> = {
   },
   "lib/loans/journal-loans.ts::loans": {
     count: 1,
-    reason: "par lots de 200 lectures du Journal (`in(reading_id)`) : un emprunt par lecture, loin du plafond",
+    reason: "par lots de 200 lectures du Journal (`in(reading_id)`) : ≈ un emprunt par lecture (pas d'unicité en base, mais une lecture n'en porte qu'un par le geste), loin du plafond de 1 000",
   },
   "lib/books/book-writes.ts::purchases": { count: 1, reason: "les faits d'UN livre (`.eq(\"book_id\")`, `loadPileFacts`)" },
   "lib/books/book-writes.ts::readings": { count: 1, reason: "les faits d'UN livre (`.eq(\"book_id\")`, `loadPileFacts`)" },

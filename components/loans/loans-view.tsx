@@ -49,6 +49,8 @@ import { useIdSet } from "@/lib/hooks/use-id-set";
  */
 
 type ToastAction = { label: string; onClick: () => void };
+/** Le toast du rendu porte deux gestes (Annuler, ♡) : on lui laisse le temps d'être lu. */
+const TWO_ACTION_TOAST_MS = 10_000;
 type ListToast = { message: string; action?: ToastAction; secondaryAction?: ToastAction };
 
 /**
@@ -132,10 +134,16 @@ export function LoansView({ entries }: { entries: LoanEntry[] }) {
     }
   };
 
-  /** « ♡ Je veux l'avoir » au toast du rendu (#439) : rendu faute de temps, à acheter plus tard. */
-  const wish = async (bookId: string) => {
+  /**
+   * « ♡ Je veux l'avoir » au toast du rendu (#439) : rendu faute de temps, à acheter plus tard.
+   * Optimiste (fluidité #330) ; « Annuler » le rendu reste au toast — le ♡ ne le
+   * fait pas perdre (review #441). L'envie, elle, reste : c'est un geste à part.
+   */
+  const wish = async (loanId: string, bookId: string) => {
+    const undoReturn: ToastAction = { label: LOAN_COPY.undo, onClick: () => void restore(loanId) };
+    setToast({ message: WISHLIST_COPY.saved, action: undoReturn });
     const result = await settleAction(() => recordWishFromBook(bookId, localToday()));
-    setToast({ message: result.ok ? WISHLIST_COPY.saved : `⚠️ ${result.error}` });
+    if (!result.ok) setToast({ message: `⚠️ ${result.error}`, action: undoReturn });
   };
 
   const giveBack = async ({ loanId, bookId }: LoanEntry) => {
@@ -144,7 +152,7 @@ export function LoansView({ entries }: { entries: LoanEntry[] }) {
     setToast({
       message: LOAN_COPY.returned,
       action: { label: LOAN_COPY.undo, onClick: () => void restore(loanId) },
-      secondaryAction: { label: LOAN_COPY.wishCta, onClick: () => void wish(bookId) },
+      secondaryAction: { label: LOAN_COPY.wishCta, onClick: () => void wish(loanId, bookId) },
     });
     const result = await settleAction(() => returnLoan(loanId));
     if (!result.ok) {
@@ -260,7 +268,8 @@ export function LoansView({ entries }: { entries: LoanEntry[] }) {
         message={toast?.message ?? null}
         action={toast?.action}
         secondaryAction={toast?.secondaryAction}
-        duration={toast?.action ? 5000 : 2600}
+        // Deux gestes à lire puis choisir : plus de temps (WCAG 2.2.1, review #441).
+        duration={toast?.secondaryAction ? TWO_ACTION_TOAST_MS : toast?.action ? 5000 : 2600}
         onDismiss={dismissToast}
       />
     </div>

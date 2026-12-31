@@ -7,8 +7,10 @@ import {
   datesReadBy,
   formatDismissOutcome,
   loanDetailsReadBy,
+  sessionDueOf,
   sortByCompletionEffort,
   toScanInboxDraft,
+  withSessionBorrowedAt,
   type ScanInboxItem,
 } from "./scan-inbox";
 
@@ -203,6 +205,28 @@ describe("loanDetailsReadBy et captureLoanDetailsOf — la source de session (#4
     expect(captureLoanDetailsOf("loan", { lender: library, chosenDueAt: { value: null } }, null, today).dueAt).toBeNull();
     expect(captureLoanDetailsOf("loan", { lender: library, chosenDueAt: { value: "2027-02-01" } }, null, today).dueAt).toBe("2027-02-01");
     expect(captureLoanDetailsOf("read", { lender: library, chosenDueAt: null }, null, today)).toEqual({ lender: library, dueAt: null });
+  });
+
+  it("une échéance choisie avant la date d'emprunt n'est jamais emportée : la capture retombe sur l'échéance par défaut (review #441)", () => {
+    const today = "2026-12-31";
+    const early = { value: "2026-12-10" };
+    expect(sessionDueOf({ lender: library, chosenDueAt: early }, "2026-12-20", today)).toBe("2026-12-10");
+    expect(captureLoanDetailsOf("loan", { lender: library, chosenDueAt: early }, "2026-12-20", today).dueAt).toBe(
+      addDays("2026-12-20", LIBRARY_LOAN_DAYS),
+    );
+    const person = { kind: "person" as const, name: "Léna" };
+    expect(captureLoanDetailsOf("loan", { lender: person, chosenDueAt: early }, "2026-12-20", today).dueAt).toBeNull();
+    // Le même jour reste valable.
+    expect(captureLoanDetailsOf("loan", { lender: person, chosenDueAt: { value: "2026-12-20" } }, "2026-12-20", today).dueAt).toBe("2026-12-20");
+  });
+
+  it("changer la date d'emprunt oublie une échéance qu'elle dépasse, garde les autres", () => {
+    const session = { lender: library, chosenDueAt: { value: "2027-01-05" } };
+    expect(withSessionBorrowedAt(session, "2027-01-10")).toEqual({ lender: library, chosenDueAt: null });
+    expect(withSessionBorrowedAt(session, "2026-12-20")).toBe(session);
+    expect(withSessionBorrowedAt(session, null)).toBe(session);
+    const untouched = { lender: library, chosenDueAt: null };
+    expect(withSessionBorrowedAt(untouched, "2027-01-10")).toBe(untouched);
   });
 });
 

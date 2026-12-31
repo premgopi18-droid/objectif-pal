@@ -5,7 +5,7 @@ import { normalizePartialDate } from "@/lib/books/published-date";
 import type { BookCategory } from "@/lib/scoring/types";
 import { compareIsoDates } from "@/lib/dates";
 import { formatNumber, pluralNoun, pluralize } from "@/lib/locale";
-import { defaultDueDateOf, NO_LOAN_DETAILS, type LoanDetails, type LoanLender } from "@/lib/loans/lender";
+import { defaultDueDateOf, isDueBeforeBorrowed, NO_LOAN_DETAILS, type LoanDetails, type LoanLender } from "@/lib/loans/lender";
 
 /**
  * La boîte de finition — la partie PURE (#101 lot C). Les server actions
@@ -87,15 +87,37 @@ export function loanDetailsReadBy(intent: ScanIntent, details: LoanDetails): Loa
  */
 export type SessionLoanSettings = { lender: LoanLender; chosenDueAt: { value: string | null } | null };
 
-/** Ce qu'une capture emporte de la session, au moment du scan — la même règle pour le geste et la boîte. */
+/** L'échéance affichée dans les réglages de session : celle choisie, sinon celle qui suit la source. */
+export function sessionDueOf(session: SessionLoanSettings, borrowedAt: string | null, today: string): string | null {
+  return session.chosenDueAt === null ? defaultDueDateOf(session.lender.kind, borrowedAt, today) : session.chosenDueAt.value;
+}
+
+/**
+ * Ce qu'une capture emporte de la session, au moment du scan — la même règle pour le geste et la boîte.
+ *
+ * Une échéance choisie qui précède la date d'emprunt n'est JAMAIS emportée
+ * (review #441) : le serveur la refuserait, et la rafale ne s'arrête pas —
+ * chaque livre identifié serait perdu sans bruit. On retombe sur l'échéance par
+ * défaut (médiathèque = emprunt + 21 jours, rien pour une personne).
+ */
 export function captureLoanDetailsOf(
   intent: ScanIntent,
   session: SessionLoanSettings,
   borrowedAt: string | null,
   today: string,
 ): LoanDetails {
-  const dueAt = session.chosenDueAt === null ? defaultDueDateOf(session.lender.kind, borrowedAt, today) : session.chosenDueAt.value;
+  const chosen = sessionDueOf(session, borrowedAt, today);
+  const dueAt = isDueBeforeBorrowed(chosen, borrowedAt) ? defaultDueDateOf(session.lender.kind, borrowedAt, today) : chosen;
   return loanDetailsReadBy(intent, { lender: session.lender, dueAt });
+}
+
+/**
+ * La date d'emprunt de la session change : une échéance choisie qu'elle
+ * dépasse est oubliée, l'échéance suit de nouveau la source (review #441).
+ */
+export function withSessionBorrowedAt(session: SessionLoanSettings, borrowedAt: string | null): SessionLoanSettings {
+  if (session.chosenDueAt === null || !isDueBeforeBorrowed(session.chosenDueAt.value, borrowedAt)) return session;
+  return { ...session, chosenDueAt: null };
 }
 
 /** Un achat a TOUJOURS une date (#120) — refusé sans, à la capture comme au geste. */

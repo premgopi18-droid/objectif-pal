@@ -1041,7 +1041,11 @@ suit n'est un fait de pile** : barème, PAL, courbe et flux ne lisent toujours p
   (date de session + 21 jours, ou aujourd'hui + 21), comme la feuille. Chaque capture emporte les réglages du
   moment du scan (`captureLoanDetailsOf`), et la boîte de finition les garde dans SES colonnes, seulement
   celles que l'intention rejouera (`loanDetailsReadBy`), validées comme au geste (`validateLoanDetails`,
-  une règle pour la feuille, la rafale et la boîte). La finition les rejoue.
+  une règle pour la feuille, la rafale et la boîte). La finition les rejoue. La rafale ne s'arrête jamais,
+  donc une échéance qui précéderait la date d'emprunt n'est **jamais emportée** (review #441) : changer la
+  date de session oublie l'échéance choisie qu'elle dépasse, et une échéance tapée trop tôt est signalée
+  (« elle ne sera pas retenue ») puis remplacée à la capture par celle par défaut — sinon le serveur
+  refuserait chaque livre sans bruit.
 - **« ♡ Je veux l'avoir »** : un emprunt qui a plu devient une envie (`origin = loan`, §4.22), datée
   d'aujourd'hui, sur la fiche qui existe déjà (`recordWishFromBook`). Deux portes :
   - **au Journal**, sur une lecture rattachée à un emprunt, quand le livre n'est pas à soi et n'a pas d'envie
@@ -1049,7 +1053,9 @@ suit n'est un fait de pile** : barème, PAL, courbe et flux ne lisent toujours p
     sans source). Deux étages de requêtes groupées, par lots de 200 identifiants : les emprunts des lectures
     de la page, puis l'inventaire et les envies des seuls livres concernés ;
   - **au toast de « Rendu sans le lire »**, à côté d'« Annuler » : rendu faute de temps, à acheter plus tard.
-  - Les refus restent doux (« déjà à toi », « déjà sur ta liste »), avec les messages des envies.
+    Deux gestes à lire : le toast reste 10 s, et « Annuler » le rendu y demeure après le ♡.
+  - Les refus restent doux (« déjà à toi », « déjà sur ta liste »), avec les messages des envies ; après l'un
+    d'eux, le ♡ du Journal ne revient pas (le geste est déjà accompli).
 
 #### Ce qu'une lecture non datée compte quand même
 

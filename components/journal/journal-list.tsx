@@ -54,6 +54,9 @@ import { journalLoanLabel, LOAN_COPY, loanWishHint } from "@/lib/loans/copy";
 import type { JournalLoan } from "@/lib/loans/journal-loans";
 import { WISHLIST_COPY } from "@/lib/wishlist/copy";
 
+/** Les refus qui disent que le geste est déjà accompli : le ♡ ne revient pas. */
+const WISH_ALREADY_SETTLED: ReadonlySet<string> = new Set([WISHLIST_COPY.alreadyWished, WISHLIST_COPY.alreadyOwned]);
+
 /**
  * Le délai avant d'envoyer la recherche au serveur (#222) : assez long pour ne
  * pas requêter à chaque frappe, assez court pour que la liste suive la saisie.
@@ -172,17 +175,17 @@ export function JournalList({
   /**
    * « ♡ Je veux l'avoir » (#439), optimiste : le bouton disparaît au tap, de
    * toutes les lectures du livre (une relecture d'emprunt en a deux), et
-   * revient si le serveur refuse.
+   * revient si le serveur refuse — sauf « déjà en envie » ou « déjà à toi » :
+   * le geste n'a plus lieu d'être, le bouton reste caché (review #441).
    */
   const [wishedBookIds, markWished, unmarkWished] = useIdSet();
   const wishFor = async (bookId: string) => {
     markWished(bookId);
     setToastMessage(WISHLIST_COPY.saved);
     const result = await settleAction(() => recordWishFromBook(bookId, localToday()));
-    if (!result.ok) {
-      unmarkWished(bookId);
-      setToastMessage(`⚠️ ${result.error}`);
-    }
+    if (result.ok) return;
+    if (!WISH_ALREADY_SETTLED.has(result.error)) unmarkWished(bookId);
+    setToastMessage(`⚠️ ${result.error}`);
   };
   /**
    * La correction de catégorie AU JOURNAL (#152) : la catégorie détermine les

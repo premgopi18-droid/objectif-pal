@@ -45,7 +45,9 @@ export function Toast({ message, onDismiss, duration = 2200, action, secondaryAc
       className={`fixed bottom-24 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 border border-line bg-card2 px-4.5 py-2.5 text-sm font-semibold text-ink shadow-float ${
         // Avec une action, le toast porte une phrase : deux lignes valent mieux
         // qu'une coupure (review #346). Sans, la pill d'une ligne historique.
-        action ? "rounded-2xl" : "whitespace-nowrap rounded-full"
+        // `w-max` : centré par left-1/2, le toast n'aurait sinon que la moitié
+        // de l'écran pour s'étaler et passerait à la ligne trop tôt (review #441).
+        action ? "w-max rounded-2xl" : "whitespace-nowrap rounded-full"
       }${secondaryAction ? " flex-wrap justify-end" : ""}`}
     >
       <span className={action ? "min-w-0" : "truncate"}>{message}</span>

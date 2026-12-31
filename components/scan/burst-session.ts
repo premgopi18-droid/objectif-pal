@@ -1,5 +1,6 @@
 import type { BurstItem } from "./burst-mode";
 import type { ScanIntent, SessionLoanSettings } from "@/lib/books/scan-inbox";
+import { ISO_DATE_PATTERN } from "@/lib/dates";
 import { isLoanLenderKind, NO_LENDER } from "@/lib/loans/lender";
 
 /**
@@ -29,14 +30,17 @@ export type BurstSessionSnapshot = {
 };
 
 /** Une valeur lue du stockage → des réglages d'emprunt exploitables, « non précisé » sinon. Jamais une erreur. */
-function loanSettingsOf(value: unknown): SessionLoanSettings {
+export function loanSettingsOf(value: unknown): SessionLoanSettings {
   const fallback: SessionLoanSettings = { lender: NO_LENDER, chosenDueAt: null };
   if (value === null || typeof value !== "object") return fallback;
   const { lender, chosenDueAt } = value as { lender?: { kind?: unknown; name?: unknown }; chosenDueAt?: { value?: unknown } | null };
   const kind = isLoanLenderKind(lender?.kind) ? lender.kind : null;
   const name = kind !== null && typeof lender?.name === "string" ? lender.name : null;
+  // Une échéance restaurée qui n'est pas une date ISO est oubliée : l'échéance suit de nouveau la source (review #441).
   const due =
-    chosenDueAt && (chosenDueAt.value === null || typeof chosenDueAt.value === "string") ? { value: chosenDueAt.value } : null;
+    chosenDueAt && (chosenDueAt.value === null || (typeof chosenDueAt.value === "string" && ISO_DATE_PATTERN.test(chosenDueAt.value)))
+      ? { value: chosenDueAt.value }
+      : null;
   return { lender: { kind, name }, chosenDueAt: due };
 }
 
