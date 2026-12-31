@@ -1,6 +1,6 @@
 import { isInInventory, type InventoryFacts } from "@/lib/library/derive-library";
 import { inProgressReadingsOf, readingFactOf } from "@/lib/pal/derive-pal";
-import { LOAN_COPY } from "@/lib/loans/copy";
+import { LOAN_SERVER_COPY } from "@/lib/loans/server-copy";
 
 /**
  * Peut-on noter ce livre « Emprunté — à lire » (#164, specs §4.13) ? Pur,
@@ -11,8 +11,8 @@ import { LOAN_COPY } from "@/lib/loans/copy";
  * pose au moment de commencer, pas à l'emprunt.
  */
 export function loanRefusalOf(facts: InventoryFacts): string | null {
-  if (isInInventory(facts)) return LOAN_COPY.alreadyOwned;
+  if (isInInventory(facts)) return LOAN_SERVER_COPY.alreadyOwned;
   const readings = (facts.readings ?? []).filter((reading) => reading.deleted_at === null).map(readingFactOf);
-  if (inProgressReadingsOf(readings).length > 0) return LOAN_COPY.alreadyReading;
+  if (inProgressReadingsOf(readings).length > 0) return LOAN_SERVER_COPY.alreadyReading;
   return null;
 }

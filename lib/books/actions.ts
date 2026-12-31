@@ -27,6 +27,8 @@ import {
 } from "@/lib/books/bulk-read-plan";
 import { isInInventory } from "@/lib/library/derive-library";
 import { closeLoanReadInThePast, closeOpenLoan } from "@/lib/loans/close-loan";
+import { LOAN_SERVER_COPY } from "@/lib/loans/server-copy";
+import { NO_LENDER, normalizeLender, type LoanLender } from "@/lib/loans/lender";
 import { closeActiveWish } from "@/lib/wishlist/close-wish";
 import type { MetadataSource, SeriesExternalRef } from "@/lib/resolution/types";
 import type { JournalActionResult } from "@/lib/books/journal-actions";
@@ -136,18 +138,23 @@ export async function startReading(input: BookInput, startedAt: string): Promise
   }
 
   // Le trigger en base écrit reading_events tout seul, atomiquement.
-  const { error: readingError } = await supabase.from("readings").insert({
-    user_id: user.id,
-    book_id: book.bookId,
-    status: "reading",
-    started_at: date,
-  });
+  const { data: reading, error: readingError } = await supabase
+    .from("readings")
+    .insert({
+      user_id: user.id,
+      book_id: book.bookId,
+      status: "reading",
+      started_at: date,
+    })
+    .select("id")
+    .single();
   if (readingError) {
     console.error("[books] startReading:", readingError.message);
     return { ok: false, error: GENERIC_ERROR_MESSAGE };
   }
-  // Commencer un livre emprunté le sort des emprunts en cours (#164) : l'app suit la lecture.
-  if (await closeOpenLoan(supabase, user.id, book.bookId, "started")) revalidatePath("/bibliotheque");
+  // Commencer un livre emprunté le sort des emprunts en cours (#164) : l'app suit la
+  // lecture, et l'emprunt s'y rattache (#439).
+  if (await closeOpenLoan(supabase, user.id, book.bookId, "started", reading.id)) revalidatePath("/bibliotheque");
 
   revalidatePath("/journal");
   return { ok: true, bookId: book.bookId, bookAlreadyExisted: book.alreadyExisted, isRereading: (finishedCount ?? 0) > 0 };
@@ -363,11 +370,16 @@ async function endOwnershipCore(
  *
  * Indépendant de la possession : un livre de médiathèque lu il y a deux ans est
  * « lu » sans être « possédé ».
+ *
+ * Sur un livre qui n'est pas à soi, c'est un emprunt (#439) : la lecture se
+ * rattache à l'emprunt en cours qu'elle ferme, ou, à défaut, à un emprunt
+ * créé aussitôt clos. `lender` est la source donnée à la feuille (facultative).
  */
 export async function recordPastReading(
   input: BookInput,
   finishedAt: string | null,
   details: { rating: number | null; comment: string | null } = { rating: null, comment: null },
+  lenderInput: LoanLender = NO_LENDER,
 ): Promise<ScanActionResult> {
   const session = await getSessionOrError();
   if (!session) return { ok: false, error: "Authentification requise." };
@@ -378,6 +390,8 @@ export async function recordPastReading(
   if (finishedAt !== null && !isValidIsoDate(finishedAt)) {
     return { ok: false, error: "Date de fin invalide." };
   }
+  const lender = normalizeLender(lenderInput.kind, lenderInput.name);
+  if (lender === null) return { ok: false, error: LOAN_SERVER_COPY.invalidLender };
 
   const book = await findOrCreateBook(supabase, user.id, input);
   if ("error" in book) return { ok: false, error: book.error };
@@ -406,34 +420,61 @@ export async function recordPastReading(
     .eq("book_id", book.bookId)
     .eq("status", "finished")
     .is("deleted_at", null);
-  const { count, error: duplicateError } = await (finishedAt === null
-    ? duplicateQuery.is("finished_at", null)
-    : duplicateQuery.eq("finished_at", finishedAt));
+  // Les faits de pile dans le même étage : ils disent si le livre est à soi,
+  // donc si cette lecture est un emprunt (#439).
+  const [{ count, error: duplicateError }, facts] = await Promise.all([
+    finishedAt === null ? duplicateQuery.is("finished_at", null) : duplicateQuery.eq("finished_at", finishedAt),
+    loadPileFacts(supabase, user.id, book.bookId),
+  ]);
   if (duplicateError) {
     console.error("[books] recordPastReading:", duplicateError.message);
     return { ok: false, error: GENERIC_ERROR_MESSAGE };
   }
+  if ("error" in facts) return { ok: false, error: facts.error };
   if ((count ?? 0) > 0) return { ok: false, error: "Ce livre est déjà marqué comme lu." };
 
   // `started_at` reste NULL : une lecture rétroactive n'a pas de début connu,
   // et on ne lui en invente pas un (la contrainte
   // `readings_undated_finish_has_no_start` s'appuie précisément là-dessus).
   // Le trigger en base écrit reading_events tout seul, atomiquement.
-  const { error } = await supabase.from("readings").insert({
-    user_id: user.id,
-    book_id: book.bookId,
-    status: "finished",
-    started_at: null,
-    finished_at: finishedAt,
-    rating: details.rating,
-    comment: details.comment?.trim() || null,
-  });
+  const { data: reading, error } = await supabase
+    .from("readings")
+    .insert({
+      user_id: user.id,
+      book_id: book.bookId,
+      status: "finished",
+      started_at: null,
+      finished_at: finishedAt,
+      rating: details.rating,
+      comment: details.comment?.trim() || null,
+    })
+    .select("id")
+    .single();
   if (error) {
     console.error("[books] recordPastReading:", error.message);
     return { ok: false, error: GENERIC_ERROR_MESSAGE };
   }
   // L'emprunt en cours est lu (#164) : il sort des emprunts — sauf une lecture d'avant l'emprunt (review #425, S2).
-  await closeLoanReadInThePast(supabase, user.id, book.bookId, finishedAt);
+  const loanOutcome = await closeLoanReadInThePast(supabase, user.id, book.bookId, finishedAt, reading.id, lender);
+  // Pas d'emprunt en cours (`none`), ou un emprunt en cours que la lecture
+  // précède (`kept` : elle vient d'un emprunt d'avant, qui ne se confond pas
+  // avec celui-ci), et le livre n'est pas à soi : c'est un emprunt quand même
+  // (#439), noté clos et rattaché à la lecture. Sa date d'emprunt reste
+  // inconnue : on n'invente pas (§4.13). Sur `failed`, on ne sait pas : rien
+  // n'est ajouté (review #440, S7). Jamais bloquant : la lecture compte déjà.
+  if ((loanOutcome === "none" || loanOutcome === "kept") && !isInInventory(facts)) {
+    const { error: loanError } = await supabase.from("loans").insert({
+      user_id: user.id,
+      book_id: book.bookId,
+      borrowed_at: null,
+      ended_at: new Date().toISOString(),
+      end_reason: "started",
+      reading_id: reading.id,
+      lender_kind: lender.kind,
+      lender_name: lender.name,
+    });
+    if (loanError) console.error("[books] recordPastReading (emprunt):", loanError.message);
+  }
 
   revalidateLibrarySurfaces();
   return { ok: true, bookId: book.bookId, bookAlreadyExisted: book.alreadyExisted };

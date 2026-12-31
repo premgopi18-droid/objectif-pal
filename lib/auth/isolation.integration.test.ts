@@ -340,7 +340,7 @@ describe.runIf(shouldRun)("les distinctions se retirent, chacun les siennes (#37
       if (!book) throw new Error("livre-témoin non créé");
       const { data: existing } = await account.client
         .from("readings")
-        .select("id")
+        .select("id, book_id")
         .eq("book_id", book.id)
         .eq("finished_at", "2020-06-15")
         .is("deleted_at", null)
@@ -351,7 +351,7 @@ describe.runIf(shouldRun)("les distinctions se retirent, chacun les siennes (#37
         (await account.client
           .from("readings")
           .insert({ user_id: account.userId, book_id: book.id, status: "finished", started_at: "2020-06-01", finished_at: "2020-06-15" })
-          .select("id")
+          .select("id, book_id")
           .single()).data;
       if (!reading) throw new Error("lecture-témoin non créée");
       return reading;
@@ -400,6 +400,26 @@ describe.runIf(shouldRun)("les distinctions se retirent, chacun les siennes (#37
       .eq("user_id", b.userId)
       .eq("year", SENTINEL_YEAR);
     expect(ownYearlyDeleted).toBe(1);
+
+    // Un emprunt ne se rattache qu'à SA lecture (#439, review #440 S6) : B, sur son propre livre, ne
+    // pointe pas la lecture de A (la policy refuse : 42501)…
+    const closedLoanOfB = {
+      user_id: b.userId,
+      book_id: readingB.book_id,
+      borrowed_at: null,
+      ended_at: "2020-06-15T12:00:00Z",
+      end_reason: "started" as const,
+    };
+    const { error: crossLoan } = await b.client.from("loans").insert({ ...closedLoanOfB, reading_id: readingA.id });
+    expect(crossLoan?.code).toBe("42501");
+    // …et un emprunt EN COURS ne porte aucune lecture, même la sienne (la contrainte refuse : 23514).
+    const { data: leakedOpenLoan, error: openLoanWithReading } = await b.client
+      .from("loans")
+      .insert({ ...closedLoanOfB, ended_at: null, end_reason: null, reading_id: readingB.id })
+      .select("id");
+    // Une régression ne laisse pas d'emprunt ouvert derrière elle (il bloquerait les runs suivants).
+    for (const loan of leakedOpenLoan ?? []) await b.client.from("loans").update({ deleted_at: new Date().toISOString() }).eq("id", loan.id);
+    expect(openLoanWithReading?.code).toBe("23514");
 
     // A retire les deux : le DELETE est permis sur ses lignes (le « Retirer » des distinctions du mois remarche).
     const { count: yearlyDeletedByA } = await a.client

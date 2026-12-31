@@ -1,4 +1,5 @@
 import { formatDate, pluralize } from "@/lib/locale";
+import type { LoanDueStatus, LoanLenderKind } from "@/lib/loans/lender";
 
 /**
  * Les textes des emprunts en cours (#164, specs §4.13) — le fichier de copy du
@@ -10,8 +11,6 @@ export const LOAN_COPY = {
   intentLabel: "Emprunté — à lire",
   /** L'état d'un livre emprunté pas encore commencé — badge de la loupe et de la rafale. */
   badge: "Emprunté · à lire",
-  alreadyOwned: "Il est déjà à toi — pas besoin d'emprunt.",
-  alreadyReading: "Tu es déjà en train de le lire.",
   noLongerOpen: "Cet emprunt n'est plus en cours.",
   alreadyOnLoans: "Déjà dans tes emprunts.",
   saved: "📚 Dans tes emprunts — il t'attend dans la Biblio.",
@@ -29,21 +28,63 @@ export const LOAN_COPY = {
   intro: "Les livres empruntés que tu n'as pas encore commencés : hors pile, hors barème.",
   onYourLoans: "📚 Dans tes emprunts — « Je commence la lecture » le sort de la liste.",
   onYourLoansReread: "📚 Dans tes emprunts — et tu l'as déjà lu : tu le relis ?",
-  loadError: "Impossible de charger tes emprunts — réessaie.",
+  // À qui j'emprunte, et jusqu'à quand (#439).
+  lenderLegend: "Emprunté à",
+  lenderNone: "Non précisé",
+  lenderKinds: {
+    library: { icon: "🏛️", label: "Médiathèque" },
+    person: { icon: "👤", label: "Une personne" },
+  },
+  lenderNamePlaceholder: { library: "Ex. : médiathèque de Roubaix", person: "Ex. : Léna" },
+  lenderNameLabel: "Nom (facultatif)",
+  dueLabel: "À rendre le",
+  borrowedAtLabel: "Emprunté le",
+  dueBeforeBorrowed: "La date de retour précède la date d'emprunt.",
+  extendCta: "Prolonger",
+  optional: "(facultatif)",
+  lenderKindGroupLabel: "Source de l'emprunt",
+  editCta: "Modifier l'emprunt",
+  editSave: "Enregistrer",
+  edited: "Emprunt mis à jour.",
+  dueToday: "À rendre aujourd'hui",
   undatedBorrowing: "Emprunté — date inconnue",
   // Le rapprochement au scan d'un emprunt sans code (#426) — le pendant de celui des envies (#393).
   matchQuestion: "📚 C'est l'emprunt que tu avais noté ?",
   matchAccept: "Oui, c'est lui",
   matchDecline: "Non",
   matchDeclineLabel: "Non, ce n'est pas cet emprunt",
-  matchUnavailable: "Cet emprunt a changé entre-temps — ce livre sera noté à part.",
-  // « Une autre fiche » et pas « ta bibliothèque » (#160) : celle qui porte le code peut être une envie ou un emprunt (review #432).
-  matchCodeTaken: "Ce livre a déjà une autre fiche chez toi — le geste ira sur elle, l'emprunt reste à part.",
 } as const;
 
 /** « Emprunté le 12 déc. 2026 », ou la date inconnue (§4.13 : on n'invente pas une date). */
 export const borrowedOnLabel = (borrowedAt: string | null): string =>
   borrowedAt === null ? LOAN_COPY.undatedBorrowing : `Emprunté le ${formatDate(borrowedAt)}`;
+
+/** « 🏛️ Médiathèque de Roubaix », « 👤 Léna », « 🏛️ Médiathèque » — la source sous le titre ; null si non précisée. */
+export const lenderLabel = (kind: LoanLenderKind | null, name: string | null): string | null => {
+  if (kind === null) return null;
+  const { icon, label } = LOAN_COPY.lenderKinds[kind];
+  return `${icon} ${name ?? label}`;
+};
+
+/** Le badge relatif de l'échéance — « à rendre dans 3 j », « en retard de 2 j ». */
+export const dueStatusLabel = (status: LoanDueStatus): string => {
+  switch (status.kind) {
+    case "overdue":
+      return `En retard de ${pluralize(status.days, "jour")}`;
+    case "today":
+      return LOAN_COPY.dueToday;
+    case "soon":
+    case "later":
+      return `À rendre dans ${pluralize(status.days, "jour")}`;
+    default:
+      return status satisfies never;
+  }
+};
+
+/** « Prolonger l'emprunt de « titre » » — le nom accessible du bouton. */
+export const loanExtendAriaLabel = (title: string): string => `Prolonger l'emprunt de « ${title} »`;
+/** Le complément caché de la ligne de détails : son nom accessible commence par ce qu'on voit (WCAG 2.5.3). */
+export const loanEditHint = (title: string): string => `modifier l'emprunt de « ${title} »`;
 
 /** « 3 emprunts » — le compte du segment. */
 export const loanCountLabel = (count: number): string => pluralize(count, "emprunt");

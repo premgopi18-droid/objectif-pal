@@ -205,10 +205,10 @@ export function BookFlowSteps({ flow }: { flow: BookFlow }) {
               performAction(recordPurchase, input, date, `Achat enregistré (−${PENALTY_POINTS}, effaçable).`)
             }
             onOwn={(input, ownedSince) => performAction(recordOwnership, input, ownedSince, "Ajouté à ta bibliothèque.")}
-            onPastReading={(input, finishedAt) =>
-              // L'emprunt (#113) : lecture seule, aucune possession fabriquée.
+            onPastReading={(input, finishedAt, lender) =>
+              // L'emprunt (#113) : lecture seule, aucune possession fabriquée — et sa source (#439).
               performAction(
-                recordPastReading,
+                (bookInput: BookInput, date: string | null) => recordPastReading(bookInput, date, undefined, lender),
                 input,
                 finishedAt,
                 finishedAt === null ? "Marqué comme lu (emprunt)." : "Lecture d'emprunt enregistrée.",
@@ -220,7 +220,14 @@ export function BookFlowSteps({ flow }: { flow: BookFlow }) {
               performAction(recordOwnedPastReading, input, finishedAt, finishedAt === null ? "Marqué comme lu." : "Lecture enregistrée.")
             }
             onWish={(input, wishedAt) => performAction(wishFrom(flow.door), input, wishedAt, WISHLIST_COPY.saved)}
-            onLoan={(input, borrowedAt) => performAction(recordLoanFromScan, input, borrowedAt, LOAN_COPY.saved)}
+            onLoan={(input, borrowedAt, details) =>
+              performAction(
+                (bookInput: BookInput, date: string | null) => recordLoanFromScan(bookInput, date, details),
+                input,
+                borrowedAt,
+                LOAN_COPY.saved,
+              )
+            }
             onCancel={() => flow.reset()}
           />
         </div>

@@ -166,6 +166,14 @@ function utcMillisecondsOf(isoDate: string): number {
 }
 
 /**
+ * Une date calendaire `YYYY-MM-DD` décalée de n jours (n signé), en UTC comme
+ * `daysBetween` : aucune heure d'été à traverser. Pure.
+ */
+export function addDays(isoDate: string, days: number): string {
+  return new Date(utcMillisecondsOf(isoDate) + days * MILLISECONDS_PER_DAY).toISOString().slice(0, 10);
+}
+
+/**
  * Le nombre de MOIS calendaires couverts, bornes comprises : `2026-05` →
  * `2026-07` fait 3. Arithmétique de chaînes, comme `addMonths`. Rend 0 ou un
  * négatif si `to` précède `from` — au consommateur de décider ce que ça veut
