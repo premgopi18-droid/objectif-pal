@@ -29,7 +29,18 @@ import { isBooklandCode } from "@/lib/resolution/barcode-router";
 import { isCategoryGuessed } from "@/lib/resolution/guess-category";
 import type { ResolvedBook, ScanLookupResult } from "@/lib/resolution/types";
 import type { BookCategory } from "@/lib/scoring/types";
-import { captureDatesOf, PURCHASE_NEEDS_DATE_MESSAGE, type CaptureDates, type ScanIntent } from "@/lib/books/scan-inbox";
+import {
+  captureDatesOf,
+  captureLoanDetailsOf,
+  sessionDueOf,
+  withSessionBorrowedAt,
+  PURCHASE_NEEDS_DATE_MESSAGE,
+  type CaptureDates,
+  type ScanIntent,
+  type SessionLoanSettings,
+} from "@/lib/books/scan-inbox";
+import { LenderFields } from "@/components/loans/lender-fields";
+import { isDueBeforeBorrowed, NO_LENDER, type LoanDetails } from "@/lib/loans/lender";
 import { burstUndoOf, undoOutcomeOf } from "./burst-undo";
 import type { Json } from "@/lib/supabase/database.types";
 import { clearBurstSession, loadBurstSession, saveBurstSession } from "./burst-session";
@@ -175,14 +186,14 @@ const INTENT_OPTIONS = (Object.keys(INTENT_OPTION_LABELS) as ScanIntent[]).map((
  * une intention de plus sans geste casse le build. Les dates viennent de
  * `captureDatesOf`, la même règle que la capture dans la boîte.
  */
-const writeIntent = (intent: ScanIntent, input: BookInput, dates: CaptureDates): Promise<ScanActionResult> => {
+const writeIntent = (intent: ScanIntent, input: BookInput, dates: CaptureDates, loan: LoanDetails): Promise<ScanActionResult> => {
   switch (intent) {
     case "own":
       return recordOwnership(input, dates.ownedSince);
     case "own_read":
       return recordOwnedPastReading(input, dates.finishedAt);
     case "read":
-      return recordPastReading(input, dates.finishedAt);
+      return recordPastReading(input, dates.finishedAt, undefined, loan.lender);
     case "purchase":
       // `captureDatesOf` date toujours un achat, AU MOMENT de la capture (#120) :
       // aucun repli ici, qui daterait le malus à la résolution (review #427, N8).
@@ -190,7 +201,7 @@ const writeIntent = (intent: ScanIntent, input: BookInput, dates: CaptureDates):
         ? Promise.resolve({ ok: false, error: PURCHASE_NEEDS_DATE_MESSAGE })
         : recordPurchase(input, dates.ownedSince);
     case "loan":
-      return recordLoan(input, dates.borrowedAt);
+      return recordLoan(input, dates.borrowedAt, loan);
   }
 };
 
@@ -230,6 +241,10 @@ export function BurstMode({
   // L'étagère d'avant n'a pas de date connue : c'est le défaut, pas l'exception.
   const [dateKnown, setDateKnown] = useState(restored?.dateKnown ?? false);
   const [date, setDate] = useState(restored?.date ?? localToday());
+  // La source et l'échéance, une fois pour la session (#439) : le retour de médiathèque, cinq livres d'un coup.
+  const [loanSettings, setLoanSettings] = useState<SessionLoanSettings>(
+    restored?.loanSettings ?? { lender: NO_LENDER, chosenDueAt: null },
+  );
   const [items, setItems] = useState<BurstItem[]>(restored?.items ?? []);
   // Les codes de la session (#430) : un objet stable, muté hors du rendu (scan,
   // « Retirer », erreur) et JAMAIS lu pendant le rendu — il n'en déclenche pas.
@@ -281,7 +296,7 @@ export function BurstMode({
   /** Depuis quand une sauvegarde attend — le plafond anti-famine (review #343). */
   const dirtySinceRef = useRef<number | null>(null);
   useEffect(() => {
-    latestSessionRef.current = { intent, dateKnown, date, items, nextKey: nextKeyRef.current };
+    latestSessionRef.current = { intent, dateKnown, date, loanSettings, items, nextKey: nextKeyRef.current };
     if (saveTimerRef.current !== null) clearTimeout(saveTimerRef.current);
     const now = Date.now();
     dirtySinceRef.current ??= now;
@@ -293,7 +308,7 @@ export function BurstMode({
       dirtySinceRef.current = null;
       if (!sessionEndedRef.current && latestSessionRef.current) saveBurstSession(latestSessionRef.current);
     }, delay);
-  }, [intent, dateKnown, date, items]);
+  }, [intent, dateKnown, date, loanSettings, items]);
   useEffect(() => {
     const flush = () => {
       if (saveTimerRef.current === null) return;
@@ -312,10 +327,10 @@ export function BurstMode({
   // remplacer redémarrerait la caméra), elle ne doit donc pas capturer un état
   // périmé — on change d'intention en pleine session. Synchronisée dans un
   // effet : écrire une ref pendant le rendu casse le rendu concurrent.
-  const settingsRef = useRef({ intent, dateKnown, date });
+  const settingsRef = useRef({ intent, dateKnown, date, loanSettings });
   useEffect(() => {
-    settingsRef.current = { intent, dateKnown, date };
-  }, [intent, dateKnown, date]);
+    settingsRef.current = { intent, dateKnown, date, loanSettings };
+  }, [intent, dateKnown, date, loanSettings]);
 
   const patch = useCallback((key: number, changes: Partial<BurstItem>) => {
     setItems((current) => current.map((item) => (item.key === key ? { ...item, ...changes } : item)));
@@ -332,11 +347,13 @@ export function BurstMode({
       // « Lu » (#332 item 8) : la secousse courte qui dit que le code est pris.
       scanFeedback("read");
       const key = nextKeyRef.current++;
-      const { intent: capturedIntent, dateKnown: capturedDateKnown, date: capturedDate } = settingsRef.current;
+      const { intent: capturedIntent, dateKnown: capturedDateKnown, date: capturedDate, loanSettings: capturedLoan } = settingsRef.current;
       const shelfDate = capturedDateKnown ? capturedDate : null;
       // Un achat a TOUJOURS une date (#120) : celle de la session si cochée,
       // sinon aujourd'hui — le cas réel, on rentre de la librairie.
       const captureDates = captureDatesOf(capturedIntent, shelfDate, localToday());
+      // La source et l'échéance du moment du scan (#439), comme la date.
+      const captureLoan = captureLoanDetailsOf(capturedIntent, capturedLoan, captureDates.borrowedAt, localToday());
 
       // Le même livre rescanné plus tard dans la session ne crée PAS une
       // seconde ligne : on signale sur celle qui existe déjà. Le scanner filtre
@@ -380,6 +397,7 @@ export function BurstMode({
             coverUrl,
             resolvedMetadata: metadata,
             intent: capturedIntent,
+            loan: captureLoan,
             ...captureDates,
           });
           if (!result.ok) {
@@ -439,7 +457,7 @@ export function BurstMode({
             // « déjà dans ta PAL » refuse doucement le −2 silencieux, traité
             // comme un doublon ci-dessous. « Emprunté — à lire » (#164) : la
             // fiche et l'emprunt, sans lecture ni possession.
-            const written = await writeIntent(capturedIntent, input, captureDates);
+            const written = await writeIntent(capturedIntent, input, captureDates, captureLoan);
             if (!written.ok) {
               // « Déjà dans ta bibliothèque » n'est pas un échec en rafale :
               // c'est le livre qu'on a déjà rangé. On continue, sans bruit.
@@ -502,10 +520,11 @@ export function BurstMode({
     (coverUrl: string) => {
       setPhotoMode(false);
       const key = nextKeyRef.current++;
-      const { intent: capturedIntent, dateKnown: capturedDateKnown, date: capturedDate } = settingsRef.current;
+      const { intent: capturedIntent, dateKnown: capturedDateKnown, date: capturedDate, loanSettings: capturedLoan } = settingsRef.current;
       const shelfDate = capturedDateKnown ? capturedDate : null;
-      // Même règle que le scan : un achat a toujours une date (#120).
+      // Même règle que le scan : un achat a toujours une date (#120), l'emprunt sa source (#439).
       const captureDates = captureDatesOf(capturedIntent, shelfDate, localToday());
+      const captureLoan = captureLoanDetailsOf(capturedIntent, capturedLoan, captureDates.borrowedAt, localToday());
 
       setItems((current) => [
         { key, code: null, status: "resolving", title: "Livre photographié", category: null, categoryGuessed: false, bookId: null, inboxId: null, message: null, intent: capturedIntent },
@@ -520,6 +539,7 @@ export function BurstMode({
             coverUrl,
             resolvedMetadata: null,
             intent: capturedIntent,
+            loan: captureLoan,
             ...captureDates,
           });
           if (!result.ok) {
@@ -540,6 +560,16 @@ export function BurstMode({
   );
 
   const addedCount = items.filter((item) => item.status === "added").length;
+  // Ce que la session affiche de l'emprunt (#439) — la même règle que la capture au scan.
+  const sessionBorrowedAt = dateKnown ? date : null;
+  // L'échéance AFFICHÉE est celle choisie, même invalide (l'avertissement le dit) ; la capture, elle, ne l'emporte pas.
+  const sessionDue = sessionDueOf(loanSettings, sessionBorrowedAt, localToday());
+  /** La date de session change : l'échéance choisie qu'elle dépasse est oubliée (review #441). */
+  const changeSessionDate = (known: boolean, value: string) => {
+    setDateKnown(known);
+    setDate(value);
+    setLoanSettings((current) => withSessionBorrowedAt(current, known ? value : null));
+  };
   const toCompleteCount = items.filter((item) => item.status === "inbox" || item.status === "error").length;
   /**
    * Ce que le bandeau vers /finition annonce : UNIQUEMENT ce qui est réellement
@@ -637,6 +667,26 @@ export function BurstMode({
           ))}
         </div>
 
+        {/* La source des deux emprunts, et l'échéance de l'emprunt en cours (#439) — pour toute la session. */}
+        {(intent === "read" || intent === "loan") && (
+          <LenderFields
+            lender={loanSettings.lender}
+            onLenderChange={(lender) => setLoanSettings((current) => ({ ...current, lender }))}
+            due={
+              intent === "loan"
+                ? {
+                    value: sessionDue,
+                    onChange: (value) => setLoanSettings((current) => ({ ...current, chosenDueAt: { value } })),
+                    min: sessionBorrowedAt,
+                  }
+                : undefined
+            }
+          />
+        )}
+        {intent === "loan" && isDueBeforeBorrowed(sessionDue, sessionBorrowedAt) && (
+          <p className="text-sm text-amber">{LOAN_COPY.dueBeforeBorrowedIgnored}</p>
+        )}
+
         {/* Le bip (#138) : coupé en médiathèque, ici même — c'est là qu'on en a besoin.
             Cibles de 44 px, comme les réglages du Profil (review #429, N9). */}
         <label className="flex min-h-11 items-center gap-2.5 text-sm text-ink2">
@@ -658,7 +708,7 @@ export function BurstMode({
           <input
             type="checkbox"
             checked={dateKnown}
-            onChange={(event) => setDateKnown(event.target.checked)}
+            onChange={(event) => changeSessionDate(event.target.checked, date)}
             className="size-4 rounded border-line bg-card2 accent-cyan"
           />
           Je connais la date
@@ -669,7 +719,7 @@ export function BurstMode({
             aria-label="Date"
             value={date}
             max={localToday()}
-            onChange={(event) => setDate(event.target.value)}
+            onChange={(event) => changeSessionDate(dateKnown, event.target.value)}
             className="rounded-xl border border-line bg-card2 px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
           />
         )}

@@ -53,7 +53,7 @@ function review(overrides: Partial<YearReviewData> = {}): YearReviewData {
       objectivesAchieved: 2,
       objectiveBonus: 6,
     },
-    pile: { start: 120, end: 98, entries: 10, exitsRead: 30, disposals: 2, borrowedRead: 4, undatedExits: 0 },
+    pile: { start: 120, end: 98, entries: 10, exitsRead: 30, disposals: 2, borrowedRead: 4, borrowedFromLibrary: 0, topLender: null, undatedExits: 0 },
     topRated: { rating: 5, readings: [{ readingId: "r1", title: "Secret noté", coverUrl: null, finishedAt: "2026-05-02" }] },
     picks: [],
     yearWork: null,
@@ -65,6 +65,11 @@ function review(overrides: Partial<YearReviewData> = {}): YearReviewData {
 }
 
 describe("deriveYearShareCardData — la carte image de l'année (#371)", () => {
+  it("ne porte jamais le prêteur de l'année (#439) : la carte est la même avec ou sans lui", () => {
+    const lent = review({ pile: { ...review().pile, borrowedFromLibrary: 2, topLender: { name: "Léna", bookCount: 3 } } });
+    expect(deriveYearShareCardData(lent, "Premou")).toEqual(deriveYearShareCardData(review(), "Premou"));
+  });
+
   it("écrit l'en-tête, le score et le trio en capitales, nombres à la française", () => {
     const data = deriveYearShareCardData(review(), "Premou");
     expect(data.brand).toBe("OBJECTIF PAL · RÉTROSPECTIVE");

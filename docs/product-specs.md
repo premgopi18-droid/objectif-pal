@@ -332,7 +332,11 @@ Les points ne sont qu'une multiplication de ces comptes par le barème : **le bi
 - Entrées vs sorties : achats du mois contre lectures terminées du mois.
 - **Solde de PAL** : elle fond ou elle grossit ? Courbe cumulée dans le temps.
 - Taille de la PAL à date (possédés non lus).
-- **Lectures hors PAL** : ce que j'ai lu sans le posséder (emprunts, médiathèque).
+- **Lectures hors PAL** : ce que j'ai lu sans le posséder (emprunts, médiathèque). Depuis #439, elles se
+  **ventilent par source** : « 5 lectures hors PAL (5 emprunts — livres jamais possédés), dont 2 à la
+  médiathèque et 1 prêtée par quelqu'un ». Le non précisé n'est pas nommé, et aucun nom de personne n'y figure.
+  La source est celle de l'emprunt **rattaché** à la lecture (`loans.reading_id`, emprunt vivant) : un ancien
+  « Lu — emprunt » compte sans source.
 
 > **⚠️ Deux dénominateurs différents, à ne jamais confondre.**
 > Un livre **lu mais non possédé** (emprunté à un pote, pris à la médiathèque) **compte pour les points, le
@@ -1031,8 +1035,27 @@ suit n'est un fait de pile** : barème, PAL, courbe et flux ne lisent toujours p
   - Une échéance qui précéderait la date d'emprunt fusionnée (la plus ancienne des deux) est abandonnée.
   - Un emprunt rattaché à une lecture que la fusion dédoublonne suit la lecture **survivante** ; un emprunt
     fermé en `started` par la fusion se rattache à la lecture en cours du livre conservé.
-- **Le deuxième temps du lot A** suivra : la source en rafale (une fois par session), « ♡ Je veux l'avoir »,
-  et la ventilation dans les Stats et la rétrospective.
+- **La rafale** (deuxième temps du lot A) : la source, le nom et l'échéance se posent **une fois pour la
+  session**, à côté de sa date, pour « Lu — emprunt » (la source) et « Emprunté — à lire » (la source et
+  l'échéance) — le retour de médiathèque, cinq livres d'un coup. L'échéance non touchée suit la médiathèque
+  (date de session + 21 jours, ou aujourd'hui + 21), comme la feuille. Chaque capture emporte les réglages du
+  moment du scan (`captureLoanDetailsOf`), et la boîte de finition les garde dans SES colonnes, seulement
+  celles que l'intention rejouera (`loanDetailsReadBy`), validées comme au geste (`validateLoanDetails`,
+  une règle pour la feuille, la rafale et la boîte). La finition les rejoue. La rafale ne s'arrête jamais,
+  donc une échéance qui précéderait la date d'emprunt n'est **jamais emportée** (review #441) : changer la
+  date de session oublie l'échéance choisie qu'elle dépasse, et une échéance tapée trop tôt est signalée
+  (« elle ne sera pas retenue ») puis remplacée à la capture par celle par défaut — sinon le serveur
+  refuserait chaque livre sans bruit.
+- **« ♡ Je veux l'avoir »** : un emprunt qui a plu devient une envie (`origin = loan`, §4.22), datée
+  d'aujourd'hui, sur la fiche qui existe déjà (`recordWishFromBook`). Deux portes :
+  - **au Journal**, sur une lecture rattachée à un emprunt, quand le livre n'est pas à soi et n'a pas d'envie
+    ouverte. Le Journal affiche aussi la source de ces lectures (« 🏛️ Médiathèque de Roubaix », « 📚 Emprunt »
+    sans source). Deux étages de requêtes groupées, par lots de 200 identifiants : les emprunts des lectures
+    de la page, puis l'inventaire et les envies des seuls livres concernés ;
+  - **au toast de « Rendu sans le lire »**, à côté d'« Annuler » : rendu faute de temps, à acheter plus tard.
+    Deux gestes à lire : le toast reste 10 s, et « Annuler » le rendu y demeure après le ♡.
+  - Les refus restent doux (« déjà à toi », « déjà sur ta liste »), avec les messages des envies ; après l'un
+    d'eux, le ♡ du Journal ne revient pas (le geste est déjà accompli).
 
 #### Ce qu'une lecture non datée compte quand même
 
@@ -1803,7 +1826,13 @@ abandons et reprises de `summarizeReadingEvents` — le module ne fait que filtr
 6. **Pas de « PAL au 1ᵉʳ janvier »** : l'app ne la connaît pas. Le voyage part d'un **« au départ »** = l'étagère
    d'avant (sans date) + les mouvements datés d'avant l'année, et arrive à la taille fin décembre ; une entrée
    datée après l'année est ignorée. Entrées, sorties lues et cessions sont séparées (#142), le solde qui fond est
-   vert. Les lectures d'emprunt sont rappelées : des points, jamais une sortie de pile (§4.5). Une **sortie sans
+   vert. Les lectures d'emprunt sont rappelées : des points, jamais une sortie de pile (§4.5) — « dont N à la
+   médiathèque » quand il y en a (#439). **Le prêteur de l'année** suit : la personne nommée qui m'a prêté le plus
+   de livres différents, à partir de 2 (« Léna t'a prêté 4 livres cette année. »), noms comparés sans casse ni
+   accents, la graphie la plus récente affichée, à égalité la lecture la plus récente. Une médiathèque n'est
+   jamais « le prêteur ». **Son nom reste dans l'app** : ni texte d'antenne, ni carte image, ni cercle (même
+   règle que l'œuvre de l'année, décision 15). Le texte d'antenne ajoute seulement, quand la médiathèque y
+   figure, « Lectures d'emprunt : N, dont M à la médiathèque ». Une **sortie sans
    date** (« lecture passée », #256) d'un livre **entré dans l'année** n'est ni retirée du départ — il n'y était
    pas — ni rangée dans les sorties : comptée à part et dite, elle est partie avant fin décembre (review #375 ;
    entré avant l'année, il rejoint la ligne de base comme sur la courbe des Stats). Un livre de l'**étagère
@@ -2133,8 +2162,9 @@ arbitrages d'origine sont au §12.
 
 **Le modèle** (`wishlist_items`, migration `20261228130000`) :
 - **Une envie est une fiche livre.** `book_id` NOT NULL, fiche créée par `findOrCreateBook`.
-  `origin` ∈ `scan | title_search | manual | release | import`. La feuille ne propose que les trois premières :
-  `release` attend le calendrier des sorties, `import` attend l'import Goodreads.
+  `origin` ∈ `scan | title_search | manual | release | import | loan`. La feuille ne propose que les trois
+  premières : `release` attend le calendrier des sorties, `import` attend l'import Goodreads. `loan` (#439) est
+  posée par « ♡ Je veux l'avoir » (Journal, toast du rendu, §4.13), jamais par le client.
 - **`wished_at`** (date, obligatoire) est le jour du repérage, choisi dans la feuille (« Repéré le »).
 - **Une envie se clôt**, elle ne s'efface pas. `closed_at` + `close_reason` ∈ `purchased | owned | dropped`, avec
   une contrainte de cohérence : les deux vont ensemble, et `purchase_id` n'existe que pour `purchased`.
@@ -2991,7 +3021,7 @@ sinon, un achat actif vaut possession.
 > pas peser sur le barème, quoi qu'il arrive ensuite.
 
 **`wishlist_items`** (§4.22, #384) — une **envie** : `user_id`, `book_id`, `origin`
-(`scan`/`title_search`/`manual`/`release`/`import`), `wished_at` (date du repérage), puis `closed_at`,
+(`scan`/`title_search`/`manual`/`release`/`import`/`loan`), `wished_at` (date du repérage), puis `closed_at`,
 `close_reason` (`purchased`/`owned`/`dropped`) et `purchase_id` (l'achat qui l'a close), soft delete.
 
 - Une seule envie **ouverte** par livre (index unique partiel).

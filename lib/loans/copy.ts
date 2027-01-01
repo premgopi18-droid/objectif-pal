@@ -1,5 +1,6 @@
-import { formatDate, pluralize } from "@/lib/locale";
+import { formatDate, formatList, pluralize } from "@/lib/locale";
 import type { LoanDueStatus, LoanLenderKind } from "@/lib/loans/lender";
+import type { LenderTally } from "@/lib/loans/lender-stats";
 
 /**
  * Les textes des emprunts en cours (#164, specs §4.13) — le fichier de copy du
@@ -40,9 +41,15 @@ export const LOAN_COPY = {
   dueLabel: "À rendre le",
   borrowedAtLabel: "Emprunté le",
   dueBeforeBorrowed: "La date de retour précède la date d'emprunt.",
+  /** En rafale, l'échéance invalide n'arrête rien : elle est remplacée à la capture (review #441). */
+  dueBeforeBorrowedIgnored: "La date de retour précède la date d'emprunt : elle ne sera pas retenue.",
   extendCta: "Prolonger",
   optional: "(facultatif)",
   lenderKindGroupLabel: "Source de l'emprunt",
+  /** « ♡ Je veux l'avoir » (#439) : un emprunt qui a plu devient une envie. */
+  wishCta: "♡ Je veux l'avoir",
+  /** La lecture d'un emprunt sans source connue, au Journal. */
+  borrowedReading: "📚 Emprunt",
   editCta: "Modifier l'emprunt",
   editSave: "Enregistrer",
   edited: "Emprunt mis à jour.",
@@ -85,6 +92,27 @@ export const dueStatusLabel = (status: LoanDueStatus): string => {
 export const loanExtendAriaLabel = (title: string): string => `Prolonger l'emprunt de « ${title} »`;
 /** Le complément caché de la ligne de détails : son nom accessible commence par ce qu'on voit (WCAG 2.5.3). */
 export const loanEditHint = (title: string): string => `modifier l'emprunt de « ${title} »`;
+
+/**
+ * La ventilation des lectures d'emprunt (#439) — « dont 2 à la médiathèque et
+ * 1 prêtée par quelqu'un », ou `null` si aucune n'a de source connue : le non
+ * précisé n'est pas nommé. Sans nom de personne : la phrase peut partir à
+ * l'antenne.
+ */
+export const lenderBreakdownLabel = (tally: LenderTally): string | null => {
+  const parts = [
+    ...(tally.library > 0 ? [pluralize(tally.library, "à la médiathèque", "à la médiathèque")] : []),
+    ...(tally.person > 0 ? [pluralize(tally.person, "prêtée par quelqu'un", "prêtées par quelqu'un")] : []),
+  ];
+  return parts.length === 0 ? null : `dont ${formatList(parts)}`;
+};
+
+/** La source d'une lecture empruntée, au Journal (#439) : le prêteur s'il est connu, l'emprunt sinon. */
+export const journalLoanLabel = (kind: LoanLenderKind | null, name: string | null): string =>
+  lenderLabel(kind, name) ?? LOAN_COPY.borrowedReading;
+
+/** Le complément caché de « ♡ Je veux l'avoir » : N lignes, N boutons qu'un lecteur d'écran distingue. */
+export const loanWishHint = (title: string): string => `, « ${title} »`;
 
 /** « 3 emprunts » — le compte du segment. */
 export const loanCountLabel = (count: number): string => pluralize(count, "emprunt");

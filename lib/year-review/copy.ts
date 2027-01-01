@@ -104,8 +104,12 @@ export const YEAR_REVIEW_COPY = {
     honestTitle: "« Au départ »,",
     honest: (year: string) =>
       `pas « au 1ᵉʳ janvier » : ton étagère d'avant, déclarée sans date avant la fin de ${year}, et ce qui est entré avant ${year} avec une date. L'app ne sait pas quelle était ta pile au réveillon — elle ne l'invente pas.`,
-    borrowed: (count: number) =>
-      `Et ${pluralize(count, "lecture d'emprunt", "lectures d'emprunt")} : des points, mais jamais une sortie de pile.`,
+    borrowed: (count: number, fromLibrary: number) =>
+      `Et ${pluralize(count, "lecture d'emprunt", "lectures d'emprunt")}${
+        fromLibrary > 0 ? `, dont ${formatNumber(fromLibrary)} à la médiathèque` : ""
+      } : des points, mais jamais une sortie de pile.`,
+    /** Le prêteur de l'année (#439) — pour moi seul, jamais dans le texte d'antenne ni sur la carte. */
+    topLender: (name: string, bookCount: number) => `${name} t'a prêté ${pluralize(bookCount, "livre")} cette année.`,
     undatedExits: (count: number) =>
       `${pluralize(count, "livre entré cette année est sorti", "livres entrés cette année sont sortis")} sans date : partis avant fin décembre, mais on ne sait pas quand — ils ne sont pas dans les sorties.`,
   },
@@ -251,6 +255,9 @@ export const YEAR_REVIEW_COPY = {
       }`,
     pile: (start: number, end: number) =>
       `PAL : ${formatNumber(start)} au départ → ${formatNumber(end)} fin décembre (${formatSignedCount(end - start)})`,
+    /** Les emprunts de l'année, dits seulement quand la médiathèque y figure (#439) — jamais un nom de personne. */
+    borrowed: (count: number, fromLibrary: number) =>
+      `Lectures d'emprunt : ${formatNumber(count)}, dont ${formatNumber(fromLibrary)} à la médiathèque`,
     picks: (kindLabel: string, entries: string[]) => `${kindLabel} — ${entries.join(" ; ")}`,
     pickEntry: (month: Month, title: string) => `${formatMonthName(month)} : ${title}`,
     /** « déjà lu » est invariable ; même titre que l'écran de la story (« Hors de l'année »). */

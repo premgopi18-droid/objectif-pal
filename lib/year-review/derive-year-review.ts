@@ -1,6 +1,8 @@
 import { ALL_PICK_KINDS, type PickKind } from "@/lib/books/pick-kinds";
 import { appDateOfTimestamp, compareIsoDates } from "@/lib/dates";
 import { compareText } from "@/lib/locale";
+import type { LoanLender } from "@/lib/loans/lender";
+import { countLender, emptyLenderTally, topLenderOf, type LentBook, type TopLender } from "@/lib/loans/lender-stats";
 import { activeOwnershipOf, activePurchasesOf, bookToMovement, finishedReadingsOf } from "@/lib/pal/derive-pal";
 import { listClosedActivityMonths } from "@/lib/scoring/closed-months";
 import { computeMonthlyReport } from "@/lib/scoring/monthly-report";
@@ -60,6 +62,8 @@ export type YearReviewBookRecord = {
     finishedAt: ReadingRow["finished_at"];
     rating: ReadingRow["rating"];
     deletedAt: ReadingRow["deleted_at"];
+    /** La source de l'emprunt rattaché à cette lecture (#439) — absente ou nulle : aucun emprunt connu. */
+    lender?: LoanLender | null;
   }[];
   ownerships: {
     ownedSince: OwnershipRow["owned_since"];
@@ -226,6 +230,13 @@ export type YearReviewData = {
     disposals: number;
     /** Lectures de l'année de livres jamais possédés : des points, pas de pile (§4.5). */
     borrowedRead: number;
+    /** Parmi elles, celles d'un emprunt à la médiathèque (#439) — le seul décompte qui part à l'antenne. */
+    borrowedFromLibrary: number;
+    /**
+     * La personne qui m'a prêté le plus de livres dans l'année, à partir de 2
+     * (#439). Son nom reste DANS L'APP : ni texte d'antenne, ni carte, ni cercle.
+     */
+    topLender: TopLender | null;
     /**
      * Livres ENTRÉS dans l'année puis sortis sans date (« lecture passée » sans
      * date, #256) : partis avant fin décembre, on ne sait pas quand — ni dans
@@ -323,6 +334,8 @@ export function deriveYearReview(year: string, currentMonth: Month, facts: YearR
   let withoutPageCount = 0;
   let undatedFinished = 0;
   let borrowedRead = 0;
+  const borrowedByLender = emptyLenderTally();
+  const lentBooks: LentBook[] = [];
   const finishedByMonth = new Map<Month, number>();
   const publisherCounts = new Map<string, number>();
   const seriesBooksThisYear = new Map<string, Set<string>>();
@@ -387,7 +400,11 @@ export function deriveYearReview(year: string, currentMonth: Month, facts: YearR
       else pages += book.pageCount;
       if (book.publisher !== null) publisherCounts.set(book.publisher, (publisherCounts.get(book.publisher) ?? 0) + 1);
       if (book.seriesName !== null) addToSet(seriesBooksThisYear, book.seriesName, book.id);
-      if (!isOwnedAtYearEnd) borrowedRead += 1;
+      if (!isOwnedAtYearEnd) {
+        borrowedRead += 1;
+        countLender(borrowedByLender, reading.lender);
+        lentBooks.push({ bookId: book.id, lender: reading.lender ?? null, finishedAt });
+      }
 
       if (reading.rating !== null) {
         const entry = { readingId: reading.id, title: book.title, coverUrl: book.coverUrl, finishedAt };
@@ -539,6 +556,8 @@ export function deriveYearReview(year: string, currentMonth: Month, facts: YearR
       exitsRead: pileExitsRead,
       disposals: pileDisposals,
       borrowedRead,
+      borrowedFromLibrary: borrowedByLender.library,
+      topLender: topLenderOf(lentBooks),
       undatedExits: pileUndatedExits,
     },
     topRated:

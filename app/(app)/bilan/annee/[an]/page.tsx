@@ -10,6 +10,7 @@ import { fetchReadingEventFacts } from "@/lib/stats/reading-events";
 import { fetchAllRows } from "@/lib/supabase/pagination";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { MonthlyObjective } from "@/lib/scoring/types";
+import { attachedLenderOf } from "@/lib/loans/lender";
 import type { YearReviewBookRecord, YearReviewFacts } from "@/lib/year-review/derive-year-review";
 import { parseYearReviewOrigin, yearReviewReturnHref } from "@/lib/year-review/routes";
 
@@ -84,7 +85,7 @@ export default async function YearReviewPage({
           .select(
             `id, title, category, publisher, series_name, page_count, cover_url, deleted_at,
              purchases (purchased_at, deleted_at),
-             readings (id, status, started_at, finished_at, rating, deleted_at),
+             readings (id, status, started_at, finished_at, rating, deleted_at, loans (lender_kind, lender_name, deleted_at)),
              ownerships (owned_since, disposed_at, deleted_at, declared_at, reopened_after, created_at)`,
           )
           .eq("user_id", userId)
@@ -165,6 +166,8 @@ export default async function YearReviewPage({
       finishedAt: reading.finished_at,
       rating: reading.rating,
       deletedAt: reading.deleted_at,
+      // La source de l'emprunt rattaché (#439) : le décompte médiathèque et le prêteur de l'année, pour moi seul.
+      lender: attachedLenderOf(reading.loans),
     })),
     // `createdAt` en plus : la première trace de la possession borne le stock (#388).
     ownerships: (row.ownerships ?? []).map((ownership) => ({ ...ownershipFactOf(ownership), createdAt: ownership.created_at })),

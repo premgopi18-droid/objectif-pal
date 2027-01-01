@@ -13,6 +13,7 @@ import { escapeIlikePattern, normalizeForSearch } from "@/lib/search/entry-searc
 import { fetchAllRows, fetchAllRowsOrError, type PageResponse } from "@/lib/supabase/pagination";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { compareText } from "@/lib/locale";
+import { loadJournalLoans } from "@/lib/loans/journal-loans";
 
 /**
  * La fenêtre du journal (les `rowCount` premières lignes), lue PAR PAGES
@@ -168,6 +169,13 @@ export default async function JournalPage({
     },
   }));
 
+  // Les lectures qui viennent d'un emprunt (#439) : leur source, et « ♡ Je veux
+  // l'avoir ». Après la tranche, car il faut ses ids ; jamais bloquant.
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims.sub;
+  const loansByReading = userId ? await loadJournalLoans(supabase, userId, entries.map((entry) => entry.id)) : new Map();
+  const entriesWithLoans = loansByReading.size === 0 ? entries : entries.map((entry) => ({ ...entry, loan: loansByReading.get(entry.id) ?? null }));
+
   const seriesOptions = [
     ...new Set((optionsResult ?? []).map((row) => row.series_name).filter((name): name is string => name !== null)),
   ].sort(compareText);
@@ -181,7 +189,7 @@ export default async function JournalPage({
     <section className="py-6">
       <TitleWithSearch title="Journal" from="journal" />
       <JournalList
-        entries={entries}
+        entries={entriesWithLoans}
         filters={filters}
         sort={sort}
         search={search}

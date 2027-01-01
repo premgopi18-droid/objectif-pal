@@ -302,6 +302,27 @@ describe("la santé de la PAL", () => {
     expect(result.pal.cumulativeByMonth).toEqual([]);
   });
 
+  it("les lectures hors PAL se ventilent par la source de leur emprunt (#439), sans rien changer d'autre", () => {
+    const library = { kind: "library" as const, name: "Faidherbe" };
+    const books = [
+      book({ readings: [finished("2026-06-10", { lender: library }), finished("2026-07-01", { lender: { kind: "person", name: "Léna" } })] }),
+      book({ readings: [finished("2026-06-11", { lender: { kind: null, name: null } })] }),
+      book({ readings: [finished("2026-06-12", { lender: library })] }),
+      book({ readings: [finished("2026-06-13")] }),
+      // Un livre à soi n'est jamais un emprunt, même avec une source par erreur.
+      book({ purchases: [bought("2026-05-01")], readings: [finished("2026-05-10", { lender: library })] }),
+    ];
+    const result = computeStats(books, CURRENT_MONTH);
+    expect(result.pal.readOutsidePalCount).toBe(5);
+    expect(result.pal.readOutsidePalByLender).toEqual({ library: 2, person: 1 });
+    // Le reste du rapport ignore la source : mêmes chiffres sans elle.
+    const withoutLenders = books.map((record) => ({ ...record, readings: record.readings.map((reading) => ({ ...reading, lender: null })) }));
+    const { readOutsidePalByLender, ...pal } = result.pal;
+    const plain = computeStats(withoutLenders, CURRENT_MONTH);
+    expect(readOutsidePalByLender).not.toEqual(plain.pal.readOutsidePalByLender);
+    expect({ ...plain, pal: { ...plain.pal, readOutsidePalByLender } }).toEqual({ ...result, pal: { ...pal, readOutsidePalByLender } });
+  });
+
   it("une relecture ne re-vide pas la pile : une seule sortie par livre", () => {
     const result = computeStats(
       [book({ purchases: [bought("2026-05-01")], readings: [finished("2026-05-10"), finished("2026-07-02")] })],

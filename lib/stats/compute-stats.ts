@@ -12,6 +12,8 @@ import type { BookCategory, IsoDate, Month } from "@/lib/scoring/types";
 import type { Database } from "@/lib/supabase/database.types";
 import { summarizeReadingEvents, type ReadingEventFact } from "@/lib/stats/reading-events";
 import { compareText } from "@/lib/locale";
+import type { LoanLender } from "@/lib/loans/lender";
+import { countLender, emptyLenderTally, type LenderTally } from "@/lib/loans/lender-stats";
 
 /**
  * Le moteur des stats essentielles — specs §4.5, découpage P0 du 17/07/2026.
@@ -53,6 +55,12 @@ export type StatBookRecord = {
     finishedAt: ReadingRow["finished_at"];
     rating: ReadingRow["rating"];
     deletedAt: ReadingRow["deleted_at"];
+    /**
+     * La source de l'emprunt rattaché à cette lecture (#439) — OPTIONNELLE :
+     * absente ou nulle, la lecture n'a pas d'emprunt connu (un ancien « Lu —
+     * emprunt »), et elle compte sans source.
+     */
+    lender?: LoanLender | null;
   }[];
   /**
    * La possession déclarée (« je possède », #101) — OPTIONNELLE : les requêtes
@@ -84,6 +92,8 @@ export type StatsReport = {
     cumulativeByMonth: { month: Month; size: number }[];
     /** Lectures terminées de livres jamais possédés (emprunts) — une par lecture. */
     readOutsidePalCount: number;
+    /** Ces mêmes lectures, ventilées par la source de leur emprunt (#439) — le non précisé n'y est pas. */
+    readOutsidePalByLender: LenderTally;
   };
   volume: {
     finishedThisMonth: number;
@@ -297,6 +307,7 @@ export function computeStats(
   let palUndatedEntryCount = 0;
   let palUndatedExitCount = 0;
   let readOutsidePalCount = 0;
+  const readOutsidePalByLender = emptyLenderTally();
 
   // Analyses avancées (#30) — mêmes accumulateurs, MÊME passe : rien ne se
   // re-boucle sur les livres, chaque lecture n'est visitée qu'une fois.
@@ -409,7 +420,10 @@ export function computeStats(
       }
 
       // Jamais possédé = jamais dans la pile (§4.5) : cette lecture est un emprunt.
-      if (!isOwned) readOutsidePalCount += 1;
+      if (!isOwned) {
+        readOutsidePalCount += 1;
+        countLender(readOutsidePalByLender, reading.lender);
+      }
     }
 
     // — Lot B, les tomes lus par série : on compte des LIVRES, pas des lectures
@@ -547,6 +561,7 @@ export function computeStats(
       monthBalance: health.monthBalance,
       cumulativeByMonth,
       readOutsidePalCount,
+      readOutsidePalByLender,
     },
     volume: {
       finishedThisMonth,

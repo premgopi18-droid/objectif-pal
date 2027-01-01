@@ -73,6 +73,11 @@ export function dueStatusOf(dueAt: string | null, today: string): LoanDueStatus 
   return days <= LOAN_DUE_SOON_DAYS ? { kind: "soon", days } : { kind: "later", days };
 }
 
+/** La source et l'échéance d'un emprunt (#439), facultatives — la feuille, la rafale, la boîte. */
+export type LoanDetails = { lender: LoanLender; dueAt: string | null };
+
+export const NO_LOAN_DETAILS: LoanDetails = { lender: NO_LENDER, dueAt: null };
+
 /** Ce qu'un emprunt ouvert sait déjà, tel que la base le rend. */
 export type StoredLoanDetails = {
   borrowed_at: string | null;
@@ -135,4 +140,16 @@ export function lenderSuggestionsOf(rows: readonly LenderHistoryRow[], kind: Loa
     if (suggestions.length === LENDER_SUGGESTION_LIMIT) break;
   }
   return suggestions;
+}
+
+/**
+ * L'emprunt rattaché à une lecture (#439), tel que l'embed `readings → loans`
+ * le rend : sa source, ou `null` si la lecture n'en a pas (un ancien « Lu —
+ * emprunt », une lecture d'un livre à soi). Un emprunt supprimé ne compte pas.
+ */
+export type AttachedLoanRow = { lender_kind: LoanLenderKind | null; lender_name: string | null; deleted_at: string | null };
+
+export function attachedLenderOf(loans: readonly AttachedLoanRow[] | null | undefined): LoanLender | null {
+  const loan = (loans ?? []).find((row) => row.deleted_at === null);
+  return loan === undefined ? null : { kind: loan.lender_kind, name: loan.lender_name };
 }

@@ -29,7 +29,12 @@ function book(options: {
   createdAt?: string;
   /** La frontière d'une possession rouverte (#413). */
   reopenedAfter?: string | null;
-  readings?: { finishedAt: string | null; rating?: number | null; status?: "finished" | "reading" | "abandoned" }[];
+  readings?: {
+    finishedAt: string | null;
+    rating?: number | null;
+    status?: "finished" | "reading" | "abandoned";
+    lender?: YearReviewBookRecord["readings"][number]["lender"];
+  }[];
   deletedAt?: string | null;
 }): YearReviewBookRecord {
   sequence += 1;
@@ -51,6 +56,7 @@ function book(options: {
       finishedAt: reading.finishedAt,
       rating: reading.rating ?? null,
       deletedAt: null,
+      lender: reading.lender,
     })),
     ownerships:
       options.ownedSince === undefined
@@ -350,6 +356,27 @@ describe("deriveYearReview — le voyage de la pile", () => {
   it("une possession DATÉE garde sa date, même déclarée plus tard : « je le possède depuis mai 2025 » (#388)", () => {
     const books = [...fullYearBooks(), book({ ownedSince: "2025-05-01", declaredAt: "2027-03-10T12:00:00Z" })];
     expect(ready(deriveYearReview("2026", "2027-04", facts(books))).pile).toMatchObject({ start: 1, end: 1 });
+  });
+
+  it("les emprunts de l'année : le décompte médiathèque et le prêteur de l'année, sans toucher au reste (#439)", () => {
+    const lena = { kind: "person" as const, name: "Léna" };
+    const library = { kind: "library" as const, name: null };
+    const lent = [
+      book({ readings: [{ finishedAt: "2026-03-01", lender: lena }, { finishedAt: "2026-09-01", lender: lena }] }),
+      book({ readings: [{ finishedAt: "2026-04-01", lender: { kind: "person", name: "léna" } }] }),
+      book({ readings: [{ finishedAt: "2026-05-01", lender: library }] }),
+      // Une lecture d'une autre année ne compte pas, même prêtée.
+      book({ readings: [{ finishedAt: "2025-05-01", lender: { kind: "person", name: "Paul" } }] }),
+    ];
+    const review = ready(deriveYearReview("2026", "2027-01", facts([...fullYearBooks(), ...lent])));
+    expect(review.pile.borrowedRead).toBe(14);
+    expect(review.pile.borrowedFromLibrary).toBe(1);
+    // Deux livres différents (la relecture ne compte pas deux fois) ; la graphie la plus récente.
+    expect(review.pile.topLender).toEqual({ name: "Léna", bookCount: 2 });
+    const unlent = lent.map((record) => ({ ...record, readings: record.readings.map((reading) => ({ ...reading, lender: null })) }));
+    const plain = ready(deriveYearReview("2026", "2027-01", facts([...fullYearBooks(), ...unlent])));
+    expect(plain.pile).toEqual({ ...review.pile, borrowedFromLibrary: 0, topLender: null });
+    expect(plain.score).toEqual(review.score);
   });
 
   it("une lecture de livre jamais possédé est un emprunt : des points, pas de pile", () => {

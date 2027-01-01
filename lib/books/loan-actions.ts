@@ -19,17 +19,15 @@ import { LOAN_SERVER_COPY } from "@/lib/loans/server-copy";
 import { loanRefusalOf } from "@/lib/loans/loan-guard";
 import {
   extendedDueDateOf,
-  isDueBeforeBorrowed,
   lenderSuggestionsOf,
   loanCompletionOf,
-  NO_LENDER,
-  normalizeLender,
+  NO_LOAN_DETAILS,
   type LenderHistoryRow,
-  type LoanLender,
+  type LoanDetails,
   type LoanLenderKind,
 } from "@/lib/loans/lender";
+import { validateLoanDetails } from "@/lib/loans/loan-details";
 import { getSessionOrError } from "@/lib/supabase/server";
-import { isValidIsoDate } from "@/lib/dates";
 
 /**
  * Les gestes des emprunts en cours (#164, specs §4.13). Un emprunt est une
@@ -41,31 +39,7 @@ import { isValidIsoDate } from "@/lib/dates";
  */
 
 /** Ce que la feuille ajoute à un emprunt (#439) : la source et l'échéance, facultatives. */
-export type LoanDetailsInput = { lender: LoanLender; dueAt: string | null };
-
-const NO_LOAN_DETAILS: LoanDetailsInput = { lender: NO_LENDER, dueAt: null };
-
-type ValidatedLoanDetails = { lender: LoanLender; dueAt: string | null };
-
-/**
- * La source et l'échéance telles que le serveur les écrit, ou le message du
- * refus. L'échéance ne précède pas l'emprunt (contrainte
- * `loans_due_after_borrowed`) ; elle peut être passée : on note parfois un
- * emprunt en retard.
- */
-function validateLoanDetails(details: LoanDetailsInput, borrowedAt: string | null): ValidatedLoanDetails | { error: string } {
-  const lender = normalizeLender(details.lender.kind, details.lender.name);
-  if (lender === null) return { error: LOAN_SERVER_COPY.invalidLender };
-  const dueAt = details.dueAt === null ? null : validateFutureAllowedDate(details.dueAt);
-  if (details.dueAt !== null && dueAt === null) return { error: LOAN_SERVER_COPY.invalidDueDate };
-  if (isDueBeforeBorrowed(dueAt, borrowedAt)) return { error: LOAN_COPY.dueBeforeBorrowed };
-  return { lender, dueAt };
-}
-
-/** Une date `YYYY-MM-DD` valide, future comprise : une échéance est dans l'avenir. */
-function validateFutureAllowedDate(value: string): string | null {
-  return isValidIsoDate(value) ? value : null;
-}
+export type LoanDetailsInput = LoanDetails;
 
 /**
  * « Emprunté — à lire » — depuis la feuille du scan. Date FACULTATIVE (§4.13).
@@ -199,7 +173,7 @@ async function completeOpenLoan(
   supabase: SessionSupabaseClient,
   userId: string,
   bookId: string,
-  details: ValidatedLoanDetails,
+  details: LoanDetails,
 ): Promise<void> {
   if (details.lender.kind === null && details.dueAt === null) return;
   const { data: loan, error: readError } = await supabase

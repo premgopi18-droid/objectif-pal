@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { captureDatesOf, datesReadBy, formatDismissOutcome, sortByCompletionEffort, toScanInboxDraft, type ScanInboxItem } from "./scan-inbox";
+import { addDays } from "@/lib/dates";
+import { LIBRARY_LOAN_DAYS, NO_LENDER, NO_LOAN_DETAILS } from "@/lib/loans/lender";
+import {
+  captureDatesOf,
+  captureLoanDetailsOf,
+  datesReadBy,
+  formatDismissOutcome,
+  loanDetailsReadBy,
+  sessionDueOf,
+  sortByCompletionEffort,
+  toScanInboxDraft,
+  withSessionBorrowedAt,
+  type ScanInboxItem,
+} from "./scan-inbox";
 
 /**
  * La boîte de finition lit du **jsonb non typé** : `resolved_metadata` est un
@@ -169,6 +182,51 @@ describe("l'ISBN reconstitué du code (review #107)", () => {
   it("un ISBN donné par la source l'emporte sur la reconstitution", () => {
     const draft = toScanInboxDraft(item({ resolved_metadata: { isbn: "9781234567897" } }));
     expect(draft.isbn).toBe("9781234567897");
+  });
+});
+
+describe("loanDetailsReadBy et captureLoanDetailsOf — la source de session (#439)", () => {
+  const library = { kind: "library" as const, name: "Faidherbe" };
+  const details = { lender: library, dueAt: "2027-01-20" };
+
+  it("la source pour les deux emprunts, l'échéance pour l'emprunt en cours seul, rien pour le reste", () => {
+    expect(loanDetailsReadBy("loan", details)).toEqual(details);
+    expect(loanDetailsReadBy("read", details)).toEqual({ lender: library, dueAt: null });
+    for (const intent of ["own", "own_read", "purchase"] as const) expect(loanDetailsReadBy(intent, details)).toEqual(NO_LOAN_DETAILS);
+  });
+
+  it("l'échéance non touchée suit la médiathèque et la date d'emprunt ; touchée, elle reste telle quelle, vide comprise", () => {
+    const today = "2026-12-31";
+    expect(captureLoanDetailsOf("loan", { lender: library, chosenDueAt: null }, "2026-12-20", today).dueAt).toBe(
+      addDays("2026-12-20", LIBRARY_LOAN_DAYS),
+    );
+    expect(captureLoanDetailsOf("loan", { lender: library, chosenDueAt: null }, null, today).dueAt).toBe(addDays(today, LIBRARY_LOAN_DAYS));
+    expect(captureLoanDetailsOf("loan", { lender: NO_LENDER, chosenDueAt: null }, null, today).dueAt).toBeNull();
+    expect(captureLoanDetailsOf("loan", { lender: library, chosenDueAt: { value: null } }, null, today).dueAt).toBeNull();
+    expect(captureLoanDetailsOf("loan", { lender: library, chosenDueAt: { value: "2027-02-01" } }, null, today).dueAt).toBe("2027-02-01");
+    expect(captureLoanDetailsOf("read", { lender: library, chosenDueAt: null }, null, today)).toEqual({ lender: library, dueAt: null });
+  });
+
+  it("une échéance choisie avant la date d'emprunt n'est jamais emportée : la capture retombe sur l'échéance par défaut (review #441)", () => {
+    const today = "2026-12-31";
+    const early = { value: "2026-12-10" };
+    expect(sessionDueOf({ lender: library, chosenDueAt: early }, "2026-12-20", today)).toBe("2026-12-10");
+    expect(captureLoanDetailsOf("loan", { lender: library, chosenDueAt: early }, "2026-12-20", today).dueAt).toBe(
+      addDays("2026-12-20", LIBRARY_LOAN_DAYS),
+    );
+    const person = { kind: "person" as const, name: "Léna" };
+    expect(captureLoanDetailsOf("loan", { lender: person, chosenDueAt: early }, "2026-12-20", today).dueAt).toBeNull();
+    // Le même jour reste valable.
+    expect(captureLoanDetailsOf("loan", { lender: person, chosenDueAt: { value: "2026-12-20" } }, "2026-12-20", today).dueAt).toBe("2026-12-20");
+  });
+
+  it("changer la date d'emprunt oublie une échéance qu'elle dépasse, garde les autres", () => {
+    const session = { lender: library, chosenDueAt: { value: "2027-01-05" } };
+    expect(withSessionBorrowedAt(session, "2027-01-10")).toEqual({ lender: library, chosenDueAt: null });
+    expect(withSessionBorrowedAt(session, "2026-12-20")).toBe(session);
+    expect(withSessionBorrowedAt(session, null)).toBe(session);
+    const untouched = { lender: library, chosenDueAt: null };
+    expect(withSessionBorrowedAt(untouched, "2027-01-10")).toBe(untouched);
   });
 });
 

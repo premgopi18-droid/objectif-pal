@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/lib/dates";
-import { dueStatusLabel, lenderLabel } from "./copy";
+import { dueStatusLabel, lenderBreakdownLabel, lenderLabel } from "./copy";
+import { countLender, emptyLenderTally, TOP_LENDER_MIN_BOOKS, topLenderOf } from "./lender-stats";
 import {
+  attachedLenderOf,
   defaultDueDateOf,
   dueStatusOf,
   extendedDueDateOf,
@@ -149,5 +151,64 @@ describe("lenderSuggestionsOf — les noms déjà donnés à une source", () => 
       row("person", `Ami ${index}`, `2026-12-${String((index % 28) + 1).padStart(2, "0")}T10:00:00+00:00`),
     );
     expect(lenderSuggestionsOf(rows, "person")).toHaveLength(LENDER_SUGGESTION_LIMIT);
+  });
+});
+
+describe("attachedLenderOf — la source de l'emprunt d'une lecture", () => {
+  it("la source de l'emprunt vivant, NO_LENDER s'il n'en a pas, null sans emprunt", () => {
+    expect(attachedLenderOf([{ lender_kind: "library", lender_name: "Faidherbe", deleted_at: null }])).toEqual({ kind: "library", name: "Faidherbe" });
+    expect(attachedLenderOf([{ lender_kind: null, lender_name: null, deleted_at: null }])).toEqual({ kind: null, name: null });
+    expect(attachedLenderOf([{ lender_kind: "person", lender_name: "Léna", deleted_at: "2026-12-01T00:00:00Z" }])).toBeNull();
+    expect(attachedLenderOf(null)).toBeNull();
+  });
+});
+
+describe("lenderBreakdownLabel — la ventilation dite", () => {
+  it("nomme les sources connues, au pluriel de la locale, et se tait sans elles", () => {
+    expect(lenderBreakdownLabel({ library: 2, person: 1 })).toBe("dont 2 à la médiathèque et 1 prêtée par quelqu'un");
+    expect(lenderBreakdownLabel({ library: 0, person: 3 })).toBe("dont 3 prêtées par quelqu'un");
+    expect(lenderBreakdownLabel({ library: 1, person: 0 })).toBe("dont 1 à la médiathèque");
+    expect(lenderBreakdownLabel({ library: 0, person: 0 })).toBeNull();
+  });
+});
+
+describe("countLender — la ventilation par source", () => {
+  it("compte la médiathèque et la personne, jamais le non précisé", () => {
+    const tally = emptyLenderTally();
+    countLender(tally, { kind: "library", name: null });
+    countLender(tally, { kind: "person", name: "Léna" });
+    countLender(tally, { kind: "library", name: "Faidherbe" });
+    countLender(tally, { kind: null, name: null });
+    countLender(tally, null);
+    expect(tally).toEqual({ library: 2, person: 1 });
+  });
+});
+
+describe("topLenderOf — le prêteur de l'année", () => {
+  const lena = (bookId: string, finishedAt: string, name = "Léna") => ({ bookId, finishedAt, lender: { kind: "person" as const, name } });
+
+  it("la personne qui a prêté le plus de livres DIFFÉRENTS, noms comparés sans casse ni accents", () => {
+    expect(
+      topLenderOf([lena("b1", "2026-02-01", "lena"), lena("b2", "2026-05-01"), lena("b2", "2026-06-01"), lena("p1", "2026-03-01", "Paul")]),
+    ).toEqual({ name: "Léna", bookCount: 2 });
+  });
+
+  it("sous le seuil, personne ; une médiathèque ou un prêt sans nom ne sont jamais « le prêteur »", () => {
+    expect(TOP_LENDER_MIN_BOOKS).toBe(2);
+    expect(topLenderOf([lena("b1", "2026-02-01"), lena("b1", "2026-03-01")])).toBeNull();
+    expect(
+      topLenderOf([
+        { bookId: "b1", finishedAt: "2026-02-01", lender: { kind: "library", name: "Faidherbe" } },
+        { bookId: "b2", finishedAt: "2026-02-02", lender: { kind: "library", name: "Faidherbe" } },
+        { bookId: "b3", finishedAt: "2026-02-03", lender: { kind: "person", name: null } },
+        { bookId: "b4", finishedAt: "2026-02-04", lender: { kind: "person", name: null } },
+      ]),
+    ).toBeNull();
+  });
+
+  it("à égalité, la lecture la plus récente l'emporte", () => {
+    expect(
+      topLenderOf([lena("b1", "2026-01-01"), lena("b2", "2026-02-01"), lena("p1", "2026-03-01", "Paul"), lena("p2", "2026-11-01", "Paul")]),
+    ).toEqual({ name: "Paul", bookCount: 2 });
   });
 });
